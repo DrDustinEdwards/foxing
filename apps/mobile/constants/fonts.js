@@ -5,6 +5,7 @@ const Fonts = {
   title: "ArchivoCondensed_800ExtraBold",
 
   ui: "Archivo_400Regular",
+  uiItalic: "Archivo_400Regular_Italic",
   uiMedium: "Archivo_600SemiBold",
   strong: "Archivo_700Bold",
   heavy: "Archivo_800ExtraBold",

@@ -21,7 +21,6 @@ export function AuthShell({
     <main className="fx-auth-shell-grid">
       <div className="cap-stack fx-auth-shell-box" data-gap="7">
         <Link to="/" className="justify-center fx-auth-shell-link">
-          <span aria-hidden="true">🦊</span>
           <span>Foxing</span>
         </Link>
         <div className="cap-stack" data-gap="5">

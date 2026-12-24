@@ -9,6 +9,7 @@ export function SegmentTabs<T extends string>({
   active,
   onChange,
   onCard,
+  track,
   className = "",
 }: {
   tabs: readonly { key: T; label: string; Icon?: Icon }[];
@@ -16,11 +17,17 @@ export function SegmentTabs<T extends string>({
   onChange: (key: T) => void;
   /** On a white card, where an unpicked tab needs its own shade to be seen. */
   onCard?: boolean;
+  /** The tabs sit in one white bar, and only the one picked is filled. */
+  track?: boolean;
   className?: string;
 }) {
   const colors = useColors();
   return (
-    <View accessibilityRole="tablist" className={`flex-row ${className}`} style={{ gap: 6 }}>
+    <View
+      accessibilityRole="tablist"
+      className={`flex-row ${track ? "rounded-lg p-1" : ""} ${className}`}
+      style={track ? { backgroundColor: colors.bgSurface } : { gap: 6 }}
+    >
       {tabs.map(({ key, label, Icon }) => {
         const selected = active === key;
         const color = selected ? colors.bgSurface : colors.textPrimary;
@@ -33,15 +40,30 @@ export function SegmentTabs<T extends string>({
             className="flex-1 flex-row items-center justify-center gap-1 rounded-lg"
             style={{
               minHeight: 46,
+              paddingHorizontal: 4,
+              paddingVertical: 6,
               backgroundColor: selected
                 ? colors.textPrimary
-                : onCard
-                  ? colors.fill
-                  : colors.bgSurface,
+                : track
+                  ? "transparent"
+                  : onCard
+                    ? colors.fill
+                    : colors.bgSurface,
             }}
           >
             {Icon ? <Icon color={color} size={16} /> : null}
-            <Text style={{ fontFamily: Fonts.strong, fontSize: 15, color }}>{label}</Text>
+            {/* A label too long for its share of the row wraps inside its own tab. */}
+            <Text
+              style={{
+                flexShrink: 1,
+                textAlign: "center",
+                fontFamily: Fonts.strong,
+                fontSize: 15,
+                color,
+              }}
+            >
+              {label}
+            </Text>
           </Pressable>
         );
       })}

@@ -1,11 +1,14 @@
 // The top of a read for its seats: the next meeting, and how far along each reader is.
 import { useBookChapters, useReadPeople, useRsvp } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { splitMeetings } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { ChapterBars } from "@/components/book/chapter-bars";
+import { MeetingCard } from "@/components/reads/meeting-card";
 import { Button } from "@/components/ui/button";
 import { Problem, useNow } from "@/components/ui/form-parts";
 import { Title } from "@/components/ui/title";
@@ -20,54 +23,76 @@ const when = (at: number, now: number) =>
     minute: "2-digit",
   });
 
+/** The meeting the top block shows, which the list of meetings then leaves out. */
+export const nextMeeting = (meetings: W.ReadMeeting[], now: number) =>
+  splitMeetings(meetings, now).upcoming.find((m) => !m.isCancelled);
+
+/** The next meeting: when it is, the answer, and the rest of it a tap away. */
 export function NextMeeting({
+  readId,
   meetings,
   coverUrl,
+  owner,
 }: {
+  readId: string;
   meetings: W.ReadMeeting[];
   coverUrl: string | null;
+  /** The leader, whom a price is paid to. */
+  owner: boolean;
 }) {
   const colors = useColors();
   const router = useRouter();
   const rsvp = useRsvp();
   const now = useNow();
-  const m = splitMeetings(meetings, now).upcoming.find((x) => !x.isCancelled);
+  const [open, setOpen] = useState(false);
+  const m = nextMeeting(meetings, now);
   if (!m) return null;
   // A meeting with money on it is answered on its own page, where the price is said.
   const answer = !m.money && !m.myRsvp;
   return (
-    <View
-      className="flex-row rounded-lg overflow-hidden mt-4"
-      style={{ backgroundColor: colors.blockDark }}
-    >
-      {coverUrl ? <CoverBox uri={coverUrl} width={110} radius={0} /> : null}
-      <View style={{ flex: 1, padding: 16, gap: 8 }}>
-        <Title size={30} color={colors.textOnDark}>
-          {when(m.meetingDate, now)}
-        </Title>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
-          {m.title}
-          {m.discusses ? `, up to ${m.discusses.to}` : ""}
-        </Text>
-        <View className="self-start">
-          <Button
-            label={
-              answer
-                ? "I will be there"
-                : m.myRsvp === "going"
-                  ? "You are going"
-                  : "See the meeting"
-            }
-            disabled={rsvp.pending}
-            onPress={() =>
-              answer
-                ? rsvp.fire({ meetingId: m.id, status: "going" })
-                : router.push(`/meetings/${m.id}`)
-            }
-          />
+    <View className="mt-4" style={{ gap: 8 }}>
+      <View
+        className="flex-row rounded-lg overflow-hidden"
+        style={{ backgroundColor: colors.blockDark }}
+      >
+        {coverUrl ? <CoverBox uri={coverUrl} width={110} radius={0} /> : null}
+        <View style={{ flex: 1, padding: 16, gap: 8 }}>
+          <Title size={30} color={colors.textOnDark}>
+            {when(m.meetingDate, now)}
+          </Title>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
+            {m.title}
+            {m.discusses ? `, up to ${m.discusses.to}` : ""}
+          </Text>
+          <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+            {open ? null : (
+              <Button
+                label={
+                  answer
+                    ? "I will be there"
+                    : m.myRsvp === "going"
+                      ? "You are going"
+                      : "See the meeting"
+                }
+                disabled={rsvp.pending}
+                onPress={() =>
+                  answer
+                    ? rsvp.fire({ meetingId: m.id, status: "going" })
+                    : router.push(`/meetings/${m.id}`)
+                }
+              />
+            )}
+            <Button
+              onDark
+              label={open ? "Hide details" : "Details"}
+              expanded={open}
+              onPress={() => setOpen(!open)}
+            />
+          </View>
+          <Problem error={rsvp.error} />
         </View>
-        <Problem error={rsvp.error} />
       </View>
+      {open ? <MeetingCard readId={readId} m={m} past={false} owner={owner} named /> : null}
     </View>
   );
 }
@@ -97,7 +122,7 @@ export function WhereEveryoneIs({
       ? [{ at: Math.min(p.progress.finished, bars.length - 1), profile: p.profile }]
       : [],
   );
-  const words = `You have read ${read} of ${chapters.length} chapters.`;
+  const words = `You have read ${read} of ${count(chapters.length, "chapter")}.`;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
       <Title size={32}>Where everyone is</Title>

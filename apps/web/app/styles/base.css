@@ -1,27 +1,19 @@
 /* Foxing's own tokens, its element defaults and the small vocabulary every page uses: the page
-   column, the spacing helpers and the small-caps labels. Colors, the card radius, the display face
-   and the on state (a chosen control in accent) are Capsomer's tokens (the fox family under Capsomer's
-   foxing site layer); Foxing adds only what Capsomer has no token for: the reading canvas. */
+   column, the block, the headline, the spacing helpers and the small labels. Colors, faces and the
+   one corner size are Capsomer's tokens (its foxing site layer): a gray ground, white blocks, fox for
+   the main action alone, near-black for what is chosen, no hairlines and no shadows at rest. */
 :root {
-  --fx-body: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
-  --fx-radius-hero: 1rem;
-  --fx-hover: color-mix(in srgb, var(--sunken), var(--line) 50%);
-  --fx-charcoal: #16100b;
-  --fx-on-dark: #f5edde;
+  --fx-hover: color-mix(in srgb, var(--surface), var(--text) 7%);
+  /* The big fox numerals: the action fill reads as large text on both themes. */
+  --fx-numeral: var(--accent-text);
   accent-color: var(--on);
 }
-@media (prefers-contrast: more) {
-  :root[data-theme="light"] {
-    --dim: #443122;
-  }
-  :root[data-theme="dark"] {
-    --dim: #b9a492;
-  }
+:root[data-theme="light"] {
+  --fx-numeral: #9a3f16;
 }
 
 /* Element defaults, in Capsomer's base layer after its own, so every Capsomer component still
-   wins over them: the body reads in Source Serif, headings are Fraunces, links take their
-   color from where they sit. */
+   wins over them. Everything is Archivo; Literata is for book text alone (--prose). */
 @layer cap.base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -29,12 +21,11 @@
   }
   body {
     min-block-size: 100dvh;
-    font: var(--weight-regular) var(--title-6) / var(--leading-relaxed) var(--fx-body);
+    font: var(--weight-regular) var(--title-6) / var(--leading-relaxed) var(--ui);
   }
   :where(h1, h2, h3, h4) {
     font-family: var(--display);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-snug);
+    font-weight: var(--weight-heading);
     line-height: var(--leading-tight);
     color: var(--text);
   }
@@ -53,8 +44,8 @@
     outline-offset: var(--focus-offset);
   }
   ::selection {
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    background: #ccb8e8;
+    color: #1b1b1d;
   }
   @media (forced-colors: active) {
     a,
@@ -66,14 +57,122 @@
 
 .fx-wrap {
   inline-size: 100%;
-  max-inline-size: 72rem;
+  max-inline-size: 90rem;
   margin-inline: auto;
-  padding-inline: var(--space-5-5);
+  padding-inline: var(--space-5);
 }
 @media (min-width: 40rem) {
   .fx-wrap {
-    padding-inline: var(--space-7);
+    padding-inline: var(--space-8);
   }
+}
+
+/* The headline: condensed heavy capitals. A page's h1 and its section heads wear it; titles of
+   cards and rows stay at normal width. */
+.fx-head,
+.fx-page-title,
+.fx-book-detail-title,
+.fx-journal-post-title,
+.fx-botm-title,
+.fx-title-1,
+.fx-club-thread-title,
+.cover-img-fallback > span,
+.cap-legal .cap-legal-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: var(--title-stretch);
+  text-transform: var(--title-case);
+  line-height: var(--title-leading);
+  font-size: var(--title-2);
+  color: var(--text);
+  text-wrap: balance;
+}
+.fx-head[data-size="poster"] {
+  font-size: clamp(3.5rem, 2rem + 7vw, 9rem);
+  line-height: 0.92;
+}
+.fx-head[data-size="page"],
+.fx-page-title,
+.fx-title-1,
+.fx-journal-post-title {
+  font-size: clamp(2.75rem, 2rem + 3.5vw, 5.5rem);
+}
+.fx-head[data-size="block"] {
+  font-size: var(--title-3);
+}
+
+/* The block: what a gray page is made of. Capsomer's card is the same block, so pages that use
+   either look alike; a control inside one takes the ground color to stay visible on white. */
+.fx-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  border-radius: var(--radius-l);
+  padding: var(--space-5-5);
+  background: var(--surface);
+  color: var(--text);
+}
+.fx-block[data-tone="quiet"] {
+  background: var(--sunken);
+}
+/* The near-black block and the fox field turn Capsomer's color roles over, so controls and text
+   inside them need no classes of their own. */
+.fx-ink {
+  --surface: #3a3a3d;
+  --ground: #3a3a3d;
+  --text: #f3f3f1;
+  --muted: #d5d5d2;
+  --dim: #d5d5d2;
+  --accent-text: #ffc7ad;
+  --fx-numeral: #ffc7ad;
+  background: #1b1b1d;
+  color: #f3f3f1;
+}
+:root[data-theme="dark"] .fx-ink {
+  background: #2a2a2c;
+}
+.fx-fox {
+  --surface: #ffffff;
+  --text: #ffffff;
+  --muted: #ffffff;
+  --dim: #ffffff;
+  --accent-text: #ffffff;
+  --ring: #ffffff;
+  --primary: #1b1b1d;
+  --primary-hover: #38383b;
+  --primary-line: #1b1b1d;
+  --primary-fg: #ffffff;
+  background: #b04a1c;
+  color: #ffffff;
+}
+
+/* A block that is one row: something on the left, words, a control on the right. */
+.fx-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  border-radius: var(--radius-l);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  color: var(--text);
+  & > .fx-row-main {
+    flex: 1;
+    min-inline-size: 0;
+
+    & > :is(strong, small) {
+      display: block;
+    }
+  }
+}
+a.fx-row:hover {
+  background: var(--fx-hover);
+  color: var(--text);
+}
+.fx-rows {
+  display: grid;
+  gap: var(--space-2-5);
 }
 
 .measure-xs {
@@ -128,52 +227,34 @@
   display: block;
 }
 
-/* Text roles are Capsomer's (.cap-text, .cap-title, .cap-clamp in capsomer/text.css), at
-   Foxing's sizes and weights from its site entry: UI chrome is DM Sans (data-face="ui"), metadata
-   the dim ink. The small-caps labels are DM Mono and stay here. */
+/* Text roles are Capsomer's (.cap-text, .cap-title, .cap-clamp in capsomer/text.css). */
 .italic {
   font-style: italic;
 }
 .fx-label {
-  font-family: var(--ui);
   font-size: var(--fs-body);
   color: var(--muted);
 }
 .fx-grouped-results-caps,
-.fx-onboarding-caps {
-  font-family: var(--mono);
-  font-size: var(--fs-tiny-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-spread);
-  color: var(--dim);
-}
+.fx-onboarding-caps,
 .group-label {
-  font-family: var(--mono);
-  font-size: var(--fs-tiny);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-spaced);
+  font-size: var(--fs-small);
+  font-weight: 700;
   color: var(--dim);
-}
-.badge,
-.fx-acct-foot {
-  font-family: var(--mono);
-  font-size: var(--fs-tiny);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-widest);
 }
 .badge {
   display: inline-flex;
   align-items: center;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+  font-weight: 700;
   background: var(--accent-soft);
-  color: var(--accent-text);
+  color: var(--text);
   white-space: nowrap;
 }
 .badge-quiet {
-  background: transparent;
-  border: var(--line-w) solid var(--line);
-  color: var(--dim);
+  background: var(--sunken);
 }
 .badge-ok {
   background: var(--ok-soft);
@@ -201,8 +282,9 @@
   color: var(--accent-text);
 }
 
-.divided > * + * {
-  border-block-start: var(--line-w) solid var(--line);
+.divided {
+  display: grid;
+  gap: var(--space-2-5);
 }
 
 .cap-input[data-fill="ground"],
@@ -224,4 +306,89 @@ textarea.cap-input {
 .fx-flip {
   display: flex;
   flex-direction: column-reverse;
+}
+
+/* Controls in Foxing's look, over Capsomer's: bold, no outline, white on the gray ground and gray on a
+   white block; the chosen one near-black. */
+.cap-btn {
+  --cap-btn-bg: var(--surface);
+  --cap-btn-line: transparent;
+  --cap-btn-hover: var(--fx-hover);
+  font-weight: 700;
+}
+.cap-btn[data-variant="primary"] {
+  --cap-btn-bg: var(--primary);
+  --cap-btn-line: var(--primary-line);
+  --cap-btn-hover: var(--primary-hover);
+}
+.cap-btn[data-variant="quiet"] {
+  --cap-btn-bg: transparent;
+}
+.cap-btn[data-variant="ink"] {
+  --cap-btn-bg: var(--on);
+  --cap-btn-fg: var(--surface);
+  --cap-btn-hover: var(--on-hover);
+}
+.fx-wide {
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+}
+:is(.cap-card, .fx-block, .fx-row, .fx-tonight, .fx-empty, dialog, [popover]) {
+  & .cap-btn:not([data-variant]) {
+    --cap-btn-bg: var(--ground);
+  }
+  & :is(.cap-input, .cap-select, .cap-input-group) {
+    background: var(--ground);
+  }
+}
+.cap-card {
+  --card-shadow: none;
+  border-color: transparent;
+}
+:is(.cap-input, .cap-select) {
+  border-color: transparent;
+}
+:is(.cap-input, .cap-select):focus-visible {
+  border-color: var(--line-strong);
+}
+.cap-chip {
+  border-color: transparent;
+  font-weight: 700;
+}
+.cap-chip:is(
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  [aria-current]:not([aria-current="false"])
+),
+.cap-chip:has(> input:checked) {
+  border-color: var(--on);
+  background: var(--on);
+  color: var(--surface);
+}
+/* The fill says it is chosen, so no tick. */
+.cap-chip:is([aria-pressed="true"], a[aria-current]:not([aria-current="false"]))::before,
+.cap-chip:has(> input:checked)::before {
+  content: none;
+}
+:is(.cap-card, .fx-block, .fx-row, .fx-tonight)
+  .cap-chip:not(
+    [aria-pressed="true"],
+    [aria-current]:not([aria-current="false"]),
+    :has(> input:checked)
+  ) {
+  background: var(--ground);
+}
+
+/* No shadows at rest, and a section's own heading in the headline's voice. */
+.cap-btn:where(:not([data-variant]), [data-variant="default"]):not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  box-shadow: none;
+}
+section > h2.cap-title[data-size="4"],
+section > .cap-spread > h2.cap-title[data-size="4"] {
+  font-weight: 800;
+  font-stretch: var(--title-stretch);
+  text-transform: var(--title-case);
 }

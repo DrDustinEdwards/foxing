@@ -1,48 +1,42 @@
-.fx-me-stack {
+.fx-me-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-5-5);
-  @media (min-width: 40rem) {
-    flex-direction: row;
-    align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+.fx-me-settings {
+  margin-inline-start: auto;
+  align-self: flex-start;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.fx-me-head .fx-avatar {
+  background: var(--surface);
+}
+/* On a wide screen the record's links sit three across. */
+@media (min-width: 64rem) {
+  .fx-rows.fx-me-rows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.fx-me-title,
-.fx-u-profile-title,
-.fx-home-title {
-  font-family: var(--display);
-  font-size: var(--title-2);
-  line-height: var(--line-box-9);
-  @media (min-width: 40rem) {
-    font-size: var(--title-1);
-    line-height: var(--line-box-10);
-  }
-}
-.fx-me-text-2 {
-  max-width: 42rem;
-  font-family: var(--fx-body);
-  font-size: var(--fs-h3);
-  line-height: var(--line-box-7);
-  color: var(--muted);
-}
-.fx-me-card {
-  --radius-l: var(--fx-radius-hero);
-  --pad-card: var(--space-6);
-}
-.fx-me-grid {
+.fx-me-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-3);
+  margin: 0;
+
+  & dd {
+    margin: 0;
+  }
 }
-.fx-me-caps,
+.fx-u-profile-title {
+  max-width: 42rem;
+}
 .fx-stats-caps,
 .fx-admin-user-detail-caps,
 .fx-admin-caps {
   color: var(--dim);
-}
-.fx-me-box {
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block-start: var(--space-5);
 }
 
 .fx-login-text-2,
@@ -65,7 +59,6 @@
 }
 
 .fx-year-label {
-  font-family: var(--mono);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
   color: var(--accent-text);
@@ -85,14 +78,13 @@
   gap: var(--space-5-5);
 }
 .fx-mono-body-dim {
-  font-family: var(--mono);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
   color: var(--dim);
 }
 .fx-u-profile-text-2 {
   max-width: 36rem;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 .fx-u-profile-stats {
@@ -117,7 +109,6 @@
 .fx-u-profile-label-2 {
   overflow: hidden;
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--sunken);
 }
 .fx-u-profile-img {
@@ -139,12 +130,11 @@
   }
 }
 .fx-u-profile-label-5 {
-  font-family: var(--mono);
   font-size: var(--fs-tiny);
   color: var(--dim);
 }
 .fx-u-profile-quote {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 .fx-u-profile-grid {
@@ -162,32 +152,26 @@
   }
 }
 .fx-caps-wide {
-  font-family: var(--mono);
   font-size: var(--fs-tiny);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
   color: var(--dim);
 }
 .fx-diary-caps-4,
 .fx-club-sections-caps {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   background-color: var(--accent-soft);
   padding: var(--space-1) var(--space-3);
   color: var(--accent-text);
 }
 .fx-profile-row {
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-m);
   background: var(--surface);
   padding: var(--space-4) var(--space-5);
   &:hover {
-    border-color: var(--line-strong);
+    background: var(--fx-hover);
   }
 }
 .fx-u-profile-caps-2 {
-  font-family: var(--mono);
   font-size: var(--fs-tiny);
-  text-transform: uppercase;
   color: var(--dim);
 }
 .fx-u-profile-stack-3 {
@@ -195,7 +179,6 @@
   flex-direction: column;
 }
 .fx-u-profile-item-2 {
-  border-block-end: var(--line-w) solid var(--line);
   padding-block-end: var(--space-3);
 }
 .fx-u-profile-title-2 {
@@ -225,7 +208,7 @@
   gap: var(--space-4);
 }
 .fx-vocabulary-caps {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   background-color: var(--accent-soft);
   padding: var(--space-1) var(--space-3-5);
   color: var(--accent-text);
@@ -239,12 +222,6 @@
   &:disabled {
     opacity: var(--opacity-half);
   }
-}
-.fx-vocabulary-text {
-  font-family: var(--fx-body);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--dim);
 }
 
 .fx-dot {

@@ -345,7 +345,7 @@ export function leadFacts(page: LeaderPage) {
     pauses: !!read.publishedAt && !over && !read.selfPaced,
     ends: isLeader && !over,
     continues: isLeader && !!read.publishedAt,
-    // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
+    // Not asked of read.price: a read made free keeps its paid orders.
     earns: isLeader && !!read.publishedAt,
     undated: read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length,
   };
@@ -410,10 +410,15 @@ export function endingWords(kind: ReadEnding, read: ReadInfo, due: RefundsDue | 
         read.selfPaced
           ? "People can still join it and read on their own."
           : "No more chapters open and nobody new can join.",
-        "Its readers keep the book, their notes, and the talk.",
+        `Its readers keep ${read.selfPaced ? "the book" : "the chapters that had opened"}, their notes, and the talk.`,
         ...back,
         ...(due?.cents || due?.inApp
-          ? ["That is for seats paid for in the last 30 days. A seat refunded in full ends."]
+          ? [
+              read.selfPaced
+                ? "That is for seats paid for in the last 30 days."
+                : "That is for chapters that have not opened.",
+              "A seat refunded in full ends.",
+            ]
           : []),
       ],
     },

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Line } from "@/components/ui/form-parts";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { Screen } from "@/components/ui/screen";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { chapterLine, forumChapterPath, isChapterClosed } from "@/lib/forum-words";
@@ -21,7 +21,10 @@ const ROW =
 
 /** A book's talk page: open to every reader, with a chapter's talk closed until the reader has got that far. `?chapter=` opens a chapter's thread. */
 export default function BookTalkScreen() {
-  const { id, chapter } = useLocalSearchParams<{ id: string; chapter?: string }>();
+  const { id, chapter } = useLocalSearchParams<{
+    id: string;
+    chapter?: string;
+  }>();
   return chapter ? <ChapterDoor bookId={id} chapterId={chapter} /> : <Talk bookId={id} />;
 }
 
@@ -99,7 +102,9 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
       />
 
       {page.chapters.length > 0 ? (
-        <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapter by chapter</SectionLabel>
+        <Title size={32} style={{ marginTop: 20, marginBottom: 10 }}>
+          Chapter by chapter
+        </Title>
       ) : null}
       {page.chapters.map((c) => (
         <ChapterRow

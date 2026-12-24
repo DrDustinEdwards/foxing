@@ -45,52 +45,41 @@
 }
 .fx-commonplace-quote,
 .fx-highlights-quote {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
   color: var(--text);
 }
 
 .fx-commonplace-quote {
-  border-left-width: var(--line-w-thick);
-  border-left-style: solid;
-  border-color: var(--line);
-  padding-inline-start: var(--space-5);
+  padding-inline-start: var(--space-4);
 }
 
 .fx-caps {
-  font-family: var(--mono);
   font-size: var(--fs-tiny);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
 }
 
 .fx-diary-caps,
 .fx-diary-caps-2,
 .fx-u-profile-caps-3,
-.fx-goals-caps,
 .fx-admin-user-detail-caps-2 {
   color: var(--dim);
 }
 
 .fx-diary-caps {
-  border-radius: var(--radius-full);
-  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
+  background: var(--surface);
 }
 .fx-diary-caps-2 {
   margin-inline-end: var(--space-3);
 }
 .fx-diary-caps-3,
-.fx-join-code-caps,
-.fx-clubs-caps {
-  font-family: var(--mono);
+.fx-join-code-caps {
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
-  text-transform: uppercase;
 }
 .fx-diary-caps-3 {
-  letter-spacing: var(--tracking-spaced);
   color: var(--dim);
 }
 .fx-diary-card {
@@ -110,7 +99,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
 }
 .fx-diary-text {
   font-size: var(--fs-body);
@@ -125,7 +114,8 @@
   }
 }
 
-.fx-ui-muted {
+.fx-ui-muted,
+.fx-prose-muted {
   font-family: var(--ui);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -136,7 +126,6 @@
 .fx-people-card,
 .fx-year-card-2 {
   border-radius: var(--radius-l);
-  border: var(--line-w) solid var(--line);
   background-color: var(--surface);
   padding-inline: var(--space-5);
 }
@@ -209,7 +198,7 @@
 .fx-list-detail-text,
 .fx-club-detail-text {
   max-width: 42rem;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 .fx-list-detail-card {
@@ -228,12 +217,6 @@
   font-size: var(--fs-h3);
   line-height: var(--line-box-7);
   color: var(--dim);
-}
-.fx-prose-muted {
-  font-family: var(--fx-body);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--muted);
 }
 
 .fx-lists-row-3 {
@@ -267,8 +250,6 @@
   height: 4rem;
   width: 2.75rem;
   border-radius: var(--radius-s-5);
-  border: var(--line-w) solid var(--line);
   background-color: var(--sunken);
   object-fit: cover;
-  box-shadow: var(--shadow-s);
 }

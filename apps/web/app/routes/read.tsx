@@ -1,9 +1,11 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import { bookKind, bookNotes, views } from "@foxing/core";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { bookChapterList, bookKind, bookNotes, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
+import { CANVAS_SCRIPT } from "~/lib/reader/settings";
 import { ReaderView } from "~/components/reader/reader-view";
 import "~/styles/reader-panels.css";
 import "~/styles/reader-popovers.css";
@@ -25,9 +27,20 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const asked = search.get("read");
   const read = page.shareableClubs.find((r) => r.id === asked) ?? page.shareableClubs[0] ?? null;
   // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
-  const [layers, after] = await Promise.all([
+  const [layers, after, chapters] = await Promise.all([
     bookNotes(db, userId, row, { read: read?.id }),
     views.afterChapter(db, userId, row, (email) => isAdminEmail(env, email)),
+    // Without them the book still opens: there is only no time left and no finish button.
+    bookChapterList(db, env.MEDIA, userId, row)
+      .then((list) =>
+        list.chapters
+          .filter((c) => c.isBody)
+          .map(({ id, href, title, minutes }) => ({ id, href, title, minutes })),
+      )
+      .catch((error) => {
+        logEvent("reader_chapters_failed", { bookId: row.id, error }, { level: "error" });
+        return [];
+      }),
   ]);
   const { epubUrl: _epubUrl, ...book } = page.book;
 
@@ -40,6 +53,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     loginHref: signInHref(`/read/${book.slug}`),
     layers,
     after,
+    chapters,
+    coverUrl: row.coverUrl,
     read,
     initialLocator: page.initialLocator as Locator | null,
   };
@@ -63,4 +78,4 @@ export default function Read({ loaderData }: Route.ComponentProps) {
   return <ReaderView {...loaderData} />;
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, themeScript: CANVAS_SCRIPT };

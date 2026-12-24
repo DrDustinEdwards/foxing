@@ -21,7 +21,6 @@ import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { Title } from "@/components/ui/title";
 import { NextMeeting } from "@/components/reads/club-top";
-import { SectionLabel } from "@/components/ui/section-label";
 import { authClient } from "@/lib/api";
 import { memberCount, readRow } from "@/lib/club-words";
 import { useColors } from "@/constants/colors";
@@ -121,7 +120,9 @@ function Reads({ label, reads, none }: { label: string; reads: W.ReadCard[]; non
   if (reads.length === 0 && !none) return null;
   return (
     <View>
-      <SectionLabel style={LABEL}>{label}</SectionLabel>
+      <Title size={32} style={LABEL}>
+        {label}
+      </Title>
       {reads.length === 0 ? <Line size={14}>{none}</Line> : null}
       {reads.map((read) => (
         <ListCard key={read.id} row={readRow(read, linePrice(read.price))} />
@@ -165,7 +166,12 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         <Button label="Our year" quiet onPress={() => router.push(`/clubs/${club.id}/year`)} />
       </View>
 
-      <NextMeeting meetings={page.meetings} coverUrl={club.reading[0]?.coverUrl ?? null} />
+      <NextMeeting
+        readId={club.id}
+        owner={seat.role === "owner"}
+        meetings={page.meetings}
+        coverUrl={club.reading[0]?.coverUrl ?? null}
+      />
       <Reads label="Now reading" reads={club.reading} none="Between books" />
       <GetTheBooks page={page} />
 
@@ -197,14 +203,18 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       )}
       {seat.role === "owner" || seat.seesMoney ? (
         <>
-          <SectionLabel style={LABEL}>Earnings</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Earnings
+          </Title>
           <LeadEarnings readId={club.id} helper={seat.role !== "owner"} />
         </>
       ) : null}
 
       {leading ? (
         <>
-          <SectionLabel style={LABEL}>Members</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Members
+          </Title>
           <LeadPeople
             club
             page={{ read: club, leading, chapters: [] }}

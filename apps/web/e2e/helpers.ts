@@ -12,6 +12,40 @@ export async function expectNoSeriousViolations(page: Page, exclude?: string) {
   expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
 }
 
+/** No link or control of the header lies over another on `path`, at the widths laptops have. */
+export async function expectHeaderClear(page: Page, path: string) {
+  for (const width of [1200, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    expect(await headerOverlaps(page), `at ${width}px`).toEqual([]);
+  }
+}
+
+/** The header's visible links and buttons that lie over one another, by name. */
+function headerOverlaps(page: Page) {
+  return page.getByRole("banner").evaluate((header) => {
+    const boxes = [...header.querySelectorAll("a, button")]
+      .filter((e) => e.checkVisibility() && !e.matches(".cap-skip-link, [href^='#']"))
+      .map((e) => ({
+        name: (e.getAttribute("aria-label") ?? e.textContent ?? "").trim(),
+        box: e.getBoundingClientRect(),
+      }))
+      .filter(({ box }) => box.width > 1);
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          ({ box }) =>
+            a.box.left < box.right &&
+            box.left < a.box.right &&
+            a.box.top < box.bottom &&
+            box.top < a.box.bottom,
+        )
+        .map((b) => `${a.name} over ${b.name}`),
+    );
+  });
+}
+
 /** Makes every `method` request matching `url` answer 500, so a spec can prove the failure is shown. */
 export async function failApiWrite(page: Page, url: RegExp, method: string) {
   await page.route(url, (route) =>

@@ -1,16 +1,30 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSeriousViolations } from "./helpers";
+import { expectNoSeriousViolations, expectHeaderClear } from "./helpers";
 
 // The anonymous app shell on Capsomer's site header. The signed-in side is
 // e2e/authed/shell.spec.ts. The header's own behavior (panels, the phone sheet,
 // Escape) is Capsomer's and tested there; these lock what Foxing puts in it.
 test.describe("app shell", () => {
-  test('"/" stays the marketing page for anonymous visitors', async ({ page }) => {
-    await page.goto("/");
+  test('"/" stays the marketing page for anonymous visitors, and its example club works', async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: /find your next read/i }),
+      page.getByRole("heading", { level: 1, name: /just finish the foxing book/i }),
     ).toBeVisible();
+
+    // Its example club opens a note as the slider reaches the note's chapter.
+    const slider = page.getByRole("slider", { name: "Drag to read ahead." });
+    const last = page.getByText("I gasped on the train.");
+    await expect(page.getByText("3 more notes are ahead of you.")).toBeVisible();
+    await expect(last).toBeHidden();
+    await slider.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "12 of 24 chapters read");
+    await expect(last).toBeVisible();
+    await expect(page.getByText("Every note is open.")).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 
   test("a chart's toolbar shows its inline icons and responds to hover", async ({ page }) => {
@@ -27,12 +41,15 @@ test.describe("app shell", () => {
     await expect.poll(background).not.toBe(rest);
   });
 
-  test("anonymous header shows Sign in and Join free, not the account button", async ({ page }) => {
-    await page.goto("/");
+  test("anonymous header shows Sign in and Start reading free, not the account button", async ({
+    page,
+  }) => {
+    // Not the home page, whose own lead holds the button.
+    await page.goto("/books");
     // Scope to the header; "Sign in" also appears in the footer account column.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
-    await expect(header.getByRole("link", { name: /join free/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /start reading free/i })).toBeVisible();
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 
@@ -73,5 +90,9 @@ test.describe("app shell", () => {
     await header.getByRole("button", { name: /^books$/i }).click();
     await expect(header.getByRole("group", { name: /^books$/i })).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+
+  test("the header's links and controls never cover each other on a laptop", async ({ page }) => {
+    await expectHeaderClear(page, "/books");
   });
 });

@@ -59,6 +59,32 @@ export function FilterTab({
   );
 }
 
+/** Filters behind a native disclosure, closed so the list they narrow is on the first screen; what is on shows beside its name. */
+export function Filters({
+  label,
+  on,
+  children,
+}: {
+  label: string;
+  on: (string | undefined)[];
+  children: React.ReactNode;
+}) {
+  const set = on.filter(Boolean).join(", ");
+  return (
+    <details className="fx-filters">
+      <summary className="fx-summary">
+        {label}
+        {set ? (
+          <span className="cap-text" data-tone="dim" data-size="small">
+            {set}
+          </span>
+        ) : null}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 type ButtonProps = {
   children: React.ReactNode;
   to?: string;

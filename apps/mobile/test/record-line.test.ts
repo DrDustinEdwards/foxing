@@ -8,10 +8,10 @@ const goal = (year: number, progress: number, target: number, periodType = "year
 
 test("shows the streak and this year's goal together", () => {
   expect(recordLine(streak(4), [goal(2026, 3, 12)], 2026)).toBe(
-    "4 days in a row · 3 of 12 books this year",
+    "4 days in a row. 3 of 12 books this year",
   );
   expect(recordLine(streak(1), [goal(2026, 0, 1)], 2026)).toBe(
-    "1 day in a row · 0 of 1 book this year",
+    "1 day in a row. 0 of 1 book this year",
   );
 });
 

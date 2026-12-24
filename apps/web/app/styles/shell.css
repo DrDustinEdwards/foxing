@@ -1,6 +1,25 @@
+/* The header is the page's own ground: the wordmark, the five places (fox where you are), and on a
+   computer a search field. A phone's tab bar is white, the current tab fox. */
 .cap-site-header {
-  --header-avatar: var(--accent-soft);
-  --header-avatar-fg: var(--accent-text);
+  --header-bg: var(--ground);
+  --header-edge: transparent;
+  --header-scrolled-edge: transparent;
+  --header-avatar: var(--on);
+  --header-avatar-fg: var(--surface);
+  --header-h: 4.25rem;
+  --header-link-weight: 600;
+  --header-link-current-weight: 800;
+}
+.cap-site-header-link[aria-current="page"] {
+  color: var(--accent-text);
+}
+.cap-site-header-link::after {
+  display: none;
+}
+.cap-site-header-cta {
+  --header-cta: var(--on);
+  --header-cta-fg: var(--surface);
+  font-weight: 700;
 }
 /* Seven centered links meet the tools on a narrow tablet: draw them closer there. */
 @media (min-width: 48rem) and (max-width: 60rem) {
@@ -8,15 +27,43 @@
     --header-links-gap: var(--space-3);
   }
 }
-
-.fx-logo-mark {
-  font-size: var(--title-4);
-  line-height: var(--leading-none);
+/* The box takes the room between the centered links and the other controls, which grows by half of what the screen does;
+   under 75rem there is too little, and search stays a button. */
+@media (min-width: 75rem) {
+  .cap-site-header .cap-site-header-extras > .fx-search-open {
+    display: flex;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    inline-size: min(20rem, calc(50vw - 26rem));
+    white-space: nowrap;
+    block-size: 3rem;
+    border: 0;
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    padding-inline: var(--space-5);
+    color: var(--dim);
+    &::after {
+      content: "Search Foxing";
+      font-weight: 400;
+    }
+    & > .cap-site-header-tip {
+      display: none;
+    }
+  }
 }
+.cap-site-tabs {
+  & svg {
+    padding: 0;
+  }
+  & a[aria-current="page"] svg {
+    background: none;
+  }
+}
+
 .fx-wordmark {
   font-family: var(--display);
-  font-size: var(--title-4);
-  font-weight: var(--weight-semibold);
+  font-size: var(--title-3);
+  font-weight: 900;
   line-height: var(--leading-none);
 }
 
@@ -50,36 +97,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  border-block-end: var(--line-w) solid var(--line);
   background: var(--sunken);
   padding: var(--space-4) var(--space-5);
 }
 .fx-acct-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block-end: var(--line-w) solid var(--line);
   text-align: center;
 }
 .fx-acct-stats > div {
   padding: var(--space-3-5) var(--space-3);
 }
-.fx-acct-stats > div + div,
-.fx-acct-foots > * + * {
-  border-inline-start: var(--line-w) solid var(--line);
-}
 .fx-acct-stats dt {
-  font-family: var(--mono);
   font-size: var(--fs-tiny);
   line-height: var(--leading-tight-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wider);
   color: var(--dim);
 }
 .fx-acct-group {
   padding-block: var(--space-2);
-}
-.fx-acct-group + .fx-acct-group {
-  border-block-start: var(--line-w) solid var(--line);
 }
 .fx-acct-link,
 .fx-acct-row {
@@ -132,7 +167,6 @@
 .fx-acct-foots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block-start: var(--line-w) solid var(--line);
 }
 .fx-acct-foot {
   display: flex;
@@ -162,21 +196,16 @@
 
 .fx-footer {
   margin-block-start: var(--space-10);
-  border-block-start: var(--line-w) solid var(--line);
-  background: var(--sunken);
+  background: var(--surface);
 }
 .fx-footer-cols {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-7);
   padding-block: var(--space-8);
 }
-@media (min-width: 40rem) {
-  .fx-footer-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .fx-footer-brand {
-    grid-column: span 2;
-  }
+.fx-footer-brand {
+  grid-column: span 2;
 }
 @media (min-width: 64rem) {
   .fx-footer-cols {
@@ -186,22 +215,14 @@
     grid-column: span 1;
   }
 }
-.fx-footer-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-family: var(--display);
-  font-size: var(--title-4);
-  font-weight: var(--weight-semibold);
-}
 .fx-footer-motto {
-  font-style: italic;
-  color: var(--dim);
+  font-weight: 800;
+  color: var(--text);
 }
 .fx-footer-link {
-  font-family: var(--ui);
   font-size: var(--fs-body);
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--text);
 }
 .fx-footer-link:hover {
   color: var(--accent-text);
@@ -209,20 +230,22 @@
 .fx-footer-base {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block: var(--space-6);
+  gap: var(--space-4);
+  padding-block-end: var(--space-6);
   font-size: var(--fs-small);
   color: var(--dim);
 }
-@media (min-width: 40rem) {
-  .fx-footer-base {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
+.fx-footer-giant {
+  font-size: clamp(5rem, 1rem + 22vw, 20rem);
+  line-height: 0.85;
 }
 
 .cap-cmd {
   font-family: var(--ui);
+}
+
+/* In a phone's menu the sign-up button stays whole above the sign-in row. */
+.cap-site-header-sheet-cta {
+  position: sticky;
+  bottom: 0;
 }

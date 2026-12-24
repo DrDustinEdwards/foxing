@@ -78,8 +78,8 @@ export async function getClubBySlug(db: Db, slug: string): Promise<PickClubPage 
       },
     })
     .from(picks)
-    .leftJoin(books, and(eq(books.id, picks.bookId), visibleTo(books.id, null)))
-    .where(and(eq(picks.clubId, found.id), eq(picks.isPublished, true), isNotNull(picks.bookId)))
+    .innerJoin(books, and(eq(books.id, picks.bookId), visibleTo(books.id, null)))
+    .where(and(eq(picks.clubId, found.id), eq(picks.isPublished, true)))
     .orderBy(
       sql`${picks.pickYear} desc nulls last`,
       sql`${picks.pickMonth} desc nulls last`,

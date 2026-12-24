@@ -6,8 +6,7 @@ import { Picture } from "capsomer/react/picture";
 import { Breadcrumbs, Container, TagPill } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
 import { formatDate } from "capsomer/behavior/time";
-import { renderJournalBody } from "~/lib/journal-body.server";
-import { memoRender } from "~/lib/render-memo.server";
+import { publishedJournalBody, renderJournalBody } from "~/lib/journal-body.server";
 import { journalArticleImages, journalCovers } from "~/lib/journal-images.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -70,15 +69,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     catalogRepo.getJournalAuthor(db, post),
     post.series ? catalogRepo.listJournalSeriesParts(db, post.series) : [],
     // A preview renders the draft as it is; a published post reads its stored render when another data center made one.
-    preview
-      ? renderJournalBody(db, post.slug, post.content)
-      : memoRender(
-          db,
-          `journal/${post.slug}`,
-          post.content,
-          env.CF_VERSION_METADATA?.id ?? "",
-          () => renderJournalBody(db, post.slug, post.content),
-        ),
+    preview ? renderJournalBody(db, post.slug, post.content) : publishedJournalBody(db, env, post),
   ]);
 
   return {

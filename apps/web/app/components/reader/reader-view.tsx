@@ -3,7 +3,17 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
@@ -16,21 +26,17 @@ import {
 } from "~/lib/reader/marks";
 import {
   parseSettings,
-  READING_CANVAS,
   type ReaderSettings,
+  type ReaderTheme,
   SETTINGS_KEY,
+  withChoice,
 } from "~/lib/reader/settings";
+import { chapterAt, ChapterLeft, type ReaderChapterRow } from "./chapter-left";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
 import { isDefinable, useReaderHelp } from "./reader-dictionary";
-import {
-  AttributionPopover,
-  EditPopover,
-  NoteComposer,
-  type NoteDraft,
-  SelectionToolbar,
-} from "./reader-popovers";
+import type { NoteDraft } from "./reader-popovers";
 import {
   ContentsList,
   ReaderTopBar,
@@ -40,6 +46,16 @@ import {
   WriteStatus,
 } from "./reader-panels";
 import { useReaderEngine } from "./use-reader-engine";
+
+// What opens over a passage comes with the first one picked or tapped, not with the page.
+const popovers = () => import("./reader-popovers");
+const SelectionToolbar = lazy(() => popovers().then((m) => ({ default: m.SelectionToolbar })));
+const NoteComposer = lazy(() => popovers().then((m) => ({ default: m.NoteComposer })));
+const EditPopover = lazy(() => popovers().then((m) => ({ default: m.EditPopover })));
+const AttributionPopover = lazy(() => popovers().then((m) => ({ default: m.AttributionPopover })));
+
+// The finish button and what follows it: nothing of it is on the first screen.
+const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
 
 interface ReaderViewProps {
   book: { id: string; slug: string; title: string; author: string };
@@ -53,6 +69,9 @@ interface ReaderViewProps {
   initialLocator: Locator | null;
   /** A release on its writer's page: what to offer at the end of a chapter. */
   after: AfterChapter | null;
+  /** The book's body chapters, for the time left and for finishing one. */
+  chapters: ReaderChapterRow[];
+  coverUrl: string | null;
 }
 
 /** A passage the reader picked. The id is the note's to be: a second press or a retry saves the same one. */
@@ -64,6 +83,45 @@ type Open =
   | (Picked & { kind: "draft"; draft: NoteDraft })
   // `anchor` is where the mark was tapped; null from the Contents list, and the popover then floats at the bottom.
   | { kind: "mark"; id: string; anchor: DecorationRect | null };
+
+const never = () => () => {};
+
+/**
+ * The site's theme, read once as the reader mounts: what CANVAS_SCRIPT set aside, or, where it did not run (Back into the
+ * reader inside one document), the document's own. Forgotten on leaving, since the theme button can change it after.
+ */
+function useSiteTheme() {
+  const found = useRef<"light" | "dark">(null);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.site;
+    },
+    [],
+  );
+  // Null on the server and while hydrating, which do not know it.
+  return useSyncExternalStore(
+    never,
+    () => {
+      const { site, theme } = document.documentElement.dataset;
+      return (found.current ??= (site ?? theme) === "dark" ? "dark" : "light");
+    },
+    () => null,
+  );
+}
+
+/** The document in the page's own theme while the reader is open, and back in the site's after (CANVAS_SCRIPT did the first paint). */
+function useCanvas(theme: ReaderTheme, siteTheme: "light" | "dark" | null) {
+  useLayoutEffect(() => {
+    if (!siteTheme) return;
+    const { dataset } = document.documentElement;
+    dataset.canvas = theme;
+    dataset.theme = theme === "dark" ? "dark" : "light";
+    return () => {
+      delete dataset.canvas;
+      dataset.theme = siteTheme;
+    };
+  }, [theme, siteTheme]);
+}
 
 export function ReaderView(props: ReaderViewProps) {
   const { book, manifestUrl, drawTitles, signedIn, loginHref, initialLocator, read } = props;
@@ -86,7 +144,12 @@ export function ReaderView(props: ReaderViewProps) {
 
   // Settings and layers are kept in this browser (useRemembered): defaults on the server and while hydrating.
   const [storedSettings, rememberSettings] = useRemembered(SETTINGS_KEY);
-  const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
+  const siteTheme = useSiteTheme();
+  const settings = useMemo(
+    () => parseSettings(storedSettings, siteTheme ?? "light"),
+    [storedSettings, siteTheme],
+  );
+  useCanvas(settings.theme, siteTheme);
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
   const marks = useReaderLayers(bookId, readId, props.layers);
@@ -113,7 +176,7 @@ export function ReaderView(props: ReaderViewProps) {
     { manifestUrl, drawTitles, initialLocator },
     marks,
     layers,
-    settings.theme,
+    settings,
     {
       onPosition: (at, end) => {
         // The container's position, which a browser test waits on for a page turn or Contents jump.
@@ -146,20 +209,16 @@ export function ReaderView(props: ReaderViewProps) {
     },
   );
 
-  const canvas = READING_CANVAS[settings.theme];
-  const companion = useReaderHelp(bookId, read?.id, canvas);
+  const chapterIndex = chapterAt(props.chapters, place?.href);
+  const companion = useReaderHelp(bookId, read?.id);
   usePageKeys(
     engine,
     !!(panel || companion.panel || editing || attribution || open?.kind === "draft"),
   );
 
   const updateSettings = (patch: Partial<ReaderSettings>) => {
-    const next = { ...settings, ...patch };
-    rememberSettings(JSON.stringify(next));
     jump();
-    engine
-      ?.applySettings(next)
-      .catch((error: unknown) => console.warn("[reader] settings not applied", error));
+    rememberSettings(withChoice(storedSettings, patch));
   };
   const toggleLayer = (key: keyof LayerState) =>
     rememberLayers(JSON.stringify({ ...layers, [key]: !layers[key] }));
@@ -206,11 +265,10 @@ export function ReaderView(props: ReaderViewProps) {
   };
 
   return (
-    <div className="fx-reader-view-stack" style={{ background: canvas.bg, color: canvas.text }}>
+    <div className="fx-reader-view-stack">
       <ReaderTopBar
         book={book}
         chapter={typeof place?.title === "string" ? place.title : ""}
-        background={canvas.bg}
         panel={panel}
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={toggleBookmark}
@@ -219,6 +277,7 @@ export function ReaderView(props: ReaderViewProps) {
         layers={layers}
         onToggleLayer={toggleLayer}
         counts={layerCounts(others, popular, !!read)}
+        signedIn={signedIn}
       />
 
       {/* Reading area */}
@@ -251,13 +310,40 @@ export function ReaderView(props: ReaderViewProps) {
         />
       </div>
 
+      {/* One row of one height under the page: the time left, or the finish button at a chapter's end. A row that
+          came and went would resize the page, and the engine would lay it out again under the button. */}
+      <div className="fx-chapter-strip">
+        <ChapterLeft
+          minutes={props.chapters[chapterIndex]?.minutes ?? null}
+          progression={Number(place?.locations?.progression ?? 0)}
+        />
+        {signedIn && !props.after ? (
+          <Suspense>
+            <ChapterDone
+              bookId={bookId}
+              bookTitle={book.title}
+              slug={book.slug}
+              coverUrl={props.coverUrl}
+              withRead={read?.name ?? null}
+              chapters={props.chapters}
+              index={chapterIndex}
+              show={chapterEnd}
+              onNext={(href) => {
+                leavePage();
+                jump();
+                engine?.goToHref(href);
+              }}
+            />
+          </Suspense>
+        ) : null}
+      </div>
+
       {props.after ? (
         <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
       ) : null}
 
       <ProgressScrubber
         pct={pct}
-        background={canvas.bg}
         onSeek={(v) => {
           setPct(v);
           leavePage();
@@ -266,79 +352,77 @@ export function ReaderView(props: ReaderViewProps) {
         }}
       />
 
-      {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
-      {open?.kind === "passage" ? (
-        <SelectionToolbar
-          canvas={canvas}
-          canShare={canShare}
-          saving={writes.savingNote}
-          onColor={(color, share) => void saveMark(open, { color, text: "", share })}
-          onNote={(share) => {
-            if (!requireSignIn()) return;
-            setOpen({ ...open, kind: "draft", draft: { color: "amber", text: "", share } });
-          }}
-          explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
-          onExplain={() => {
-            if (!requireSignIn()) return;
-            companion.open(open.quote);
-            close();
-          }}
-          onDismiss={close}
-        />
-      ) : null}
+      <Suspense>
+        {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
+        {open?.kind === "passage" ? (
+          <SelectionToolbar
+            canShare={canShare}
+            saving={writes.savingNote}
+            onColor={(color, share) => void saveMark(open, { color, text: "", share })}
+            onNote={(share) => {
+              if (!requireSignIn()) return;
+              setOpen({ ...open, kind: "draft", draft: { color: "amber", text: "", share } });
+            }}
+            explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
+            onExplain={() => {
+              if (!requireSignIn()) return;
+              companion.open(open.quote);
+              close();
+            }}
+            onDismiss={close}
+          />
+        ) : null}
 
-      {open?.kind === "draft" ? (
-        <NoteComposer
-          draft={open.draft}
-          canvas={canvas}
-          canShare={canShare}
-          saving={writes.savingNote}
-          onChange={(patch) => setOpen({ ...open, draft: { ...open.draft, ...patch } })}
-          onSave={() => void saveMark(open, open.draft)}
-          onCancel={close}
-        />
-      ) : null}
+        {open?.kind === "draft" ? (
+          <NoteComposer
+            draft={open.draft}
+            canShare={canShare}
+            saving={writes.savingNote}
+            onChange={(patch) => setOpen({ ...open, draft: { ...open.draft, ...patch } })}
+            onSave={() => void saveMark(open, open.draft)}
+            onCancel={close}
+          />
+        ) : null}
 
-      {/* Edit popover for an existing highlight/note, anchored to the tapped passage */}
-      {editing ? (
-        <EditPopover
-          key={editing.id}
-          annotation={editing}
-          anchor={mark!.anchor}
-          canvas={canvas}
-          onColor={(c) => patchAnnotation(editing.id, { color: c })}
-          onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
-          onDelete={() => {
-            removeAnnotation(editing.id);
-            close();
-          }}
-          onClose={close}
-        />
-      ) : null}
+        {/* Edit popover for an existing highlight/note, anchored to the tapped passage */}
+        {editing ? (
+          <EditPopover
+            key={editing.id}
+            annotation={editing}
+            anchor={mark!.anchor}
+            onColor={(c) => patchAnnotation(editing.id, { color: c })}
+            onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
+            onDelete={() => {
+              removeAnnotation(editing.id);
+              close();
+            }}
+            onClose={close}
+          />
+        ) : null}
 
-      {/* Attribution popover for another reader's shared annotation: author, gated note,
+        {/* Attribution popover for another reader's shared annotation: author, gated note,
           reactions, and the reply thread. */}
-      {attribution ? (
-        <AttributionPopover
-          key={attribution.id}
-          other={attribution}
-          anchor={mark!.anchor}
-          canvas={canvas}
-          replies={replies.filter((c) => c.parentId === attribution.id)}
-          revealed={revealed.has(attribution.id)}
-          talk={talk}
-          onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
-          onToggleLike={() => writes.toggleLike(attribution)}
-          onReply={(body) => writes.postReply(attribution, body)}
-          // Also called once a block of its writer is saved.
-          onClose={() => closeIfOpen("mark", attribution.id)}
-        />
-      ) : null}
+        {attribution ? (
+          <AttributionPopover
+            key={attribution.id}
+            other={attribution}
+            anchor={mark!.anchor}
+            replies={replies.filter((c) => c.parentId === attribution.id)}
+            revealed={revealed.has(attribution.id)}
+            talk={talk}
+            onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
+            onToggleLike={() => writes.toggleLike(attribution)}
+            onReply={(body) => writes.postReply(attribution, body)}
+            // Also called once a block of its writer is saved.
+            onClose={() => closeIfOpen("mark", attribution.id)}
+          />
+        ) : null}
+      </Suspense>
 
       {companion.panel}
 
       {panel === "toc" ? (
-        <SidePanel title="Contents" onClose={() => setPanel(null)} canvas={canvas}>
+        <SidePanel title="Contents" onClose={() => setPanel(null)}>
           <ContentsList
             toc={engine?.toc ?? []}
             bookmarks={bookmarks}
@@ -357,7 +441,7 @@ export function ReaderView(props: ReaderViewProps) {
       ) : null}
 
       {panel === "type" ? (
-        <SidePanel title="Text settings" onClose={() => setPanel(null)} canvas={canvas}>
+        <SidePanel title="Text settings" onClose={() => setPanel(null)}>
           <TypographyControls settings={settings} onChange={updateSettings} />
         </SidePanel>
       ) : null}

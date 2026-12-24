@@ -2,6 +2,7 @@ import { friendsLine } from "@foxing/client/talk-words";
 import { GENRES } from "@foxing/types";
 import type { ForYou } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { Filters } from "~/components/ui";
 import "~/styles/club-find.css";
 import "~/styles/clubs.css";
 
@@ -29,7 +30,7 @@ export const address = (path: string, found: Found & { cursor?: string }) => {
   return search ? `${path}?${search}` : path;
 };
 
-/** A search box and a row of genres over a list of clubs or reads. A plain form and links: the page's loader does the finding. */
+/** A search box and the genres over a list of clubs or reads. A plain form and links: the page's loader does the finding. */
 export function Finder({ path, label, found }: { path: string; label: string; found: Found }) {
   return (
     <div className="cap-stack" data-gap="4">
@@ -49,25 +50,27 @@ export function Finder({ path, label, found }: { path: string; label: string; fo
           Search
         </button>
       </form>
-      <nav aria-label="Genres" className="cap-cluster" data-gap="2">
-        <Link
-          to={address(path, { ...found, genre: undefined })}
-          className="cap-chip"
-          aria-current={found.genre ? undefined : "true"}
-        >
-          All
-        </Link>
-        {GENRES.map((g) => (
+      <Filters label="Genre" on={[GENRES.find((g) => g.slug === found.genre)?.label]}>
+        <nav aria-label="Genres" className="cap-cluster" data-gap="2">
           <Link
-            key={g.slug}
-            to={address(path, { ...found, genre: g.slug })}
+            to={address(path, { ...found, genre: undefined })}
             className="cap-chip"
-            aria-current={found.genre === g.slug ? "true" : undefined}
+            aria-current={found.genre ? undefined : "true"}
           >
-            {g.label}
+            All
           </Link>
-        ))}
-      </nav>
+          {GENRES.map((g) => (
+            <Link
+              key={g.slug}
+              to={address(path, { ...found, genre: g.slug })}
+              className="cap-chip"
+              aria-current={found.genre === g.slug ? "true" : undefined}
+            >
+              {g.label}
+            </Link>
+          ))}
+        </nav>
+      </Filters>
     </div>
   );
 }
@@ -87,7 +90,9 @@ export function ForYouLists<Card extends { id: string }>({
     <>
       {forYou.shelf.length > 0 ? (
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-clubs-caps">{what} reading a book on your shelf</h2>
+          <h2 className="fx-head" data-size="block">
+            {what} reading a book on your shelf
+          </h2>
           <div className="fx-clubs-grid">
             {forYou.shelf.map((card) => (
               <div key={card.id}>{row(card)}</div>
@@ -97,7 +102,9 @@ export function ForYouLists<Card extends { id: string }>({
       ) : null}
       {forYou.friends.length > 0 ? (
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-clubs-caps">{what} with people you follow</h2>
+          <h2 className="fx-head" data-size="block">
+            {what} with people you follow
+          </h2>
           <div className="fx-clubs-grid">
             {forYou.friends.map((card) => (
               <div key={card.id} className="cap-stack" data-gap="2">

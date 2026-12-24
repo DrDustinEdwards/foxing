@@ -2,7 +2,8 @@
 import { useBookChapters } from "@foxing/client";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Image, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ChapterBars } from "@/components/book/chapter-bars";
 import { Screen } from "@/components/ui/screen";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
@@ -25,7 +26,8 @@ export function BookDone({
 }) {
   const colors = useColors();
   const router = useRouter();
-  const scheme = useColorScheme();
+  // What is left of the screen once the headline, numbers and buttons have theirs.
+  const coverHeight = Math.min(300, Math.max(150, useWindowDimensions().height - 640));
   const chapters = bodyChapters(useBookChapters(bookId).data);
   const hours = Math.round(minutesOf(chapters) / 60);
   const stats = [
@@ -44,10 +46,10 @@ export function BookDone({
     </Pressable>
   );
   return (
-    <Screen style={{ backgroundColor: colors.brandUi }}>
+    <Screen style={{ backgroundColor: colors.field }}>
       {/* The status bar's words sit on the fox field. */}
-      <StatusBar style={scheme === "dark" ? "dark" : "light"} />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
+      <StatusBar style="light" />
+      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
           hitSlop={10}
@@ -55,11 +57,21 @@ export function BookDone({
           className="self-start justify-center"
           style={{ minHeight: 44 }}
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textOnBrand }}>
+          <Text
+            style={{
+              fontFamily: Fonts.strong,
+              fontSize: 16,
+              color: colors.textOnField,
+            }}
+          >
             Close
           </Text>
         </Pressable>
-        <Title size={64} color={colors.textOnBrand}>
+      </View>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, gap: 20 }}
+      >
+        <Title size={64} color={colors.textOnField}>
           You finished the foxing book.
         </Title>
         {coverUrl ? (
@@ -69,14 +81,14 @@ export function BookDone({
             accessibilityLabel={`${title} book cover`}
             style={{
               alignSelf: "center",
-              width: 200,
-              height: 300,
+              width: (coverHeight * 2) / 3,
+              height: coverHeight,
               borderRadius: CoverRadius,
               transform: [{ rotate: "-3deg" }],
             }}
           />
         ) : (
-          <Title size={32} color={colors.textOnBrand}>
+          <Title size={32} color={colors.textOnField}>
             {title}
           </Title>
         )}
@@ -84,23 +96,36 @@ export function BookDone({
           <View className="flex-row">
             {stats.map(([value, label]) => (
               <View key={label} accessible style={{ flex: 1 }}>
-                <Title size={56} color={colors.textOnBrand} accessibilityRole="text">
+                <Title size={56} color={colors.textOnField} accessibilityRole="text">
                   {value}
                 </Title>
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnBrand }}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.ui,
+                    fontSize: 16,
+                    color: colors.textOnField,
+                  }}
+                >
                   {label}
                 </Text>
               </View>
             ))}
           </View>
         ) : null}
-        <View style={{ gap: 10 }}>
-          {button("Share the card", "#1B1B1D", "#F3F3F1", onShare)}
-          {button("Pick the next one", "#FFFFFF", "#1B1B1D", () =>
-            router.replace("/(tabs)/browse"),
-          )}
-        </View>
+        {chapters.length > 1 ? (
+          <ChapterBars
+            chapters={chapters}
+            read={chapters.length}
+            onFox
+            label={`All ${chapters.length} chapters read`}
+          />
+        ) : null}
       </ScrollView>
+      {/* The screen's safe area is under this. */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 10 }}>
+        {button("Share the card", "#1B1B1D", "#F3F3F1", onShare)}
+        {button("Pick the next one", "#FFFFFF", "#1B1B1D", () => router.replace("/(tabs)/browse"))}
+      </View>
     </Screen>
   );
 }

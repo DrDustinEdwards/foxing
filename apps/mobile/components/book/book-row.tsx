@@ -35,7 +35,7 @@ export function BookRow({
           <Pressable
             onPress={() => onOpen(b.slug)}
             accessibilityRole="link"
-            accessibilityLabel={`${b.title} by ${b.author}`}
+            accessibilityLabel={[b.title, b.author].filter(Boolean).join(" by ")}
             style={{ width }}
           >
             <CoverBox uri={b.coverUrl} width={width} style={{ marginBottom: 6 }} />

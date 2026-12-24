@@ -38,7 +38,7 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: !read
-                    ? colors.fill
+                    ? colors.bgSunken
                     : today
                       ? colors.brandUi
                       : colors.textPrimary,
@@ -46,9 +46,14 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
               >
                 {read ? (
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    maxFontSizeMultiplier={1}
                     style={{
+                      paddingHorizontal: 4,
                       fontFamily: Fonts.heavy,
-                      fontSize: 14,
+                      // Three digits are set smaller, so they clear the circle's edge.
+                      fontSize: d.minutes >= 100 ? 12 : 14,
                       color: today ? colors.textOnBrand : colors.bgSurface,
                     }}
                   >

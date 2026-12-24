@@ -1,4 +1,4 @@
-// Classes, a leader's payouts and earnings, and the nightly compare with Stripe.
+// A leader's payouts and earnings, and the nightly compare with Stripe.
 import { LEADER_MONEY_WORDS } from "@foxing/client/lead";
 import { leaderDomain, orderEvents, ordersRepo, schema } from "@foxing/core";
 import {
@@ -7,112 +7,24 @@ import {
   MIN_PAYOUT_CENTS,
   PAYOUT_AT_LEAST_DAYS,
 } from "@foxing/core/billing/config";
-import { eq } from "drizzle-orm";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  type Fake,
-  adult,
   buySeat,
   fakeStripe,
   leaderOf,
   orderOf,
   paymentsOf,
-  paid,
   post,
   pricedRead,
-  startSeat,
   sweep,
 } from "./money";
 import Terms from "../app/routes/terms";
-import { callApi, seedUser, DAY, db, json, seatOf, wipe } from "./test-api";
-
-/** Stripe says the school's invoice for 30 seats is paid, with this much charged at Stripe; the class then has its seats. */
-async function invoicePaid(f: Fake, orderId: string, cents: number) {
-  await f.send("invoice.paid", {
-    id: `in_${orderId}`,
-    amount_paid: cents,
-    metadata: { order_id: orderId },
-  });
-  expect((await orderOf(orderId)).status).toBe("paid");
-  const [read] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, "c1"));
-  expect(read.seatsPaid).toBe(30);
-}
+import { callApi, seedUser, db, json, seatOf, wipe } from "./test-api";
 
 beforeEach(wipe);
-
-describe("a class", () => {
-  it("is paid for by its leader, who is not then paid for it", async () => {
-    const f = fakeStripe();
-    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    expect((await post(f, "/reads/c1/checkout", "leader")).status).toBe(422);
-    const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
-    expect(f.asked.sessions[0]).toMatchObject({ quantity: 25, line: { amountCents: 800 } });
-    expect(await orderOf(orderId)).toMatchObject({
-      amountCents: 20000,
-      seatCount: 25,
-      transfer: "none",
-    });
-    await paid(f, orderId);
-    await paid(f, orderId);
-    const [read] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, "c1"));
-    expect(read.seatsPaid).toBe(25);
-    expect(f.asked.transfers).toHaveLength(0);
-  });
-
-  it("can be invoiced to a school, which pays the leader", async () => {
-    const f = fakeStripe();
-    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    await adult("reader");
-    const invoice = {
-      payerName: "Lincoln High",
-      payerEmail: "office@lincoln.example",
-      payerZip: "78701",
-    };
-    expect((await post(f, "/reads/c1/checkout", "reader", { seatCount: 5, invoice })).status).toBe(
-      403,
-    );
-    const res = await post(f, "/reads/c1/checkout", "leader", { seatCount: 30, invoice });
-    const { url, orderId } = await json<{ url: string; orderId: string }>(res);
-    expect(url).toBe("https://stub.stripe/invoice");
-    expect(f.asked.invoices).toMatchObject([
-      { ...invoice, amountCents: 24000, currency: "usd", daysUntilDue: 30, orderId },
-    ]);
-    expect(await orderOf(orderId)).toMatchObject({
-      status: "pending",
-      invoiceRef: `in_${orderId}`,
-      transfer: "leader",
-      payerName: "Lincoln High",
-    });
-    // An invoice is not closed by the one-day sweep; a school takes its time.
-    await sweep(f, new Date(Date.now() + 5 * DAY));
-    expect((await orderOf(orderId)).status).toBe("pending");
-
-    await invoicePaid(f, orderId, 24000);
-    await sweep(f);
-    // (24000 - 59) * 0.9
-    expect(f.asked.transfers).toMatchObject([{ amountCents: 21546 }]);
-  });
-
-  it("gets its seats when the school pays by check and the invoice is marked paid at Stripe", async () => {
-    const f = fakeStripe();
-    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    const invoice = {
-      payerName: "Lincoln High",
-      payerEmail: "office@lincoln.example",
-      payerZip: "78701",
-    };
-    const res = await post(f, "/reads/c1/checkout", "leader", { seatCount: 30, invoice });
-    const { orderId } = await json<{ orderId: string }>(res);
-    f.client.getInvoicePayment = async () => null;
-    await invoicePaid(f, orderId, 0);
-    // The money never came through Stripe, so nothing is sent from it.
-    await sweep(f);
-    expect(f.asked.transfers).toHaveLength(0);
-  });
-});
 
 const SENT = {
   id: "po_1",
@@ -193,7 +105,6 @@ describe("a leader", () => {
         id: kept,
         status: "paid",
         price: { cents: 1000, kind: "once" },
-        seatCount: 1,
         // The leader may give back all of it at any time.
         refundableCents: 1000,
         buyer: { username: "one" },

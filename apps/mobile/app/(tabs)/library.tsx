@@ -15,6 +15,7 @@ import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { bookPath } from "@/lib/book-path";
+import { bulkRemovable } from "@/lib/bulk-remove";
 import { useDownloads } from "@/lib/use-downloads";
 import {
   CaretDown,
@@ -78,7 +79,11 @@ export default function Library() {
     if (activeShelf.kind === "status")
       return library.data?.pages.flatMap((page) => page.books) ?? [];
     return (customShelf.data?.books ?? [])
-      .map(({ id, ...b }) => ({ ...b, bookId: id, status: statuses?.[id] ?? null }))
+      .map(({ id, ...b }) => ({
+        ...b,
+        bookId: id,
+        status: statuses?.[id] ?? null,
+      }))
       .sort((a, b) => {
         if (sort === "title") return a.title.localeCompare(b.title);
         if (sort === "author") return a.author.localeCompare(b.author);
@@ -103,7 +108,11 @@ export default function Library() {
 
   const setStatus = useCallback(
     (row: BookRow, status: W.ShelfStatus | null) =>
-      setBookStatus.fire({ bookId: row.bookId, status, book: { ...row, id: row.bookId } }),
+      setBookStatus.fire({
+        bookId: row.bookId,
+        status,
+        book: { ...row, id: row.bookId },
+      }),
     [setBookStatus],
   );
 
@@ -137,21 +146,27 @@ export default function Library() {
   const selectedDownloads = Array.from(selectedBookIds).filter((id) => downloaded.has(id));
 
   const bulkDelete = useCallback(() => {
-    const n = selectedBookIds.size;
-    if (n === 0) return;
+    if (selectedBookIds.size === 0) return;
+    const removable = bulkRemovable(books, selectedBookIds);
+    const n = removable.length;
+    const uploads = selectedBookIds.size - n;
+    const kept = "Books you added stay. Use Remove upload under each one.";
+    if (n === 0) return Alert.alert("Nothing to remove here", kept);
     Alert.alert(
       `Remove ${count(n, "book")}?`,
-      "They'll be removed from your library. You can re-add them anytime.",
+      ["They'll be removed from your library. You can re-add them anytime.", uploads ? kept : ""]
+        .join(" ")
+        .trim(),
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Remove",
           style: "destructive",
-          onPress: () => bulk((row) => setStatus(row, null)),
+          onPress: () => bulk((row) => removable.includes(row) && setStatus(row, null)),
         },
       ],
     );
-  }, [bulk, selectedBookIds, setStatus]);
+  }, [books, bulk, selectedBookIds, setStatus]);
 
   const onLongPressShelf = useCallback(
     (shelf: W.Shelf) => {
@@ -162,7 +177,11 @@ export default function Library() {
           onPress: () => {
             deleteShelf.fire({ id: shelf.id });
             if (activeShelf.kind === "custom" && activeShelf.shelfId === shelf.id) {
-              selectShelf({ kind: "status", status: "reading", label: "Reading" });
+              selectShelf({
+                kind: "status",
+                status: "reading",
+                label: "Reading",
+              });
             }
           },
         },
@@ -181,11 +200,17 @@ export default function Library() {
   const action = (label: string, accessibilityLabel: string, onPress: () => void) => (
     <Pressable
       onPress={onPress}
-      hitSlop={10}
+      hitSlop={14}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+      <Text
+        style={{
+          fontFamily: Fonts.strong,
+          fontSize: 16,
+          color: colors.textPrimary,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -235,7 +260,13 @@ export default function Library() {
                 className="flex-row items-center self-start gap-1"
                 style={{ minHeight: 44 }}
               >
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.ui,
+                    fontSize: 14,
+                    color: colors.textSecondary,
+                  }}
+                >
                   Sort: {SORT_OPTIONS.find((o) => o.id === sort)!.label}
                 </Text>
                 <CaretDown color={colors.textSecondary} size={12} />
@@ -327,7 +358,11 @@ export default function Library() {
           onClose={() => setCreateShelfOpen(false)}
           onCreated={(shelf) => {
             setCreateShelfOpen(false);
-            selectShelf({ kind: "custom", shelfId: shelf.id, label: shelf.name });
+            selectShelf({
+              kind: "custom",
+              shelfId: shelf.id,
+              label: shelf.name,
+            });
           }}
         />
       ) : null}
@@ -351,7 +386,11 @@ export default function Library() {
                 label="Take off shelf"
                 onPress={() =>
                   bulk(({ bookId }) =>
-                    toggleShelfBook.fire({ shelfId: activeShelf.shelfId, bookId, on: false }),
+                    toggleShelfBook.fire({
+                      shelfId: activeShelf.shelfId,
+                      bookId,
+                      on: false,
+                    }),
                   )
                 }
                 disabled={selectedBookIds.size === 0}
@@ -387,6 +426,14 @@ export default function Library() {
           onBrowse={() => {
             setAddOpen(false);
             router.push("/browse");
+          }}
+          onUploaded={() => {
+            setAddOpen(false);
+            selectShelf({
+              kind: "status",
+              status: "reading",
+              label: "Reading",
+            });
           }}
           onMatch={(slug) => {
             setAddOpen(false);

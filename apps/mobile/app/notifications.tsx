@@ -102,7 +102,7 @@ export default function NotificationsScreen() {
       <BackHeader>
         <View style={{ flex: 1 }} />
         {pages?.[0]?.unread ? (
-          <Pressable onPress={() => markRead.fire()} hitSlop={8} accessibilityRole="button">
+          <Pressable onPress={() => markRead.fire()} hitSlop={14} accessibilityRole="button">
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
               Mark all read
             </Text>

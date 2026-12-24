@@ -62,7 +62,13 @@ export function Answers({
     <>
       <View className="flex-row flex-wrap" style={{ gap: 6 }}>
         {meetingAnswers(m, owner).map((a) => (
-          <Pill key={a.status} label={a.label} active={a.mine} onPress={() => answer(a.status)} />
+          <Pill
+            onCard
+            key={a.status}
+            label={a.label}
+            active={a.mine}
+            onPress={() => answer(a.status)}
+          />
         ))}
       </View>
       {m.myRsvp === "waitlisted" ? <Line>{WAITLISTED_WORDS}</Line> : null}
@@ -75,12 +81,15 @@ export function MeetingCard({
   m,
   past,
   owner,
+  named,
 }: {
   readId: string;
   m: ReadMeeting;
   past: boolean;
   /** The leader, whom a price is paid to. */
   owner: boolean;
+  /** Its title and time are already said over it. */
+  named?: boolean;
 }) {
   const router = useRouter();
   const rsvp = useRsvp();
@@ -112,13 +121,17 @@ export function MeetingCard({
   return (
     <View className={`${CARD} p-3 mb-2`} style={{ gap: 8 }}>
       <View>
-        <Line tone="strong" size={15}>
-          {m.title}
-        </Line>
-        <Line tone="dim">
-          {whenText(m.meetingDate)}
-          {m.endDate ? ` to ${whenText(m.endDate)}` : ""}
-        </Line>
+        {named ? null : (
+          <Line tone="strong" size={15}>
+            {m.title}
+          </Line>
+        )}
+        {named && !m.endDate ? null : (
+          <Line tone="dim">
+            {whenText(m.meetingDate)}
+            {m.endDate ? ` to ${whenText(m.endDate)}` : ""}
+          </Line>
+        )}
         {facts ? <Line tone="dim">{facts}</Line> : null}
         {place ? <Line>{place}</Line> : null}
         {m.description ? <Line style={{ marginTop: 4 }}>{m.description}</Line> : null}

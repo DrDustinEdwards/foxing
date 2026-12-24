@@ -10,6 +10,7 @@ describe("when a chapter is open", () => {
     selfPaced: false,
     publishedAt: new Date(0),
     cancelledAt: null,
+    finishedAt: null,
   };
   const now = new Date(1_000_000);
   const later = new Date(now.getTime() + 1);

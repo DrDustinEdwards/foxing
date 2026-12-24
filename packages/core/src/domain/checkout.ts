@@ -65,10 +65,8 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
 }
 
 /** What a seat is called on Stripe's page and receipt. */
-export function seatName(club: Club, group: boolean): string {
-  if (club.isWriter) return `Membership: ${club.name}`;
-  return group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`;
-}
+export const seatName = (club: Club) =>
+  club.isWriter ? `Membership: ${club.name}` : `Seat in ${club.name}`;
 
 /** Whose seat a row of `clubs` sells. */
 const seatOf = (club: Club) =>
@@ -126,7 +124,6 @@ export async function openCheckout(
     const opened = await m.client.createCheckoutSession({
       ...session,
       orderId: order.id,
-      quantity: order.seatCount,
       customerEmail: buyer.email,
       clientReferenceId: buyer.userId,
       existingCustomerId: profile?.stripeCustomerId ?? null,
@@ -182,7 +179,6 @@ type NewOrder = Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string 
 const same = (o: Order, values: NewOrder) =>
   o.priceKind === values.priceKind &&
   o.provider === (values.provider ?? "stripe") &&
-  o.seatCount === (values.seatCount ?? 1) &&
   o.amountCents === values.amountCents;
 
 /** The buyer's pending order for this thing, made now or found: the unique index on pending orders is the claim. */

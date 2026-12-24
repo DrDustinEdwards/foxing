@@ -7,12 +7,12 @@
 }
 .fx-club-schedule-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 .fx-club-schedule-card-4 {
   padding-block: var(--space-3);
   border-radius: var(--radius-l);
-  border: var(--line-w) solid var(--line);
   background-color: var(--surface);
 }
 .fx-club-sections-btn,
@@ -50,14 +50,27 @@
   }
 }
 .fx-club-thread-title {
-  font-family: var(--display);
   font-size: var(--title-2);
-  line-height: var(--line-box-9);
 }
 .fx-club-thread-text {
   white-space: pre-wrap;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--text);
+}
+/* A club beside the cover of what it reads. */
+.fx-club-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  & > .cover-img {
+    flex: none;
+    inline-size: 4rem;
+  }
+}
+.fx-club-go {
+  margin-inline-start: auto;
+  font-size: var(--fs-h3);
+  color: var(--dim);
 }
 .fx-clubs-text {
   overflow: hidden;
@@ -70,13 +83,11 @@
   }
 }
 
-.fx-join-code-caps,
-.fx-clubs-caps {
-  letter-spacing: var(--tracking-spaced);
+.fx-join-code-caps {
   color: var(--dim);
 }
 .fx-join-code-text {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 
@@ -87,7 +98,6 @@
   display: flex;
   gap: var(--space-5);
   --pad-card: var(--space-5);
-  --card-shadow: var(--shadow-s);
 }
 .fx-pick-club-link {
   width: 5rem;
@@ -105,15 +115,13 @@
 
 /* A chapter's page: the passage a note hangs on. */
 .fx-chapter-quote {
-  border-inline-start: var(--line-w) solid var(--line);
   padding-inline-start: var(--space-4);
   color: var(--dim);
   font-style: italic;
 }
 /* One chapter or one person on the leader's page: a ruled row. */
 .fx-lead-chapter {
-  border-bottom: var(--line-w) solid var(--line);
-  padding-block: var(--space-3);
+  padding-block: var(--space-4);
 }
 /* A date, a count or a price: as wide as what it holds, not the row. */
 .fx-lead-short {
@@ -124,9 +132,8 @@
 
 /* A read's own copy and a club's year: the book's words set apart from what people said about them. */
 .fx-keepsake-quote {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--text);
-  border-inline-start: var(--line-w) solid var(--line);
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
 }

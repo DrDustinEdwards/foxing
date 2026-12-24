@@ -29,7 +29,7 @@ export const money = (cents: number, currency: string) =>
   );
 
 export function priceWords(price: ReadPrice | null): string {
-  if (!price || price.kind === "group") return "Free";
+  if (!price) return "Free";
   const amount = money(price.cents, price.currency);
   if (price.kind === "yearly") return `${amount} a year`;
   return price.kind === "monthly" ? `${amount} a month` : amount;
@@ -43,13 +43,14 @@ const STATE: Record<ReadCard["state"], string> = {
   cancelled: "Called off", // codespell:ignore
 };
 
+/** "Starts January 5, 2027". A start day has no time of day, so it is worded in UTC and reads the same everywhere. */
+export const startsOn = (day: string) =>
+  `Starts ${new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`;
+
 /** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. */
 export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
   const readers = count(read.seatsTaken, "reader");
-  const state =
-    read.state === "open" && read.opensOn
-      ? `Starts ${new Date(read.opensOn).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`
-      : STATE[read.state];
+  const state = read.state === "open" && read.opensOn ? startsOn(read.opensOn) : STATE[read.state];
   return [
     `Led by ${personName(read.leader)}`,
     state,
@@ -86,9 +87,9 @@ export function opensLine(t: Pick<TodayRead, "chapter" | "nextOpensAt">): string
 /** What happens to a read or club nobody takes over when its leader deletes their account; null when somebody does. */
 export function endsWithAccount(club: ClubHandover, successor: string | null): string | null {
   if (successor) return null;
-  if (club.outcome === "keep") return "It is finished, and it goes with your account.";
   const refund = club.refundCents
     ? ` Its readers are given back ${money(club.refundCents, "usd")}.`
     : "";
+  if (club.outcome === "keep") return `It is finished, and it goes with your account.${refund}`;
   return `${club.candidates.length ? "It" : "Nobody can take it over, so it"} is deleted with your account.${refund}`;
 }

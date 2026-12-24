@@ -81,6 +81,7 @@ export const keys = {
   recommendations: ["recommendations"] as const,
   botm: ["botm"] as const,
   journal: ["journal"] as const,
+  journalPost: (slug: string) => ["journal", slug] as const,
   announcements: ["announcements"] as const,
   awards: ["awards"] as const,
   award: (slug: string) => ["awards", slug] as const,
@@ -96,6 +97,6 @@ export interface CatalogQuery {
   subject?: string;
   era?: string;
   length?: string;
-  sort?: "title" | "year-desc" | "year-asc";
+  sort?: "awards" | "title" | "year-desc" | "year-asc";
   page?: number;
 }

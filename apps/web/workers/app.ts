@@ -3,7 +3,7 @@
 // aislop-ignore-next-line ai-slop/hallucinated-import -- a Workers built-in, not an npm package
 import { exports as workerExports, WorkerEntrypoint } from "cloudflare:workers";
 import { kvPageRecord, trackPageDates } from "@drdustinedwards/site-helpers/lastmod";
-import { markdownPath } from "@drdustinedwards/site-helpers/llms";
+import { markdownPath, prefersMarkdown } from "@drdustinedwards/site-helpers/llms";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { standardFiles } from "@drdustinedwards/site-helpers/files";
 import { d1SiteApiStore, tombstoned } from "@dustinedwards/site-api/store";
@@ -187,8 +187,21 @@ async function runPageDates(env: Env) {
 const COPIED = new Set<string>(TRACKED_PAGES);
 const COPIED_UNDER = ["/awards/", "/picks/", "/journal/", "/books/", "/authors/"];
 const CATALOG = ["/books/", "/authors/"];
+/** A legal page's sections are a numbered list and carry their numbers in their headings: a copy keeps only the headings'. */
+const forCopy = (handler: FetchHandler<Env>): FetchHandler<Env> => {
+  return async (request, env, ctx) => {
+    const page = await handler(request, env, ctx);
+    // markdownCopies asks for the page it copies with exactly this.
+    if (request.headers.get("Accept") !== "text/html" && !prefersMarkdown(request)) return page;
+    return new HTMLRewriter()
+      .on(".cap-legal-sections, .cap-legal-sections > li", {
+        element: (list) => void list.removeAndKeepContent(),
+      })
+      .transform(page);
+  };
+};
 const withMarkdownCopies = (handler: FetchHandler<Env>) =>
-  markdownCopies(handler, {
+  markdownCopies(forCopy(handler), {
     origin: SITE_ORIGIN,
     siteMarkdown: false,
     llmsFullSkip: (path) => CATALOG.some((prefix) => path.startsWith(prefix)),
@@ -246,7 +259,7 @@ const site = defineSite<Env>({
     disallow: ROBOTS_DISALLOW,
     indexNowKey: INDEXNOW_KEY,
     ai: { name: "Foxing", contact: HELLO_EMAIL },
-    manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#FAF6EE" },
+    manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#e8e8e6" },
   }),
   speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),

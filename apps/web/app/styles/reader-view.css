@@ -1,5 +1,27 @@
 /* The reader at /read/:slug: its canvas, foot, engine frame, settings controls and floating boxes. The read route
    alone imports this file, reader-panels.css and reader-popovers.css. */
+/* The page's colors (READING_CANVAS in lib/reader/settings.ts). The document takes the page's theme while the reader is
+   open, so Capsomer's tokens agree with them. */
+:root {
+  --fx-canvas-bg: #ffffff;
+  --fx-canvas-text: #1b1b1d;
+}
+:root[data-theme="dark"] {
+  --fx-canvas-bg: #131314;
+  --fx-canvas-text: #f3f3f1;
+}
+:root[data-canvas="sepia"] {
+  --fx-canvas-bg: #f5edda;
+  --fx-canvas-text: #2a1e12;
+}
+.fx-reader-view-stack,
+.fx-reader-pop,
+.fx-reader-popovers-row-4,
+.fx-reader-popovers-box,
+.fx-reader-sheet {
+  background: var(--fx-canvas-bg);
+  color: var(--fx-canvas-text);
+}
 .fx-reader-view-stack {
   position: fixed;
   inset: 0;
@@ -57,7 +79,6 @@
   }
 }
 .fx-reader-view-foot {
-  border-block-start: var(--line-w) solid var(--line);
   padding-inline: var(--space-5);
 }
 .fx-reader-view-row {
@@ -85,11 +106,9 @@
 
 .fx-reader-theme {
   flex: 1;
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-m);
   padding: var(--space-3) var(--space-4);
   font-size: var(--fs-body);
-  text-transform: capitalize;
 }
 .fx-reader-theme[aria-pressed="true"] {
   border-color: var(--line-strong);
@@ -98,9 +117,9 @@
 .fx-reader-cols {
   block-size: 1.75rem;
   inline-size: 2.5rem;
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-m);
   font-size: var(--fs-body);
+  background: var(--surface);
 }
 .fx-reader-cols[aria-pressed="true"] {
   border-color: var(--accent-line);
@@ -126,7 +145,6 @@
   position: fixed;
   z-index: var(--z-tabbar);
   inline-size: min(30rem, 92vw);
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-l);
   padding: var(--space-4);
   box-shadow: var(--shadow-l);
@@ -148,12 +166,15 @@
   font-size: var(--fs-body);
 }
 .fx-reader-toggle {
+  border-color: transparent;
   border-radius: var(--radius-m);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--weight-semibold);
 }
 .fx-reader-layer {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-m);
   padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
 }
 .fx-reader-toggle:hover,
 .fx-reader-layer:hover {
@@ -163,12 +184,83 @@
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
 .fx-reader-layer[aria-pressed="true"] {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  font-weight: var(--weight-semibold);
 }
 
 /* A streamed answer is plain text with blank lines between its paragraphs. */
 .fx-companion-answer {
   white-space: pre-line;
+}
+
+.fx-chapter-left {
+  display: grid;
+  justify-items: center;
+  padding-inline: var(--space-5);
+  font-size: var(--fs-detail);
+}
+.fx-chapter-strip {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  block-size: 3.5rem;
+
+  &:has(.fx-chapter-finish) .fx-chapter-left {
+    display: none;
+  }
+}
+.fx-chapter-done {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  padding-inline: 0;
+  z-index: var(--z-dialog, 50);
+  overflow-y: auto;
+  padding-block: var(--space-6);
+}
+.fx-chapter-done-close {
+  justify-self: start;
+  align-self: flex-start;
+  min-block-size: var(--target);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+/* On the chapter's fox field the block keeps the two answers of the night apart: fox to go on, gray to stop. */
+.fx-chapter-done .fx-ink .cap-btn[data-variant="primary"] {
+  background: #b04a1c;
+  border-color: transparent;
+  color: #ffffff;
+}
+.fx-chapter-done .fx-ink .cap-btn:not([data-variant]) {
+  background: #3a3a3d;
+  color: #f3f3f1;
+}
+.fx-book-done-cover {
+  inline-size: min(16rem, 70%);
+  align-self: center;
+  rotate: -3deg;
+}
+.fx-book-done-counts {
+  display: flex;
+  gap: var(--space-9);
+  margin: 0;
+
+  & dd {
+    margin: 0;
+  }
+}
+.fx-chapter-done .cap-btn[data-variant="ink"] {
+  background: #1b1b1d;
+  color: #ffffff;
 }

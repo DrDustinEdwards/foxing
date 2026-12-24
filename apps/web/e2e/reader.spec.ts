@@ -25,6 +25,20 @@ async function waitForRenderedText(page: Page, minChars = 120): Promise<void> {
     .toBeGreaterThan(minChars);
 }
 
+/** What `read` finds on each of the book's pages on screen; a page replaced while it was asked is left out. */
+async function inBook<T>(page: Page, read: () => T): Promise<T[]> {
+  const frames = page.frames().filter((f) => f.url().startsWith("blob:"));
+  const found = await Promise.all(
+    frames.map((f) =>
+      f
+        .evaluate(read)
+        .then((value) => [value as T])
+        .catch(() => []),
+    ),
+  );
+  return found.flat();
+}
+
 test.describe("reader", { tag: "@live" }, () => {
   test("opens, renders, paginates, and jumps via the TOC", async ({ page }) => {
     await page.goto(`/read/${SLUG}`);
@@ -33,6 +47,16 @@ test.describe("reader", { tag: "@live" }, () => {
     await waitForRenderedText(page);
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
+
+    // The book's pages are set in Literata, and the page's policy lets the file in.
+    const faces = () =>
+      inBook(
+        page,
+        () =>
+          getComputedStyle(document.body).fontFamily.startsWith("Literata") &&
+          document.fonts.check("1em Literata"),
+      );
+    await expect.poll(async () => (await faces()).includes(true)).toBe(true);
 
     const start = await readerPosition(page);
     await page.getByRole("button", { name: "Next page" }).click();
@@ -47,6 +71,47 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(toc).toHaveCount(0);
     await expect.poll(() => readerPosition(page)).not.toBe(turned);
     await waitForRenderedText(page);
+  });
+
+  test("opens dark on a dark device, and in the theme a reader saved", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    const canvas = () =>
+      page.evaluate(
+        () =>
+          getComputedStyle(document.body.querySelector("header")!.parentElement!).backgroundColor,
+      );
+    const pages = () =>
+      inBook(page, () => getComputedStyle(document.documentElement).backgroundColor);
+    expect(await canvas()).toBe("rgb(19, 19, 20)");
+    expect(await pages()).toContain("rgb(19, 19, 20)");
+
+    await page.getByRole("button", { name: "Aa, text settings" }).click();
+    await page.getByRole("button", { name: "Sepia" }).click();
+    await page.reload();
+    await waitForRenderedText(page);
+    expect(await canvas()).toBe("rgb(245, 237, 218)");
+    expect(await pages()).toContain("rgb(245, 237, 218)");
+  });
+
+  test("a drawing on a light page stays dark ink under a dark device", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript(() =>
+      localStorage.setItem("foxing.reader.settings", '{"theme":"light"}'),
+    );
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    // The title page's drawing, which the book's own style sheet would turn white for the device.
+    const drawings = async () =>
+      (
+        await inBook(page, () =>
+          [...document.querySelectorAll('img[class*="black-on-transparent"]')].map(
+            (i) => getComputedStyle(i).filter,
+          ),
+        )
+      ).flat();
+    await expect.poll(async () => [...new Set(await drawings())]).toEqual(["none"]);
   });
 
   test("reader chrome has no serious/critical accessibility violations", async ({ page }) => {

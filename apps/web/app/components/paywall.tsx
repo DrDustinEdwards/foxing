@@ -55,7 +55,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
       <div className="cap-stack" data-gap="6">
         <div className="cap-stack" data-gap="2">
           <p id={titleId} className="fx-paywall-title">
-            <span aria-hidden="true">🦊</span> Foxing Plus
+            Foxing Plus
           </p>
           <p className="italic fx-paywall-text">your AI reading companion.</p>
         </div>

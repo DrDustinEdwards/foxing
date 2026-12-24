@@ -1,3 +1,4 @@
+import { CoverImage } from "~/components/cover-image";
 import { useMyBookClubs, useRestoreBookClub } from "@foxing/client/book-clubs";
 import { count, personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
@@ -46,16 +47,28 @@ function ClubRow({ club }: { club: BookClubCard }) {
   const [now] = club.reading;
   return (
     <Link to={`/clubs/${club.slug ?? club.id}`}>
-      <div className="cap-card cap-stack" data-gap="2">
-        <h3 className="cap-title" data-size="5">
-          {club.name}
-        </h3>
-        <p className="fx-prose-muted fx-clubs-text">
-          {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
-        </p>
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Run by {personName(club.leader)} · {count(club.memberCount, "member")}
-        </p>
+      <div className="cap-card fx-club-row">
+        {/* A club between books holds the same place, with its own name on it, so the rows line up. */}
+        <CoverImage
+          src={now?.book?.coverUrl ?? null}
+          alt=""
+          fallbackLabel={now?.book?.title ?? club.name}
+          sizes="64px"
+        />
+        <div className="cap-stack" data-gap="2">
+          <h3 className="cap-title" data-size="5">
+            {club.name}
+          </h3>
+          <p className="fx-prose-muted fx-clubs-text">
+            {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
+          </p>
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            Run by {personName(club.leader)} · {count(club.memberCount, "member")}
+          </p>
+        </div>
+        <span className="fx-club-go" aria-hidden="true">
+          &rsaquo;
+        </span>
       </div>
     </Link>
   );
@@ -71,17 +84,22 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="8">
         <div className="cap-spread" data-gap="5" data-align="center">
-          <h1 className="cap-title" data-size="1">
+          <h1 className="fx-head" data-size="poster">
             Book clubs
           </h1>
-          <ButtonLink to="/clubs/new" variant="primary">
-            Start a club
-          </ButtonLink>
+          <div className="cap-cluster" data-gap="3">
+            <ButtonLink to="/reads">Find a read</ButtonLink>
+            <ButtonLink to="/clubs/new" variant="primary">
+              Start a club
+            </ButtonLink>
+          </div>
         </div>
 
         {signedIn ? (
           <section className="cap-stack" data-gap="5">
-            <h2 className="fx-clubs-caps">Your clubs</h2>
+            <h2 className="fx-head" data-size="block">
+              Your clubs
+            </h2>
             {mine.length === 0 ? (
               <EmptyState title="You are not in a book club yet." />
             ) : (
@@ -97,7 +115,9 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
         <ForYouLists forYou={forYou} what="Clubs" row={(club) => <ClubRow club={club} />} />
 
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-clubs-caps">Open to join</h2>
+          <h2 className="fx-head" data-size="block">
+            Open to join
+          </h2>
           <Finder path="/clubs" label="Search book clubs" found={found} />
           {listed.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
@@ -116,7 +136,9 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">
-            <h2 className="fx-clubs-caps">Closed by you</h2>
+            <h2 className="fx-head" data-size="block">
+              Closed by you
+            </h2>
             <ul className="cap-stack" data-gap="3">
               {closed.map((club) => (
                 <li key={club.id} className="cap-cluster" data-gap="4" data-align="center">

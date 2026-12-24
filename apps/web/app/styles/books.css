@@ -9,26 +9,44 @@
   justify-content: space-between;
 }
 
-/* The filters' disclosure: a native details whose summary reads as a control, the active filters beside it.
-   Closed, a phone shows one row instead of the four groups above the first book. */
-.fx-books-filters > summary {
-  & > span {
-    margin-inline-start: var(--space-3);
-  }
+/* Discover's rows. */
+.fx-discover-top {
+  max-inline-size: 40rem;
 }
-.fx-books-filters[open] > summary {
-  margin-block-end: var(--space-3);
+.fx-discover-reads {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
-
-/* From 40rem there is room for every group, so the card is always shown and the summary is hidden. Only where
-   ::details-content can be styled (as Capsomer's disclosure does for print); elsewhere the summary stays and opens it. */
-@supports selector(::details-content) {
-  @media (min-width: 40rem) {
-    .fx-books-filters > summary {
+.fx-discover-short {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 12rem));
+  gap: var(--space-4);
+  @media (max-width: 63.999rem) {
+    & li:nth-child(n + 4) {
       display: none;
     }
-    .fx-books-filters::details-content {
-      content-visibility: visible;
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(6, minmax(0, 12rem));
+  }
+
+  & a {
+    text-decoration: none;
+  }
+}
+.fx-row > .cover-img {
+  flex: none;
+  inline-size: 4rem;
+}
+
+/* This page has its own search box, so the header's stays a button. */
+@media (min-width: 75rem) {
+  body:has(.fx-books-row) .cap-site-header .cap-site-header-extras > .fx-search-open {
+    inline-size: auto;
+    background: none;
+    &::after {
+      content: none;
     }
   }
 }

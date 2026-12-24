@@ -7,6 +7,7 @@ import { Radius } from "@/constants/shape";
 export function Button({
   label,
   quiet,
+  onDark,
   destructive,
   disabled,
   busy,
@@ -17,6 +18,8 @@ export function Button({
 }: {
   label: string;
   quiet?: boolean;
+  /** A quiet one on a dark block. */
+  onDark?: boolean;
   destructive?: boolean;
   disabled?: boolean;
   /** A spinner stands in for the label while the press is answered. */
@@ -30,8 +33,20 @@ export function Button({
   onPress: () => void;
 }) {
   const colors = useColors();
-  const fill = quiet ? colors.fill : destructive ? colors.error : colors.brandUi;
-  const ink = quiet ? (destructive ? colors.error : colors.textPrimary) : colors.textOnBrand;
+  const fill = onDark
+    ? "rgba(243,243,241,0.14)"
+    : quiet
+      ? colors.fill
+      : destructive
+        ? colors.error
+        : colors.brandUi;
+  const ink = onDark
+    ? colors.textOnDark
+    : quiet
+      ? destructive
+        ? colors.error
+        : colors.textPrimary
+      : colors.textOnBrand;
   return (
     <Pressable
       onPress={onPress}
@@ -45,6 +60,9 @@ export function Button({
         minHeight: wide ? 56 : 44,
         borderRadius: Radius,
         alignSelf: wide ? "stretch" : "flex-start",
+        // In a row a long label, or large type, wraps instead of running off the card.
+        maxWidth: "100%",
+        paddingVertical: 8,
         opacity: disabled ? 0.6 : 1,
         backgroundColor: fill,
       }}
@@ -52,7 +70,14 @@ export function Button({
       {busy ? (
         <ActivityIndicator color={ink} />
       ) : (
-        <Text style={{ fontFamily: Fonts.strong, fontSize: wide ? 17 : 15, color: ink }}>
+        <Text
+          style={{
+            fontFamily: Fonts.strong,
+            fontSize: wide ? 17 : 15,
+            color: ink,
+            textAlign: "center",
+          }}
+        >
           {label}
         </Text>
       )}

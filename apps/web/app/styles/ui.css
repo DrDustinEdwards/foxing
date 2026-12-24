@@ -3,16 +3,16 @@
 .fx-tag,
 .fx-lists-caps,
 .fx-vocabulary-caps {
-  font-family: var(--mono);
   font-size: var(--fs-tiny-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
 }
-.fx-tag {
+.fx-tag,
+.fx-chip {
   display: inline-flex;
   align-items: center;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   padding: var(--space-2) var(--space-3-5);
+}
+.fx-tag {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
@@ -21,37 +21,26 @@ a.fx-tag:hover {
   background: color-mix(in srgb, var(--accent-soft), var(--accent) 12%);
 }
 .fx-chip {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2-5);
-  border: var(--line-w) solid var(--line);
-  border-radius: var(--radius-full);
-  padding: var(--space-2) var(--space-3-5);
   font-family: var(--ui);
   font-size: var(--fs-small);
   color: var(--muted);
+  background: var(--surface);
 }
 
 /* Entity cards (EntityCard, the Journal row on the home page): Capsomer's card in Foxing's look,
-   shadow-sm to shadow-md on hover, the border stays quiet, the title turns
-   accent. */
+   the title turns fox on hover. */
 .fx-entity {
   --pad-card: var(--space-5-5);
-  --card-shadow: var(--shadow-s);
   border-radius: var(--radius-l);
-  @media (prefers-reduced-motion: no-preference) {
-    transition: box-shadow var(--dur-base) var(--ease-out);
-  }
 }
 a:hover > .fx-entity {
-  box-shadow: var(--shadow-m);
   & > :is(h2, h3) {
     color: var(--accent-text);
   }
 }
 
 .fx-empty {
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-l);
   background: var(--surface);
   padding: var(--space-9) var(--space-6);
@@ -67,7 +56,7 @@ a:hover > .fx-entity {
 }
 .fx-empty .cap-empty-text,
 .cap-error-page .cap-empty-text {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   color: var(--muted);
 }
@@ -99,18 +88,6 @@ a:hover > .fx-entity {
 .cap-stack > :is(.fx-page-head, .fx-breadcrumbs) {
   margin-block-end: 0;
 }
-.fx-page-title {
-  font-family: var(--display);
-  font-size: var(--title-1);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-crisp);
-}
-@media (min-width: 40rem) {
-  .fx-page-title {
-    font-size: var(--display-3);
-  }
-}
-
 .cap-btn.fx-btn-ghost {
   --cap-btn-fg: var(--accent-text);
   --cap-btn-hover: var(--accent-soft);
@@ -141,7 +118,8 @@ a:hover > .fx-entity {
   color: var(--accent-text);
   text-decoration-line: underline;
 }
-.fx-ui-dim {
+.fx-ui-dim,
+.fx-vocabulary-text {
   font-family: var(--ui);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -160,18 +138,12 @@ a:hover > .fx-entity {
   font-weight: var(--weight-medium);
   color: var(--text);
 }
-.fx-title-1 {
-  font-family: var(--display);
-  font-size: var(--title-1);
-  line-height: var(--line-box-10);
-}
 .fx-full {
   width: 100%;
 }
 /* A row ruled off from what is above it. */
 .fx-ruled {
   gap: var(--space-4);
-  border-block-start: var(--line-w) solid var(--line);
   padding-block-start: var(--space-5);
 }
 .fx-tick {
@@ -194,11 +166,14 @@ label:has(> .fx-tick) {
   color: var(--text);
   cursor: pointer;
 }
+/* Filters (ui.tsx): the ones that are on are named beside the summary's own words. */
+.fx-filters > summary > span {
+  margin-inline-start: var(--space-3);
+}
 /* A setting or a picked book in its own quiet box. */
 .fx-row-card {
   gap: var(--space-4);
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--ground);
   padding-inline: var(--space-4);
 }

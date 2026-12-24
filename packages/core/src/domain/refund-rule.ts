@@ -11,15 +11,15 @@ import { books } from "../schema";
 export type RefundAsk = "buyer" | "leader" | "removed" | "canceled" | "finished";
 
 /**
- * The refund rule: what a refund asked for now returns. The leader who was paid may give back all of it at any time, except of a
- * class's order or one a bank is disputing. Otherwise: a read with dated chapters is refunded in full until its second chapter
+ * The refund rule: what a refund asked for now returns. The leader who was paid may give back all of it at any time, except of one
+ * a bank is disputing. Otherwise: a read with dated chapters is refunded in full until its second chapter
  * opens, and after that only its unopened share when the leader cancels it or removes the reader; a self-paced read, whose chapters
  * are all open from the start, to its buyer in full for seven days from each payment if they have finished no more than one chapter,
  * and when the leader cancels it or removes the reader, in full to a reader who finished no more than one and otherwise the share
- * they had not finished, however long ago they paid, and by the month as dues are. A leader who finishes a self-paced read owes the
- * same to whoever paid in the 30 days before, and finishing any other read owes nothing. A monthly seat in a dated read: the month
- * just paid, if no chapter has opened in it, and a writer's membership the same way. A class's seats were paid for together and are
- * given back together, only when its read is canceled.
+ * they had not finished, however long ago they paid, and by the month as dues are. A leader who finishes a self-paced read owes
+ * the same to whoever paid in the 30 days before, or was charged since; one who finishes a dated read before its last chapter
+ * opens owes what canceling it would, and after that nothing. A monthly seat in a dated read: the month just paid, if no chapter
+ * has opened in it, and a writer's membership the same way.
  * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
  * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
@@ -51,14 +51,15 @@ export function refundableCents(a: {
 }): number {
   if (a.order.kind === "plus" || !a.payment) return 0;
   if (a.order.status !== "paid" && a.order.status !== "past_due") return 0;
-  if (a.order.priceKind === "group" && a.by !== "canceled") return 0;
   const left = a.payment.amountCents - a.payment.refundedCents;
   const paidAt = a.payment.paidAt.getTime();
   if (a.by === "leader") return left;
   if (a.by === "finished") {
     const seat = a.order.kind === "seat" || (a.order.kind === "gift" && !!a.order.forUserId);
-    const before = (a.endedAt ?? a.now) - paidAt;
-    if (!seat || !a.selfPaced || a.membership || before < 0 || before > FINISH_REFUND_MS) return 0;
+    const over = a.selfPaced
+      ? (a.endedAt ?? a.now) - paidAt > FINISH_REFUND_MS
+      : a.clock.opened >= a.clock.chapters;
+    if (!seat || a.membership || over) return 0;
   }
   if (a.order.kind === "give") return 0;
   if (a.order.kind === "book" && a.by !== "buyer") return 0;
@@ -163,7 +164,7 @@ export async function refundable(
   if (by === "leader" && paidTo && paidTo !== club.creatorId) return 0;
   const reader = boughtRepo.seatOf(order);
   const clock = await facts.clock(order.clubId);
-  const counts = club.selfPaced && club.currentBookId && order.priceKind !== "group";
+  const counts = club.selfPaced && club.currentBookId;
   let finished = 0;
   if (counts && reader)
     finished = await chaptersFinished(db, reader, club.currentBookId ?? "", {

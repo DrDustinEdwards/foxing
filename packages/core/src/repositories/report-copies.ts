@@ -5,7 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import { CHILD_SAFETY } from "../enums";
 import { keptRecords, reportCopies, reports } from "../schema";
-import { notKept, yearsFrom } from "./kept-records";
+import { yearsFrom } from "./kept-records";
 
 type Sent = { reference: string; at: Date };
 const sentFields = ({ reference, at }: Sent) => ({
@@ -36,36 +36,23 @@ function copyReports(db: Db, where: SQL | undefined, f: Fields = {}) {
 
 /**
  * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies, and the
- * answered reports about it go with it. One of its own that an admin keeps is copied, since a report goes with its reporter's row:
- * the copy is due at once, so the hold alone keeps it.
+ * answered reports about it go with it. One an admin keeps, by it or about it, is copied, since the people in it are gone from the
+ * report itself: the copy is due at once, so the hold alone keeps it.
  */
 export function keepBeforeErasure(db: Db, userId: string) {
-  const theirs = and(
-    eq(reports.status, "open"),
-    eq(reports.reason, CHILD_SAFETY),
-    or(eq(reports.reporterId, userId), eq(reports.reportedUserId, userId)),
-  );
+  const about = eq(reports.reportedUserId, userId);
+  const involved = or(eq(reports.reporterId, userId), about);
+  const theirs = and(eq(reports.status, "open"), eq(reports.reason, CHILD_SAFETY), involved);
   return [
     copyReports(db, theirs),
     db.delete(reports).where(theirs),
     // One sent to NCMEC has its copy already, under the same id.
     copyReports(
       db,
-      and(
-        eq(reports.reporterId, userId),
-        inArray(reports.id, db.select({ id: keptRecords.id }).from(keptRecords)),
-      ),
+      and(involved, inArray(reports.id, db.select({ id: keptRecords.id }).from(keptRecords))),
       { keepUntil: new Date() },
     ).onConflictDoNothing(),
-    db
-      .delete(reports)
-      .where(
-        and(
-          ne(reports.status, "open"),
-          eq(reports.reportedUserId, userId),
-          notKept(db, reports.id),
-        ),
-      ),
+    db.delete(reports).where(and(ne(reports.status, "open"), about)),
   ] as const;
 }
 
@@ -78,7 +65,12 @@ export async function sendReport(
 ) {
   const sent = { reference, at: new Date() };
   await db.batch([
-    copyReports(db, and(eq(reports.id, id), eq(reports.status, "open")), sentFields(sent)),
+    // A report an admin keeps may have its copy already, made while the account it names was still there.
+    copyReports(
+      db,
+      and(eq(reports.id, id), eq(reports.status, "open")),
+      sentFields(sent),
+    ).onConflictDoUpdate({ target: reportCopies.id, set: sentFields(sent) }),
     db
       .update(reports)
       .set({ status: "actioned", handledAt: sent.at })

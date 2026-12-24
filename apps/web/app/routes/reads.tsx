@@ -47,7 +47,7 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="8">
         <div className="cap-spread" data-gap="5" data-align="center">
-          <h1 className="cap-title" data-size="1">
+          <h1 className="fx-head" data-size="poster">
             Reads
           </h1>
           <ButtonLink to="/reads/new" variant="primary">
@@ -57,7 +57,9 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
 
         {signedIn ? (
           <section className="cap-stack" data-gap="5">
-            <h2 className="fx-clubs-caps">Your reads</h2>
+            <h2 className="fx-head" data-size="block">
+              Your reads
+            </h2>
             {mine.length === 0 ? (
               <EmptyState title="You are not in a read yet." />
             ) : (
@@ -73,7 +75,9 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
         <ForYouLists forYou={forYou} what="Reads" row={(read) => <ReadRow read={read} />} />
 
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-clubs-caps">Open to join</h2>
+          <h2 className="fx-head" data-size="block">
+            Open to join
+          </h2>
           <Finder path="/reads" label="Search reads and their books" found={found} />
           {listed.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">

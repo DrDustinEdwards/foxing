@@ -1,0 +1,44 @@
+import { UPLOAD_MAX_BYTES } from "@foxing/types";
+import { afterEach, expect, test, vi } from "vitest";
+import { createApiClient } from "../src/http";
+import { sendUpload, UPLOAD_WAIT_MS, uploadProblem } from "../src/uploads";
+
+afterEach(() => void vi.useRealTimers());
+
+test("a file is refused before it is sent when it is no book, empty, or too big", () => {
+  expect(uploadProblem({ name: "Emma.EPUB", size: UPLOAD_MAX_BYTES })).toBeNull();
+  expect(uploadProblem({ name: "emma.azw3", size: 1 })).toBeNull();
+  expect(uploadProblem({ name: "emma.pdf", size: 1 })).toMatch(/EPUB or Kindle/);
+  expect(uploadProblem({ name: "emma.epub", size: 0 })).toMatch(/empty/);
+  expect(uploadProblem({ name: "emma.epub", size: UPLOAD_MAX_BYTES + 1 })).toMatch(/over 40 MB/);
+});
+
+test("a file goes raw, with a type even when the phone knows none", async () => {
+  const file = new Blob(["book"]);
+  const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+    Response.json({ bookId: "b1" }, { status: 202 }),
+  );
+  expect(await sendUpload(createApiClient({ fetch }), file, UPLOAD_WAIT_MS)).toEqual({
+    bookId: "b1",
+  });
+  const init = fetch.mock.calls[0][1];
+  expect(init?.body).toBe(file);
+  expect(init?.headers).toMatchObject({ "Content-Type": "application/octet-stream" });
+});
+
+test("a transfer that hangs, even when stopped, ends as a failure", async () => {
+  vi.useFakeTimers();
+  let signal: AbortSignal | null | undefined;
+  const api = createApiClient({
+    fetch: (_url, init) => {
+      signal = init?.signal;
+      return new Promise(() => {});
+    },
+  });
+  const sent = expect(sendUpload(api, new Blob(["book"]), UPLOAD_WAIT_MS)).rejects.toMatchObject({
+    code: "timeout",
+  });
+  await vi.advanceTimersByTimeAsync(UPLOAD_WAIT_MS);
+  await sent;
+  expect(signal?.aborted).toBe(true);
+});

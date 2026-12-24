@@ -1,60 +1,42 @@
-import { useCreateDiaryEntry, useUpdateDiaryEntry } from "@foxing/client";
-import { AUDIENCE_LABELS, type Visibility } from "@foxing/types";
+import {
+  DIARY_AUDIENCES,
+  DIARY_WORDS,
+  halvesFrom,
+  REVIEW_MAX,
+  useDiaryForm,
+  type WrittenEntry,
+} from "@foxing/client/diary-form";
+import type { Visibility } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import { FormError } from "~/components/ui";
 import { useHydrated } from "capsomer/react/hooks";
 
+/** Logs a book, or edits the `entry` given. */
 export function DiaryForm({
-  mode,
-  entryId,
+  entry,
   bookId,
   bookTitle,
-  initial,
 }: {
-  mode: "create" | "edit";
-  entryId?: string;
+  entry?: WrittenEntry;
   bookId: string;
   bookTitle: string;
-  initial?: {
-    ratingHalf: number | null;
-    review: string | null;
-    containsSpoilers: boolean;
-    visibility: Visibility;
-  };
 }) {
   const navigate = useNavigate();
   const hydrated = useHydrated();
-  const create = useCreateDiaryEntry();
-  const update = useUpdateDiaryEntry();
-  const { error, pending } = mode === "create" ? create : update;
-  const [ratingHalf, setRatingHalf] = useState<number | null>(initial?.ratingHalf ?? null);
-  const [review, setReview] = useState(initial?.review ?? "");
-  const [spoilers, setSpoilers] = useState(initial?.containsSpoilers ?? false);
-  const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "public");
+  const { fields, set, error, pending, save } = useDiaryForm(entry);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const body = {
-      ratingHalf,
-      review: review.trim() === "" ? null : review.trim(),
-      containsSpoilers: spoilers,
-      visibility,
-    };
-    const ok =
-      mode === "create"
-        ? await create.run({ bookId, ...body })
-        : await update.run({ id: entryId ?? "", ...body });
-    if (ok) void navigate("/diary", { replace: true });
+    if (await save(bookId)) void navigate("/diary", { replace: true });
   }
 
   return (
     <form onSubmit={(e) => void submit(e)} className="cap-stack" data-gap="6">
       <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        {mode === "create" ? "Logging" : "Editing your entry for"}{" "}
+        {entry ? "Editing your entry for" : "Logging"}{" "}
         <span className="cap-text" data-tone="ink" data-weight="strong">
           {bookTitle}
         </span>
@@ -62,18 +44,19 @@ export function DiaryForm({
 
       <RatingInput
         name="ratingHalf"
-        label="Rating"
-        value={(ratingHalf ?? 0) / 2}
-        onChange={(v) => setRatingHalf(v === 0 ? null : Math.round(v * 2))}
+        label={DIARY_WORDS.rating}
+        value={(fields.ratingHalf ?? 0) / 2}
+        onChange={(stars) => set({ ratingHalf: halvesFrom(stars) })}
       />
 
       <label className="cap-stack" data-gap="3">
-        <span className="group-label">Review</span>
+        <span className="group-label">{DIARY_WORDS.review}</span>
         <textarea
-          value={review}
-          onChange={(e) => setReview(e.target.value)}
+          value={fields.review}
+          onChange={(e) => set({ review: e.target.value })}
+          maxLength={REVIEW_MAX}
           rows={7}
-          placeholder="What did you make of it?"
+          placeholder={DIARY_WORDS.reviewHint}
           className="cap-input py-2"
         />
       </label>
@@ -85,23 +68,23 @@ export function DiaryForm({
         data-face="ui"
         data-gap="3"
       >
-        <input type="checkbox" checked={spoilers} onChange={(e) => setSpoilers(e.target.checked)} />
-        This review contains spoilers
+        <input
+          type="checkbox"
+          checked={fields.containsSpoilers}
+          onChange={(e) => set({ containsSpoilers: e.target.checked })}
+        />
+        {DIARY_WORDS.spoilers}
       </label>
 
       <label className="cap-stack" data-gap="3">
-        <span className="group-label">Who can see this</span>
+        <span className="group-label">{DIARY_WORDS.audience}</span>
         <NativeSelect
-          value={visibility}
-          onChange={(e) => setVisibility(e.target.value as Visibility)}
-          options={[
-            { value: "public", label: AUDIENCE_LABELS.public },
-            { value: "friends", label: AUDIENCE_LABELS.friends },
-            { value: "private", label: AUDIENCE_LABELS.private },
-          ]}
+          value={fields.visibility}
+          onChange={(e) => set({ visibility: e.target.value as Visibility })}
+          options={DIARY_AUDIENCES}
         />
         <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          A public entry shows in your followers&apos; feeds.
+          {DIARY_WORDS.audienceHelp}
         </span>
       </label>
 
@@ -114,7 +97,7 @@ export function DiaryForm({
           className="cap-btn"
           data-variant="primary"
         >
-          {pending ? "Saving..." : mode === "create" ? "Save entry" : "Save changes"}
+          {pending ? "Saving..." : entry ? "Save changes" : "Save entry"}
         </button>
         <button
           type="button"

@@ -2,14 +2,22 @@ import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import {
   goalIsCurrent,
   useCreateShelf,
-  useDeleteUpload,
   useDeleteShelf,
   useGoals,
   useLibrary,
   useShelves,
   useStreak,
-  useUploadBook,
 } from "@foxing/client";
+import {
+  UPLOAD_FORMATS,
+  UPLOAD_HINT,
+  UPLOAD_LABEL,
+  UPLOAD_REMOVE,
+  uploadWaiting,
+  uploadWords,
+  useDeleteUpload,
+  useUploadBook,
+} from "@foxing/client/uploads";
 import { views } from "@foxing/core";
 import { SHELF_LABELS } from "@foxing/types";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
@@ -68,19 +76,9 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-spread" data-gap="4" data-align="end">
-          <h1 className="cap-title" data-size="1">
-            Your library
-          </h1>
-          <div className="cap-cluster" data-gap="3">
-            <ButtonLink to="/import" className="cap-keep">
-              Import
-            </ButtonLink>
-            <ButtonLink to="/diary" className="cap-keep">
-              Diary
-            </ButtonLink>
-          </div>
-        </div>
+        <h1 className="fx-head" data-size="poster">
+          Your shelf.
+        </h1>
         <UploadBook />
 
         <div className="fx-library-grid">
@@ -137,34 +135,31 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                             {SHELF_LABELS[e.status]}
                           </span>
                         ) : null}
-                        {e.status === "reading" && e.progressPct > 0 ? (
-                          <span
-                            className="fx-library-label-3"
-                            role="progressbar"
-                            aria-label="Reading progress"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.min(100, Math.round(e.progressPct))}
-                            aria-valuetext={`${Math.min(100, Math.round(e.progressPct))}% read`}
-                          >
-                            <span
-                              className="block fx-library-label-4"
-                              style={{ width: `${Math.min(100, e.progressPct)}%` }}
-                            />
-                          </span>
-                        ) : null}
                       </BookLink>
+                      {e.status === "reading" && e.progressPct > 0 ? (
+                        <div className="cap-stack fx-library-box" data-gap="2">
+                          <progress
+                            className="fx-progress"
+                            aria-label={`${e.title}: reading progress`}
+                            value={Math.min(100, e.progressPct)}
+                            max={100}
+                          />
+                          <span className="fx-small-dim">
+                            {Math.min(100, Math.round(e.progressPct))}% read
+                          </span>
+                        </div>
+                      ) : null}
                       <div className="cap-stack fx-library-box" data-gap="2">
                         <BookLink entry={e} className="fx-item-title fx-library-link-2">
                           {e.title}
                         </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                          {waiting(e) ? (e.fileProblem ?? "Adding...") : e.author}
+                          {uploadWaiting(e) ? uploadWords(e) : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
                         {e.fileStatus !== null ? <RemoveUpload book={e} /> : null}
-                        {waiting(e) ? null : (
+                        {uploadWaiting(e) ? null : (
                           <BookStatusControl
                             book={{
                               id: e.bookId,
@@ -185,6 +180,14 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               )}
               <ShowMore list={library} />
             </div>
+
+            <section className="fx-block cap-stack" data-gap="4">
+              <h2 className="fx-head" data-size="block">
+                Bring your list with you.
+              </h2>
+              <p>Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.</p>
+              <ButtonLink to="/import">Import a list</ButtonLink>
+            </section>
           </div>
 
           {/* Sidebar: streak, goals, shelves */}
@@ -200,9 +203,6 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** An upload still being unpacked, or one that could not be. */
-const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
-
 /** A book's cover or title; a link once there is something to open. */
 function BookLink({
   entry,
@@ -213,7 +213,7 @@ function BookLink({
   className: string;
   children: ReactNode;
 }) {
-  if (waiting(entry)) return <div className={className}>{children}</div>;
+  if (uploadWaiting(entry)) return <div className={className}>{children}</div>;
   return (
     <Link to={bookHref(entry.slug)} className={className}>
       {children}
@@ -221,19 +221,22 @@ function BookLink({
   );
 }
 
+const ACCEPT = [...UPLOAD_FORMATS, "application/epub+zip", "application/x-mobipocket-ebook"].join(
+  ",",
+);
+
 function UploadBook() {
   const upload = useUploadBook();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
-      <FileButton
-        accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
-        pending={upload.pending}
-        onFile={(file) => upload.fire(file)}
-      >
-        {upload.pending ? "Uploading..." : "Add your own book"}
-      </FileButton>
+      <div className="cap-cluster" data-gap="3">
+        <FileButton accept={ACCEPT} pending={upload.pending} onFile={(file) => upload.fire(file)}>
+          {upload.pending ? "Uploading..." : UPLOAD_LABEL}
+        </FileButton>
+        <ButtonLink to="/diary">Diary</ButtonLink>
+      </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
+        {UPLOAD_HINT}
       </p>
       <FormError error={upload.error} />
     </div>
@@ -245,14 +248,14 @@ function RemoveUpload({ book }: { book: LibraryEntry }) {
   return (
     <>
       <RemoveButton
-        title={`Remove ${book.title}?`}
-        body="The file you uploaded is deleted, with your notes and your place in it. This cannot be undone."
+        title={UPLOAD_REMOVE.title(book.title)}
+        body={UPLOAD_REMOVE.body}
         className="cap-btn"
         data-variant="quiet"
         disabled={remove.pending}
         remove={() => remove.run({ bookId: book.bookId })}
       >
-        Remove upload
+        {UPLOAD_REMOVE.label}
       </RemoveButton>
       <FormError error={remove.error} />
     </>

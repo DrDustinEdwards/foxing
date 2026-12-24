@@ -120,8 +120,6 @@ export interface Order {
   storeOwesRefund: boolean;
   /** The price of one seat, or of Plus for its period; "share" is one person's part of a meeting's cost. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
-  /** More than one only for a class's block of seats. */
-  seatCount: number;
   status: OrderStatus;
   refundedCents: number;
   /** What a refund asked for now would return; 0 when the rule no longer allows one. */
@@ -173,10 +171,6 @@ export interface AgeSignalInput {
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
   code?: string;
-  /** A class: how many seats its leader is buying. */
-  seatCount?: number;
-  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. Its ZIP code decides the sales tax. */
-  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 }
 
 export interface CheckoutResult {
@@ -234,6 +228,10 @@ export interface ReadEarnings {
 // Books readers bring, and releases
 
 export type FileStatus = "preparing" | "ready" | "failed";
+
+/** The largest book file a reader may upload. */
+export const UPLOAD_MAX_BYTES = 40 * 1024 * 1024;
+export const UPLOAD_TOO_BIG = `That file is over ${UPLOAD_MAX_BYTES / 1024 / 1024} MB.`;
 
 /** POST /uploads answers with this at once; the file is unpacked in the background. */
 export interface UploadItem {
@@ -406,12 +404,12 @@ export interface AccountRead {
   read: ReadRef;
   state: ReadState;
   isPaid: boolean;
-  /** `keep` is a finished read of the leader's own release: nothing to hand over or cancel, and it goes with the account. */
+  /** `keep` is a finished read of the leader's own release: nobody can take it over, and it goes with the account. */
   outcome: "hand_over" | "cancel" | "keep";
   /** Who may take it over; empty when nobody may. */
   candidates: { userId: string; name: string; username: string | null; role: SeatRole }[];
   suggested: string | null;
-  /** What its readers are given back if it is canceled. */
+  /** What its readers are given back, with its tax, if it goes with the account. */
   refundCents: number;
 }
 

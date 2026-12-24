@@ -1,6 +1,7 @@
 // Catalog endpoints: public, viewer-independent reads (books, authors, search), so
 // each answer is cacheable at the edge, but for a book's reader page and recommendations.
 import { catalogRepo, getRecommendations, views } from "@foxing/core";
+import type { JournalPost } from "@foxing/types";
 import { parsePage } from "capsomer/behavior/pagination";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -98,11 +99,41 @@ catalogRoutes.get("/announcements", async (c) =>
   c.json(await views.announcements(c.get("db")), 200, EDGE_CACHE),
 );
 
-// The Journal's newest posts; the full post is read on the web page.
+// The Journal's newest posts.
 catalogRoutes.get("/journal", async (c) => {
   const { posts } = await catalogRepo.listPublishedPosts(c.get("db"));
   const cards = posts.map((p) => ({ ...p, publishedAt: p.publishedAt?.getTime() ?? null }));
   return c.json(cards, 200, EDGE_CACHE);
+});
+
+// One post to read. A renamed post answers at its old address too: a phone may still hold the old list.
+catalogRoutes.get("/journal/:slug", async (c) => {
+  const db = c.get("db");
+  const asked = c.req.param("slug");
+  let post = await catalogRepo.getPostBySlug(db, asked);
+  if (!post) {
+    const moved = await catalogRepo.getJournalSlugRedirect(db, asked);
+    if (moved) post = await catalogRepo.getPostBySlug(db, moved);
+  }
+  if (!post) throw errors.notFound("Post not found.");
+  const [drawn, author, parts] = await Promise.all([
+    c.get("drawJournalPost")(c.env, db, post),
+    catalogRepo.getJournalAuthor(db, post),
+    post.series ? catalogRepo.listJournalSeriesParts(db, post.series) : [],
+  ]);
+  const page: JournalPost = {
+    slug: post.slug,
+    title: post.title,
+    author,
+    publishedAt: post.showPublishedAt ? (post.publishedAt?.getTime() ?? null) : null,
+    readingTimeMinutes: post.readingTimeMinutes,
+    cover: drawn.cover,
+    series: post.series
+      ? { name: post.series, parts: parts.map(({ slug, title }) => ({ slug, title })) }
+      : null,
+    html: drawn.html,
+  };
+  return c.json(page, 200, EDGE_CACHE);
 });
 
 const recommendations = async (c: Context<Env>, refresh: boolean) =>

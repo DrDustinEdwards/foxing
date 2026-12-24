@@ -62,7 +62,7 @@ export function gateAnswers(v: {
 type BookFacts = Pick<Book, "sourceType" | "withdrawnBy"> & PageBook;
 type ReadRow = Pick<
   typeof clubs.$inferSelect,
-  "id" | "currentBookId" | "publishedAt" | "cancelledAt" | "selfPaced"
+  "id" | "currentBookId" | "publishedAt" | "cancelledAt" | "finishedAt" | "selfPaced"
 >;
 type SeatRow = { status: string; role: string } | null | undefined;
 
@@ -125,7 +125,7 @@ export const hasOpened = (selfPaced: boolean, opensAt: Date | null, until: Date)
 
 /**
  * Open: the chapter's text is ready and its time has come; a self-paced read opens every ready chapter at once, and nothing opens in a
- * draft. An open chapter never closes: a canceled read keeps the chapters that had opened by then.
+ * draft. An open chapter never closes: a finished or canceled read keeps the chapters that had opened by then.
  */
 export function chapterIsOpen(
   read: ReadRow,
@@ -133,8 +133,8 @@ export function chapterIsOpen(
   now: Date,
 ): boolean {
   if (!read.publishedAt || chapter.status !== "ready") return false;
-  const until = read.cancelledAt && read.cancelledAt < now ? read.cancelledAt : now;
-  return hasOpened(read.selfPaced, chapter.opensAt, until);
+  const ended = read.finishedAt ?? read.cancelledAt;
+  return hasOpened(read.selfPaced, chapter.opensAt, ended && ended < now ? ended : now);
 }
 
 /** For each chapter of a book in order, the scheduled chapter it follows: itself when scheduled. See the top of the file. */

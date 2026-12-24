@@ -1,6 +1,6 @@
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
-import { Icon, iconBell, iconSearch } from "capsomer/react/icons";
+import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
 import {
   type HeaderExtra,
   type HeaderSection,
@@ -19,59 +19,77 @@ import { headerAccount } from "./nav/account-panel";
 import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
 
-// The signed-in menu is the reader's own first (their day, their books, finding a book), then the people they read with.
-// Friends is the feed and People; picks, awards, and Book of the Month are inside Books.
+// The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
+// Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
+// Book of the Month, writers, and the Journal inside Discover.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
-const WITH_OTHERS = [
-  CLUBS,
-  { id: "friends", href: "/feed", label: "Friends" },
-  { id: "reads", href: "/reads", label: "Reads" },
+const ME = { id: "me", href: "/me", label: "Me" };
+const CLUB_PATHS = ["/clubs", "/reads"];
+const ME_PATHS = [
+  "/me",
+  "/feed",
+  "/people",
+  "/stats",
+  "/goals",
+  "/year",
+  "/diary",
+  "/lists",
+  "/highlights",
+  "/commonplace",
+  "/vocabulary",
+  "/settings",
+  "/messages",
+  "/notifications",
 ];
-// The small-screen tab bar.
-const TABS = [
-  TODAY,
-  { href: "/books", label: "Books" },
-  LIBRARY,
-  CLUBS,
-  { href: "/me", label: "Me" },
-];
+const SPEECH_ICON = "M4 5h16v11H9l-5 4z";
 
 const isCurrent = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
+const inAny = (pathname: string, paths: readonly string[]) =>
+  paths.some((p) => isCurrent(pathname, p));
 
 const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
-
+const TABS = [
+  { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
+  { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
+  { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: [LIBRARY.href, "/shelves", "/import"] },
+  { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
+  { ...ME, icon: <Icon d={iconUser} />, paths: ME_PATHS },
+];
 function SiteNav() {
   const data = useRouteLoaderData<typeof RootLoader>("root");
   const user = data?.navUser ?? null;
   const { pathname } = useLocation();
   const out = useSignOut();
 
-  const link = (s: { id: string; href: string; label: string }) => ({
-    ...s,
-    current: isCurrent(pathname, s.href),
-  });
-  const sections: HeaderSection[] = [
-    ...(user ? [TODAY, LIBRARY].map(link) : []),
-    {
-      id: "books",
-      label: "Books",
-      current: BOOKS_PATHS.some((p) => isCurrent(pathname, p)),
-      groups: booksGroups(Boolean(user)),
-      panel: <BooksPanel signedIn={Boolean(user)} />,
-    },
-    ...(user
-      ? WITH_OTHERS.map((s) => ({
-          ...link(s),
-          current:
-            isCurrent(pathname, s.href) || (s.id === "friends" && isCurrent(pathname, "/people")),
-        }))
-      : []),
-    link({ id: "journal", href: "/journal", label: "Journal" }),
-  ];
+  const link = (
+    section: { id: string; href: string; label: string },
+    paths: readonly string[],
+  ) => ({ ...section, current: inAny(pathname, paths) });
+  const discover: HeaderSection = {
+    id: "books",
+    label: user ? "Discover" : "Books",
+    current: inAny(pathname, BOOKS_PATHS),
+    groups: booksGroups(Boolean(user)),
+    panel: <BooksPanel signedIn={Boolean(user)} />,
+  };
+  const sections: HeaderSection[] = user
+    ? [
+        link(TODAY, [TODAY.href]),
+        discover,
+        link(LIBRARY, [LIBRARY.href, "/shelves", "/import"]),
+        link(CLUBS, CLUB_PATHS),
+        link(ME, ME_PATHS),
+      ]
+    : [
+        discover,
+        link(CLUBS, CLUB_PATHS),
+        link({ id: "writers", href: "/writers", label: "Writers" }, ["/writers"]),
+        link({ id: "plus", href: "/features", label: "Plus" }, ["/features"]),
+      ];
 
   const extras: HeaderExtra[] = [
     {
@@ -84,7 +102,7 @@ function SiteNav() {
     },
     user
       ? { id: "notifications", label: "Notifications", icon: BELL_ICON, href: "/notifications" }
-      : { id: "join", label: "Join free", kind: "button", href: "/signup" },
+      : { id: "join", label: "Start reading free", kind: "button", href: "/signup" },
   ];
 
   return (
@@ -93,11 +111,6 @@ function SiteNav() {
         logo={{
           href: user ? "/today" : "/",
           label: "Foxing",
-          mark: (
-            <span className="fx-logo-mark" aria-hidden="true">
-              🦊
-            </span>
-          ),
           wordmark: (
             <span className="fx-wordmark" aria-hidden="true">
               Foxing
@@ -105,7 +118,6 @@ function SiteNav() {
           ),
         }}
         links="center"
-        translucent
         sections={sections}
         extras={extras}
         themePrefKey={THEME_PREF_KEY}
@@ -133,13 +145,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
         <div className="cap-stack fx-footer-brand" data-gap="4" data-align="start">
-          <div className="cap-stack" data-gap="3" data-align="start">
-            <Link to="/" className="fx-footer-mark">
-              <span aria-hidden="true">🦊</span>
-              <span>Foxing</span>
-            </Link>
-            <p className="fx-footer-motto">reading, together.</p>
-          </div>
+          <p className="fx-footer-motto">Just finish the foxing book.</p>
           <p className="cap-text measure-xs" data-size="small" data-tone="dim">
             Some text on Foxing, such as book descriptions, may be written with AI help.
           </p>
@@ -199,11 +205,13 @@ function SiteFooter({ username }: { username: string | undefined }) {
       </Container>
       <Container className="fx-footer-base">
         <p>
-          &copy; {year} {BUSINESS_NAME}. Read freely, keep the record. {BUSINESS_ADDRESS}
+          &copy; {year} {BUSINESS_NAME}. {BUSINESS_ADDRESS}
         </p>
-        <p>
-          <span aria-hidden="true">🦊</span> Made for readers.
-        </p>
+        {username ? null : (
+          <p className="fx-head fx-footer-giant" aria-hidden="true">
+            Foxing
+          </p>
+        )}
       </Container>
     </footer>
   );
@@ -274,9 +282,8 @@ export function PageShell({ children }: { children: React.ReactNode }) {
           tabs={TABS.map((t) => ({
             href: t.href,
             label: t.label,
-            current: (t.href === "/books" ? BOOKS_PATHS : [t.href]).some((p) =>
-              isCurrent(pathname, p),
-            ),
+            icon: t.icon,
+            current: inAny(pathname, t.paths),
           }))}
         />
       ) : null}

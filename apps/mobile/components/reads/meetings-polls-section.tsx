@@ -3,12 +3,13 @@ import type * as W from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { Line, useNow } from "@/components/ui/form-parts";
+import { nextMeeting } from "@/components/reads/club-top";
 import { MeetingCard } from "@/components/reads/meeting-card";
 import { MeetingForm } from "@/components/reads/meeting-form";
 import { PollCard } from "@/components/reads/poll-card";
 import { PollForm } from "@/components/reads/poll-form";
 import { Button } from "@/components/ui/button";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 
 /** How many of a list's settled ones show before "Show all": closed polls and past meetings only grow. */
 const FIRST = 3;
@@ -23,7 +24,8 @@ function Section<T extends { id: string }>({
   row,
 }: {
   title: string;
-  none: string;
+  /** Said when there are none now; null where they are shown elsewhere. */
+  none: string | null;
   /** The button that adds one, where the reader may. */
   add?: { label: string; onPress: () => void };
   now: T[];
@@ -34,10 +36,11 @@ function Section<T extends { id: string }>({
   const [all, setAll] = useState(false);
   const shown = all ? before : before.slice(0, FIRST);
   const [open, setOpen] = useState(false);
+  if (now.length + before.length === 0 && !none && !add) return null;
   return (
-    <View style={{ marginTop: 16, gap: 8 }}>
-      <SectionLabel>{title}</SectionLabel>
-      {now.length === 0 ? <Line tone="dim">{none}</Line> : null}
+    <View style={{ marginTop: 24, gap: 8 }}>
+      <Title size={32}>{title}</Title>
+      {now.length === 0 && none ? <Line tone="dim">{none}</Line> : null}
       {now.map((item) => row(item, false))}
       {add ? <Button quiet label={add.label} onPress={add.onPress} /> : null}
       {before.length > 0 ? (
@@ -81,18 +84,21 @@ export function MeetingsPollsSection({
   const club = member !== undefined;
   // The poll's form, or the meeting's, which a date poll's winner opens on its date.
   const [form, setForm] = useState<"poll" | { startsAt: number | null } | null>(null);
-  const { upcoming, past } = splitMeetings(meetings, useNow());
+  const time = useNow();
+  const { upcoming, past } = splitMeetings(meetings, time);
+  // The next one is the block at the top of the page.
+  const next = nextMeeting(meetings, time);
   const done = () => setForm(null);
 
   return (
     <>
       <Section
-        title="Meetings"
-        none="No meetings scheduled."
+        title={next ? "More meetings" : "Meetings"}
+        none={next ? null : "No meetings scheduled."}
         add={
           canMeet ? { label: "New meeting", onPress: () => setForm({ startsAt: null }) } : undefined
         }
-        now={upcoming}
+        now={upcoming.filter((m) => m !== next)}
         before={past}
         beforeLabel="Past meetings"
         row={(m, over) => (

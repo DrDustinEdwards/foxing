@@ -32,6 +32,10 @@ const ownLinks = (user: NavUser) => [
   { to: "/settings", label: "Settings", icon: iconSettings },
 ];
 const ME_LINK = { to: "/me", label: "Me" };
+const PEOPLE_LINKS = [
+  { to: "/feed", label: "Friends" },
+  { to: "/reads", label: "Reads" },
+];
 const WRITER_LINKS = [
   { to: "/write", label: "Your books" },
   { to: "/write/page", label: "Your page" },
@@ -159,6 +163,7 @@ export function headerAccount(
           ...WRITER_LINKS,
           ...(user.isAdmin ? [ADMIN_LINK] : []),
           { to: "/messages", label: "Messages" },
+          ...PEOPLE_LINKS,
           ...ownLinks(user),
         ].map((l) => ({ label: l.label, href: l.to })),
       },
@@ -237,6 +242,7 @@ function AccountPanel({
 
       <div className="fx-acct-group">
         <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
+        <LinksRow label="People" icon={OWN.profile} links={PEOPLE_LINKS} />
         <LinksRow label="Writing" icon={OWN.write} links={WRITER_LINKS} />
       </div>
 

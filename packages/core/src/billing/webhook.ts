@@ -37,7 +37,7 @@ export type BillingIntent =
       paid: boolean;
       invoiceId: string;
       orderId: string | null;
-      subscriptionId: string | null;
+      subscriptionId: string;
       customerId: string | null;
       /** Tax included. */
       amountCents: number;
@@ -105,17 +105,19 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
     case "invoice.paid":
     case "invoice.payment_failed": {
       const invoiceId = str(o.id);
-      if (!invoiceId) return { op: "ignore" };
       // https://docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects
       const parent = obj(o.parent);
       const details =
         parent.type === "subscription_details" ? obj(parent.subscription_details) : {};
+      const subscriptionId = str(details.subscription);
+      // Foxing sends no invoices of its own: only a subscription's are for something it sold.
+      if (!invoiceId || !subscriptionId) return { op: "ignore" };
       return {
         op: "invoice",
         paid: event.type === "invoice.paid",
         invoiceId,
-        orderId: orderId ?? str(obj(details.metadata).order_id),
-        subscriptionId: str(details.subscription),
+        orderId: str(obj(details.metadata).order_id),
+        subscriptionId,
         customerId: str(o.customer),
         amountCents: num(o.amount_paid),
         // https://docs.stripe.com/api/invoices/object#invoice_object-total_taxes

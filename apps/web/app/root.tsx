@@ -23,13 +23,6 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import type { Route } from "./+types/root";
-// Foxing's faces from its own origin (Fontsource, bundled under /assets/): no blocking Google Fonts stylesheet, no second
-// origin. vite.config.ts serves them with font-display: optional so text never moves once drawn.
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/source-serif-4/opsz.css";
-import "@fontsource-variable/dm-sans/wght.css";
-import "@fontsource/dm-mono/400.css";
-import "@fontsource/dm-mono/500.css";
 import stylesheet from "./app.css?url";
 import { cloudflareContext } from "./context";
 import { getNavUser } from "./lib/nav.server";
@@ -76,6 +69,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const hydrates =
     signedIn ||
     matches.some((m) => (m.handle as { hydrate?: boolean } | undefined)?.hydrate === true);
+  // A page whose theme can differ from the site's (the reader) settles it here too, before paint.
+  const pageTheme = matches
+    .map((m) => (m.handle as { themeScript?: string } | undefined)?.themeScript ?? "")
+    .join("");
   // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
   // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a client
   // navigation from a private page to a public one must not make React create the beacon `<script src>`, which the
@@ -97,11 +94,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
         {/* The theme button repaints both once a reader chooses (capsomer theme-switch). */}
-        {themeColorTags(null, { light: "#faf6ee", dark: "#16100b" }).map((tag) => (
+        {themeColorTags(null, { light: "#e8e8e6", dark: "#131314" }).map((tag) => (
           <meta key={tag.media} {...tag} />
         ))}
         {/* Raw HTML: static no-flash theme script. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={markup(NO_FLASH)} />
+        <script nonce={nonce} dangerouslySetInnerHTML={markup(NO_FLASH + pageTheme)} />
         <Meta />
         <Links nonce={nonce} />
         {/* Same-origin, so script-src 'self' allows it; the nonce is renewed per reader like every other. Not on a

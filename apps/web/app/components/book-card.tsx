@@ -47,8 +47,8 @@ export function BookCard({
           {book.author}
           {date ? (
             <span className="cap-text" data-tone="dim">
-              {" "}
-              &middot; {date}
+              {/* Held to the author, so no line starts with the dot. */}
+              &nbsp;&middot; {date}
             </span>
           ) : null}
         </p>
@@ -57,6 +57,11 @@ export function BookCard({
   );
 }
 
-export function BookGrid({ children }: { children: React.ReactNode }) {
-  return <div className="fx-book-grid">{children}</div>;
+/** `six` for a list of six books: two, three, or six to a row, so no row is short. */
+export function BookGrid({ six, children }: { six?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="fx-book-grid" data-six={six}>
+      {children}
+    </div>
+  );
 }

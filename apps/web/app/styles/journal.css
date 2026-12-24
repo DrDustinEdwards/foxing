@@ -1,9 +1,6 @@
 .fx-journal-archive-stack {
   display: flex;
   flex-direction: column;
-  & > * + * {
-    border-block-start: var(--line-w) solid var(--line);
-  }
 }
 .fx-journal-archive-link-2 {
   display: flex;
@@ -44,7 +41,6 @@
 }
 .fx-journal-tag-card {
   --pad-card: var(--space-5-5);
-  --card-shadow: var(--shadow-s);
 }
 .fx-journal-tag-title {
   font-family: var(--display);
@@ -65,9 +61,7 @@
 }
 .fx-journal-card {
   gap: var(--space-6);
-  --radius-l: var(--fx-radius-hero);
   --pad-card: var(--space-5-5);
-  --card-shadow: var(--shadow-s);
   @media (min-width: 40rem) {
     --pad-card: var(--space-7);
   }
@@ -106,7 +100,6 @@
 }
 .fx-journal-card-2 {
   --pad-card: var(--space-5);
-  --card-shadow: var(--shadow-s);
 }
 .fx-journal-img-2 {
   aspect-ratio: 16 / 10;

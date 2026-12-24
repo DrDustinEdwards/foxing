@@ -331,21 +331,3 @@ export function useMarkNotificationsRead() {
     invalidates: () => [keys.notifications],
   });
 }
-
-/** The reader's own DRM-free EPUB or Kindle file, sent raw: it becomes a private book in the library, ready once unpacked. */
-export function useUploadBook() {
-  const api = useApi();
-  return useWrite<File, W.UploadItem>({
-    write: (file) =>
-      api.post<W.UploadItem>("/uploads", new Blob([file], { type: "application/octet-stream" })),
-    invalidates: () => [keys.library],
-  });
-}
-
-export function useDeleteUpload() {
-  const api = useApi();
-  return useWrite<{ bookId: string }>({
-    write: ({ bookId }) => api.delete(path`/uploads/${bookId}`),
-    invalidates: () => [keys.library],
-  });
-}

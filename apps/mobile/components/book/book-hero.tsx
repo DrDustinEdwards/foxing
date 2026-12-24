@@ -40,7 +40,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           <ShareNetwork color={colors.textPrimary} size={22} />
         </Pressable>
       </BackHeader>
-      <View className="flex-row px-4" style={{ gap: 16, alignItems: "flex-end" }}>
+      <View className="flex-row px-4" style={{ gap: 16, alignItems: "flex-start" }}>
         <CoverBox
           uri={book.coverUrl}
           title={book.title}
@@ -49,14 +49,16 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           height={210}
         />
         <View style={{ flex: 1, gap: 6 }}>
-          <Title size={36}>{book.title}</Title>
+          {/* A long title in the narrow column beside the cover: smaller, and never taller than the screen. */}
+          <Title size={book.title.length > 40 ? 26 : 36} numberOfLines={7}>
+            {book.title}
+          </Title>
           <Text
             accessibilityRole={book.authorSlug ? "link" : undefined}
             onPress={book.authorSlug ? () => router.push(`/author/${book.authorSlug}`) : undefined}
             style={byline}
           >
-            {book.author}
-            {book.publicationYear ? `, ${book.publicationYear}` : ""}
+            {[book.author, book.publicationYear].filter(Boolean).join(", ")}
           </Text>
           {book.seriesName ? (
             <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
@@ -80,7 +82,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           {subjects.map((s) => (
             <View key={s} className="px-3 py-2 rounded-lg" style={{ backgroundColor: colors.fill }}>
               <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textPrimary }}>
-                {GENRES.find((g) => g.slug === s)?.label ?? s}
+                {GENRES.find((g) => g.slug === s)?.label ?? s.charAt(0).toUpperCase() + s.slice(1)}
               </Text>
             </View>
           ))}

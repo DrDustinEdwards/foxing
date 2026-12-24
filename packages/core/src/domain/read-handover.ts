@@ -209,7 +209,7 @@ export async function accountReads(
       }
     }
     const state = readState(read, spans.get(read.id), Date.now());
-    const due = await billing.refundsDue(read.id, state === "finished" ? "finished" : "canceled");
+    const due = await billing.refundsDue(read.id, "canceled");
     out.push({
       read: { id: read.id, slug: read.slug, title: read.name },
       state,

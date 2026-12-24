@@ -14,6 +14,8 @@ export function Title({
   return (
     <Text
       accessibilityRole="header"
+      // Display capitals are large already: grown to the system's largest sizes, one word no longer fits a phone.
+      maxFontSizeMultiplier={1.3}
       {...text}
       style={[
         {

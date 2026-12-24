@@ -1,4 +1,4 @@
-// Buying: a seat in a read, a class's seats, Plus. An order is opened here and paid by Stripe's event (order-events.ts);
+// Buying: a seat in a read, or Plus. An order is opened here and paid by Stripe's event (order-events.ts);
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -7,10 +7,8 @@ import {
   type BillingPlan,
   type BillingPriceConfig,
   APPROVED_PAY_MS,
-  INVOICE_DAYS,
   PLUS_PRICING,
   SEAT_HOLD_MS,
-  StripeError,
   TRIAL_DAYS,
   priceIdForPlan,
   recurs,
@@ -109,13 +107,11 @@ export type SeatCheckout = {
   ownCopy?: boolean;
   shareEmail?: boolean;
   code?: string;
-  seatCount?: number;
-  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 };
 
 /**
- * Starts paying for a seat, or for a class's seats. `isAdmin` says whether an email is one of Foxing's administrators: a read led by
- * one is a house read, whose money stays with Foxing, so it needs no leader account and its orders make no transfer.
+ * Starts paying for a seat. `isAdmin` says whether an email is one of Foxing's administrators: a read led by one is a house read,
+ * whose money stays with Foxing, so it needs no leader account and its orders make no transfer.
  */
 export async function startSeatCheckout(
   m: Money,
@@ -137,80 +133,38 @@ export async function startSeatCheckout(
   await requireOpenTo(m.db, club, buyer.userId, now);
   const house = (await sellsFor(m.db, club, buyer.userId, ctx.isAdmin)) === "house";
 
-  const group = club.priceKind === "group";
-  const seatCount = group ? input.seatCount : 1;
-  if (!seatCount) throw domainErrors.validation("Say how many seats the class needs.");
   const order = {
     kind: "seat",
     clubId,
     priceKind: club.priceKind,
-    seatCount,
-    // A class is its school's or its leader's to pay for, on the website.
-    amountCents: priceFor(buyer, club.priceCents * seatCount, group),
+    amountCents: priceFor(buyer, club.priceCents),
     provider: buyer.store ?? "stripe",
     currency: "usd",
-    // The leader who pays for their own class is not then paid for it.
-    transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
+    transfer: house ? "none" : "leader",
   };
   const page = await clubPage(m.db, ctx.origin, club);
-
-  if (input.invoice) {
-    if (!group || !leads)
-      throw domainErrors.forbidden("Only a class's leader can ask for an invoice.");
-    if (await ordersRepo.hasOpenInvoice(m.db, clubId, input.invoice.payerEmail))
-      throw domainErrors.conflict("This payer already has an unpaid invoice for this class.");
-    const made = await ordersRepo.insertOrder(m.db, {
-      ...order,
-      payerName: input.invoice.payerName,
-      payerEmail: input.invoice.payerEmail,
-    });
-    try {
-      const invoice = await m.client.createInvoice({
-        orderId: made.id,
-        ...input.invoice,
-        description: `${seatCount} seats in ${club.name}`,
-        taxCode: taxCode(made.kind),
-        amountCents: made.amountCents,
-        currency: made.currency,
-        daysUntilDue: INVOICE_DAYS,
-        idempotencyKey: `invoice:${made.id}`,
-      });
-      await ordersRepo.setOrder(m.db, made.id, { invoiceRef: invoice.id }, "pending");
-      return { url: invoice.url, orderId: made.id };
-    } catch (err) {
-      if (!(err instanceof StripeError && err.refused)) throw err;
-      await ordersRepo.setOrder(m.db, made.id, { status: "expired" }, "pending");
-      // Stripe's words for something typed wrong: email_invalid, postal_code_invalid, customer_tax_location_invalid.
-      if (!err.stripeCode?.endsWith("_invalid")) throw err;
-      throw domainErrors.validation(
-        `Stripe would not take the payer's details (${err.stripeCode}). Check the email address and the ZIP code.`,
-      );
-    }
-  }
 
   // A month or year bought in a phone app does not renew by itself: its reader buys the next one, which starts when this one ends.
   const again =
     !!buyer.store &&
     seat?.status === "active" &&
     (await plusRepo.storeSeatEnd(m.db, clubId, buyer.userId)) !== null;
-  if (!group) {
-    if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
-      throw domainErrors.conflict("You already have a seat in this read.");
-    if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
-    const approved = seat?.status === "pending_payment" || seat?.status === "invited";
-    if (
-      seat?.status === "requested" ||
-      seat?.status === "waitlisted" ||
-      (club.memberApproval && !approved && !again)
-    )
-      throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
-    // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
-    if (!again && owesAsks(club, seat))
-      throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
-    if (!again) await requireRoom(m.db, club, seat, now);
-  }
+  if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
+    throw domainErrors.conflict("You already have a seat in this read.");
+  if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
+  const approved = seat?.status === "pending_payment" || seat?.status === "invited";
+  if (
+    seat?.status === "requested" ||
+    seat?.status === "waitlisted" ||
+    (club.memberApproval && !approved && !again)
+  )
+    throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
+  // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
+  if (!again && owesAsks(club, seat))
+    throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
+  if (!again) await requireRoom(m.db, club, seat, now);
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
-  if (!group && !again) {
+  if (!again) {
     const held = await ordersRepo.holdSeat(m.db, {
       clubId,
       userId: buyer.userId,
@@ -225,7 +179,7 @@ export async function startSeatCheckout(
   }
   return openCheckout(m, claimed, buyer, {
     line: {
-      name: seatName(club, group),
+      name: seatName(club),
       taxCode: taxCode(order.kind, club.isWriter),
       amountCents: club.priceCents,
       currency: "usd",
@@ -359,13 +313,12 @@ export async function closeReadBilling(
   const now = new Date();
   let refunds = 0;
   const failed: unknown[] = [];
-  for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
+  for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId, why)) {
     try {
       // A page whose membership ends still takes support: only its seats close.
       if (why === "ending" && order.kind !== "seat") continue;
       if (order.status === "pending") {
         if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
-        if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
         await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
       } else if (why !== "ending") {
         if ((await refund(m, order, why, now)) > 0) refunds += 1;

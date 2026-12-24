@@ -60,11 +60,6 @@ export async function getOrderBySubscription(db: Db, subscriptionId: string) {
   return row ?? null;
 }
 
-export async function getOrderByInvoice(db: Db, invoiceId: string): Promise<Order | null> {
-  const [row] = await db.select().from(orders).where(eq(orders.invoiceRef, invoiceId)).limit(1);
-  return row ?? null;
-}
-
 export async function getOrderByProviderRef(db: Db, provider: string, ref: string) {
   const [row] = await db
     .select()
@@ -141,23 +136,6 @@ export async function getPendingOrder(
   return row ?? null;
 }
 
-/** Whether this payer already has an unpaid invoice for the class. */
-export async function hasOpenInvoice(db: Db, clubId: string, payerEmail: string) {
-  const rows = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.clubId, clubId),
-        eq(orders.status, "pending"),
-        isNotNull(orders.invoiceRef),
-        eq(sql`lower(${orders.payerEmail})`, payerEmail.toLowerCase()),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
-}
-
 /** The orders that can give this person a seat: their own, or a gift they claimed. */
 export const seatOrderOf = (userId: string) =>
   or(
@@ -182,8 +160,12 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
   return row ?? null;
 }
 
-/** Every order of a read that holds money or may still take it. */
-export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Order[]> {
+/** The orders ending a read has to close. A finish leaves alone what was bought after it: a self-paced read goes on selling. */
+export async function listLiveOrdersForRead(
+  db: Db,
+  clubId: string,
+  why?: string,
+): Promise<Order[]> {
   return db
     .select()
     .from(orders)
@@ -191,6 +173,9 @@ export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Ord
       and(
         eq(orders.clubId, clubId),
         inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+        why === "finished"
+          ? sql`not exists (select 1 from ${clubs} where ${clubs.id} = ${orders.clubId} and ${clubs.finishedAt} < ${orders.createdAt})`
+          : undefined,
       ),
     );
 }
@@ -375,9 +360,9 @@ export function setSeatStmt(
 }
 
 /**
- * Ends the seat one reader's order paid for (never called for a class's order, whose buyer is the leader). A seat the reader has
- * since bought again with another order, or been given, is that order's, and stays, while that order is paid for or its dispute is undecided. So
- * does the seat of someone who has since taken the read over: a leader's seat is not one an order pays for.
+ * Ends the seat one reader's order paid for. A seat the reader has since bought again with another order, or been given, is that
+ * order's, and stays, while that order is paid for or its dispute is undecided. So does the seat of someone who has since taken the
+ * read over: a leader's seat is not one an order pays for.
  */
 export function endSeatStmt(db: Db, order: Order): Stmt {
   const [clubId, userId] = [order.clubId ?? "", order.userId ?? ""];
@@ -393,9 +378,9 @@ export function endSeatStmt(db: Db, order: Order): Stmt {
 }
 
 /**
- * What "Stripe says paid" writes: for an order still pending, a class's seats are added to its read, the buyer is seated and the
- * order is paid. Each statement checks the order is pending, the order's own last, so a second "paid" for the same order writes
- * nothing. An order already closed stays closed and only learns its Stripe ids.
+ * What "Stripe says paid" writes: for an order still pending, the buyer is seated and the order is paid. Each statement checks the
+ * order is pending, the order's own last, so a second "paid" for the same order writes nothing. An order already closed stays
+ * closed and only learns its Stripe ids.
  */
 export function paidStmts(
   db: Db,
@@ -409,32 +394,18 @@ export function paidStmts(
   now: Date,
 ): Stmt[] {
   const stmts: Stmt[] = [];
-  if (order.kind === "seat" && order.clubId) {
-    if (order.priceKind === "group")
+  if (order.kind === "seat" && order.clubId && order.userId) {
+    stmts.push(seatPaidStmt(db, { ...order, clubId: order.clubId, userId: order.userId }, now));
+    if (order.status === "pending")
+      // Only someone the statement above seated: a buyer removed while they paid gets their money back instead.
       stmts.push(
         db
-          .update(clubs)
-          .set({ seatsPaid: sql`${clubs.seatsPaid} + ${order.seatCount}` })
-          .where(
-            and(
-              eq(clubs.id, order.clubId),
-              sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')`,
-            ),
-          ),
+          .insert(notifications)
+          .select(sql`SELECT ${nanoid()}, user_id, 'seat_confirmed', 'Your seat is confirmed', NULL,
+            ${JSON.stringify({ readId: order.clubId, orderId: order.id })}, 0, NULL, NULL, NULL, ${`seat_confirmed:${order.id}`}, ${now.getTime()}
+            FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'active'`)
+          .onConflictDoNothing(),
       );
-    else if (order.userId) {
-      stmts.push(seatPaidStmt(db, { ...order, clubId: order.clubId, userId: order.userId }, now));
-      if (order.status === "pending")
-        // Only someone the statement above seated: a buyer removed while they paid gets their money back instead.
-        stmts.push(
-          db
-            .insert(notifications)
-            .select(sql`SELECT ${nanoid()}, user_id, 'seat_confirmed', 'Your seat is confirmed', NULL,
-              ${JSON.stringify({ readId: order.clubId, orderId: order.id })}, 0, NULL, NULL, NULL, ${`seat_confirmed:${order.id}`}, ${now.getTime()}
-              FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'active'`)
-            .onConflictDoNothing(),
-        );
-    }
   }
   stmts.push(
     db
@@ -442,10 +413,10 @@ export function paidStmts(
       .set({
         ...ids,
         // Someone removed from the read while they were paying, or whose account is gone, gets no seat: the order is closed and
-        // its payment goes back. A class's order has no buyer to seat.
-        status: sql`CASE WHEN ${order.priceKind} != 'group' AND (${order.userId} IS NULL OR EXISTS (
+        // its payment goes back.
+        status: sql`CASE WHEN ${order.userId} IS NULL OR EXISTS (
           SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'banned'
-        )) OR (${order.kind} = 'book' AND (NOT EXISTS (
+        ) OR (${order.kind} = 'book' AND (NOT EXISTS (
           SELECT 1 FROM books WHERE id = ${order.bookId} AND free_chapters IS NOT NULL AND price_cents IS NOT NULL AND withdrawn_at IS NULL
         ) OR EXISTS (
           SELECT 1 FROM orders o WHERE o.kind = 'book' AND o.book_id = ${order.bookId} AND o.user_id = ${order.userId}
@@ -472,18 +443,17 @@ export type ReadClock = {
 
 /**
  * A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened, and neither has one on a
- * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`).
+ * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`). None opens once the read is finished.
  */
 export async function readClock(db: Db, clubId: string, now: Date): Promise<ReadClock> {
   const onPage = sql`(${clubs.isWriter} = 0 or (${books.freeChapters} is not null and ${books.withdrawnAt} is null))`;
+  const until = sql`min(${now.getTime()}, coalesce(${clubs.finishedAt}, ${now.getTime()}))`;
   const openedAt = sql`case when ${bookChapters.status} = 'ready' and ${onPage} then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
   const [row] = await db
     .select({
       chapters: sql<number>`count(*)`,
-      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
-      lastOpenedAt: sql<
-        number | null
-      >`max(case when ${openedAt} <= ${now.getTime()} then ${openedAt} end)`,
+      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${until} then 1 else 0 end), 0)`,
+      lastOpenedAt: sql<number | null>`max(case when ${openedAt} <= ${until} then ${openedAt} end)`,
     })
     .from(readChapters)
     .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))

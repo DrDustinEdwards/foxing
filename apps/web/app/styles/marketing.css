@@ -1,52 +1,156 @@
-/* Foxing's hero look is Capsomer's hero with Foxing's tokens; the search field takes its own row. */
-.cap-hero {
-  --hero-title: 3rem;
-  --hero-face: var(--display);
-}
-@media (min-width: 40rem) {
-  .cap-hero {
-    --hero-title: 3.75rem;
-  }
-}
-.fx-hero-search {
-  flex-basis: 100%;
-  max-inline-size: 36rem;
-  margin-inline: auto;
-}
-.fx-values {
-  display: grid;
-  gap: var(--space-7-5);
-}
-@media (min-width: 40rem) {
-  .fx-values {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.fx-values > div {
+/* The home page: the poster, then one full-width band for each thing Foxing does. */
+.fx-home-poster {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-7);
+  padding-block: var(--space-5) var(--space-8);
 }
-.fx-values > div > span {
-  color: var(--accent);
+.fx-home-poster .fx-head[data-size="poster"] {
+  font-size: clamp(4rem, 15vw, 13.5rem);
+  line-height: 0.86;
 }
-.fx-pick {
-  --radius-l: var(--fx-radius-hero);
-  --card-shadow: var(--shadow-s);
-  --pad-card: var(--space-6);
+.fx-home-lead {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
-}
-@media (min-width: 40rem) {
-  .fx-pick {
-    --pad-card: var(--space-7);
-    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
-    align-items: center;
+  align-items: flex-start;
+
+  & > p {
+    max-inline-size: 38rem;
+    font-size: var(--fs-h3);
   }
 }
-.fx-pick-cover {
+/* The covers stand at different heights, three across on a phone. */
+.fx-home-covers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+
+  & li:nth-child(3n + 1) {
+    padding-block-start: var(--space-7);
+  }
+  & li:nth-child(3n) {
+    padding-block-start: var(--space-9);
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    & li:nth-child(4) {
+      padding-block-start: var(--space-5);
+    }
+  }
+}
+.fx-band {
+  padding-block: var(--space-10);
+
+  &[data-tone="surface"] {
+    background: var(--surface);
+  }
+  &.fx-fox,
+  &.fx-ink {
+    border-radius: 0;
+    padding-inline: 0;
+  }
+  /* The fox field stands in a frame of page, so the two dark bands do not run into one wall. */
+  &.fx-fox {
+    margin: var(--space-6) var(--space-4);
+    border-radius: var(--radius-l);
+  }
+  & .fx-head[data-size="poster"],
+  & h2.fx-head,
+  & h3.fx-head {
+    font-size: clamp(2.5rem, 6vw, 5.25rem);
+  }
+}
+.fx-home-split {
+  display: grid;
+  gap: var(--space-8);
+  align-items: center;
+
+  &[data-align="start"] {
+    align-items: start;
+  }
+  & > img {
+    inline-size: 100%;
+    max-block-size: 32rem;
+    object-fit: cover;
+    border-radius: var(--radius-m);
+  }
+  & ul {
+    list-style: disc;
+    padding-inline-start: var(--space-5-5);
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fx-home-hint {
+  color: var(--muted);
+}
+.fx-home-demo {
+  background: var(--ground);
+  margin: 0;
+
+  & .fx-rows {
+    list-style: none;
+    padding: 0;
+  }
+  /* The first and last chapters' faces are wider than their bars. */
+  & .fx-bars {
+    overflow: visible;
+  }
+  & .cap-avatar-fallback {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--reader);
+    color: #1b1b1d;
+  }
+  & [data-reader="Jo"] {
+    --reader: #9fd0cc;
+  }
+  & [data-reader="Maya"] {
+    --reader: #c9b8e8;
+  }
+  & [data-reader="Priya"] {
+    --reader: #e3b440;
+  }
+  & [data-reader="You"] {
+    --reader: #f89c6c;
+    position: relative;
+    z-index: 1;
+
+    /* You stand in front of a friend on the same chapter. */
+    & + [data-reader] {
+      display: none;
+    }
+  }
+  /* A note opens as its chapter is reached. */
+  @media (prefers-reduced-motion: no-preference) {
+    & .fx-row {
+      transition:
+        opacity var(--dur-fast) var(--ease-out),
+        translate var(--dur-fast) var(--ease-out);
+      @starting-style {
+        opacity: 0;
+        translate: 0 var(--space-2);
+      }
+    }
+  }
+}
+/* The browser draws the track and fills it: the box is what a finger hits. */
+.fx-home-range {
+  display: block;
   inline-size: 100%;
-  max-inline-size: 10rem;
-  margin-inline: auto;
+  block-size: var(--target);
+  margin: var(--space-1) 0 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.fx-home-after {
+  padding-block: var(--space-8);
 }
 
 .fx-guide-row {
@@ -54,7 +158,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-5);
-  border-block-end: var(--line-w) solid var(--line);
   padding-block-end: var(--space-6);
 }
 .fx-guide-link {
@@ -74,7 +177,7 @@
 .fx-guide-text-2,
 .fx-about-text,
 .fx-guide-row-2 {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
   color: var(--muted);
@@ -114,5 +217,12 @@
   & a:hover {
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+}
+
+/* The page's lead holds the sign-up button, so the header's twin of it steps aside. */
+@media (min-width: 64rem) {
+  body:has(.fx-home-lead) .cap-site-header a[href="/signup"] {
+    display: none;
   }
 }

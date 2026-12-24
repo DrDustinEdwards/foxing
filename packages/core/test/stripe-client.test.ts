@@ -91,7 +91,6 @@ describe("the Stripe client", () => {
   };
   const session = {
     orderId: "o_1",
-    quantity: 1,
     trialDays: null,
     customerEmail: "reader@example.com",
     clientReferenceId: "user_1",
@@ -188,8 +187,6 @@ describe("the Stripe client", () => {
       { status: 400, body: { error: { code: "transfers_not_allowed" } } },
       { status: 500, body: {} },
       { body: { id: "tr_1", amount_reversed: 200, destination: "acct_1", currency: "usd" } },
-      { body: { id: "in_1", status: "void" } },
-      { status: 400, body: { error: { code: "invoice_not_editable" } } },
     );
     const share = {
       group: null as string | null,
@@ -235,12 +232,6 @@ describe("the Stripe client", () => {
       method: "GET",
       url: "https://api.stripe.com/v1/transfers/tr_1",
     });
-    await client.voidInvoice("in_1");
-    expect(sent[7]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
-    // An invoice already paid or void is left as it is. A request Stripe cannot read is Foxing's mistake.
-    await client.voidInvoice("in_1");
-    stripe({ status: 400, body: { error: { code: "parameter_unknown" } } });
-    await expect(client.voidInvoice("in_1")).rejects.toThrow("parameter_unknown");
   });
 
   it("makes a leader's account that only receives transfers and is paid out when Foxing says", async () => {
@@ -378,6 +369,8 @@ describe("the Stripe client", () => {
     const sent = stripe(
       { body: {} },
       { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
+      // Already paid or void: left as it is.
+      { status: 400, body: { error: { code: "invoice_not_editable" } } },
       { body: {} },
     );
     await client.endSubscription("sub_1", "now");

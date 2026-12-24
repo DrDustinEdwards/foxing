@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { pageKeyAction } from "../app/components/reader/reader-writes";
+import { takesLiterata } from "../app/lib/reader/book-font";
 import { parseLayers } from "../app/lib/reader/marks";
-import { DEFAULT_SETTINGS, parseSettings } from "../app/lib/reader/settings";
+import { DEFAULT_SETTINGS, parseSettings, withChoice } from "../app/lib/reader/settings";
 
 const key = (
   k: string,
@@ -66,6 +67,12 @@ describe("stored reader preferences", () => {
     expect(s.margin).toBe(56);
     expect("extra" in s).toBe(false);
   });
+  it("opens in the site's theme until the reader picks one, whatever else they set", () => {
+    const larger = withChoice(null, { fontSize: 1.2 });
+    expect(parseSettings(larger, "dark")).toMatchObject({ theme: "dark", fontSize: 1.2 });
+    const light = withChoice(larger, { theme: "light" });
+    expect(parseSettings(light, "dark")).toMatchObject({ theme: "light", fontSize: 1.2 });
+  });
   it("refuses a theme or column count outside the set", () => {
     const s = parseSettings(JSON.stringify({ theme: "neon", columns: 7 }));
     expect(s.theme).toBe(DEFAULT_SETTINGS.theme);
@@ -76,5 +83,33 @@ describe("stored reader preferences", () => {
       friends: true,
       everyone: false,
     });
+  });
+});
+
+describe("takesLiterata", () => {
+  it("sets the languages whose letters the files hold", () => {
+    for (const language of ["en", "en-GB", "en_US", "eng", "fr", "de-CH"])
+      expect(takesLiterata(language, "")).toBe(true);
+  });
+  it("leaves every other language, and one it cannot read, in the book's own face", () => {
+    for (const language of [
+      "ru",
+      "el",
+      "ar",
+      "he",
+      "ja",
+      "zh-Hant",
+      "hi",
+      "pl",
+      "tr",
+      "vi",
+      "",
+      "?",
+    ])
+      expect(takesLiterata(language, "")).toBe(false);
+  });
+  it("leaves a fixed-layout page alone, and not one sized to the screen", () => {
+    expect(takesLiterata("en", "width=600, height=800")).toBe(false);
+    expect(takesLiterata("en", "width=device-width, initial-scale=1")).toBe(true);
   });
 });

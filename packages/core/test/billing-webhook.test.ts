@@ -101,10 +101,8 @@ describe("interpretStripeEvent", () => {
     expect(event("invoice.paid", { ...invoice, attempt_count: 3 })).toMatchObject({
       retried: true,
     });
-    // A school's invoice carries its order itself and has no subscription.
-    expect(
-      event("invoice.paid", { id: "in_2", amount_paid: 24000, metadata: { order_id: "o_2" } }),
-    ).toMatchObject({ orderId: "o_2", subscriptionId: null, amountCents: 24000 });
+    // One with no subscription is for nothing Foxing sold.
+    expect(event("invoice.paid", { id: "in_2", amount_paid: 24000 }).op).toBe("ignore");
   });
 
   it("reads refunds, disputes and a leader's account, and ignores the rest", () => {

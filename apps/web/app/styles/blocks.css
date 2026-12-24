@@ -1,0 +1,173 @@
+/* Pieces several pages share: chapter bars, the way back, progress, and the cover row. */
+
+/* A book as one bar a chapter (components/chapter-bars.tsx). */
+.fx-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  block-size: 5rem;
+  overflow: hidden;
+  & i {
+    flex: 1;
+    min-inline-size: 1px;
+    border-radius: 2px;
+    /* A see-through gray, which stands off a card in the dark as much as in the light. */
+    background: #8887;
+  }
+  & i[data-state="read"] {
+    background: var(--text);
+  }
+  & i[data-state="now"] {
+    background: var(--primary);
+  }
+  & i[data-h="3"] {
+    block-size: 30%;
+  }
+  & i[data-h="4"] {
+    block-size: 40%;
+  }
+  & i[data-h="5"] {
+    block-size: 50%;
+  }
+  & i[data-h="6"] {
+    block-size: 60%;
+  }
+  & i[data-h="7"] {
+    block-size: 70%;
+  }
+  & i[data-h="8"] {
+    block-size: 80%;
+  }
+  & i[data-h="9"] {
+    block-size: 90%;
+  }
+  & i[data-h="10"] {
+    block-size: 100%;
+  }
+}
+/* On the fox field: the read ones white, the rest a pale white. */
+.fx-fox .fx-bars i {
+  background: color-mix(in srgb, #ffffff 35%, transparent);
+  &[data-state] {
+    background: #ffffff;
+  }
+}
+
+/* Bars with the readers over the chapter each has reached. */
+.fx-bars[data-people] > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+
+  /* As tall as its chapter, giving way only to a face above it. */
+  & > i {
+    flex: 0 1 auto;
+    inline-size: 100%;
+  }
+  & > .cap-avatar {
+    flex: none;
+  }
+}
+.fx-bars[data-people] {
+  align-items: stretch;
+  block-size: 8rem;
+}
+
+/* The way back up one level, in place of a trail on pages that have one parent. */
+.fx-back {
+  justify-self: start;
+  align-self: flex-start;
+  padding-block: var(--space-2);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.fx-bars-ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  justify-content: space-between;
+  font-size: var(--fs-detail);
+  color: var(--muted);
+}
+
+/* On the fox field a second action is a white button with ink words. */
+.fx-fox .cap-btn[data-variant="secondary"],
+.fx-fox .cap-btn:not([data-variant]) {
+  --text: #1b1b1d;
+  background: #ffffff;
+  border-color: transparent;
+  color: #1b1b1d;
+}
+.fx-row-main > span {
+  display: block;
+}
+
+.fx-progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--sunken);
+  overflow: hidden;
+
+  &::-webkit-progress-bar {
+    background: var(--sunken);
+  }
+  &::-webkit-progress-value {
+    background: var(--primary);
+  }
+  &::-moz-progress-bar {
+    background: var(--primary);
+  }
+}
+
+/* Nothing yet is a white block like any other, not a dashed outline. */
+.cap-empty.fx-empty {
+  border-style: none;
+  background: var(--surface);
+}
+
+/* A cover beside what it is and the one thing to tap: Discover's reads and the next meeting. */
+.fx-cover-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+
+  & .cap-btn {
+    justify-self: start;
+  }
+}
+
+/* A quiet block that is one row: words, then the one thing to tap. */
+.fx-block.fx-aside {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--weight-semibold);
+}
+@media (min-width: 64rem) {
+  .fx-cover-row {
+    grid-template-columns: 10rem minmax(0, 1fr);
+
+    & > .cap-stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+
+      & > * {
+        grid-column: 1;
+      }
+      & > .cap-btn {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+    }
+  }
+}

@@ -13,48 +13,40 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
   const colors = useColors();
   return (
     <>
-      <SectionHeading>Recent reviews</SectionHeading>
-      <View style={{ paddingHorizontal: 20 }}>
-        {page.reviews.length === 0 ? (
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 12,
-              color: colors.textSecondary,
-              marginBottom: 12,
-            }}
-          >
-            No public reviews yet.
-          </Text>
-        ) : (
-          page.reviews.map((r) => (
-            <View key={r.id} className={`${CARD} p-3 mb-2`}>
-              <View className="flex-row items-center" style={{ marginBottom: 4 }}>
-                <Text
-                  style={{
-                    fontFamily: Fonts.uiMedium,
-                    fontSize: 12,
-                    color: colors.textPrimary,
-                  }}
-                >
-                  {personName(r.author)}
-                </Text>
-                {r.ratingHalf ? (
-                  <View style={{ marginLeft: 8 }}>
-                    <RatingStars ratingHalf={r.ratingHalf} size={12} />
+      {/* Nothing to head when there are none; a review is written from the finish sheet. */}
+      {page.reviews.length > 0 ? (
+        <>
+          <SectionHeading>Recent reviews</SectionHeading>
+          <View style={{ paddingHorizontal: 20 }}>
+            {page.reviews.map((r) => (
+              <View key={r.id} className={`${CARD} p-3 mb-2`}>
+                <View className="flex-row items-center" style={{ marginBottom: 4 }}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.uiMedium,
+                      fontSize: 12,
+                      color: colors.textPrimary,
+                    }}
+                  >
+                    {personName(r.author)}
+                  </Text>
+                  {r.ratingHalf ? (
+                    <View style={{ marginLeft: 8 }}>
+                      <RatingStars ratingHalf={r.ratingHalf} size={12} />
+                    </View>
+                  ) : null}
+                  <View style={{ marginLeft: "auto" }}>
+                    <ReportButton person={r.author} targetType="book_review" targetId={r.id} />
                   </View>
-                ) : null}
-                <View style={{ marginLeft: "auto" }}>
-                  <ReportButton person={r.author} targetType="book_review" targetId={r.id} />
                 </View>
+                <SpoilerGate covers={r.containsSpoilers}>
+                  {r.review ? <ExpandableText text={r.review} /> : null}
+                </SpoilerGate>
               </View>
-              <SpoilerGate covers={r.containsSpoilers}>
-                {r.review ? <ExpandableText text={r.review} /> : null}
-              </SpoilerGate>
-            </View>
-          ))
-        )}
-      </View>
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {page.popular.length > 0 ? (
         <>

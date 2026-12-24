@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { HalfStarRow } from "@/components/book/rating-stars";
 import { Check, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 
 function MyRating({
   readId,
@@ -43,7 +43,7 @@ export function Ratings({ readId }: { readId: string }) {
   const { mine, shared, rates, words, open, reveal } = ratings;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
-      <SectionLabel>Ratings</SectionLabel>
+      <Title size={32}>Ratings</Title>
       {rates ? (
         <MyRating key={`${mine} ${shared}`} readId={readId} mine={mine} shared={shared} />
       ) : null}

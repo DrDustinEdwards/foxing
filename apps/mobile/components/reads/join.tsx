@@ -12,7 +12,7 @@ import { Check, Heading, Line, Problem, TextField } from "@/components/ui/form-p
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
-import { appCents, PAID_TIME, usePriceLine, useSeatLink, isPaid } from "@/lib/store";
+import { appCents, PAID_TIME, usePriceLine, useSeatLink } from "@/lib/store";
 import { webUrlOrNull } from "@/lib/web-url";
 import { CARD } from "@/components/ui/card";
 import { useAdult } from "@/lib/store-age";
@@ -70,13 +70,12 @@ export function Join({
     );
   const line = linePrice(price);
   if (line === null) return <Line size={14}>This {page} cannot be joined in the app.</Line>;
-  const paid = isPaid(price) ? price : null;
   const cents = appCents(price);
   const unpaid = status === "pending_payment";
   // Joining asks nobody and a place is free, so the payment follows at once; any other way in, it follows the leader's answer.
-  const payNow = unpaid || (!!paid && !memberApproval && !full && !invited);
-  if ((adultsOnly || paid) && adult === null) return null;
-  if ((adultsOnly || paid) && !adult)
+  const payNow = unpaid || (!!price && !memberApproval && !full && !invited);
+  if ((adultsOnly || price) && adult === null) return null;
+  if ((adultsOnly || price) && !adult)
     return <AdultStep words={adultsOnly ? `This ${page} is for adults. Joining it` : "Paying"} />;
   const take = () =>
     code ? byCode.run({ code, ...asks.input }) : join.run({ readId: id, ...asks.input });
@@ -114,7 +113,7 @@ export function Join({
           path={`/reads/${id}/checkout`}
           input={{ code }}
           cents={cents}
-          time={PAID_TIME[paid!.kind]}
+          time={PAID_TIME[price!.kind]}
           label={(amount) =>
             unpaid
               ? `Pay for your ${{ read: "seat", club: "place", writer: "membership" }[what]} (${amount})`
@@ -143,10 +142,10 @@ export function Join({
           onPress={() => void take()}
         />
       )}
-      {paid && !payNow ? <Line tone="dim">You pay {line} once you are in.</Line> : null}
-      {paid ? (
+      {price && !payNow ? <Line tone="dim">You pay {line} once you are in.</Line> : null}
+      {price ? (
         <Line tone="dim">
-          {refundTerms({ kind: "seat", priceKind: paid.kind, of: what, selfPaced })}
+          {refundTerms({ kind: "seat", priceKind: price.kind, of: what, selfPaced })}
           {cents === null ? "" : " What you pay for in the app is refunded by its store."}
         </Line>
       ) : null}

@@ -80,8 +80,7 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
 
 /**
  * A read has a new leader: what its monthly seats and its open checkouts (a seat's, a ticket's, a gift's, a donation's) pay from
- * now on is shared with them, or stays with Foxing on a house read. Not a class's order with a buyer, which is a leader paying for
- * their own class.
+ * now on is shared with them, or stays with Foxing on a house read.
  */
 export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
   await db
@@ -96,10 +95,7 @@ export async function setReadTransfer(db: Db, clubId: string, transfer: "leader"
             inArray(orders.priceKind, ["monthly", "yearly"]),
             inArray(orders.status, ["paid", "past_due", "disputed"]),
           ),
-          and(
-            eq(orders.status, "pending"),
-            or(ne(orders.priceKind, "group"), isNull(orders.userId)),
-          ),
+          eq(orders.status, "pending"),
         ),
       ),
     );
@@ -137,7 +133,7 @@ export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
 
 /**
  * A checkout whose end nobody reported. A card's page shuts after CHECKOUT_MS, but the report of its payment can come hours late, and
- * one that finds the order closed is refunded, so the order waits a day. Invoices keep their own due date.
+ * one that finds the order closed is refunded, so the order waits a day.
  */
 export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
   const rows = await db
@@ -146,7 +142,6 @@ export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
     .where(
       and(
         eq(orders.status, "pending"),
-        isNull(orders.invoiceRef),
         lt(orders.createdAt, new Date(now.getTime() - 25 * 60 * 60_000)),
       ),
     )
@@ -412,7 +407,7 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
   const ofRead = eq(orders.clubId, clubId);
   const [[seats], [money]] = await Promise.all([
     db
-      .select({ paidSeats: sql<number>`coalesce(sum(${orders.seatCount}), 0)` })
+      .select({ paidSeats: sql<number>`count(*)` })
       .from(orders)
       .where(
         and(

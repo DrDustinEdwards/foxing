@@ -160,6 +160,8 @@ export function usePageKeys(engine: ReaderEngine | null, blocked: boolean) {
   useEffect(() => {
     if (blocked) return;
     const onKey = (e: KeyboardEvent) => {
+      // A modal over the page (the finish screens) holds the keys.
+      if (document.querySelector("dialog:modal")) return;
       const action = pageKeyAction(e, document.activeElement);
       if (!action) return;
       e.preventDefault();

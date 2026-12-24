@@ -9,7 +9,10 @@ import {
 } from "@readium/navigator";
 import type { HighlightColor } from "@foxing/core";
 import { chapterTitleCss } from "@foxing/core/chapter-title-style";
+import literataItalic from "capsomer/fonts/literata-latin-wght-italic.woff2?url";
+import literataNormal from "capsomer/fonts/literata-latin-wght-normal.woff2?url";
 import { allowDocumentParsing } from "@dustinedwards/site-runtime/trusted-types";
+import { drawingRule, literataRule } from "./book-font";
 import { nonceReadiumInjectables, pageNonce, readerFramePolicy } from "./frame-policy.client";
 import {
   decorationStyleFor,
@@ -19,7 +22,7 @@ import {
 } from "./locator";
 import type { Locator, SelectionContext } from "./locator";
 import type { ReaderSettings, ReaderTheme } from "./settings";
-import { initialEpubPreferences, toEpubPreferences } from "./settings";
+import { initialEpubPreferences, READING_CANVAS, toEpubPreferences } from "./settings";
 
 const CONTEXT_CHARS = 40;
 const ANNOTATION_GROUP = "annotations";
@@ -311,15 +314,22 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   // the reader twice in development, and a book change overlaps the old teardown), so each gets an element of its own inside it.
   const host = container.appendChild(document.createElement("div"));
   host.style.cssText = "width:100%;height:100%";
+  const literata = {
+    normal: new URL(literataNormal, location.origin).href,
+    italic: new URL(literataItalic, location.origin).href,
+  };
   const nav = new EpubNavigator(host, pub, navListeners, positions, initial, {
     preferences: initialEpubPreferences(settings),
     defaults: {},
     injectables: {
       rules: [
         readerFramePolicy(pageNonce()),
+        literataRule(literata, manifest.metadata.languages?.[0] ?? ""),
+        drawingRule(READING_CANVAS.dark.bg),
         ...(opts.drawTitles ? chapterTitleRules(manifest.toc?.items ?? []) : []),
       ],
-      allowedDomains: [],
+      // The policy Readium writes into each page allows the book's own folder and what is listed here: these two files, no more.
+      allowedDomains: Object.values(literata),
     },
   });
   await nonceReadiumInjectables(nav);

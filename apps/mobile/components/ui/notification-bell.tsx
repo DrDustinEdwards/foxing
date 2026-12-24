@@ -15,7 +15,9 @@ export function NotificationBell() {
       accessibilityRole="button"
       onPress={() => router.push("/notifications")}
       hitSlop={10}
-      accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+      accessibilityLabel={
+        unread > 0 ? `Notifications, ${unread.toLocaleString()} unread` : "Notifications"
+      }
       style={{ padding: 4 }}
     >
       <Bell color={colors.textPrimary} size={22} weight="regular" />
@@ -35,6 +37,7 @@ export function NotificationBell() {
           }}
         >
           <Text
+            maxFontSizeMultiplier={1.3}
             style={{
               fontFamily: Fonts.uiMedium,
               fontSize: 9,

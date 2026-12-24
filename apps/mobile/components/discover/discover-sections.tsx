@@ -63,7 +63,7 @@ export function ClubBlock({
     >
       <CoverBox uri={read.coverUrl ?? read.book?.coverUrl} width={124} radius={0} />
       <View style={{ flex: 1, padding: 16, gap: 6, justifyContent: "center" }}>
-        <Title size={32} color={colors.textOnDark} accessibilityRole="text">
+        <Title size={32} color={colors.textOnDark} accessibilityRole="text" numberOfLines={4}>
           {read.title}
         </Title>
         <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
@@ -86,18 +86,27 @@ export function ClubBlock({
 
 export function TodaysPickHero({
   book,
+  free,
   onOpen,
 }: {
-  book: Pick<BookRef, "title" | "author" | "coverUrl">;
+  book: Pick<BookRef, "title" | "author" | "coverUrl"> & {
+    publicationYear: number | null;
+    yearLabel: string | null;
+  };
+  /** Foxing has its text. */
+  free: boolean;
   onOpen: () => void;
 }) {
   const colors = useColors();
+  const facts = [book.yearLabel ?? book.publicationYear, free ? "Free" : null]
+    .filter(Boolean)
+    .join(". ");
   return (
     <SectionBlock title="Today's pick">
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Today's pick: ${book.title} by ${book.author}`}
+        accessibilityLabel={`Today's pick: ${[book.title, book.author].filter(Boolean).join(" by ")}`}
         className={`${CARD} mx-4 flex-row`}
         style={{ padding: 14, gap: 14 }}
       >
@@ -115,6 +124,11 @@ export function TodaysPickHero({
           >
             {book.author}
           </Text>
+          {facts ? (
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
+              {facts}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
     </SectionBlock>
@@ -137,7 +151,7 @@ export function BrowseBy({
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
-        accessibilityLabel={open ? "Hide browse-by categories" : "Show browse-by categories"}
+        accessibilityLabel={open ? "Hide eras and lengths" : "Show eras and lengths"}
         accessibilityState={{ expanded: open }}
         className={`${CARD} flex-row items-center mx-4 px-4`}
         style={{ minHeight: 56 }}
@@ -150,7 +164,7 @@ export function BrowseBy({
             flex: 1,
           }}
         >
-          Browse by
+          By era or length
         </Text>
         {open ? (
           <CaretUp color={colors.textSecondary} size={14} />

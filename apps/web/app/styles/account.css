@@ -28,7 +28,6 @@
 }
 .fx-auth-shell-card {
   --pad-card: var(--space-6-5);
-  --card-shadow: var(--shadow-m);
 }
 .fx-auth-shell-label {
   color: var(--muted);
@@ -50,24 +49,21 @@
   background-color: var(--line);
 }
 .fx-auth-shell-label-3 {
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
   color: var(--dim);
 }
 .fx-auth-shell-text-2 {
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--sunken);
   padding: var(--space-3-5) var(--space-4);
 }
 
 .fx-paywall-card {
   --cap-dialog-w: 28rem;
-  border-radius: var(--fx-radius-hero);
-  background-color: var(--fx-charcoal);
+  --fx-on-dark: #f3f3f1;
+  border-radius: var(--radius-l);
+  background-color: #1b1b1d;
   padding: var(--space-7);
   color: var(--fx-on-dark);
-  box-shadow: var(--shadow-m);
 }
 .fx-paywall-btn {
   position: absolute;
@@ -87,7 +83,7 @@
   }
 }
 .fx-paywall-text {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
   color: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
@@ -103,7 +99,7 @@
 .fx-paywall-text-3 {
   padding-block: var(--space-3);
   border-radius: var(--radius-m);
-  border: var(--line-w) solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border: var(--line-w) solid color-mix(in srgb, var(--fx-on-dark) 40%, transparent);
   color: var(--fx-on-dark);
 }
 .fx-paywall-link {
@@ -147,7 +143,6 @@
   justify-content: space-between;
   gap: var(--space-5);
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--ground);
   padding: var(--space-4);
 }
@@ -219,8 +214,8 @@
   --sel: transparent;
   --line: rgb(255 255 255 / 0.2);
   --line-strong: rgb(255 255 255 / 0.4);
-  --accent-line: var(--accent);
-  --on: var(--accent);
+  --accent-line: var(--fx-on-dark);
+  --on: var(--fx-on-dark);
   --primary-fg: var(--fx-on-dark);
   --text: var(--fx-on-dark);
   --muted: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);

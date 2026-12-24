@@ -8,6 +8,8 @@ export function Pill({
   onPress,
   hold,
   compact = false,
+  onCard,
+  snug,
   accessibilityLabel,
 }: {
   label: string;
@@ -17,6 +19,10 @@ export function Pill({
   /** What holding it does, by name: a screen reader lists it as an action. */
   hold?: { label: string; onPress: () => void };
   compact?: boolean;
+  /** On a white card, where an unpicked one needs its own shade to be seen. */
+  onCard?: boolean;
+  /** Less room at the sides, so a short row of them fits a phone. */
+  snug?: boolean;
   accessibilityLabel?: string;
 }) {
   const colors = useColors();
@@ -31,10 +37,10 @@ export function Pill({
       delayLongPress={hold ? 350 : undefined}
       accessibilityActions={hold ? [{ name: "hold", label: hold.label }] : undefined}
       onAccessibilityAction={hold?.onPress}
-      className="px-3 rounded-lg justify-center"
+      className={`${snug ? "px-1.5" : "px-3"} rounded-lg justify-center`}
       style={{
         minHeight: compact ? 32 : 44,
-        backgroundColor: active ? colors.textPrimary : colors.bgSurface,
+        backgroundColor: active ? colors.textPrimary : onCard ? colors.fill : colors.bgSurface,
       }}
     >
       <Text

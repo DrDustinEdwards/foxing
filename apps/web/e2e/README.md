@@ -29,13 +29,13 @@ the target D1; `scripts/seed-e2e-passkeys.mjs` makes the key they share, `E2E_PA
 
 ## Projects
 
-| Project         | Runs                                                                                               | Needs                                                                           |
-| --------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `public`        | the specs in `e2e/`, signed out                                                                    | nothing                                                                         |
-| `authed`        | `e2e/authed/`, as the free account (`setup`)                                                       | the key, `E2E_EMAIL` (`seed-e2e-user.mjs`)                                      |
-| `authed-plus`   | `e2e/authed-plus/`, as the Plus account (`setup-plus`), with the free one as a second reader       | also `E2E_PLUS_EMAIL` (`seed-e2e-plus-user.mjs`)                                |
-| `authed-social` | `e2e/authed-social/`, as the Plus account and readers B and C (`setup-social`)                     | the key, `E2E_PLUS_EMAIL`, `E2E_B_EMAIL`, `E2E_C_EMAIL` (`seed-e2e-social.mjs`) |
-| `onboarding`    | `onboarding-flow.spec.ts`, which writes an account of its own into D1 with wrangler and deletes it | the key, and for the live D1 a Cloudflare token                                 |
+| Project         | Runs                                                                                                                                   | Needs                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `public`        | the specs in `e2e/`, signed out                                                                                                        | nothing                                                                         |
+| `authed`        | `e2e/authed/`, as the free account (`setup`)                                                                                           | the key, `E2E_EMAIL` (`seed-e2e-user.mjs`)                                      |
+| `authed-plus`   | `e2e/authed-plus/`, as the Plus account (`setup-plus`), with the free one as a second reader                                           | also `E2E_PLUS_EMAIL` (`seed-e2e-plus-user.mjs`)                                |
+| `authed-social` | `e2e/authed-social/`, as the Plus account and readers B and C (`setup-social`)                                                         | the key, `E2E_PLUS_EMAIL`, `E2E_B_EMAIL`, `E2E_C_EMAIL` (`seed-e2e-social.mjs`) |
+| `onboarding`    | `onboarding-flow.spec.ts`, which writes an account of its own into the local D1 with wrangler and deletes it; on the pull request only | the key                                                                         |
 
 `npm run e2e` aims at `http://localhost:5173` unless `PLAYWRIGHT_BASE_URL` names another server, and wrangler writes to the
 local D1 unless `E2E_D1_REMOTE=true`. `E2E_BOOK_SLUG` names the book the specs read, `E2E_PLUS_OPEN=false` says Plus cannot be
@@ -43,8 +43,9 @@ bought there. A missing address or key fails: a skipped signed-in suite once let
 
 A spec takes away what it made, whether it passed or not, and waits for the server's answer to a removal: pages drop a row before
 the request is answered, so ending on the empty page can leave it in the live database. What no page can remove (a finished
-read, an unpaid checkout's order) goes with `d1()` from `passkey.ts`, by this run's own name or account. That needs a
-Cloudflare token on the live D1.
+read, an unpaid checkout's order) is removed after the live run by the `e2e-sweep` job in `ci-cf.yml`, the only one of the
+two that holds a Cloudflare key.
 
 Tag a test `@live` when it needs what only the live site has (a book's files, the dictionary, the edge): the pull
-request's Browser check skips it, and the run after the deploy does not.
+request's Browser check skips it, and the run after the deploy does not. The `onboarding` project is the other way round: only the
+Browser check runs it, so the run after the deploy needs no key that writes D1.

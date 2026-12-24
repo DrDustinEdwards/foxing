@@ -66,7 +66,13 @@ export function ReaderTopBar({
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Table of contents and location"
-            style={{ flex: 1, alignItems: "center", paddingHorizontal: 6 }}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: 6,
+            }}
           >
             <Text
               numberOfLines={1}

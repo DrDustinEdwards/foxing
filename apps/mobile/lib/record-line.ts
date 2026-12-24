@@ -13,7 +13,9 @@ export function recordLine(
   );
   const parts = [
     streak.currentStreak > 0 ? `${count(streak.currentStreak, "day")} in a row` : null,
-    goal ? `${goal.progress} of ${count(goal.goal.target, "book")} this year` : null,
+    goal
+      ? `${goal.progress.toLocaleString()} of ${count(goal.goal.target, "book")} this year`
+      : null,
   ].filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(" · ") : "Set a reading goal";
+  return parts.length > 0 ? parts.join(". ") : "Set a reading goal";
 }

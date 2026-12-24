@@ -27,11 +27,7 @@ export default function DiaryNew({ loaderData }: Route.ComponentProps) {
       <Container>
         <PageHeader title="Log a book" />
         <div className="cap-stack" data-gap="6">
-          {book ? (
-            <DiaryForm mode="create" bookId={book.id} bookTitle={book.title} />
-          ) : (
-            <DiaryBookPicker />
-          )}
+          {book ? <DiaryForm bookId={book.id} bookTitle={book.title} /> : <DiaryBookPicker />}
           <p className="fx-ui">
             <Link to="/library" className="link">
               Go to your library

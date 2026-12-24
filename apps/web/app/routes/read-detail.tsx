@@ -1,6 +1,7 @@
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { useMutedUntil } from "@foxing/client/book-clubs";
 import { useReadLive, useReadPage } from "@foxing/client";
-import { views } from "@foxing/core";
+import { catalogRepo, type Db, views } from "@foxing/core";
 import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
@@ -17,6 +18,8 @@ import { Ratings } from "~/components/reads/ratings";
 import { Muted } from "~/components/reads/posts";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
+import { NextMeeting, WhereEveryoneIs } from "~/components/reads/where-everyone";
+import { bodyBars } from "~/lib/tonight.server";
 import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
@@ -40,7 +43,14 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   // Signed out, only a listed read opens; anything else asks for the sign-in first.
   if (!reader) {
     if (page?.read.visibility !== "public") throw redirect(signInFrom(request));
-    return { page, code, adult: false, signIn: signInFrom(request), viewerId: "" };
+    return {
+      page,
+      code,
+      adult: false,
+      signIn: signInFrom(request),
+      viewerId: "",
+      minutes: {},
+    };
   }
   if (!page) {
     // A book club's page is at its own address.
@@ -53,9 +63,28 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     page,
     code,
     adult: !!reader.profile.adultConfirmedAt,
+    minutes: await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id),
     signIn: null,
     viewerId: reader.user.id,
   };
+}
+
+/** Each chapter's reading time, for the bars; none where the reader may not hold the book or it has no text. */
+async function chapterMinutes(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  viewerId: string,
+  bookId: string | undefined,
+): Promise<Record<string, number>> {
+  if (!bookId) return {};
+  try {
+    const book = await catalogRepo.getBookById(db, bookId, viewerId);
+    const bars = book ? await bodyBars(db, bucket, viewerId, book) : [];
+    return Object.fromEntries(bars.flatMap((b) => (b.minutes ? [[b.id, b.minutes]] : [])));
+  } catch (error) {
+    logEvent("read_minutes_failed", { bookId, error }, { level: "error" });
+    return {};
+  }
 }
 
 // Anyone may open a listed read; search engines are let into book clubs only.
@@ -147,7 +176,15 @@ function ChapterRow({
   );
 }
 
-function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) {
+function SeatRead({
+  page,
+  viewerId,
+  minutes,
+}: {
+  page: ReadSeatPage;
+  viewerId: string;
+  minutes: Record<string, number>;
+}) {
   const { read, seat, chapters } = page;
   const slug = read.slug ?? read.id;
   const leads = page.leading !== null;
@@ -186,8 +223,15 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
       </p>
       {seat.status === "past_due" ? <UpdateCard what="this seat" /> : null}
 
+      <NextMeeting
+        meetings={page.meetings}
+        coverUrl={read.coverUrl ?? read.book?.coverUrl ?? null}
+        owner={seat.role === "owner"}
+      />
+
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">
+          <WhereEveryoneIs readId={read.id} slug={slug} chapters={chapters} minutes={minutes} />
           <section className="cap-stack" data-gap="4">
             <div className="cap-spread" data-gap="4" data-align="center">
               <h2 className="cap-title" data-size="3">
@@ -257,7 +301,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
       <Container className="cap-stack" data-gap="7">
         <PaidNote />
         <div className="cap-stack" data-gap="3">
-          <h1 className="cap-title" data-size="1">
+          <h1 className="fx-head" data-size="poster">
             {read.title}
           </h1>
           {read.book ? (
@@ -292,7 +336,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
           ) : null}
         </div>
         {page.view === "seat" ? (
-          <SeatRead page={page} viewerId={loaderData.viewerId} />
+          <SeatRead page={page} viewerId={loaderData.viewerId} minutes={loaderData.minutes} />
         ) : (
           <PublicRead {...loaderData} page={page} />
         )}

@@ -106,6 +106,8 @@ export default function BookDetail() {
     return <ErrorScreen query={pageQuery} notFound="We couldn't find that book." />;
 
   const description = page.ai.description ?? book.description;
+  // A book in progress is opened by the top button, so Where to read does not offer it again.
+  const offerRead = book.readable && userBook?.status !== "reading";
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
@@ -127,6 +129,7 @@ export default function BookDetail() {
 
           <View className="mt-2">
             <SegmentTabs<W.ShelfStatus | "none">
+              track
               tabs={[
                 { key: "want", label: SHELF_LABELS.want },
                 { key: "reading", label: SHELF_LABELS.reading },
@@ -161,17 +164,15 @@ export default function BookDetail() {
         <BookCommunity book={book} page={page} />
 
         {/* Where to Read, high up so read/library/buy options come before the AI cards. */}
-        {book.readable || page.buys.length > 0 ? (
-          <SectionHeading>Where to read</SectionHeading>
-        ) : null}
+        {offerRead || page.buys.length > 0 ? <SectionHeading>Where to read</SectionHeading> : null}
         <View style={{ paddingHorizontal: 20, gap: 8 }}>
-          {book.readable ? (
+          {offerRead ? (
             <Pressable
               onPress={() => router.push(`/reader/${book.id}`)}
               accessibilityRole="button"
               accessibilityLabel="Read this book in Foxing"
-              className="px-4 py-3 rounded-lg items-center"
-              style={{ backgroundColor: colors.fill }}
+              className="px-4 py-3 rounded-lg items-center justify-center"
+              style={{ minHeight: 44, backgroundColor: colors.fill }}
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 Read free in Foxing
@@ -184,7 +185,8 @@ export default function BookDetail() {
               onPress={() => void Linking.openURL(b.url)}
               accessibilityRole="link"
               accessibilityLabel={b.sponsored ? `${b.label} (affiliate link)` : b.label}
-              className="px-4 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark items-center"
+              className="px-4 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark items-center justify-center"
+              style={{ minHeight: 44 }}
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 {b.label}
@@ -195,7 +197,7 @@ export default function BookDetail() {
 
         {page.ai.authorBio ? (
           <>
-            <SectionHeading>About {book.author}</SectionHeading>
+            <SectionHeading>About {book.author || "the author"}</SectionHeading>
             <View style={{ paddingHorizontal: 20 }}>
               <ExpandableText text={page.ai.authorBio} />
             </View>
@@ -258,7 +260,7 @@ export default function BookDetail() {
         {page.moreByAuthor.length > 0 ? (
           <>
             <BookRow
-              title={`More by ${book.author}`}
+              title={`More by ${book.author || "this author"}`}
               books={page.moreByAuthor}
               onOpen={(slug) => router.push(`/book/${slug}`)}
             />
@@ -267,7 +269,7 @@ export default function BookDetail() {
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => router.push(`/author/${book.authorSlug}`)}
-                  hitSlop={10}
+                  hitSlop={15}
                   className="flex-row items-center"
                 >
                   <Text

@@ -80,7 +80,6 @@ export function fieldsOfRead(read: ReadInfo): ReadFields {
     memberApproval: read.memberApproval,
     adultsOnly: read.adultsOnly,
     seatLimit: read.seatLimit === null ? "" : String(read.seatLimit),
-    // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
     priceKind: price?.kind ?? "free",
     priceDollars: price ? dollars(price.cents) : "",
     joinQuestions: read.joinQuestions.join("\n"),

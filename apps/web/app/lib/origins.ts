@@ -4,7 +4,6 @@ export const WEB_ANALYTICS_TOKEN = "acd627d244b846928a587e4acaeffbe5";
 export const PREVIEW_ORIGIN = "https://foxing.dustin-edwards.workers.dev";
 export { COVER_ORIGIN } from "@foxing/core/origins";
 export const OG_CACHE_ORIGIN = "https://og.foxing.app";
-export const FONT_CACHE_ORIGIN = "https://fontcache.foxing.app";
 
 export const HELLO_EMAIL = "hello@foxing.app";
 export const PRIVACY_EMAIL = "privacy@foxing.app";

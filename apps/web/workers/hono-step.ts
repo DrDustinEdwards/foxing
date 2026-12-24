@@ -57,6 +57,9 @@ const api = createApi({
     return { client: billing.createStripeBilling(stripe), prices: stripe.prices };
   },
   resolveHub: (env: Env) => clubRoomHub(env.CLUB_ROOM),
+  // Loaded when asked for: the Markdown renderer is large, and no other API answer needs it.
+  drawJournalPost: async (env: Env, db, post) =>
+    (await import("../app/lib/journal-body.server")).drawJournalPost(env, db, post),
 });
 
 const app = new Hono<{ Bindings: Env }>();

@@ -1,3 +1,4 @@
+import { count } from "@foxing/client/read-words";
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { CaretRight, CaretDown, Star } from "phosphor-react-native";
 import { useState } from "react";
@@ -38,10 +39,8 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
               marginLeft: 10,
             }}
           >
-            {book.ratingCount > 0
-              ? `${book.ratingCount} rating${book.ratingCount === 1 ? "" : "s"}, `
-              : ""}
-            {page.readerCount} reader{page.readerCount === 1 ? "" : "s"}
+            {book.ratingCount > 0 ? `${count(book.ratingCount, "rating")}, ` : ""}
+            {count(page.readerCount, "reader")}
           </Text>
         </View>
         {book.moodTags && book.moodTags.length > 0 ? (

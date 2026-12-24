@@ -1,16 +1,12 @@
-import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo, views } from "@foxing/core";
+import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
+import { money } from "@foxing/client/read-words";
 import { redirect } from "react-router";
-import { CtaBand } from "capsomer/react/cta-band";
-import { Hero } from "capsomer/react/hero";
 import { Link } from "capsomer/react/link";
-import "capsomer/hero.css";
-import "capsomer/cta-band.css";
-import { BookCard, BookGrid } from "~/components/book-card";
 import { CoverImage } from "~/components/cover-image";
+import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
-import { SearchBox } from "~/components/search-box";
-import { Button, Container, EntityCard } from "~/components/ui";
+import { Button } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -45,227 +41,152 @@ export function meta({ location }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { pick, books, total, posts } = loaderData;
+  const { pick, books, posts } = loaderData;
+  const covers = [...(pick ? [pick.book] : []), ...books.filter((b) => b.slug !== pick?.book.slug)];
 
   return (
     <PageShell>
-      <div className="cap-stack" data-gap="9">
-        {/* Hero */}
-        <Container className="py-6">
-          <Hero
-            align="center"
-            title="Find your next read."
-            lead={`${formatCount(total)} classics, free to read. Keep track of what you finish, and read with friends.`}
-            actions={
-              <>
-                <div className="fx-hero-search">
-                  <SearchBox />
-                </div>
-                <Button to="/signup">Join free</Button>
-                <Button to="/books" variant="secondary">
-                  Browse the library
-                </Button>
-              </>
-            }
-          />
-        </Container>
-
-        <ValueProps />
-
-        {/* Today's Pick: a published Book of the Month, or a staff pick. */}
-        {pick ? (
-          <Container>
-            <article className="cap-card fx-pick">
-              <div className="fx-pick-cover">
-                <Link to={`/books/${pick.book.slug}`}>
-                  <CoverImage
-                    src={pick.book.coverUrl}
-                    alt={`${pick.book.title} by ${pick.book.author}`}
-                    fallbackLabel={pick.book.title}
-                    sizes="160px"
-                  />
-                </Link>
-              </div>
-              <div className="cap-stack" data-gap="3">
-                <p className="cap-meta">
-                  {pick.source === "botm" ? "Book of the Month" : "Today's Pick"}
-                </p>
-                <h2 className="cap-title" data-size="3">
-                  <Link to={`/books/${pick.book.slug}`} className="hover-accent">
-                    {pick.book.title}
-                  </Link>
-                </h2>
-                <p className="cap-text" data-tone="muted" data-face="ui">
-                  {pick.book.author}
-                </p>
-                {pick.note ? (
-                  <p className="cap-text cap-clamp" data-tone="muted">
-                    {pick.note}
-                  </p>
-                ) : null}
-                {pick.source === "botm" ? (
-                  <Link
-                    to="/book-of-the-month"
-                    className="cap-text link"
-                    data-size="small"
-                    data-face="ui"
-                  >
-                    Why this book
-                  </Link>
-                ) : null}
-              </div>
-            </article>
-          </Container>
-        ) : null}
-
-        {/* From the shelves */}
-        <Container className="cap-stack" data-gap="6">
-          <div className="cap-spread" data-gap="4" data-align="end">
-            <h2 className="cap-title" data-size="3">
-              From the shelves
-            </h2>
-            <Link to="/books" className="cap-text link" data-size="small" data-face="ui">
-              See all
-            </Link>
+      <section className="fx-wrap fx-home-poster">
+        <h1 className="fx-head" data-size="poster">
+          Just finish the foxing book.
+        </h1>
+        <div className="fx-home-lead">
+          <p>Free classics, your own ebooks, and a book club that reads at your speed.</p>
+          <div className="cap-cluster" data-gap="3">
+            <Button to="/signup">Start reading free</Button>
+            <Button to="/import" variant="secondary">
+              Bring your Goodreads list
+            </Button>
           </div>
-          <BookGrid>
-            {/* Below the fold at every width, so none of these covers is fetched first. */}
-            {books.map((b) => (
-              <BookCard key={b.slug} book={b} />
-            ))}
-          </BookGrid>
-        </Container>
+        </div>
+        <ul className="fx-home-covers">
+          {covers.slice(0, 6).map((b, i) => (
+            <li key={b.slug}>
+              <Link to={`/books/${b.slug}`}>
+                <CoverImage
+                  src={b.coverUrl}
+                  alt={`${b.title} by ${b.author}`}
+                  fallbackLabel={b.title}
+                  priority={i === 0}
+                  eager
+                  sizes="(min-width: 64rem) 220px, 30vw"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {pick?.source === "botm" ? (
+          <p className="fx-small-dim">
+            Book of the Month: {pick.book.title}.{" "}
+            <Link to="/book-of-the-month" className="link">
+              Why this book
+            </Link>
+          </p>
+        ) : null}
+      </section>
 
-        {/* From the Journal */}
-        {posts.length > 0 ? (
-          <Container className="cap-stack" data-gap="6">
-            <div className="cap-spread" data-gap="4" data-align="end">
-              <h2 className="cap-title" data-size="3">
-                From the Journal
-              </h2>
-              <Link to="/journal" className="cap-text link" data-size="small" data-face="ui">
-                All essays
+      <section className="fx-band" data-tone="surface">
+        <div className="fx-wrap fx-home-split" data-align="start">
+          <div className="cap-stack" data-gap="5">
+            <h2 className="fx-head">Nobody spoils chapter 12.</h2>
+            <p>
+              Your friends write in the margins as they read. Each note stays shut until you reach
+              its chapter, so the group chat is finally safe to open.
+            </p>
+            <p className="fx-home-hint">
+              Go on, drag yourself to chapter 12 and see what Priya said.
+            </p>
+          </div>
+          <NoteDemo />
+        </div>
+      </section>
+
+      <section className="fx-band fx-fox">
+        <div className="fx-wrap fx-home-split">
+          <img
+            src="/home/harvest.webp"
+            alt="Bruegel's harvesters resting under a tree"
+            width={600}
+            height={442}
+            loading="lazy"
+          />
+          <div className="cap-stack" data-gap="5" data-align="start">
+            <h2 className="fx-head">Nobody finishes Middlemarch alone.</h2>
+            <p>Start a club with a few friends, or join one that is starting. Clubs are free.</p>
+            <Button to="/reads" variant="secondary">
+              See what is starting
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="fx-band fx-ink">
+        <div className="fx-wrap fx-home-split">
+          <div className="cap-stack" data-gap="5" data-align="start">
+            <h2 className="fx-head">Just write the foxing chapter.</h2>
+            <p>Writers release a book one chapter at a time, to readers who are waiting for it.</p>
+            <Button to="/write">Open a writer's desk</Button>
+          </div>
+          <img
+            src="/home/flowers.webp"
+            alt="Degas: a woman sitting beside a large vase of flowers"
+            width={600}
+            height={488}
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      <section className="fx-band">
+        <div className="fx-wrap cap-stack" data-gap="6">
+          <h2 className="fx-head">Reading is free. All of it.</h2>
+          <div className="fx-home-split" data-align="start">
+            <div className="cap-stack" data-gap="4">
+              <h3 className="fx-head">$0</h3>
+              <ul>
+                <li>Every classic, and any ebook you own</li>
+                <li>Tracking, shelves, and your reading week</li>
+                <li>Notes, friends, and free book clubs</li>
+                <li>Your Goodreads or StoryGraph list, imported</li>
+              </ul>
+            </div>
+            <div className="cap-stack" data-gap="4" data-align="start">
+              <h3 className="fx-head">Plus, {money(PLUS_PRICING.monthlyCents, "usd")} a month</h3>
+              <p>
+                Or {money(PLUS_PRICING.annualCents, "usd")} a year, with {TRIAL_DAYS} days free. AI
+                that explains the hard sentence and who that cousin is again. It never writes for
+                you.
+              </p>
+              <Link to="/features" className="link">
+                Everything Foxing does
               </Link>
             </div>
-            <div className="cap-grid" data-cols="3" data-gap="5">
+          </div>
+        </div>
+      </section>
+
+      <div className="fx-wrap cap-stack fx-home-after" data-gap="6">
+        {posts.length > 0 ? (
+          <section className="cap-stack" data-gap="4">
+            <h2 className="fx-head" data-size="block">
+              From the Journal
+            </h2>
+            <div className="fx-rows">
               {posts.map((p) => (
-                <EntityCard key={p.slug} to={`/journal/${p.slug}`}>
-                  <h3 className="cap-title" data-size="5">
-                    {p.title}
-                  </h3>
-                  {p.excerpt ? (
-                    <p className="cap-text cap-clamp" data-tone="muted" data-lines="3">
-                      {p.excerpt}
-                    </p>
-                  ) : null}
-                </EntityCard>
+                <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-row">
+                  <span className="fx-row-main">
+                    <strong>{p.title}</strong>
+                    {p.excerpt ? <small>{p.excerpt}</small> : null}
+                  </span>
+                </Link>
               ))}
             </div>
-          </Container>
+          </section>
         ) : null}
+        <p className="fx-small-dim">
+          Paintings on this page are public domain, from The Metropolitan Museum of Art.
+        </p>
       </div>
-
-      {/* The band brings its own top margin (Capsomer cta-band), so it sits after the stack.
-          App / get-started. The mobile apps are not shipping yet, so the CTA joins on
-          web rather than linking dead store pages. Swap in store badges when mobile
-          ships. */}
-      <Container>
-        <CtaBand
-          title="Join free. iOS and Android apps are on the way."
-          actions={
-            <>
-              <Button to="/signup">Join free on web</Button>
-              <Button to="/books" variant="secondary">
-                Browse the library
-              </Button>
-            </>
-          }
-        />
-      </Container>
     </PageShell>
-  );
-}
-
-function BookOpenIcon() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 6c-1.8-1.4-4-2-6.5-2v13c2.5 0 4.7.6 6.5 2m0-13c1.8-1.4 4-2 6.5-2v13c-2.5 0-4.7.6-6.5 2m0-13v13"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ShelfIcon() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M4 4v16M20 4v16M4 12h16M7 4v8M11 4v8M15 4v8M17 4v8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function PeopleIcon() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5.5 8a5.5 5.5 0 0 1 11 0M16 11a2.5 2.5 0 1 0-1-4.8M17 14.5a4.5 4.5 0 0 1 3.5 4.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ValueProps() {
-  return (
-    <Container>
-      <div className="fx-values">
-        <ValueColumn icon={<BookOpenIcon />} heading="Read in your browser.">
-          Public domain literature, properly formatted for reading on the web. No subscription, no
-          paywall, no account required to open a book.
-        </ValueColumn>
-        <ValueColumn icon={<ShelfIcon />} heading="Keep the record.">
-          Mark what you're reading, finished, or paused. Set a reading goal, keep a diary, and save
-          the passages that stay with you.
-        </ValueColumn>
-        <ValueColumn icon={<PeopleIcon />} heading="Read together.">
-          Follow friends, join a book club, or start a group around one book and invite people with
-          a link.
-        </ValueColumn>
-      </div>
-    </Container>
-  );
-}
-
-function ValueColumn({
-  icon,
-  heading,
-  children,
-}: {
-  icon: React.ReactNode;
-  heading: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="cap-stack" data-gap="4">
-      <span className="fx-mark">{icon}</span>
-      <h2 className="cap-title" data-size="5">
-        {heading}
-      </h2>
-      <p className="cap-text" data-tone="muted">
-        {children}
-      </p>
-    </div>
   );
 }

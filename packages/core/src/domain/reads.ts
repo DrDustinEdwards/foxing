@@ -264,8 +264,9 @@ async function running(db: Db, actor: EventActor, readId: string): Promise<Read>
 }
 
 /**
- * The leader ends the read. Its seats keep the text, notes and talk; monthly seats stop charging, and who paid shortly before for a
- * read at their own pace is refunded by the rule, which ends a seat refunded in full.
+ * The leader ends the read. Its seats keep the text that had opened, notes and talk; monthly seats stop charging, and who paid
+ * shortly before for a read at their own pace, or for chapters that had not opened, is refunded by the rule, which ends a seat
+ * refunded in full.
  */
 export async function finishRead(
   db: Db,
@@ -320,7 +321,7 @@ export async function cancelRead(
 ): Promise<{ read: Read; refunds: number }> {
   const read = await requireLeader(db, readId, actor.userId);
   if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
-  const paid = !!read.priceCents && read.priceKind !== "group";
+  const paid = !!read.priceCents;
   // Asked again, every step runs again and changes only what the first time did not finish: nobody is told twice, a seat ends once.
   const at = read.cancelledAt ?? now;
   const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: at });

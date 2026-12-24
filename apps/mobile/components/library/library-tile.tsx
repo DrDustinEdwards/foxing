@@ -1,7 +1,9 @@
 import type { BookRow } from "@/components/library/library-types";
 import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";
+import { uploadWaiting, uploadWords } from "@foxing/client/uploads";
 import { Check, Pause } from "phosphor-react-native";
+import { RemoveUpload } from "@/components/library/remove-upload";
 import { CoverBox } from "@/components/book/cover-box";
 import { STATUS_SHELVES } from "@/components/library/library-types";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,8 @@ export function LibraryTile({
   onResume: () => void;
 }) {
   const colors = useColors();
+  const waiting = uploadWaiting(row);
+  const reading = row.status === "reading" && !waiting;
   const percent = Math.round(row.progressPct);
   const shelf = STATUS_SHELVES.find((s) => s.status === row.status)?.label;
   const again = {
@@ -41,12 +45,14 @@ export function LibraryTile({
       {/* The button sits under the tile, never in it: VoiceOver reads a Pressable as one element. */}
       <Pressable
         onPress={editMode ? onToggleSelect : onOpen}
+        disabled={waiting && !editMode}
         accessibilityRole={editMode ? "checkbox" : "button"}
         accessibilityState={editMode ? { checked: selected } : undefined}
         accessibilityLabel={[
-          `${row.title} by ${row.author}`,
+          row.author ? `${row.title} by ${row.author}` : row.title,
           shelf,
-          row.status === "reading" && `${percent}% read`,
+          reading && `${percent}% read`,
+          waiting && uploadWords(row),
           downloaded && "Downloaded",
         ]
           .filter(Boolean)
@@ -78,12 +84,12 @@ export function LibraryTile({
             </View>
           ) : null}
         </View>
-        {row.status === "reading" ? <ProgressBar ratio={row.progressPct / 100} /> : null}
+        {reading ? <ProgressBar ratio={row.progressPct / 100} /> : null}
         <Text
           style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
-          numberOfLines={2}
+          numberOfLines={waiting ? undefined : 2}
         >
-          {row.status === "reading" ? `${percent}% read` : row.title}
+          {waiting ? uploadWords(row) : reading ? `${percent}% read` : row.title}
         </Text>
         {downloaded ? (
           <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
@@ -91,7 +97,7 @@ export function LibraryTile({
           </Text>
         ) : null}
       </Pressable>
-      {again && !editMode ? (
+      {again && !editMode && !waiting ? (
         <Button
           quiet
           label={again.label}
@@ -99,6 +105,7 @@ export function LibraryTile({
           onPress={again.onPress}
         />
       ) : null}
+      {row.fileStatus && !editMode ? <RemoveUpload bookId={row.bookId} title={row.title} /> : null}
     </View>
   );
 }

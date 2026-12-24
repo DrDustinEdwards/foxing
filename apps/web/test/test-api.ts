@@ -11,6 +11,7 @@ import {
 } from "@foxing/core";
 import { and, eq, getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { drawJournalPost } from "../app/lib/journal-body.server";
 
 export const db = () => createDb(env.DB);
 export const DAY = 86_400_000;
@@ -53,6 +54,7 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
       client: billing.notConfiguredBilling(),
       prices: { monthly: "", annual: "" },
     }),
+    drawJournalPost: (e, d, post) => drawJournalPost(e as unknown as Env, d, post),
     ...deps,
   });
 }

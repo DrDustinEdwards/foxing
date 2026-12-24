@@ -89,8 +89,8 @@ describe("toEpubPreferences", () => {
     });
     expect(prefs.fontSize).toBe(FONT_SIZE_RANGE.max);
     expect(prefs.lineHeight).toBe(LINE_HEIGHT_RANGE.min);
-    expect(prefs.backgroundColor).toBe("#1A1410");
-    expect(prefs.textColor).toBe("#F5EDDE");
+    expect(prefs.backgroundColor).toBe("#131314");
+    expect(prefs.textColor).toBe("#F3F3F1");
   });
 
   it("forces one column in scroll mode", () => {

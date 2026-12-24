@@ -1,7 +1,6 @@
 // After a payment: the leader's share is sent once and taken back once, whatever is retried, run twice or fails on the way, and a
 // payment that bought nothing goes back.
 import {
-  billing,
   leaderDomain,
   orderEvents,
   ordersDomain,
@@ -579,46 +578,5 @@ describe("a read priced in another currency", () => {
     await pricedRead("r1", { currency: "eur" });
     await adult("reader");
     expect((await post(f, "/reads/r1/checkout", "reader")).status).toBe(409);
-  });
-});
-
-describe("a class's order", () => {
-  it("is given back only when its read is canceled, never to its leader on request", async () => {
-    const f = fakeStripe();
-    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
-    await paid(f, orderId);
-    expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(409);
-    expect(f.asked.refunds).toHaveLength(0);
-    expect(await ordersDomain.closeReadBilling(f.m, "c1", "canceled")).toBe(1);
-    expect(f.asked.refunds).toMatchObject([{ amountCents: 20000 }]);
-  });
-
-  it("has one unpaid invoice per payer, canceled at Stripe with the read", async () => {
-    const f = fakeStripe();
-    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    const body = {
-      seatCount: 30,
-      invoice: {
-        payerName: "Lincoln High",
-        payerEmail: "office@lincoln.example",
-        payerZip: "78701",
-      },
-    };
-    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(200);
-    const again = { ...body, invoice: { ...body.invoice, payerEmail: "Office@Lincoln.example" } };
-    expect((await post(f, "/reads/c1/checkout", "leader", again)).status).toBe(409);
-    expect(f.asked.invoices).toHaveLength(1);
-    const [order] = await db().select().from(schema.orders);
-    await ordersDomain.closeReadBilling(f.m, "c1", "canceled");
-    expect(f.asked.voided).toEqual([`in_${order.id}`]);
-    expect((await orderOf(order.id)).status).toBe("expired");
-
-    // Stripe's plain no closes the order; a fault at Stripe leaves it open, since the invoice may have been sent.
-    f.set.invoiceError = new billing.StripeError(400, "email_invalid", "POST customers");
-    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(422);
-    expect(
-      (await db().select().from(schema.orders)).filter((o) => o.status === "pending"),
-    ).toHaveLength(0);
   });
 });

@@ -34,18 +34,7 @@ export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Edit entry" />
-        <DiaryForm
-          mode="edit"
-          entryId={entry.id}
-          bookId={entry.bookId}
-          bookTitle={entry.bookTitle}
-          initial={{
-            ratingHalf: entry.ratingHalf,
-            review: entry.review,
-            containsSpoilers: entry.containsSpoilers,
-            visibility: entry.visibility,
-          }}
-        />
+        <DiaryForm entry={entry} bookId={entry.bookId} bookTitle={entry.bookTitle} />
       </Container>
     </PageShell>
   );

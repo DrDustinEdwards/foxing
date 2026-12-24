@@ -14,7 +14,7 @@ import { count, fromLeader, opensLine } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";
-import { BookOpen } from "phosphor-react-native";
+import { BookOpen, CaretRight } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
@@ -102,13 +102,17 @@ export default function Today() {
           key={w.id}
           onPress={() => router.push(`/reads/${w.id}`)}
           accessibilityRole="link"
-          className={`${CARD} mx-3 mb-3 p-4`}
+          className={`${CARD} flex-row items-center mx-3 mb-3 p-4`}
+          style={{ gap: 12 }}
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+          <Text
+            style={{ flex: 1, fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}
+          >
             {w.seat.status === "invited"
               ? `You are invited to ${w.title}.`
               : `Your place in ${w.title} is held until you pay.`}
           </Text>
+          <CaretRight color={colors.textSecondary} size={16} />
         </Pressable>
       ))}
 
@@ -194,7 +198,7 @@ export default function Today() {
           <View style={{ marginTop: 12 }}>
             <BookCard
               cover={reading.coverUrl}
-              book={`${reading.title} by ${reading.author}`}
+              book={[reading.title, reading.author].filter(Boolean).join(" by ")}
               over="Also reading"
               title={reading.title}
               ratio={reading.progressPct / 100}
@@ -264,7 +268,7 @@ function readLines(t: W.TodayRead): string[] {
       ? `${count(t.behind, "earlier chapter")} to read, from ${t.continueWith.title}.`
       : null,
     opensLine(t),
-    t.streak !== null && t.streak > 1 ? `${t.streak} chapters in a row` : null,
+    t.streak !== null && t.streak > 1 ? `${count(t.streak, "chapter")} in a row` : null,
   ].filter((l): l is string => l !== null);
 }
 
@@ -277,7 +281,7 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
   return (
     <BookCard
       cover={read.book.coverUrl}
-      book={`${read.book.title} by ${read.book.author}`}
+      book={[read.book.title, read.book.author].filter(Boolean).join(" by ")}
       over={read.title}
       title={chapter ? chapter.title : read.book.title}
       lines={lines}

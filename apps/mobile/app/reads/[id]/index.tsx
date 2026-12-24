@@ -5,7 +5,7 @@ import { chapterLine } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { Line, dayText } from "@/components/ui/form-parts";
 import { Bell, Leave, Members } from "@/components/reads/members";
@@ -13,9 +13,9 @@ import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section"
 import { Muted } from "@/components/reads/posts";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
+import { CardRow, CardRows } from "@/components/ui/card-rows";
 import { Ratings } from "@/components/reads/ratings";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { SectionLabel } from "@/components/ui/section-label";
 import { Title } from "@/components/ui/title";
 import { NextMeeting, WhereEveryoneIs } from "@/components/reads/club-top";
 import { useColors } from "@/constants/colors";
@@ -26,9 +26,6 @@ import { useBookClubPage, useMutedUntil } from "@foxing/client/book-clubs";
 import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/book-path";
-
-const ROW =
-  "flex-row items-center justify-between p-4 mb-2 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark";
 
 /** A read: to a person without a seat, what it is and how to join; to its seats, the chapters and the talk. */
 export default function ReadScreen() {
@@ -136,28 +133,36 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         code={code}
       />
       <BuyLinks label="Get the book" links={page.buys} />
-      <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapters</SectionLabel>
-      {page.chapters.map((c) => (
-        <View key={c.chapterId} className={ROW}>
-          <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}>
-            {c.title}
-          </Text>
-          {c.opensAt ? (
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
-              {dayText(c.opensAt)}
+      <Title size={32} style={{ marginTop: 20, marginBottom: 10 }}>
+        Chapters
+      </Title>
+      <CardRows>
+        {page.chapters.map((c, i) => (
+          <CardRow key={c.chapterId} first={i === 0}>
+            <Text
+              style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}
+            >
+              {c.title}
             </Text>
-          ) : null}
-        </View>
-      ))}
+            {c.opensAt ? (
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+                {dayText(c.opensAt)}
+              </Text>
+            ) : null}
+          </CardRow>
+        ))}
+      </CardRows>
     </View>
   );
 }
 
 function ChapterRow({
   chapter: c,
+  first,
   seats,
   onOpen,
 }: {
+  first: boolean;
   chapter: W.ReadPageChapter;
   seats: number;
   onOpen: () => void;
@@ -172,13 +177,13 @@ function ChapterRow({
         : "No date yet";
   const group = chapterLine(c, seats);
   return (
-    <Pressable
+    <CardRow
+      first={first}
       accessibilityRole="button"
       accessibilityState={{ disabled: !c.isOpen }}
       accessibilityLabel={[c.title, state, group].filter(Boolean).join(", ")}
       disabled={!c.isOpen}
       onPress={onOpen}
-      className={ROW}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <Text
@@ -195,7 +200,7 @@ function ChapterRow({
       <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
         {state}
       </Text>
-    </Pressable>
+    </CardRow>
   );
 }
 
@@ -215,20 +220,25 @@ function SeatChapters({ page }: { page: W.ReadSeatPage }) {
         className="flex-row items-center justify-between"
         style={{ marginTop: 24, marginBottom: 10 }}
       >
-        <SectionLabel>Chapters</SectionLabel>
+        <Title size={32}>Chapters</Title>
         {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
       </View>
       {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}
-      {(all ? chapters : chapters.slice(from, from + 3)).map((c) => (
-        <ChapterRow
-          key={c.chapterId}
-          chapter={c}
-          seats={read.seatsTaken}
-          onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}`)}
-        />
-      ))}
+      {chapters.length > 0 ? (
+        <CardRows>
+          {(all ? chapters : chapters.slice(from, from + 3)).map((c, i) => (
+            <ChapterRow
+              key={c.chapterId}
+              chapter={c}
+              first={i === 0}
+              seats={read.seatsTaken}
+              onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}`)}
+            />
+          ))}
+        </CardRows>
+      ) : null}
       {chapters.length > 3 ? (
-        <View className="flex-row">
+        <View className="flex-row" style={{ marginTop: 8 }}>
           <Button
             label={all ? "Show fewer" : `All ${chapters.length} chapters`}
             quiet
@@ -285,7 +295,12 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         </Text>
       ) : null}
 
-      <NextMeeting meetings={page.meetings} coverUrl={read.coverUrl} />
+      <NextMeeting
+        readId={read.id}
+        meetings={page.meetings}
+        coverUrl={read.coverUrl}
+        owner={seat.role === "owner"}
+      />
       {read.book ? (
         <WhereEveryoneIs readId={read.id} bookId={read.book.id} chapters={chapters} />
       ) : null}

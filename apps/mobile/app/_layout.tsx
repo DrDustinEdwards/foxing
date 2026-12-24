@@ -12,6 +12,7 @@ import { useFonts } from "expo-font";
 import { IconContext } from "phosphor-react-native";
 import {
   Archivo_400Regular,
+  Archivo_400Regular_Italic,
   Archivo_600SemiBold,
   Archivo_700Bold,
   Archivo_800ExtraBold,
@@ -63,6 +64,7 @@ function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts({
     ArchivoCondensed_800ExtraBold: require("../assets/fonts/ArchivoCondensed-ExtraBold.ttf"),
     Archivo_400Regular,
+    Archivo_400Regular_Italic,
     Archivo_600SemiBold,
     Archivo_700Bold,
     Archivo_800ExtraBold,

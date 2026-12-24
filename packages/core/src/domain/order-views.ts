@@ -18,11 +18,10 @@ function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order 
     storeOwesRefund:
       order.provider !== "stripe" && order.status === "expired" && order.providerRef !== null,
     price: {
-      cents: Math.round(order.amountCents / order.seatCount),
+      cents: order.amountCents,
       currency: order.currency,
       kind: order.priceKind as W.Order["price"]["kind"],
     },
-    seatCount: order.seatCount,
     status: order.status as W.OrderStatus,
     refundedCents: order.refundedCents,
     refundableCents: refundableNow,
