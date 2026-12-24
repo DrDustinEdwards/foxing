@@ -75,7 +75,9 @@
 .fx-book-detail-title,
 .fx-journal-post-title,
 .fx-botm-title,
-.fx-title-1 {
+.fx-title-1,
+.fx-club-thread-title,
+.cap-legal .cap-legal-title {
   font-family: var(--display);
   font-weight: 800;
   font-stretch: var(--title-stretch);
@@ -486,4 +488,10 @@ textarea.cap-input {
   &::-moz-progress-bar {
     background: var(--primary);
   }
+}
+
+/* Nothing yet is a white block like any other, not a dashed outline. */
+.cap-empty.fx-empty {
+  border-style: none;
+  background: var(--surface);
 }

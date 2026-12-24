@@ -49,9 +49,7 @@
   }
 }
 .fx-club-thread-title {
-  font-family: var(--display);
   font-size: var(--title-2);
-  line-height: var(--line-box-9);
 }
 .fx-club-thread-text {
   white-space: pre-wrap;
