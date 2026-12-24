@@ -57,7 +57,7 @@
     "@axe-core/playwright": "4.14.1",
     "@cloudflare/vite-plugin": "1.72.3",
     "@cloudflare/vitest-plugin": "1.13.0",
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.4",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.5",
     "@playwright/test": "1.65.2",
     "@react-router/dev": "8.5.5",
     "@types/react": "19.3.3",
