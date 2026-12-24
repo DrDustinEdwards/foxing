@@ -171,7 +171,7 @@ function CopyRow({
       title={
         sentAt
           ? `Sent ${formatDate(sentAt, { style: "medium" })}, number ${sentReference}`
-          : `${reportReason(record.reason)}: ${waits ? "an account was deleted before this was answered" : `report ${id}, kept after its reporter's account was deleted`}`
+          : `${reportReason(record.reason)}: ${waits ? "an account was deleted before this was answered" : `report ${id}, kept after an account in it was deleted`}`
       }
       meta={`${REPORTED[record.targetType]} · reported ${adminTime(record.reportedAt)}`}
       actions={

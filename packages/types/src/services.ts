@@ -404,12 +404,12 @@ export interface AccountRead {
   read: ReadRef;
   state: ReadState;
   isPaid: boolean;
-  /** `keep` is a finished read of the leader's own release: nothing to hand over or cancel, and it goes with the account. */
+  /** `keep` is a finished read of the leader's own release: nobody can take it over, and it goes with the account. */
   outcome: "hand_over" | "cancel" | "keep";
   /** Who may take it over; empty when nobody may. */
   candidates: { userId: string; name: string; username: string | null; role: SeatRole }[];
   suggested: string | null;
-  /** What its readers are given back if it is canceled. */
+  /** What its readers are given back, with its tax, if it goes with the account. */
   refundCents: number;
 }
 

@@ -1,6 +1,7 @@
 // The payment moves a read's and a seat's own changes set off, for the routes to pass to the reads, seats and account domains.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { RefundsDue } from "@foxing/types";
+import { withTax } from "../billing";
 import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
 import { chapterSpans } from "../repositories/reads";
@@ -66,7 +67,7 @@ async function refundsDue(
   const seat = userId ? await ordersRepo.getSeatOrder(db, clubId, userId) : null;
   const all = userId
     ? [...(seat ? [seat] : []), ...(await ordersRepo.listTickets(db, clubId, userId))]
-    : await ordersRepo.listLiveOrdersForRead(db, clubId);
+    : await ordersRepo.listLiveOrdersForRead(db, clubId, why);
   const live = all.filter((order) => order.status !== "pending" && order.kind !== "give");
   const payments = await ordersRepo.listPayments(
     db,
@@ -78,7 +79,11 @@ async function refundsDue(
       // Newest first, so the first payment found for an order is its newest.
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
       const cents = await refundable(db, order, payment, why, now, facts);
-      return { cents, inApp: order.provider !== "stripe" };
+      // With its tax: what goes back to the card.
+      return {
+        cents: payment ? withTax(payment, cents) : cents,
+        inApp: order.provider !== "stripe",
+      };
     }),
   );
   return {

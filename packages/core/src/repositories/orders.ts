@@ -161,7 +161,12 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
 }
 
 /** Every order of a read that holds money or may still take it. */
-export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Order[]> {
+/** The orders ending a read has to close. A finish leaves alone what was bought after it: a self-paced read goes on selling. */
+export async function listLiveOrdersForRead(
+  db: Db,
+  clubId: string,
+  why?: string,
+): Promise<Order[]> {
   return db
     .select()
     .from(orders)
@@ -169,6 +174,9 @@ export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Ord
       and(
         eq(orders.clubId, clubId),
         inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+        why === "finished"
+          ? sql`not exists (select 1 from ${clubs} where ${clubs.id} = ${orders.clubId} and ${clubs.finishedAt} < ${orders.createdAt})`
+          : undefined,
       ),
     );
 }
@@ -436,18 +444,17 @@ export type ReadClock = {
 
 /**
  * A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened, and neither has one on a
- * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`).
+ * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`). None opens once the read is finished.
  */
 export async function readClock(db: Db, clubId: string, now: Date): Promise<ReadClock> {
   const onPage = sql`(${clubs.isWriter} = 0 or (${books.freeChapters} is not null and ${books.withdrawnAt} is null))`;
+  const until = sql`min(${now.getTime()}, coalesce(${clubs.finishedAt}, ${now.getTime()}))`;
   const openedAt = sql`case when ${bookChapters.status} = 'ready' and ${onPage} then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
   const [row] = await db
     .select({
       chapters: sql<number>`count(*)`,
-      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
-      lastOpenedAt: sql<
-        number | null
-      >`max(case when ${openedAt} <= ${now.getTime()} then ${openedAt} end)`,
+      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${until} then 1 else 0 end), 0)`,
+      lastOpenedAt: sql<number | null>`max(case when ${openedAt} <= ${until} then ${openedAt} end)`,
     })
     .from(readChapters)
     .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))

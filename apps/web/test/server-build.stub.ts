@@ -1,6 +1,6 @@
 // The React Router server build, for tests that run the real Worker entry (workers/app.ts): the
 // real server entry and the real root (its Layout, loader and error boundary) around a stand-in for
-// a cacheable public page, and two real routes: the reader, and the journal post, which Carrel's
+// a cacheable public page, and three real routes: the reader, the terms, and the journal post, which Carrel's
 // preview draws. vitest.config.ts aliases
 // virtual:react-router/server-build here, so what the security-headers test grades is what the
 // real document shell renders, its inline scripts and nonces included.
@@ -15,6 +15,7 @@ import * as entryServer from "../app/entry.server";
 import * as rootModule from "../app/root";
 import * as journalPost from "../app/routes/journal-post";
 import * as read from "../app/routes/read";
+import * as terms from "../app/routes/terms";
 
 const Page = () =>
   h("main", { id: "main" }, h("img", { src: "https://covers.foxing.app/x.jpg", alt: "" }));
@@ -64,6 +65,7 @@ const build = {
       path: "journal/:slug",
       module: { ...journalPost, default: UNSAFE_withComponentProps(journalPost.default as never) },
     },
+    terms: { id: "terms", parentId: "root", path: "terms", module: terms },
   },
   assets: {
     entry: { imports: [], module: "/stub-entry.js" },
@@ -72,6 +74,7 @@ const build = {
       home: assetRoute("home", undefined, false, "root"),
       read: assetRoute("read", "read/:slug", true, "root"),
       journal: assetRoute("journal", "journal/:slug", true, "root"),
+      terms: assetRoute("terms", "terms", false, "root"),
     },
     url: "/stub-manifest.js",
     version: "stub",

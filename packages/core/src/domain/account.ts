@@ -295,8 +295,8 @@ const stays = (clubId: SQLiteColumn, userId: string) =>
 /**
  * Rows a deletion removes before Better Auth's: read hand-overs, user-owned rows, then sign-in codes kept under the email. A read
  * nobody takes over is canceled first, as its leader would cancel it, so it stops selling and its paid seats are refunded before it
- * goes with the account; one already finished or canceled has its billing closed again, for what Stripe could not do then. Also
- * returns the hand-overs, whose payments follow the new leader once the rows are written.
+ * goes with the account. A finished one is refunded the same way, since its seats end too. Also returns the hand-overs, whose
+ * payments follow the new leader once the rows are written.
  */
 async function erasureStatements(
   db: Db,
@@ -307,7 +307,7 @@ async function erasureStatements(
   const plan = await handoverPlan(db, userId, successors, billing);
   const handover = plan.stmts;
   for (const [readId, state] of plan.canceled) {
-    if (state === "finished") await billing.closeReadBilling(readId, "finished");
+    if (state === "finished") await billing.closeReadBilling(readId, "canceled");
     else await cancelRead(db, { userId }, readId, billing);
   }
   const left = await billing.leaderLeaves(userId);
