@@ -195,7 +195,7 @@ interface PickEntry {
   curatorQuote: string | null;
   notes: string | null;
   officialUrl: string | null;
-  book: PickBook | null;
+  book: PickBook;
 }
 
 export type PickClubPage = PickClubSummary & { picks: PickEntry[] };

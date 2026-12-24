@@ -11,7 +11,6 @@ export default function PickClub() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const club = usePickClub(slug);
-  const picks = (club.data?.picks ?? []).filter((p) => p.book);
 
   return (
     <PickScreen
@@ -24,17 +23,17 @@ export default function PickClub() {
           {club.data.description}
         </Text>
       ) : null}
-      {picks.map((p) => (
+      {club.data?.picks.map((p) => (
         <PickRow
           key={p.id}
-          book={p.book!}
+          book={p.book}
           date={
             p.pickYear
               ? `${p.pickMonth ? `${MONTH_NAMES[p.pickMonth - 1]} ` : ""}${p.pickYear}`
               : undefined
           }
           note={p.curatorQuote ? `“${p.curatorQuote}”` : null}
-          onPress={() => router.push(`/book/${p.book!.slug}`)}
+          onPress={() => router.push(`/book/${p.book.slug}`)}
         />
       ))}
     </PickScreen>
