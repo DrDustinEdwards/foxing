@@ -78,6 +78,7 @@ export function createApi(deps: ApiDeps) {
     c.set("rooms", (deps.resolveRooms ?? video.roomClient)(c.env));
     c.set("deleteUser", deps.deleteUser);
     c.set("isFresh", deps.isFresh);
+    c.set("drawJournalPost", deps.drawJournalPost);
     await next();
   });
 

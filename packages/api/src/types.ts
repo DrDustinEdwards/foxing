@@ -6,12 +6,13 @@ import type {
   SeatBilling,
   CompanionCaller,
   Db,
+  catalogRepo,
   RoomClient,
   RoomEnv,
   SignedInProfile,
   StructuredCaller,
 } from "@foxing/core";
-import type { ReadLiveMessage } from "@foxing/types";
+import type { JournalPost, ReadLiveMessage } from "@foxing/types";
 
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
 // ClubRoom socket. The DO is fan-out only and never writes D1; before each send it closes the socket of anyone whose seat has ended.
@@ -67,6 +68,7 @@ export type Variables = {
   hub: ClubLiveHub;
   deleteUser: ApiDeps["deleteUser"];
   isFresh: ApiDeps["isFresh"];
+  drawJournalPost: ApiDeps["drawJournalPost"];
 };
 
 export type Env = { Bindings: Bindings; Variables: Variables };
@@ -81,6 +83,12 @@ export type ApiDeps = {
   resolveBilling(env: Bindings): { client: BillingClient; prices: BillingPriceConfig };
   // The video service's client; absent, it is built from the REALTIMEKIT_ secrets (null when one is missing). Tests give a stand-in.
   resolveRooms?(env: Bindings): RoomClient | null;
+  // A Journal post's Markdown and cover as the website draws them; the renderer and its stored renders are the Worker's.
+  drawJournalPost(
+    env: Bindings,
+    db: Db,
+    post: catalogRepo.JournalPost,
+  ): Promise<Pick<JournalPost, "html" | "cover">>;
   // Optional: a no-op hub is supplied when absent, so non-club callers run without a Durable Object binding.
   resolveHub?(env: Bindings): ClubLiveHub;
   // Whether Cloudflare Access let this request through for `email` (the signed-in
