@@ -154,7 +154,7 @@ a:hover > .fx-book > :is(h2, h3) {
   display: grid;
   gap: var(--space-7-5);
   @media (min-width: 64rem) {
-    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }
 }
 .fx-book-detail-box {
@@ -164,13 +164,16 @@ a:hover > .fx-book > :is(h2, h3) {
     align-self: flex-start;
   }
 }
-.fx-book-detail-box-2 {
-  margin-inline: auto;
-  inline-size: 100%;
-  max-width: 260px;
-  @media (min-width: 64rem) {
-    margin-inline: 0;
-  }
+/* The cover beside what the book is, its words sitting on the cover's foot. */
+.fx-book-detail-head {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-5);
+  align-items: end;
+}
+.fx-book-detail-by {
+  font-size: var(--fs-h3);
+  font-weight: var(--weight-semibold);
 }
 .fx-book-detail-stack {
   display: flex;
@@ -342,4 +345,41 @@ a:hover > .fx-book > :is(h2, h3) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.fx-book-detail-talk {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--weight-semibold);
+}
+/* Three shelves as three buttons on the ground, the chosen one ink. */
+.fx-seg .cap-seg-options[data-fill] {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+
+  & > label {
+    anchor-name: none;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: var(--weight-semibold);
+
+    &:has(input:checked) {
+      anchor-name: none;
+      border-color: transparent;
+      background: var(--text);
+      color: var(--ground);
+      box-shadow: none;
+    }
+  }
+  &::before {
+    content: none;
+  }
+}
+.fx-book-detail-head .fx-book-detail-title {
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 3rem);
+  overflow-wrap: break-word;
 }
