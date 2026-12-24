@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View, Text, Linking } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { Title } from "@/components/ui/title";
 import { Screen } from "@/components/ui/screen";
 import { Button } from "@/components/ui/button";
 import { Line, Problem, TextField } from "@/components/ui/form-parts";
@@ -77,13 +78,11 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
-        <View className="mb-12 items-center">
-          <Text className="font-display text-5xl text-brand-text-light dark:text-brand-text-dark">
+        <View className="mb-10" style={{ gap: 12 }}>
+          <Text className="font-wordmark text-2xl text-text-primary-light dark:text-text-primary-dark">
             Foxing
           </Text>
-          <Text className="font-ui text-base mt-2 text-text-secondary-light dark:text-text-secondary-dark">
-            Read the classics, with company
-          </Text>
+          <Title size={56}>Just finish the foxing book.</Title>
         </View>
 
         <View className="gap-4">
@@ -104,7 +103,7 @@ export default function Login() {
             onPress={() => void social("google")}
           />
 
-          <Text className="font-ui text-center text-text-tertiary-light dark:text-text-tertiary-dark">
+          <Text className="font-ui text-center text-text-secondary-light dark:text-text-secondary-dark">
             or use your email
           </Text>
 
@@ -164,7 +163,7 @@ export default function Login() {
           )}
 
           <Problem error={error} />
-          <Text className="font-ui text-xs text-center text-text-tertiary-light dark:text-text-tertiary-dark">
+          <Text className="font-ui text-xs text-center text-text-secondary-light dark:text-text-secondary-dark">
             By continuing you agree to the{" "}
             <Text
               accessibilityRole="link"

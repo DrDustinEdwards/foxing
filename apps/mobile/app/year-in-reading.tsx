@@ -213,7 +213,7 @@ export default function YearInReadingScreen() {
         <Slide width={width}>
           {mostHighlighted ? (
             <>
-              <Text style={[styles.heroTitle, { fontSize: 22 }]} numberOfLines={3}>
+              <Text style={[styles.heroTitle, { fontSize: 34, lineHeight: 36 }]} numberOfLines={3}>
                 {mostHighlighted.title}
               </Text>
               <Text
@@ -326,10 +326,11 @@ const styles = {
     marginTop: 4,
   } as const,
   heroTitle: {
-    fontFamily: Fonts.heavy,
-    fontSize: 32,
+    fontFamily: Fonts.title,
+    fontSize: 48,
+    textTransform: "uppercase" as const,
     color: C.textPrimary,
     textAlign: "center" as const,
-    lineHeight: 38,
+    lineHeight: 50,
   } as const,
 };

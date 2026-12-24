@@ -1,4 +1,5 @@
 // The app's small text and form parts.
+import { Title } from "@/components/ui/title";
 import { Check as CheckIcon } from "phosphor-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -66,18 +67,15 @@ export function Heading({
   style,
   children,
 }: {
+  /** The words' size in the reading face; the condensed capitals are set half again as large. */
   size?: number;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
 }) {
-  const colors = useColors();
   return (
-    <Text
-      accessibilityRole="header"
-      style={[{ fontFamily: Fonts.heavy, fontSize: size, color: colors.textPrimary }, style]}
-    >
+    <Title size={Math.round(size * 1.5)} style={style}>
       {children}
-    </Text>
+    </Title>
   );
 }
 

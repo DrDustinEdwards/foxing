@@ -217,7 +217,7 @@ export function ProfileStep({
                 status === "available"
                   ? "text-success-light dark:text-success-dark"
                   : status === "checking" || status === "unchecked"
-                    ? "text-text-tertiary-light dark:text-text-tertiary-dark"
+                    ? "text-text-secondary-light dark:text-text-secondary-dark"
                     : "text-error-light dark:text-error-dark"
               }`}
             >

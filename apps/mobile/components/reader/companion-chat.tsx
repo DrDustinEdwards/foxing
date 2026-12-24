@@ -109,8 +109,8 @@ export function CompanionChat({
               selectable
               className={
                 mine
-                  ? "font-body text-text-on-brand-light dark:text-text-on-brand-dark"
-                  : "font-body text-text-primary-light dark:text-text-primary-dark"
+                  ? "font-ui text-text-on-brand-light dark:text-text-on-brand-dark"
+                  : "font-ui text-text-primary-light dark:text-text-primary-dark"
               }
             >
               {m.content}
