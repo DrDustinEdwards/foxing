@@ -1,10 +1,13 @@
 // Every color of the app, in both schemes: useColors() reads them for inline styles and tailwind.config.js for class names. Plain
 // JavaScript, since Tailwind's config cannot read TypeScript. A gray app: fox (brandUi) is for the one thing to do next and the
-// payoff screens, selected is the text color, and all other color comes from covers. textOnBrand on brandUi is at least 4.5:1.
+// payoff screens (field), selected is the text color, and all other color comes from covers. textOnBrand on brandUi and textOnField on field are at least
+// 4.5:1.
 const light = {
   brandUi: "#B04A1C",
   /** Fox as text or an icon on the gray and white grounds. */
   brandText: "#9A3F16",
+  /** The whole screen of a payoff. In the dark it is deeper than the button, since that much bright fox glares at night. */
+  field: "#B04A1C",
 
   /** A dark block with textOnDark on it: a club, the next meeting. */
   blockDark: "#1B1B1D",
@@ -23,6 +26,7 @@ const light = {
   textSecondary: "#4A4A4F",
   textDisabled: "#A6A6A3",
   textOnBrand: "#FFFFFF",
+  textOnField: "#FFFFFF",
   textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 
@@ -52,6 +56,7 @@ const light = {
 const dark = {
   brandUi: "#E07840",
   brandText: "#EC8A52",
+  field: "#9A3F16",
 
   blockDark: "#38383B",
   bgBase: "#131314",
@@ -67,6 +72,7 @@ const dark = {
   textSecondary: "#BDBDC2",
   textDisabled: "#66666A",
   textOnBrand: "#131314",
+  textOnField: "#F3F3F1",
   textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 

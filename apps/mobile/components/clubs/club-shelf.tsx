@@ -18,7 +18,7 @@ import { BookSearch } from "@/components/reads/book-search";
 import { Line, Problem, TextField, dayText } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { bookPath } from "@/lib/book-path";
 import { ErrorState } from "@/components/ui/error-state";
@@ -108,7 +108,9 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
 
   return (
     <View>
-      <SectionLabel style={LABEL}>Books we want to read</SectionLabel>
+      <Title size={32} style={LABEL}>
+        Books we want to read
+      </Title>
       {want.length === 0 ? (
         <Line style={{ marginBottom: 10 }}>Nothing yet. Suggest the first one.</Line>
       ) : null}
@@ -146,7 +148,9 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
       <Problem error={poll.error ?? remove.error} />
       {suggestions.length > 0 ? (
         <>
-          <SectionLabel style={LABEL}>Books that fit this club</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Books that fit this club
+          </Title>
           {suggestions.map((s) => (
             <ShelfBook key={s.book.id} book={s.book} by={s.reason}>
               {canWrite ? (
@@ -181,7 +185,9 @@ export function ClubRecord({ clubId }: { clubId: string }) {
     <View>
       {goal ? (
         <>
-          <SectionLabel style={LABEL}>Our goal</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Our goal
+          </Title>
           <Line size={14}>{goalWords(goal)}</Line>
           <View style={{ marginTop: 8 }}>
             <ProgressBar ratio={goal.finished / goal.books} />
@@ -190,7 +196,9 @@ export function ClubRecord({ clubId }: { clubId: string }) {
       ) : null}
       {comingUp.length > 0 ? (
         <>
-          <SectionLabel style={LABEL}>Coming up</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Coming up
+          </Title>
           {comingUp.map((e) => (
             <Line
               key={`${e.kind}${e.at}${e.title}`}
@@ -209,7 +217,9 @@ export function ClubRecord({ clubId }: { clubId: string }) {
       ) : null}
       {record.books.length > 0 ? (
         <>
-          <SectionLabel style={LABEL}>Club record</SectionLabel>
+          <Title size={32} style={LABEL}>
+            Club record
+          </Title>
           <Line size={14}>{recordWords(record)}</Line>
           {record.best.length > 0 ? (
             <Line tone="dim" style={{ marginTop: 8 }}>

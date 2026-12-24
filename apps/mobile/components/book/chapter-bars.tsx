@@ -28,7 +28,7 @@ export function ChapterBars({
   const longest = Math.max(1, ...chapters.map((c) => c.minutes ?? 1));
   if (chapters.length === 0) return null;
   const color = (i: number) => {
-    if (onFox) return colors.textOnBrand;
+    if (onFox) return colors.textOnField;
     if (i < read) return colors.textPrimary;
     return i < read + picked ? colors.brandUi : colors.bgSunken;
   };

@@ -11,8 +11,18 @@ import {
   useStats,
 } from "@foxing/client";
 import { useState } from "react";
-import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import {
+  Alert,
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+  StyleSheet,
+} from "react-native";
 import { type Href, useRouter } from "expo-router";
+import { CaretRight } from "phosphor-react-native";
+import { CARD } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -75,23 +85,47 @@ export default function ProfileScreen() {
   };
 
   const rows = (items: [string, Href, (number | string)?][]) => (
-    <View style={{ gap: 6 }}>
-      {items.map(([label, href, value]) => (
+    <View className={`${CARD} overflow-hidden`}>
+      {items.map(([label, href, value], i) => (
         <Pressable
           key={label}
           onPress={() => router.push(href)}
           accessibilityRole="link"
-          className="flex-row items-center justify-between rounded-lg px-4 bg-bg-surface-light dark:bg-bg-surface-dark"
-          style={{ minHeight: 56, gap: 12 }}
+          className="px-4"
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}>
-            {label}
-          </Text>
-          {value !== undefined ? (
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
-              {value}
+          {/* The divider starts where the words do. */}
+          <View
+            className="flex-row items-center"
+            style={{
+              minHeight: 56,
+              gap: 12,
+              borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+              borderTopColor: colors.bgSunken,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                fontFamily: Fonts.strong,
+                fontSize: 17,
+                color: colors.textPrimary,
+              }}
+            >
+              {label}
             </Text>
-          ) : null}
+            {value !== undefined ? (
+              <Text
+                style={{
+                  fontFamily: Fonts.ui,
+                  fontSize: 15,
+                  color: colors.textSecondary,
+                }}
+              >
+                {value}
+              </Text>
+            ) : null}
+            <CaretRight color={colors.textSecondary} size={14} />
+          </View>
         </Pressable>
       ))}
     </View>
@@ -101,7 +135,13 @@ export default function ProfileScreen() {
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
         <View className="flex-row items-center justify-between" style={{ minHeight: 44 }}>
-          <Text style={{ fontFamily: Fonts.wordmark, fontSize: 24, color: colors.textPrimary }}>
+          <Text
+            style={{
+              fontFamily: Fonts.wordmark,
+              fontSize: 24,
+              color: colors.textPrimary,
+            }}
+          >
             Foxing
           </Text>
           <Pressable
@@ -110,7 +150,13 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="Open settings"
           >
-            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+            <Text
+              style={{
+                fontFamily: Fonts.strong,
+                fontSize: 16,
+                color: colors.textPrimary,
+              }}
+            >
               Settings
             </Text>
           </Pressable>
@@ -154,7 +200,13 @@ export default function ProfileScreen() {
                   <Title size={32} accessibilityRole="text">
                     {`Goal: ${goal.goal.target} books`}
                   </Title>
-                  <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.ui,
+                      fontSize: 15,
+                      color: colors.textSecondary,
+                    }}
+                  >
                     {goal.progress} of {goal.goal.target}
                   </Text>
                 </View>
@@ -201,11 +253,21 @@ export default function ProfileScreen() {
               >
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text
-                    style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}
+                    style={{
+                      fontFamily: Fonts.strong,
+                      fontSize: 17,
+                      color: colors.textPrimary,
+                    }}
                   >
                     Foxing Plus
                   </Text>
-                  <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.ui,
+                      fontSize: 14,
+                      color: colors.textPrimary,
+                    }}
+                  >
                     Adds the reading helper.
                   </Text>
                 </View>

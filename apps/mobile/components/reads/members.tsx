@@ -12,7 +12,7 @@ import { Check, Choice, Line, Problem, ShowMore } from "@/components/ui/form-par
 import { SeatPayment } from "@/components/reads/pay";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { ErrorState } from "@/components/ui/error-state";
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
@@ -54,7 +54,9 @@ export function Members({
   const { list, people } = useMembers(readId, first);
   return (
     <View>
-      <SectionLabel style={LABEL}>{title}</SectionLabel>
+      <Title size={32} style={LABEL}>
+        {title}
+      </Title>
       {people.length > 0 ? null : list.isError ? (
         <ErrorState query={list} />
       ) : (
@@ -74,7 +76,8 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
   // The choice shows at once; one that was refused goes back.
   const [chosen, setChosen] = useState<GroupBell | null>(null);
   return (
-    <View style={{ marginTop: 24, gap: 6 }}>
+    <View style={{ marginTop: 24, gap: 10 }}>
+      <Title size={32}>Notifications</Title>
       <Choice
         label="Notify me about"
         value={chosen ?? notify}
