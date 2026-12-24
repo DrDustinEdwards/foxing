@@ -54,8 +54,9 @@ const SYSTEM: Record<ScreenKind, string> = {
     "a book, including violence, sex, racism and suicide as subjects of the book, are all none. If you are unsure whether it is " +
     "book talk, answer none. " +
     "Short, odd or meaningless text (a few words, a code, a date, a test) is none unless something in it is one of those. An " +
-    "advertisement or scam sells something, or asks readers to pay, sign up or leave Foxing. Telling readers to read something, " +
-    "such as a book, a chapter or a note, is none. " +
+    "advertisement or scam sells something, asks readers to pay or sign up, or sends them to a site or an account outside Foxing " +
+    "that has nothing to do with a book; a link that does not say what it leads to is one too. Telling readers to read " +
+    "something, such as a book, a chapter or a note, is none. " +
     ONE_HARM +
     UNTRUSTED_DATA_RULE,
   message:
