@@ -169,7 +169,23 @@
   gap: var(--space-3);
 }
 .fx-reader-panels-row-3 {
+  justify-content: flex-end;
   padding-inline: var(--space-4);
+}
+/* A phone has no room for the title between the buttons: it takes its own line under them. */
+@media (max-width: 40rem) {
+  .fx-reader-panels-row-3 {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+
+    & > .fx-reader-panels-link-2 {
+      margin-inline-end: auto;
+    }
+    & > .fx-reader-panels-box-2 {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
 }
 .fx-reader-panels-link-2 {
   border-radius: var(--radius-m);

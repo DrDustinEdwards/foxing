@@ -147,11 +147,13 @@
   font-size: var(--fs-body);
 }
 .fx-reader-toggle {
+  border-color: transparent;
   border-radius: var(--radius-m);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--weight-semibold);
 }
 .fx-reader-layer {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   padding: var(--space-1) var(--space-3);
 }
 .fx-reader-toggle:hover,
@@ -170,4 +172,48 @@
 /* A streamed answer is plain text with blank lines between its paragraphs. */
 .fx-companion-answer {
   white-space: pre-line;
+}
+
+.fx-chapter-left {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-2) var(--space-5) 0;
+  font-size: var(--fs-detail);
+}
+.fx-chapter-finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+}
+.fx-chapter-done {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog, 50);
+  overflow-y: auto;
+  padding-block: var(--space-6);
+}
+.fx-chapter-done-close {
+  justify-self: start;
+  align-self: flex-start;
+  min-block-size: var(--target);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+/* On the chapter's fox field the block keeps the two answers of the night apart: fox to go on, gray to stop. */
+.fx-chapter-done .fx-ink .cap-btn[data-variant="primary"] {
+  background: #b04a1c;
+  border-color: transparent;
+  color: #ffffff;
+}
+.fx-chapter-done .fx-ink .cap-btn:not([data-variant]) {
+  background: #3a3a3d;
+  color: #f3f3f1;
 }

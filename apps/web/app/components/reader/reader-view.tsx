@@ -20,6 +20,7 @@ import {
   type ReaderSettings,
   SETTINGS_KEY,
 } from "~/lib/reader/settings";
+import { chapterAt, ChapterDone, ChapterLeft, type ReaderChapterRow } from "./chapter-done";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
@@ -53,6 +54,8 @@ interface ReaderViewProps {
   initialLocator: Locator | null;
   /** A release on its writer's page: what to offer at the end of a chapter. */
   after: AfterChapter | null;
+  /** The book's body chapters, for the time left and for finishing one. */
+  chapters: ReaderChapterRow[];
 }
 
 /** A passage the reader picked. The id is the note's to be: a second press or a retry saves the same one. */
@@ -146,6 +149,7 @@ export function ReaderView(props: ReaderViewProps) {
     },
   );
 
+  const chapterIndex = chapterAt(props.chapters, place?.href);
   const canvas = READING_CANVAS[settings.theme];
   const companion = useReaderHelp(bookId, read?.id, canvas);
   usePageKeys(
@@ -221,6 +225,11 @@ export function ReaderView(props: ReaderViewProps) {
         counts={layerCounts(others, popular, !!read)}
       />
 
+      <ChapterLeft
+        minutes={props.chapters[chapterIndex]?.minutes ?? null}
+        progression={Number(place?.locations?.progression ?? 0)}
+      />
+
       {/* Reading area */}
       <div className="relative fx-reader-view-box">
         {failed ? (
@@ -250,6 +259,21 @@ export function ReaderView(props: ReaderViewProps) {
           style={{ maxWidth: !settings.scroll && settings.columns === 2 ? "64rem" : "40rem" }}
         />
       </div>
+
+      {signedIn && !props.after ? (
+        <ChapterDone
+          bookId={bookId}
+          bookTitle={book.title}
+          chapters={props.chapters}
+          index={chapterIndex}
+          show={chapterEnd}
+          onNext={(href) => {
+            leavePage();
+            jump();
+            engine?.goToHref(href);
+          }}
+        />
+      ) : null}
 
       {props.after ? (
         <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
