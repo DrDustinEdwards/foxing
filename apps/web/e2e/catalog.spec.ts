@@ -7,6 +7,7 @@ test.describe("public catalog flows", () => {
     await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();
 
     // Apply a genre filter (first genre facet). URL gains ?subject and grid stays populated.
+    await page.getByText("Filter and sort").click();
     const firstGenre = page.locator('a[href*="subject="]').first();
     await firstGenre.click();
     await expect(page).toHaveURL(/[?&]subject=/);

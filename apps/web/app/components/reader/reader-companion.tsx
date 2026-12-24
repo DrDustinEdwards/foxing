@@ -14,17 +14,13 @@ function actionForSelection(text: string): CompanionAction {
 }
 
 /** The Ask panel's state: `open` shows it for a request, `panel` is the element to render (null while closed). */
-export function useCompanionPanel(
-  bookId: string,
-  readId: string | undefined,
-  canvas: { bg: string; text: string },
-) {
+export function useCompanionPanel(bookId: string, readId: string | undefined) {
   const [request, setRequest] = useState<AskRequest | null>(null);
   // No text: the question box alone. A selection: a word is defined, a passage explained.
   const open = (text?: string) =>
     setRequest({ action: text ? actionForSelection(text) : "chat", text });
   const panel = request ? (
-    <SidePanel title="Ask" onClose={() => setRequest(null)} canvas={canvas}>
+    <SidePanel title="Ask" onClose={() => setRequest(null)}>
       <Suspense fallback={<p className="cap-text">Opening...</p>}>
         <CompanionPanel
           key={`${request.action}:${request.text ?? ""}`}

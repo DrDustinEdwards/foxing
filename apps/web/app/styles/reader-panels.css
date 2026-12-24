@@ -4,12 +4,6 @@
   margin-inline-start: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
-/* The reader's side sheet (reader-panels.tsx SidePanel) on Capsomer's dialog, which places it: the
-   reading canvas's colors, set per theme on the element. */
-.fx-reader-sheet {
-  background: var(--fx-canvas-bg, var(--surface));
-  color: var(--fx-canvas-text, var(--text));
-}
 .fx-reader-panels-title {
   font-family: var(--display);
   font-size: var(--fs-h3);
@@ -24,7 +18,7 @@
   height: 1.75rem;
   width: 1.75rem;
   border-radius: var(--radius-m);
-  background: var(--ground);
+  background: color-mix(in srgb, currentColor 12%, transparent);
   &:disabled {
     opacity: var(--opacity-faint);
   }

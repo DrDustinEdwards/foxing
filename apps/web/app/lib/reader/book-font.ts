@@ -62,7 +62,8 @@ export function drawingRule(darkPage: string): IInjectableRule {
   const drawing = "img.epub-type-contains-word-se-image-color-depth-black-on-transparent";
   const realistic = ".epub-type-contains-word-se-image-style-realistic";
   const dark = `:root[style*="${darkPage}"] ${drawing}`;
-  const css = `:root ${drawing}{filter:none!important}:root ${drawing}${realistic}{background:transparent!important}${dark}:not(${realistic}){filter:invert(100%)!important}${dark}${realistic}{background:currentColor!important}`;
+  // Readium marks a selection in pale blue on every theme, which light words do not stand out on.
+  const css = `:root[style*="${darkPage}"] ::selection{color:${darkPage}!important}:root ${drawing}{filter:none!important}:root ${drawing}${realistic}{background:transparent!important}${dark}:not(${realistic}){filter:invert(100%)!important}${dark}${realistic}{background:currentColor!important}`;
   const sheet: IInjectable = {
     id: "foxing-drawings",
     as: "link",

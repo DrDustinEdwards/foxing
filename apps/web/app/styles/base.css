@@ -71,12 +71,12 @@
    cards and rows stay at normal width. */
 .fx-head,
 .fx-page-title,
-.fx-home-title,
 .fx-book-detail-title,
 .fx-journal-post-title,
 .fx-botm-title,
 .fx-title-1,
 .fx-club-thread-title,
+.cover-img-fallback > span,
 .cap-legal .cap-legal-title {
   font-family: var(--display);
   font-weight: 800;
@@ -93,7 +93,6 @@
 }
 .fx-head[data-size="page"],
 .fx-page-title,
-.fx-home-title,
 .fx-title-1,
 .fx-journal-post-title {
   font-size: clamp(2.75rem, 2rem + 3.5vw, 5.5rem);

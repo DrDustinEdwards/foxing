@@ -1,4 +1,3 @@
-import { readStored } from "capsomer/behavior/hooks";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CreateEngineOptions, ReaderEngine } from "~/lib/reader/engine.client";
 import {
@@ -7,7 +6,7 @@ import {
   popularSpecs,
   type splitLayers,
 } from "~/lib/reader/marks";
-import { parseSettings, type ReaderTheme, SETTINGS_KEY } from "~/lib/reader/settings";
+import type { ReaderSettings } from "~/lib/reader/settings";
 
 /**
  * Opens the book in `container` (Readium is loaded in the browser alone), draws the marks as they change, and closes it. The
@@ -18,16 +17,18 @@ export function useReaderEngine(
   book: Pick<CreateEngineOptions, "manifestUrl" | "drawTitles" | "initialLocator">,
   marks: Pick<ReturnType<typeof splitLayers>, "annotations" | "others" | "popular">,
   layers: LayerState,
-  theme: ReaderTheme,
+  settings: ReaderSettings,
   listeners: CreateEngineOptions["listeners"],
 ) {
   const [engine, setEngine] = useState<ReaderEngine | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef(listeners);
+  const latest = useRef({ ...listeners, settings });
   useLayoutEffect(() => {
-    latest.current = listeners;
+    latest.current = { ...listeners, settings };
   });
+  /** The settings the open book was last given. */
+  const given = useRef(settings);
 
   const { manifestUrl } = book;
   useEffect(() => {
@@ -37,11 +38,12 @@ export function useReaderEngine(
       try {
         const { createEngine } = await import("~/lib/reader/engine.client");
         if (closed || !container.current) return;
+        // Read here, not in the render that asked: the first one holds the defaults until the page has hydrated.
+        given.current = latest.current.settings;
         const made = await createEngine({
           ...book,
           container: container.current,
-          // From the browser's store: a render holds the defaults until the page has hydrated.
-          settings: parseSettings(readStored(SETTINGS_KEY)),
+          settings: given.current,
           listeners: {
             onPosition: (at, end) => latest.current.onPosition(at, end),
             onSelection: (picked) => latest.current.onSelection(picked),
@@ -65,6 +67,15 @@ export function useReaderEngine(
     // oxlint-disable-next-line react/exhaustive-deps -- once per book: the rest of `book` is fixed for the page
   }, [manifestUrl, attempt]);
 
+  useEffect(() => {
+    if (!engine || given.current === settings) return;
+    given.current = settings;
+    engine
+      .applySettings(settings)
+      .catch((error: unknown) => console.warn("[reader] settings not applied", error));
+  }, [engine, settings]);
+
+  const { theme } = settings;
   const { annotations, others, popular } = marks;
   useEffect(() => {
     engine?.applyHighlights(highlightSpecs(annotations, others, layers), theme);

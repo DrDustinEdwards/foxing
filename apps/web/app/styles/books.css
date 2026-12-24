@@ -9,30 +9,6 @@
   justify-content: space-between;
 }
 
-/* The filters' disclosure: a native details whose summary reads as a control, the active filters beside it.
-   Closed, a phone shows one row instead of the four groups above the first book. */
-.fx-books-filters > summary {
-  & > span {
-    margin-inline-start: var(--space-3);
-  }
-}
-.fx-books-filters[open] > summary {
-  margin-block-end: var(--space-3);
-}
-
-/* From 40rem there is room for every group, so the card is always shown and the summary is hidden. Only where
-   ::details-content can be styled (as Capsomer's disclosure does for print); elsewhere the summary stays and opens it. */
-@supports selector(::details-content) {
-  @media (min-width: 40rem) {
-    .fx-books-filters > summary {
-      display: none;
-    }
-    .fx-books-filters::details-content {
-      content-visibility: visible;
-    }
-  }
-}
-
 /* Discover's rows. */
 .fx-discover-top {
   max-inline-size: 40rem;

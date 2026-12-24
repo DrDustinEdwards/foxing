@@ -5,6 +5,7 @@ import { bookChapterList, bookKind, bookNotes, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
+import { CANVAS_SCRIPT } from "~/lib/reader/settings";
 import { ReaderView } from "~/components/reader/reader-view";
 import "~/styles/reader-panels.css";
 import "~/styles/reader-popovers.css";
@@ -77,4 +78,4 @@ export default function Read({ loaderData }: Route.ComponentProps) {
   return <ReaderView {...loaderData} />;
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, themeScript: CANVAS_SCRIPT };

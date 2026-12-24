@@ -13,6 +13,13 @@ type Props = {
   className?: string;
 };
 
+/** Whether a title set large must shrink for its longest word to fit its column, by how much (styles/catalog.css). */
+export function wordFit(title: string): "long" | "longest" | undefined {
+  const longest = Math.max(...title.split(/[\s-]+/).map((word) => word.length));
+  if (longest > 13) return "longest";
+  return longest > 9 ? "long" : undefined;
+}
+
 /** Book cover in a no-CLS 2:3 box, as a `<picture>` of AVIF and WebP sizes, with a typographic placeholder when missing. */
 export function CoverImage({
   src,
@@ -24,6 +31,7 @@ export function CoverImage({
   sizes,
   className,
 }: Props) {
+  const title = fallbackLabel ?? alt;
   return (
     <div className={cn("cover-img", className)}>
       {src ? (
@@ -37,8 +45,8 @@ export function CoverImage({
           className="cover-img-photo"
         />
       ) : (
-        <div className="cover-img-fallback">
-          <span>{fallbackLabel ?? alt}</span>
+        <div className="cover-img-fallback" data-word={wordFit(title)}>
+          <span>{title}</span>
         </div>
       )}
     </div>

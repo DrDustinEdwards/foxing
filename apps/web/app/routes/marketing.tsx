@@ -93,7 +93,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               Your friends write in the margins as they read. Each note stays shut until you reach
               its chapter, so the group chat is finally safe to open.
             </p>
-            <p className="fx-home-hint">Go on, drag yourself ahead and see what Priya said.</p>
+            <p className="fx-home-hint">
+              Go on, drag yourself to chapter 12 and see what Priya said.
+            </p>
           </div>
           <NoteDemo />
         </div>
@@ -138,7 +140,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fx-band">
         <div className="fx-wrap cap-stack" data-gap="6">
           <h2 className="fx-head">Reading is free. All of it.</h2>
-          <div className="fx-home-split">
+          <div className="fx-home-split" data-align="start">
             <div className="cap-stack" data-gap="4">
               <h3 className="fx-head">$0</h3>
               <ul>
