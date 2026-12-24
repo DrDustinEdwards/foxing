@@ -19,7 +19,7 @@ import { bookFileText } from "./epub-chapters";
 import { domainErrors } from "./errors";
 import { bookAccess, readGate } from "./read-gate";
 import { chapterAtLocator, locatorPlace } from "./reader-chapters";
-import { changeHeld, queueHeld, screen } from "./screen";
+import { changeHeld, queueHeld, mayScreen, screen } from "./screen";
 import { normalizeText } from "./text";
 import { assertAllowed, isAllowed } from "./word-filter";
 
@@ -139,6 +139,21 @@ async function settleAudience(
   // Open, and still no: the read was canceled, or a leader muted them.
   if (!gate.post) return privately("not_allowed", "You cannot write in this read.");
   return { audience: { visibility: "read", readId: wanted.readId }, keptPrivate: null };
+}
+
+/** A note queued on a phone before its writer agreed to the check that reads shared notes is kept, private; online they are asked. */
+async function unlessAgreed(
+  db: Db,
+  by: Parameters<typeof mayScreen>[1],
+  words: string[],
+  settled: { audience: Audience; keptPrivate: KeptPrivate },
+) {
+  if (settled.audience.visibility === "private" || (await mayScreen(db, by, ...words)))
+    return settled;
+  return {
+    audience: { visibility: "private", readId: null } as Audience,
+    keptPrivate: "not_agreed" as const,
+  };
 }
 
 function defaultVisibility(profile: Profile, book: Book | null): W.NoteVisibility {
@@ -261,7 +276,10 @@ export async function saveNote(
     }
   }
 
-  const hold = audience.visibility === "private" ? null : await screen(opts.screen, ...words);
+  const by = { userId, screen: opts.screen };
+  if (opts.queued)
+    ({ audience, keptPrivate } = await unlessAgreed(db, by, words, { audience, keptPrivate }));
+  const hold = audience.visibility === "private" ? null : await screen(db, by, ...words);
   const now = opts.now ?? new Date();
   await db
     .insert(annotations)
@@ -324,10 +342,10 @@ export async function updateNote(
   const same = input.body === undefined && input.visibility === undefined && !input.readId;
   const words =
     same || visibility === "private" ? [] : await ownWords(opts.bucket, book, { ...before, body });
-  const { audience, keptPrivate } = same
+  let { audience, keptPrivate } = same
     ? {
         audience: { visibility, readId: before.clubId } as Audience,
-        keptPrivate: null,
+        keptPrivate: null as KeptPrivate,
       }
     : await settleAudience(
         db,
@@ -337,14 +355,13 @@ export async function updateNote(
         opts.queued ?? false,
       );
   // The screen reads a note on its way out of private and when a shared note's words change. One it already holds stays held.
+  const asks =
+    !same && !before.heldAt && (input.body !== undefined || visibilityOf(before) === "private");
+  const by = { userId, screen: opts.screen };
+  if (asks && opts.queued)
+    ({ audience, keptPrivate } = await unlessAgreed(db, by, words, { audience, keptPrivate }));
   const shared = audience.visibility !== "private";
-  const hold =
-    shared &&
-    !same &&
-    !before.heldAt &&
-    (input.body !== undefined || visibilityOf(before) === "private")
-      ? await screen(opts.screen, ...words)
-      : null;
+  const hold = shared && asks ? await screen(db, by, ...words) : null;
   const [row] = await db
     .update(annotations)
     .set({

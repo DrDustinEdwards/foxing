@@ -30,7 +30,7 @@ export async function createEntry(
 
   const visibility = input.visibility ?? "private";
   if (visibility !== "private") assertAllowed(input.review);
-  const hold = visibility === "private" ? null : await screen(actor.screen, input.review);
+  const hold = visibility === "private" ? null : await screen(db, actor, input.review);
   const entry = await diaryRepo.createEntry(
     db,
     actor.userId,
@@ -95,7 +95,7 @@ export async function updateEntry(
   const checked = shared && (patch.review !== undefined || entry.visibility === "private");
   if (checked) assertAllowed(review);
   // A review the screen already holds stays held; one made private again is nobody's to hold.
-  const hold = checked && !entry.heldAt ? await screen(actor.screen, review) : null;
+  const hold = checked && !entry.heldAt ? await screen(db, actor, review) : null;
   const updated = await diaryRepo.updateEntry(
     db,
     actor.userId,

@@ -70,7 +70,14 @@ export type UpdateNoteInput = Partial<
 export interface SaveNoteResult {
   note: ReadNote;
   /** Set when a queued shared note was saved as private instead, never dropped. */
-  keptPrivate: "seat_ended" | "chapter_closed" | "not_allowed" | "unknown_visibility" | null;
+  keptPrivate:
+    | "seat_ended"
+    | "chapter_closed"
+    | "not_allowed"
+    | "unknown_visibility"
+    /** They have not agreed yet to the check that reads what they share. */
+    | "not_agreed"
+    | null;
 }
 
 /** GET /books/:id/notes?read=&chapter=&cursor=: the reader's layers. `mine` and `popular` come with the first page only. */

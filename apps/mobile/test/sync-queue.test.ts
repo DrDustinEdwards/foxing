@@ -95,6 +95,16 @@ test("a delete the server passed over, for a later change made elsewhere, is cou
   expect(result).toMatchObject({ answered: 2, notDeleted: 1 });
 });
 
+test("a note kept private comes back with why, so that it can be sent again once its writer agrees", async () => {
+  const payload = { visibility: "read", readId: "r1" };
+  await enqueue(KEY, { id: "n1", resource: "annotation", verb: "create", payload });
+  const result = await flush(
+    KEY,
+    server(() => ({ status: "applied", keptPrivate: "not_agreed" })),
+  );
+  expect(result.keptPrivate).toMatchObject([{ why: "not_agreed", op: { id: "n1", payload } }]);
+});
+
 test("a refused op leaves the queue and is reported without what it said", async () => {
   await enqueue(KEY, { resource: "annotation", verb: "create", payload: { body: "my secret" } });
   const refused = server(() => ({ status: "skipped", error: "invalid_payload" }));

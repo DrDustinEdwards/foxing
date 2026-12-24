@@ -1,5 +1,6 @@
 // Who may act in a read. A read is a row of `clubs`; a seat is `active` or `past_due`. Leaders are the leader (owner) and the
 // co-leaders (moderator).
+import type { RefundsDue } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { type Db, inList } from "../db";
@@ -13,14 +14,18 @@ import { readGate, seatState } from "./read-gate";
 
 /** The payment moves a read or seat change sets off (seat-billing.ts); the routes pass them in, so a seat never changes money by itself. */
 export type SeatBilling = {
-  /** The leader removed a paying reader: the unopened share goes back. */
+  /** The leader removed a paying reader: what the refund rule owes them goes back. */
   refundSeat: (readId: string, userId: string) => Promise<number>;
   /** A reader left: a monthly seat stops charging. */
   stopSeatBilling: (readId: string, userId: string) => Promise<void>;
   /** The read ended, or (`ending`) a writer's membership did, at the end of each paid month. Returns how many orders were refunded. Safe to ask again. */
   closeReadBilling: (readId: string, why: "canceled" | "finished" | "ending") => Promise<number>;
-  /** What canceling the read now would give back to its readers in all. */
-  refundOnCancel: (readId: string) => Promise<number>;
+  /** What canceling or finishing the read now would give back to its readers in all, or removing `userId` from it. */
+  refundsDue: (
+    readId: string,
+    why: "canceled" | "finished" | "removed",
+    userId?: string,
+  ) => Promise<RefundsDue>;
   /** The read has a new leader: coming monthly payments are theirs, and their own seat is no longer one they pay for. */
   leaderChanged: (readId: string, toUserId: string) => Promise<void>;
   /** A leader deletes their account: the writes that keep their Stripe account, for the deletion's own batch. */

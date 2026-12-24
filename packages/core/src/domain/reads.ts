@@ -263,7 +263,10 @@ async function running(db: Db, actor: EventActor, readId: string): Promise<Read>
   return read;
 }
 
-/** The leader ends the read. Its seats keep the text, notes and talk; monthly seats stop charging. */
+/**
+ * The leader ends the read. Its seats keep the text, notes and talk; monthly seats stop charging, and who paid shortly before for a
+ * read at their own pace is refunded by the rule, which ends a seat refunded in full.
+ */
 export async function finishRead(
   db: Db,
   actor: EventActor,
@@ -305,7 +308,7 @@ export async function reopenRead(db: Db, actor: EventActor, readId: string): Pro
 const WAITING = ["invited", "requested", "waitlisted", "pending_payment"] as const;
 
 /**
- * Canceled: nothing more opens. Every seat that ends, ends here and at once: each paid seat (its unopened share goes back) and
+ * Canceled: nothing more opens. Every seat that ends, ends here and at once: each paid seat (what the refund rule owes it goes back) and
  * everyone still waiting for one. A free seat keeps what had opened, read only. The leader's own seat stays.
  */
 export async function cancelRead(

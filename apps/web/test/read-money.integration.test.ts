@@ -168,6 +168,68 @@ describe("a read's money", () => {
     expect(after.clubs[0].refundCents).toBe(0);
   });
 
+  it("counts a self-paced read's chapters finished since the seat was paid for, and tells the leader first", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { selfPaced: true });
+    await datedChapters("r1", 4, 0);
+    await seatLeader("r1");
+    const finish = async (userId: string, chapters: number, daysAgo: number) => {
+      const readThroughId = `rt_${userId}`;
+      await db()
+        .insert(schema.readThroughs)
+        .values({ id: readThroughId, userId, bookId: "book_r1", startedAt: new Date(1) });
+      await db()
+        .insert(schema.readerChapters)
+        .values(
+          Array.from({ length: chapters }, (_, i) => ({
+            readThroughId,
+            userId,
+            bookId: "book_r1",
+            chapterId: `r1_ch${i}`,
+            finishedAt: new Date(Date.now() - daysAgo * DAY),
+            source: "done",
+          })),
+        );
+    };
+    const back = async (query: string, user = "leader") =>
+      json<W.RefundsDue>(await call(f, "GET", `/reads/r1/refunds?why=${query}`, user));
+    expect(await back("canceled")).toEqual({ cents: null, inApp: false });
+
+    const reread = await buySeat(f, "r1", "reread");
+    await finish("reread", 4, 400);
+    const some = await buySeat(f, "r1", "some");
+    await db()
+      .update(schema.orderPayments)
+      .set({ paidAt: new Date(Date.now() - 20 * DAY) });
+    await finish("some", 3, 10);
+    const old = await buySeat(f, "r1", "old");
+    await db()
+      .update(schema.orderPayments)
+      .set({ paidAt: new Date(Date.now() - 60 * DAY) })
+      .where(eq(schema.orderPayments.orderId, old));
+
+    expect(await back("removed&userId=some")).toEqual({ cents: 250, inApp: false });
+    expect(await back("canceled")).toEqual({ cents: 2250, inApp: false });
+    expect(await back("finished")).toEqual({ cents: 1250, inApp: false });
+    expect((await call(f, "GET", "/reads/r1/refunds?why=canceled", "some")).status).toBe(403);
+    expect((await call(f, "GET", "/reads/r1/refunds?why=removed", "leader")).status).toBe(422);
+
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect(f.asked.refunds).toMatchObject([
+      { paymentIntentId: `pi_${reread}`, amountCents: 1000 },
+      { paymentIntentId: `pi_${some}`, amountCents: 250 },
+    ]);
+    // All of it back ends the seat; a share of it does not, and nor does having paid long ago.
+    expect((await seatOf("r1", "reread")).status).not.toBe("active");
+    expect((await seatOf("r1", "some")).status).toBe("active");
+    expect((await seatOf("r1", "old")).status).toBe("active");
+
+    // Bought after the finish: a finish asked for again owes it nothing.
+    await buySeat(f, "r1", "late");
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect(f.asked.refunds).toHaveLength(2);
+  });
+
   it("asks Stripe again when a removal, a leave or a cancel is asked again after Stripe failed", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceKind: "monthly" });

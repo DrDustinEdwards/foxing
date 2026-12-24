@@ -5,7 +5,7 @@ import { Alert } from "react-native";
 export type SyncResource = "annotation" | "user_book" | "session" | "vocabulary" | "diary";
 export type SyncVerb = "create" | "update" | "delete";
 
-interface SyncOp {
+export interface SyncOp {
   id: string;
   resource: SyncResource;
   verb: SyncVerb;
@@ -98,10 +98,10 @@ export async function enqueue(
 export async function flush(
   key: string,
   transport: SyncTransport,
-): Promise<{ answered: number; keptPrivate: string[]; notDeleted: number }> {
+): Promise<{ answered: number; keptPrivate: { why: string; op: SyncOp }[]; notDeleted: number }> {
   let answered = 0;
   let notDeleted = 0;
-  const keptPrivate: string[] = [];
+  const keptPrivate: { why: string; op: SyncOp }[] = [];
   for (;;) {
     const batch = (await exclusive(() => readQueue(key))).slice(0, MAX_BATCH);
     if (batch.length === 0) break;
@@ -137,7 +137,7 @@ export async function flush(
           `sync op refused: ${op.resource} ${op.verb} ${result.error}`,
           "error",
         );
-      if (result.keptPrivate) keptPrivate.push(result.keptPrivate);
+      if (result.keptPrivate) keptPrivate.push({ why: result.keptPrivate, op });
       if (op.verb === "delete" && result.reason === "stale") notDeleted++;
       return true;
     });

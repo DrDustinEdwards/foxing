@@ -131,6 +131,24 @@ readRoutes.post("/reads/:id/reopen", rateLimit("write"), async (c) => {
   return c.json(await readOf(c, read));
 });
 
+const refundsQuery = z.union([
+  z.object({ why: z.enum(["canceled", "finished"]) }),
+  z.object({ why: z.literal("removed"), userId: z.string().max(200) }),
+]);
+
+/** What a leader is told before they end the read or remove someone: who may do it may ask. */
+readRoutes.get("/reads/:id/refunds", async (c) => {
+  const { id: leaderId } = requireSession(c);
+  const id = c.req.param("id");
+  const query = refundsQuery.parse(c.req.query());
+  if (query.why !== "removed") {
+    await requireLeader(c.get("db"), id, leaderId);
+    return c.json(await readBilling(c).refundsDue(id, query.why));
+  }
+  await requireModerator(c.get("db"), id, leaderId);
+  return c.json(await readBilling(c).refundsDue(id, "removed", query.userId));
+});
+
 readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const id = c.req.param("id");

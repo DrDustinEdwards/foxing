@@ -103,6 +103,45 @@ export const APPROVED_PAY_MS = 72 * 60 * 60_000;
 /** A self-paced read is refunded on request for this long, to a reader who has finished no more than one chapter. */
 export const SELF_PACED_REFUND_MS = 7 * DAY_MS;
 
+/** A leader who finishes a self-paced read owes whoever paid within this long before it what canceling it would. */
+export const FINISH_REFUND_MS = 30 * DAY_MS;
+
+const DAYS = SELF_PACED_REFUND_MS / DAY_MS;
+const BARELY_READ = "if you have finished no more than one chapter";
+
+/** Said beside Stripe's pay button, before the refund terms. */
+export const TERMS_LINE = "By paying you agree to the terms at foxing.app/terms.";
+
+/** The refund rule (domain/refund-rule.ts) in the buyer's words, said before they pay: on the join screen and at Stripe's checkout. */
+export function refundTerms(what: {
+  kind: string;
+  priceKind: string;
+  /** Whose seat it is: a read's, a book club's, or a writer's membership. */
+  of?: "read" | "club" | "writer";
+  selfPaced?: boolean;
+}): string {
+  if (what.kind === "plus")
+    return `You can cancel at any time. Refunds are at Foxing's discretion within ${DAYS} days of a charge.`;
+  if (what.kind === "book") return `You can get your money back for ${DAYS} days, ${BARELY_READ}.`;
+  if (what.kind === "give") return "This is refunded only if the person it goes to gives it back.";
+  if (what.kind === "ticket")
+    return "You can get your money back until the meeting begins, and if it is called off.";
+  if (what.kind === "gift") return "You can get your money back until someone claims the gift.";
+  if (what.priceKind === "group") return "These seats are refunded only if the read is canceled.";
+  if (what.of === "club")
+    return `You can get your money back for ${DAYS} days after each payment. If the club closes or its leader removes you after that, you get back the unused days.`;
+  if (what.of === "writer")
+    return "You can get back the month just paid if no chapter has opened in it. If the writer ends your membership, you get back the unused days.";
+  const ended = "If the leader cancels the read or removes you";
+  if (what.selfPaced)
+    return recurs(what.priceKind)
+      ? `You can get your money back for ${DAYS} days after each payment, ${BARELY_READ}. ${ended}, you get back the whole month in its first ${DAYS} days and its unused days after that.`
+      : `You can get your money back for ${DAYS} days, ${BARELY_READ}. ${ended}, you get it all back ${BARELY_READ}, and otherwise the share for the chapters you had not finished.`;
+  return recurs(what.priceKind)
+    ? "You can get back the month just paid if no chapter has opened in it."
+    : `You can get your money back until the second chapter opens. ${ended} after that, you get back the share for the chapters that had not opened.`;
+}
+
 /** How long a school has to pay an invoice for a class's seats. */
 export const INVOICE_DAYS = 30;
 

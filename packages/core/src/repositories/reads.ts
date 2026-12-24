@@ -7,6 +7,7 @@ import {
   countDistinct,
   eq,
   gt,
+  gte,
   inArray,
   isNull,
   isNotNull,
@@ -273,7 +274,23 @@ export async function progressByPerson(db: Db, readId: string, userIds: string[]
   return new Map(rows.map(({ userId, ...r }) => [userId, r]));
 }
 
-export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {
+/** How many of a book's chapters this person has finished; with `read`, only that read's chapters, finished since then. */
+export async function chaptersFinished(
+  db: Db,
+  userId: string,
+  bookId: string,
+  read?: { readId: string; since: Date },
+): Promise<number> {
+  const ofRead = read && [
+    gte(readerChapters.finishedAt, read.since),
+    inArray(
+      readerChapters.chapterId,
+      db
+        .select({ id: readChapters.chapterId })
+        .from(readChapters)
+        .where(eq(readChapters.clubId, read.readId)),
+    ),
+  ];
   const [row] = await db
     .select({ n: sql<number>`count(distinct ${readerChapters.chapterId})` })
     .from(readerChapters)
@@ -282,6 +299,7 @@ export async function chaptersFinished(db: Db, userId: string, bookId: string): 
         eq(readerChapters.userId, userId),
         eq(readerChapters.bookId, bookId),
         isNotNull(readerChapters.finishedAt),
+        ...(ofRead ?? []),
       ),
     );
   return row?.n ?? 0;

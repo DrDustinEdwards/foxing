@@ -61,7 +61,8 @@ describe("the screen on shared writing", () => {
     ])
       await d.delete(t);
     await seedBook("b1");
-    for (const id of ["ana", "bob", "cy", "admin"]) await seedUser(id);
+    for (const id of ["ana", "bob", "cy", "admin"])
+      await seedUser(id, "free", { shareConsentAt: new Date() });
     // Ana leads the read; Cy started the one thread everyone writes in.
     const read = { id: "c1", name: "C", creatorId: "ana", currentBookId: "b1" };
     await d.insert(schema.clubs).values({ ...read, publishedAt: new Date() });
@@ -82,6 +83,70 @@ describe("the screen on shared writing", () => {
     expect(made.held).toBeUndefined();
     expect(await postsSeenBy("cy")).toHaveLength(1);
     expect(await db().select().from(schema.reports)).toHaveLength(0);
+  });
+
+  it("asks a writer once before anything they share is read, and sends and saves nothing until they agree", async () => {
+    await seedUser("dee");
+    await db().insert(schema.clubMembers).values({ clubId: "c1", userId: "dee" });
+    const write = (path: string, body: unknown) =>
+      call(path, { method: "POST", user: "dee", body });
+    const review = (visibility: string) =>
+      write("/diary", { bookId: "b1", review: "I liked it.", visibility });
+    const content = { content: "Hello, all." };
+    for (const refused of [await write("/threads/t1/posts", content), await review("public")]) {
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: "share_consent" });
+    }
+    expect(asked).toBe(0);
+    expect(await postsSeenBy("cy")).toEqual([]);
+    // What stays with its writer is never read, so nothing is asked; nor is a rating without words.
+    expect((await review("private")).status).toBe(201);
+    expect(
+      (await write("/diary", { bookId: "b1", ratingHalf: 8, visibility: "public" })).status,
+    ).toBe(201);
+    // A note shared from a phone's queue waits as private and says why.
+    const queued = (id: string, visibility: string) =>
+      json<{ results: { keptPrivate: string | null }[] }>(
+        write("/sync", {
+          ops: [
+            {
+              id,
+              resource: "annotation",
+              verb: "create",
+              clientTs: Date.now(),
+              payload: { type: "note", bookId: "b1", body: "A thought.", visibility },
+            },
+          ],
+        }),
+      );
+    expect((await queued("n_shared", "friends")).results[0].keptPrivate).toBe("not_agreed");
+    expect((await queued("n_own", "private")).results[0].keptPrivate).toBeNull();
+
+    expect(asked).toBe(0);
+    expect((await write("/me/share-consent", {})).status).toBe(200);
+    expect((await write("/threads/t1/posts", content)).status).toBe(201);
+    expect(asked).toBe(1);
+    expect(await postsSeenBy("cy")).toHaveLength(1);
+    // Sent again after the yes, the queued note is shared as it was meant to be.
+    const again = await json<{ results: { status: string; keptPrivate: string | null }[] }>(
+      write("/sync", {
+        ops: [
+          {
+            id: "n_shared",
+            resource: "annotation",
+            verb: "update",
+            clientTs: Date.now() + 1000,
+            payload: { type: "note", bookId: "b1", body: "A thought.", visibility: "friends" },
+          },
+        ],
+      }),
+    );
+    expect(again.results).toMatchObject([{ status: "applied", keptPrivate: null }]);
+    const [note] = await db()
+      .select()
+      .from(schema.annotations)
+      .where(eq(schema.annotations.id, "n_shared"));
+    expect(note.visibility).toBe("friends");
   });
 
   it("holds a doubtful post for its writer alone, and a leader lets it through", async () => {
