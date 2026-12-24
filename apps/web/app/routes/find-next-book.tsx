@@ -1,6 +1,6 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
-import { bookDate } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { useEffect, useState } from "react";
 import { Link } from "capsomer/react/link";
 import { Form, useFetcher } from "react-router";

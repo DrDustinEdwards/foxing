@@ -1,4 +1,4 @@
-import { bookDate } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";

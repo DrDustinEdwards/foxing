@@ -19,6 +19,7 @@
     "./money-forms": "./src/money-forms.ts",
     "./messages": "./src/messages.ts",
     "./post-edits": "./src/post-edits.ts",
+    "./book-date": "./src/book-date.ts",
     "./book-links": "./src/book-links.ts",
     "./read-words": "./src/read-words.ts",
     "./reading-tally": "./src/reading-tally.ts",

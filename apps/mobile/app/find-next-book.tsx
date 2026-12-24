@@ -1,10 +1,10 @@
 import {
-  bookDate,
   useBookStatuses,
   useRecommendations,
   useRefreshRecommendations,
   useSetBookStatus,
 } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { SHELF_LABELS } from "@foxing/types";
 import { Button } from "@/components/ui/button";
