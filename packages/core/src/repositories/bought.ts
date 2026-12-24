@@ -126,7 +126,7 @@ export async function paidStmts(
   const stmts: Stmt[] = [];
   if (order.kind === "give" && order.clubId)
     stmts.push(givenNotice(db, { ...order, clubId: order.clubId, userId: order.userId }));
-  if (order.kind === "seat" && order.priceKind !== "group" && order.clubId)
+  if (order.kind === "seat" && order.clubId)
     stmts.push(...(await clubReadSeatStmts(db, order.clubId, order.userId, now)));
   if (order.kind === "book" && order.bookId)
     stmts.push(
@@ -151,7 +151,7 @@ export async function paidStmts(
 }
 
 /**
- * Takes back what the order bought, when its money has gone back or its subscription has ended. Never called for a class's order.
+ * Takes back what the order bought, when its money has gone back or its subscription has ended.
  * A seat in a club with dues also carried a seat in each read the club is reading; those end with it, unless the person paid for
  * that read's seat themselves.
  */

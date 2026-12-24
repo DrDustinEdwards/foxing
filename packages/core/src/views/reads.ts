@@ -88,8 +88,7 @@ export async function readCards(
     const span = spans.get(r.id);
     const state = readState(r, span, nowMs);
     const seatsTaken = seats.get(r.id) ?? 0;
-    // A class's seats are paid for by one payer, so a reader sees no price.
-    const priced = r.priceCents && r.currency && r.priceKind && r.priceKind !== "group";
+    const priced = r.priceCents && r.currency && r.priceKind;
     return {
       id: r.id,
       slug: r.slug,
@@ -187,7 +186,7 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
         query.state && inState(query.state, Date.now()),
         query.genre ? inArray(clubs.currentBookId, booksOfGenre(query.genre)) : undefined,
         query.bookId ? eq(clubs.currentBookId, query.bookId) : undefined,
-        query.freeOnly ? or(isNull(clubs.priceCents), eq(clubs.priceKind, "group")) : undefined,
+        query.freeOnly ? isNull(clubs.priceCents) : undefined,
         after ? olderThan(clubs.createdAt, clubs.id, new Date(after.at), after.id) : undefined,
       ),
     )

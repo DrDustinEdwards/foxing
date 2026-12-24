@@ -1,4 +1,4 @@
-// Buying and stopping: Plus, a seat in a read, a class's seats. These routes open an order and send the buyer to Stripe; only
+// Buying and stopping: Plus, or a seat in a read. These routes open an order and send the buyer to Stripe; only
 // Stripe's events (webhooks.ts) say an order is paid. An unconfigured Stripe answers 503.
 import { Hono } from "hono";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";

@@ -56,7 +56,7 @@ vi.mock("@foxing/client/store-order", () => ({
 }));
 const { appCents, closeStore, openStore, priceLine } = await import("../lib/store");
 const { useStoreBuy } = await import("../lib/store-buy");
-const usd = (cents: number, kind: "once" | "monthly" | "yearly" | "group" = "once") => ({
+const usd = (cents: number, kind: "once" | "monthly" | "yearly" = "once") => ({
   cents,
   currency: "usd",
   kind,
@@ -108,7 +108,6 @@ test("a seat costs the store's step here, for a time that ends by itself", () =>
   expect(priceLine(usd(1000), false, "CA")).toBe("about US$11.49");
   expect(priceLine(usd(1000, "monthly"), false)).toBe("$11.49 for a month");
   expect(priceLine(null, false)).toBe("Free");
-  expect(priceLine(usd(1000, "group"), false)).toBe("Free");
   // Above the last step the store sells nothing: the website's price only where its page may be linked to.
   expect(appCents(usd(900_000))).toBeNull();
   expect(priceLine(usd(900_000), false)).toBeNull();

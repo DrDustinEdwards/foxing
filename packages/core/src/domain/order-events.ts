@@ -244,33 +244,25 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
     case "invoice": {
       const order =
         (intent.orderId ? await ordersRepo.getOrder(db, intent.orderId) : null) ??
-        (intent.subscriptionId
-          ? await ordersRepo.getOrderBySubscription(db, intent.subscriptionId)
-          : await ordersRepo.getOrderByInvoice(db, intent.invoiceId));
+        (await ordersRepo.getOrderBySubscription(db, intent.subscriptionId));
       // An invoice with no order is nothing Foxing sold.
       if (!order || (order.kind !== "seat" && order.kind !== "plus")) return [];
       // Plus is its customer's current subscription, read again; its payments are written down as a seat's are.
       const plus =
-        order.kind === "plus" && intent.subscriptionId && intent.customerId
-          ? () =>
-              subscriptionStmts(m, intent.subscriptionId ?? "", intent.customerId ?? "", order.id)
+        order.kind === "plus" && intent.customerId
+          ? () => subscriptionStmts(m, intent.subscriptionId, intent.customerId ?? "", order.id)
           : null;
       if (order.kind === "plus" && !plus) return [];
-      if (!intent.paid) {
-        if (!intent.subscriptionId) return [];
+      if (!intent.paid)
         return plus ? plus() : seatSubscriptionStmts(m, order, intent.subscriptionId);
-      }
       const paymentIntentId = await m.client.getInvoicePayment(intent.invoiceId);
-      // Nothing was charged at Stripe. A class's invoice marked paid there (the school sent a check) still buys its seats; the
-      // money never reached Stripe, so there is no share to send.
-      if (!paymentIntentId || intent.amountCents === 0)
-        return order.invoiceRef ? boughtRepo.paidStmts(db, order, {}, now) : [];
+      // Nothing was charged at Stripe.
+      if (!paymentIntentId || intent.amountCents === 0) return [];
       // A month's invoice paid after its subscription had ended, and the seat or Plus with it, buys nothing: it goes straight back.
       // Stripe's word on the subscription decides, so one paid in the moment it was being ended goes back too.
       const ended =
-        !!intent.subscriptionId &&
         ordersRepo.statusOf((await m.client.getSubscription(intent.subscriptionId)).status) ===
-          ordersRepo.CANCELED;
+        ordersRepo.CANCELED;
       if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
         const late = {
@@ -306,7 +298,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         recovered: order.status === "past_due" || intent.retried,
       });
       if (plus) return [payment, ...(await plus())];
-      const stmts: Stmt[] = [
+      return [
         payment,
         ...(await boughtRepo.paidStmts(
           db,
@@ -314,10 +306,8 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           { stripeSubscriptionId: intent.subscriptionId },
           now,
         )),
+        ...(await seatSubscriptionStmts(m, order, intent.subscriptionId)),
       ];
-      if (intent.subscriptionId)
-        stmts.push(...(await seatSubscriptionStmts(m, order, intent.subscriptionId)));
-      return stmts;
     }
     case "refund":
       return refundStmts(db, intent.paymentIntentId, intent.refundedCents, now);

@@ -47,8 +47,7 @@ export const clubs = sqliteTable(
     adultsOnly: bool("adults_only").notNull().default(false), // the leader marked it for adults: joining asks for the 18-or-older confirm
     priceCents: integer("price_cents"), // null: free
     currency: text("currency"),
-    priceKind: text("price_kind"), // once | monthly | yearly | group
-    seatsPaid: integer("seats_paid").notNull().default(0), // a class: seats its payer has bought
+    priceKind: text("price_kind"), // once | monthly | yearly
     publishedAt: ts("published_at"),
     finishedAt: ts("finished_at"),
     cancelledAt: ts("cancelled_at"),

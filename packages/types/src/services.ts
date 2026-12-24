@@ -120,8 +120,6 @@ export interface Order {
   storeOwesRefund: boolean;
   /** The price of one seat, or of Plus for its period; "share" is one person's part of a meeting's cost. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
-  /** More than one only for a class's block of seats. */
-  seatCount: number;
   status: OrderStatus;
   refundedCents: number;
   /** What a refund asked for now would return; 0 when the rule no longer allows one. */
@@ -173,10 +171,6 @@ export interface AgeSignalInput {
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
   code?: string;
-  /** A class: how many seats its leader is buying. */
-  seatCount?: number;
-  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. Its ZIP code decides the sales tax. */
-  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 }
 
 export interface CheckoutResult {

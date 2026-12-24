@@ -85,11 +85,11 @@ export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled";
 export interface ReadPrice {
   cents: number;
   currency: string;
-  /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. "yearly" is a club's dues only. */
-  kind: "once" | "monthly" | "yearly" | "group";
+  /** "yearly" is a club's dues only. */
+  kind: "once" | "monthly" | "yearly";
 }
 
-/** A price as a leader sets it, in US dollars: a class's is its group's, and is not set here. */
+/** A price as a leader sets it, in US dollars. */
 export interface SetPrice<K extends ReadPrice["kind"] = "once" | "monthly"> {
   cents: number;
   currency: string;

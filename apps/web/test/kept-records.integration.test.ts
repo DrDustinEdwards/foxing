@@ -1,4 +1,4 @@
-// How long reports and school billing contacts are kept, and what an admin can hold back (core repositories/kept-records.ts).
+// How long reports are kept, and what an admin can hold back (core repositories/kept-records.ts).
 import {
   deleteAccount,
   keptRecordsRepo,
@@ -97,46 +97,5 @@ describe("reports", () => {
     await keep("for_a_court", false);
     await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + DAY));
     expect(await copies()).toMatchObject([{ id: "still_open" }]);
-  });
-});
-
-describe("a school's billing contact", () => {
-  it("goes five years after the last payment, and stays during an audit", async () => {
-    const contact = { payerName: "Lincoln High", payerEmail: "office@lincoln.example" };
-    const order = (id: string, createdAt: Date) =>
-      db()
-        .insert(schema.orders)
-        .values({
-          ...contact,
-          id,
-          kind: "seat",
-          priceKind: "group",
-          status: "paid",
-          amountCents: 30_000,
-          currency: "usd",
-          transfer: "none",
-          createdAt,
-        });
-    await order("old", ago(6 * 365));
-    await order("paid_since", ago(6 * 365));
-    await order("new", ago(30));
-    await db()
-      .insert(schema.orderPayments)
-      .values({
-        id: "p1",
-        orderId: "paid_since",
-        amountCents: 30_000,
-        paidAt: ago(4 * 365),
-      });
-    const named = async () =>
-      (await db().select().from(schema.orders)).flatMap((o) => (o.payerEmail ? [o.id] : [])).sort();
-    expect((await keep("payers", true)).status).toBe(200);
-    await sweep();
-    expect(await named()).toEqual(["new", "old", "paid_since"]);
-    expect((await keep("payers", false)).status).toBe(200);
-    await sweep();
-    expect(await named()).toEqual(["new", "paid_since"]);
-    const [old] = await db().select().from(schema.orders).where(eq(schema.orders.id, "old"));
-    expect(old).toMatchObject({ payerName: null, amountCents: 30_000, status: "paid" });
   });
 });

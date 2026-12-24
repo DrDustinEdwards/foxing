@@ -326,4 +326,4 @@ export const countFinishedStmt = (db: Db, userId: string) =>
         WHERE c.user_id = orders.user_id
           AND c.finished_at >= (SELECT max(p.paid_at) FROM order_payments p WHERE p.order_id = orders.id))`,
     })
-    .where(and(eq(orders.userId, userId), eq(orders.kind, "seat"), ne(orders.priceKind, "group")));
+    .where(and(eq(orders.userId, userId), eq(orders.kind, "seat")));

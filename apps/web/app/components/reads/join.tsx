@@ -91,8 +91,7 @@ export function Join({
   if (!canJoin && !full && seat?.status !== "invited" && seat?.status !== "pending_payment")
     return <p className="cap-text">{CLOSED[what]}</p>;
   const unpaid = seat?.status === "pending_payment";
-  const paid = price && price.kind !== "group" ? price : null;
-  if ((adultsOnly || paid) && !confirmed)
+  if ((adultsOnly || price) && !confirmed)
     return (
       <AdultStep
         why={adultsOnly ? FOR_ADULTS[what] : TO_PAY}
@@ -120,18 +119,18 @@ export function Join({
                 ? "Ask to join"
                 : what === "writer"
                   ? "Become a member"
-                  : paid
-                    ? `Join (${priceWords(paid)})`
+                  : price
+                    ? `Join (${priceWords(price)})`
                     : `Join this ${what}`}
       </button>
-      {paid ? (
+      {price ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {refundTerms({ kind: "seat", priceKind: paid.kind, of: what, selfPaced })}
+          {refundTerms({ kind: "seat", priceKind: price.kind, of: what, selfPaced })}
         </p>
       ) : null}
       {what === "club" ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {paid ? "" : "Joining is free. "}You get a seat in what the club is reading.
+          {price ? "" : "Joining is free. "}You get a seat in what the club is reading.
         </p>
       ) : null}
       <FormError error={asks.error ?? join.error ?? byCode.error ?? checkout.error} />

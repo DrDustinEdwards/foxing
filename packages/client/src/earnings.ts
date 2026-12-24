@@ -62,7 +62,7 @@ export const saleLine = (o: Sale, writer?: boolean) =>
           give: writer ? "Support" : "Donation",
           book: o.book?.title ?? "Ebook",
         }[o.kind],
-    `${money(o.price.cents * o.seatCount, o.price.currency)}${o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""}`,
+    money(o.price.cents, o.price.currency),
     ORDER_WORDS[o.status],
     o.refundedCents ? `${money(o.refundedCents, o.price.currency)} refunded` : null,
   ]

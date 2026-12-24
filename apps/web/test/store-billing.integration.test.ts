@@ -705,12 +705,4 @@ describe("what else a phone app sells", () => {
     );
     expect(again.orderId).not.toBe(give.orderId);
   });
-
-  it("refuses a class, which is paid for on the website", async () => {
-    const f = fakeStripe();
-    await pricedRead("r1", { priceKind: "group" });
-    const res = await post(f, "/reads/r1/checkout?store=apple", "leader", { seatCount: 5 });
-    expect(res.status).toBe(409);
-    expect(await startSeat(f, "r1", "leader", { seatCount: 5 })).toBeTruthy();
-  });
 });

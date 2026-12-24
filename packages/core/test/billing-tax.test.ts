@@ -20,12 +20,12 @@ describe("sales tax on top of a price", () => {
 describe("what Stripe is asked for", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  /** What a client with tax on or off sends for one checkout by a new reader, one by a known one, and a school's invoice. */
+  /** What a client with tax on or off sends for one checkout by a new reader and one by a known one. */
   async function sent(tax: boolean) {
     const bodies: Record<string, string>[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       bodies.push(Object.fromEntries(new URLSearchParams(String(init.body))));
-      return Response.json({ id: "x_1", url: "https://s", hosted_invoice_url: "https://i" });
+      return Response.json({ id: "x_1", url: "https://s" });
     });
     const client = createStripeBilling({
       secretKey: "rk_test",
@@ -38,7 +38,6 @@ describe("what Stripe is asked for", () => {
       await client.createCheckoutSession({
         orderId: "o_1",
         line: { ...sold, name: "Seat in Emma", interval: null },
-        quantity: 1,
         trialDays: null,
         customerEmail: "reader@example.com",
         clientReferenceId: "user_1",
@@ -49,20 +48,11 @@ describe("what Stripe is asked for", () => {
         idempotencyKey: "checkout:o_1",
         expiresAt: 1_900_000_000,
       });
-    await client.createInvoice({
-      ...sold,
-      payerName: "Lincoln High",
-      payerEmail: "office@lincoln.example",
-      payerZip: "78701",
-      description: "20 seats",
-      daysUntilDue: 30,
-      idempotencyKey: "invoice:o_1",
-    });
     return bodies;
   }
 
-  it("adds tax on top by the address typed at the checkout, and by a school's ZIP code", async () => {
-    const [first, known, customer, invoice, item] = await sent(true);
+  it("adds tax on top by the address typed at the checkout", async () => {
+    const [first, known] = await sent(true);
     expect(known).toMatchObject({
       "automatic_tax[enabled]": "true",
       "customer_update[address]": "auto",
@@ -72,9 +62,6 @@ describe("what Stripe is asked for", () => {
     expect(first["automatic_tax[enabled]"]).toBe("true");
     // Stripe refuses an address update with no customer to update.
     expect(first).not.toHaveProperty("customer_update[address]");
-    expect(customer["address[postal_code]"]).toBe("78701");
-    expect(invoice["automatic_tax[enabled]"]).toBe("true");
-    expect(item).toMatchObject({ tax_behavior: "exclusive", tax_code: "txcd_1" });
   });
 
   it("asks for no tax before Stripe Tax is set up, which Stripe would refuse", async () => {

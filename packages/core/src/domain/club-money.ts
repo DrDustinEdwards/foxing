@@ -319,8 +319,7 @@ export async function startGiftCheckout(
 ): Promise<OpenedCheckout> {
   const club = await requireClub(m.db, clubId);
   await requireActive(m.db, clubId, buyer.userId);
-  const one = club.priceKind !== "group" && !club.isWriter;
-  if (!sells(club) || !club.priceCents || !club.priceKind || !one)
+  if (!sells(club) || !club.priceCents || !club.priceKind || club.isWriter)
     throw domainErrors.conflict("This read is not selling seats.");
   if (club.memberApproval)
     throw domainErrors.conflict("The leader approves each reader here. Ask them to invite yours.");

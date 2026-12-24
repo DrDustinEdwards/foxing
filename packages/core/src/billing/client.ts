@@ -11,17 +11,19 @@ import { pickCurrentSubscription } from "./webhook";
 /** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
 export type CheckoutLine =
   | { priceId: string }
-  | (Pick<BillingInvoiceArgs, "amountCents" | "currency" | "taxCode"> & {
+  | {
       name: string;
+      taxCode: string;
+      amountCents: number;
+      currency: string;
       /** How often it is charged again; null for a thing paid for once. */
       interval: "month" | "year" | null;
-    });
+    };
 
 export type BillingCheckoutArgs = {
   /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
   orderId: string;
   line: CheckoutLine;
-  quantity: number;
   /** Free days before the first charge; Plus only, for a reader who has never subscribed. */
   trialDays: number | null;
   customerEmail: string;
@@ -34,20 +36,6 @@ export type BillingCheckoutArgs = {
   idempotencyKey: string;
   /** Unix seconds the session stops accepting payment (Stripe allows 30 minutes to 24 hours). */
   expiresAt: number;
-};
-
-export type BillingInvoiceArgs = {
-  orderId: string;
-  payerName: string;
-  payerEmail: string;
-  /** Where the payer is, for sales tax. */
-  payerZip: string;
-  taxCode: string;
-  description: string;
-  amountCents: number;
-  currency: string;
-  daysUntilDue: number;
-  idempotencyKey: string;
 };
 
 /** `updateCard` opens the portal on its one "add a payment method" step, and comes back to `returnUrl` once the card is saved. */
@@ -89,10 +77,6 @@ export interface BillingClient extends ConnectClient {
   /** Closes a session nobody should pay any more. One already paid or expired is left as it is. */
   expireCheckoutSession(sessionId: string): Promise<void>;
   createPortalSession(args: BillingPortalArgs): Promise<{ url: string }>;
-  /** A Stripe-hosted invoice, emailed to a payer who is not a Foxing user. */
-  createInvoice(args: BillingInvoiceArgs): Promise<{ id: string; url: string }>;
-  /** Cancels an invoice nobody should pay any more. One already paid or void is left as it is. */
-  voidInvoice(invoiceId: string): Promise<void>;
   verifyWebhook(payload: string, signature: string): Promise<BillingEventLite>;
   getSubscription(subscriptionId: string): Promise<BillingSubscriptionLite>;
   /** The customer's current Plus subscription: one whose price is a Plus price. A seat's subscription never counts. */
@@ -125,7 +109,7 @@ export type StripeBillingConfig = {
   /** The account's own endpoint first, then the connected accounts' endpoint when there is one. */
   webhookSecrets: string[];
   prices: BillingPriceConfig;
-  /** Stripe adds sales tax to every checkout, renewal and invoice, on top of the price. */
+  /** Stripe adds sales tax to every checkout and renewal, on top of the price. */
   tax: boolean;
 };
 
@@ -215,7 +199,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           allowed_payment_method_types: ["card"],
           line_items: [
             "priceId" in a.line
-              ? { price: a.line.priceId, quantity: a.quantity }
+              ? { price: a.line.priceId, quantity: 1 }
               : {
                   price_data: {
                     currency: a.line.currency,
@@ -224,7 +208,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                     product_data: { name: a.line.name, tax_code: a.line.taxCode },
                     ...(a.line.interval ? { recurring: { interval: a.line.interval } } : {}),
                   },
-                  quantity: a.quantity,
+                  quantity: 1,
                 },
           ],
           metadata,
@@ -275,70 +259,6 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         ...(a.updateCard ? { flow_data: flow } : {}),
       });
       return { url: session.url };
-    },
-
-    // https://docs.stripe.com/invoicing/integration: customer, draft invoice, its one line, then finalize, which gives the hosted page.
-    async createInvoice(a) {
-      const metadata = { order_id: a.orderId };
-      const customer = await call<{ id: string }>(
-        "POST",
-        "customers",
-        {
-          name: a.payerName,
-          email: a.payerEmail,
-          address: { country: "US", postal_code: a.payerZip },
-          metadata,
-        },
-        { idempotencyKey: `${a.idempotencyKey}:customer` },
-      );
-      const invoice = await call<{ id: string }>(
-        "POST",
-        "invoices",
-        {
-          customer: customer.id,
-          collection_method: "send_invoice",
-          days_until_due: a.daysUntilDue,
-          description: a.description,
-          metadata,
-          ...automaticTax,
-        },
-        { idempotencyKey: `${a.idempotencyKey}:invoice` },
-      );
-      await call(
-        "POST",
-        "invoiceitems",
-        {
-          customer: customer.id,
-          invoice: invoice.id,
-          amount: a.amountCents,
-          currency: a.currency,
-          description: a.description,
-          tax_behavior: "exclusive",
-          tax_code: a.taxCode,
-        },
-        { idempotencyKey: `${a.idempotencyKey}:item` },
-      );
-      const open = await call<{ hosted_invoice_url?: string }>(
-        "POST",
-        `invoices/${id(invoice.id)}/finalize`,
-        {},
-        { idempotencyKey: `${a.idempotencyKey}:finalize` },
-      );
-      if (!open.hosted_invoice_url) throw new Error("Stripe did not return an invoice page.");
-      await call(
-        "POST",
-        `invoices/${id(invoice.id)}/send`,
-        {},
-        {
-          idempotencyKey: `${a.idempotencyKey}:send`,
-        },
-      );
-      return { id: invoice.id, url: open.hosted_invoice_url };
-    },
-
-    // https://docs.stripe.com/api/invoices/void
-    async voidInvoice(invoiceId) {
-      await unlessRefused(call("POST", `invoices/${id(invoiceId)}/void`));
     },
 
     // Stripe-Signature: t=<seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">, one v1 per secret in rotation.
@@ -402,10 +322,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       }
       await unlessRefused(call("DELETE", `subscriptions/${id(subscriptionId)}`));
       // Canceling stops Stripe collecting an open invoice, but its link could still be paid
-      // (https://docs.stripe.com/billing/subscriptions/cancel). Canceled first: a subscription must never be left alive with
-      // nothing owed.
+      // (https://docs.stripe.com/billing/subscriptions/cancel), so it is voided (https://docs.stripe.com/api/invoices/void); one
+      // already paid or void is left as it is. Canceled first: a subscription must never be left alive with nothing owed.
       for (const invoice of await invoices(subscriptionId, "open"))
-        await this.voidInvoice(invoice.id);
+        await unlessRefused(call("POST", `invoices/${id(invoice.id)}/void`));
     },
 
     // The portal saves a new card on the customer; a subscription Checkout made keeps its own card, so it is set there too

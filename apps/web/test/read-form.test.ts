@@ -115,12 +115,6 @@ describe("the read's form", () => {
     expect(changedFields(formFields(form({ ...paced, adultsOnly: "on" })), read)).toEqual({
       adultsOnly: true,
     });
-    // A read whose price the form cannot show (a class) is not made free by saving something else.
-    const group = { ...read, price: { cents: 9000, currency: "usd", kind: "group" } } as ReadInfo;
-    expect(fieldsOfRead(group).priceKind).toBe("free");
-    expect(changedFields(formFields(form({ ...paced, title: "Emma" })), group)).toEqual({
-      title: "Emma",
-    });
   });
 
   it("refuses a paced read with no day ticked", () => {

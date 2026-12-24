@@ -121,14 +121,6 @@ describe("seat moves", () => {
     expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe("active");
   });
 
-  it("a class: readers join free until the seats its payer bought are used", async () => {
-    const id = await seedRead("lead", "book", [-1]);
-    await setRead(id, { priceCents: 1000, currency: "usd", priceKind: "group", seatsPaid: 1 });
-    expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe("active");
-    expect((await post(`/reads/${id}/join`, "bob")).body.code).toBe("read_full");
-    expect(((await readPage(id)).body as W.ReadPublicPage).read.price).toBeNull();
-  });
-
   it("removed: banned, never back by leaving or joining; the ban lifts to left, not to a seat", async () => {
     const id = await seedRead("lead", "book", [-1]);
     await post(`/reads/${id}/join`, "ann");
