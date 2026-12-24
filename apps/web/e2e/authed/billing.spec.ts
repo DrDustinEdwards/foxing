@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "../helpers";
+import { d1 } from "../passkey";
 
 // The Plus offer on /settings, driven through the visible UI with the real login fixture. The
 // e2e account is free tier. Plus is offered only once it can be bought (the Stripe settings are
@@ -8,6 +9,18 @@ import { expectNoSeriousViolations } from "../helpers";
 // field Stripe had removed failed every checkout on 2026-12-22, and no test with a stand-in for
 // Stripe could see it). An unpaid checkout page closes itself in half an hour.
 test.describe("Plus offer (signed in, free tier)", () => {
+  // The unpaid checkout's order goes with the test: nothing in the app deletes one, and Stripe's later word that the page expired
+  // finds no order and changes nothing.
+  test.afterEach(() => {
+    if (process.env.E2E_PLUS_OPEN === "false") return;
+    const email = process.env.E2E_EMAIL ?? "";
+    if (!email || email.includes("'")) throw new Error("E2E_EMAIL cannot go into the SQL.");
+    d1(
+      `DELETE FROM orders WHERE kind = 'plus' AND status = 'pending' AND user_id = (SELECT id FROM user WHERE email = '${email}') ` +
+        "AND NOT EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = orders.id);",
+    );
+  });
+
   test("Plus is offered only when it can be bought, its paywall is accessible, and Stripe opens its checkout", async ({
     page,
   }) => {
