@@ -1,4 +1,5 @@
 import { useBookChapters } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
@@ -66,14 +67,27 @@ export function TonightCard({
         </Pressable>
       ) : null}
       <View style={{ padding: 18, gap: 16 }}>
-        <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
-          <Pressable style={{ flex: 1 }} accessibilityRole="link" onPress={onBook}>
-            <Text style={{ fontFamily: Fonts.strong, fontSize: 22, color: colors.textPrimary }}>
+        {/* The minutes go under a title they leave no room for. */}
+        <View className="flex-row flex-wrap items-end justify-between" style={{ gap: 12 }}>
+          <Pressable
+            style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minHeight: 44 }}
+            accessibilityRole="link"
+            onPress={onBook}
+          >
+            <Text
+              numberOfLines={4}
+              style={{ fontFamily: Fonts.strong, fontSize: 22, color: colors.textPrimary }}
+            >
               {book.title}
             </Text>
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
-              {book.author}
-            </Text>
+            {book.author ? (
+              <Text
+                numberOfLines={2}
+                style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}
+              >
+                {book.author}
+              </Text>
+            ) : null}
           </Pressable>
           {chosen && minutes > 0 ? (
             <Title size={56} color={colors.brandText} accessibilityRole="text">
@@ -119,7 +133,7 @@ export function TonightCard({
             />
             <View className="flex-row justify-between" style={{ gap: 12 }}>
               <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
-                {read} of {chapters.length} chapters read
+                {read} of {count(chapters.length, "chapter")} read
               </Text>
               {left > 0 ? (
                 <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>

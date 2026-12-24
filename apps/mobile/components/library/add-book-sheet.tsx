@@ -2,22 +2,27 @@ import { failedRequestMessage, useBookStatuses, useSetBookStatus } from "@foxing
 import { useColors } from "@/constants/colors";
 import { useEffect, useRef, useState } from "react";
 import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
+import { useOwnBook } from "@/lib/use-own-book";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
-import { Compass, LinkSimple } from "phosphor-react-native";
+import { UPLOAD_HINT, UPLOAD_LABEL } from "@foxing/client/uploads";
+import { Compass, LinkSimple, UploadSimple } from "phosphor-react-native";
 import { Button } from "@/components/ui/button";
-import { Problem, TextField } from "@/components/ui/form-parts";
+import { Line, Problem, TextField } from "@/components/ui/form-parts";
 
-/** Two ways to add a book: browse for it, or paste a link to it. Mount it only while it is open. */
+/** Three ways to add a book: browse for it, paste a link to it, or upload the reader's own file. Mount it only while it is open. */
 export function AddBookSheet({
   onClose,
   onBrowse,
   onMatch,
+  onUploaded,
 }: {
   onClose: () => void;
   onBrowse: () => void;
   onMatch: (slug: string) => void;
+  /** The reader's own book was sent, and is on their Reading shelf. */
+  onUploaded: () => void;
 }) {
   const [byLink, setByLink] = useState(false);
   const [url, setUrl] = useState("");
@@ -25,6 +30,7 @@ export function AddBookSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const statuses = useBookStatuses().data;
   const setStatus = useSetBookStatus();
+  const ownBook = useOwnBook();
   // Closed while the lookup ran: its answer is no longer wanted.
   const open = useRef(true);
   useEffect(() => {
@@ -52,6 +58,14 @@ export function AddBookSheet({
     } finally {
       setBusy(false);
     }
+  };
+
+  const upload = async () => {
+    const sent = await ownBook.add();
+    if (sent && open.current) onUploaded();
+    // The sheet was closed meanwhile, so it cannot say this.
+    if (sent === false && !open.current)
+      Alert.alert("Your book was not added", "The file could not be sent. Try again.");
   };
 
   return (
@@ -88,6 +102,16 @@ export function AddBookSheet({
         <>
           <AddOption Icon={Compass} label="Browse the catalog" onPress={onBrowse} />
           <AddOption Icon={LinkSimple} label="Add from a link" onPress={() => setByLink(true)} />
+          <AddOption
+            Icon={UploadSimple}
+            label={ownBook.pending ? "Uploading..." : UPLOAD_LABEL}
+            hint={UPLOAD_HINT}
+            disabled={ownBook.pending}
+            onPress={() => void upload()}
+          />
+          <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 20 }}>
+            <Problem error={ownBook.error} />
+          </View>
         </>
       )}
     </SheetScaffold>
@@ -97,16 +121,22 @@ export function AddBookSheet({
 function AddOption({
   Icon,
   label,
+  hint,
+  disabled,
   onPress,
 }: {
   Icon: React.ComponentType<{ color: string; size: number }>;
   label: string;
+  hint?: string;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       className="flex-row items-center px-5 py-4"
     >
@@ -127,6 +157,7 @@ function AddOption({
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
           {label}
         </Text>
+        {hint ? <Line>{hint}</Line> : null}
       </View>
     </Pressable>
   );

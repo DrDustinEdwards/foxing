@@ -142,7 +142,7 @@ export default function ReadsScreen() {
             ])
           }
           accessibilityLabel="Start a book club or a read"
-          hitSlop={10}
+          hitSlop={14}
         >
           <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
             New

@@ -25,7 +25,6 @@ import { ProfileHeader } from "@/components/profile/profile-header";
 import { RecentHighlightsSection } from "@/components/profile/recent-highlights-section";
 import { Problem } from "@/components/ui/form-parts";
 import { StatTile } from "@/components/profile/stat-tile";
-import { StatBlock, StatLine } from "@/components/profile/stat-block";
 import { SectionBlock } from "@/components/ui/section-label";
 
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -33,6 +32,7 @@ import { Title } from "@/components/ui/title";
 import { UpgradeSheet } from "@/components/reader/upgrade-sheet";
 
 const YOUR_READING: [label: string, href: Href][] = [
+  ["Stats", "/stats"],
   ["Goals", "/goals"],
   ["Year in reading", "/year-in-reading"],
   ["Diary", "/diary"],
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
           </Text>
           <Pressable
             onPress={() => router.push("/settings")}
-            hitSlop={10}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel="Open settings"
           >
@@ -186,24 +186,6 @@ export default function ProfileScreen() {
                 ["Feed", "/feed"],
               ])}
             </SectionBlock>
-
-            {stats ? (
-              <SectionBlock inset={0} title="Reading stats">
-                <View className="rounded-lg p-4 bg-bg-surface-light dark:bg-bg-surface-dark">
-                  <StatBlock heading="All time">
-                    <StatLine
-                      value={`${stats.streak.totalBooksFinished}`}
-                      label={stats.streak.totalBooksFinished === 1 ? "book total" : "books total"}
-                    />
-                    <StatLine
-                      value={`${stats.streak.longestStreak}`}
-                      label={"day longest streak"}
-                    />
-                    <StatLine value={`${stats.streak.totalPagesRead}`} label="pages read" />
-                  </StatBlock>
-                </View>
-              </SectionBlock>
-            ) : null}
 
             {highlights.length > 0 ? (
               <RecentHighlightsSection

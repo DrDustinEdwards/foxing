@@ -160,7 +160,9 @@ export default function Finished() {
                 color: colors.textOnBrand,
               }}
             >
-              {chapter.minutes === null ? "" : `${readingTime(chapter.minutes)}. `}
+              {chapter.minutes === null
+                ? ""
+                : `${readingTime(chapter.minutes).replace("about", "About")}. `}
               You are {count(number, "chapter")} into {book.title}.
             </Text>
             <ChapterBars

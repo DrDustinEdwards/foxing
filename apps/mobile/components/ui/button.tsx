@@ -45,6 +45,9 @@ export function Button({
         minHeight: wide ? 56 : 44,
         borderRadius: Radius,
         alignSelf: wide ? "stretch" : "flex-start",
+        // In a row a long label, or large type, wraps instead of running off the card.
+        maxWidth: "100%",
+        paddingVertical: 8,
         opacity: disabled ? 0.6 : 1,
         backgroundColor: fill,
       }}
@@ -52,7 +55,14 @@ export function Button({
       {busy ? (
         <ActivityIndicator color={ink} />
       ) : (
-        <Text style={{ fontFamily: Fonts.strong, fontSize: wide ? 17 : 15, color: ink }}>
+        <Text
+          style={{
+            fontFamily: Fonts.strong,
+            fontSize: wide ? 17 : 15,
+            color: ink,
+            textAlign: "center",
+          }}
+        >
           {label}
         </Text>
       )}

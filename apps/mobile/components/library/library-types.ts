@@ -24,4 +24,5 @@ export const SORT_OPTIONS: Array<{ id: SortKey; label: string }> = [
 export type BookRow = Pick<
   W.LibraryEntry,
   "bookId" | "slug" | "title" | "author" | "coverUrl" | "progressPct" | "updatedAt" | "readable"
-> & { status: W.ShelfStatus | null };
+> &
+  Partial<Pick<W.LibraryEntry, "fileStatus" | "fileProblem">> & { status: W.ShelfStatus | null };

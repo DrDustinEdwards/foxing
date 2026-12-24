@@ -9,14 +9,7 @@ export * from "./word-filter";
 export { changeBookStatus, localDay, localYear } from "./library";
 
 export * from "./errors";
-export {
-  addUpload,
-  removeUpload,
-  sweepUploads,
-  unpackUpload,
-  uploadFilesOf,
-  UPLOAD_MAX_BYTES,
-} from "./uploads";
+export { addUpload, removeUpload, sweepUploads, unpackUpload, uploadFilesOf } from "./uploads";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export * as writersDomain from "./writers";
