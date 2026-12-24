@@ -5,11 +5,14 @@
 .fx-vocabulary-caps {
   font-size: var(--fs-tiny-5);
 }
-.fx-tag {
+.fx-tag,
+.fx-chip {
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-pill);
   padding: var(--space-2) var(--space-3-5);
+}
+.fx-tag {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
@@ -18,11 +21,7 @@ a.fx-tag:hover {
   background: color-mix(in srgb, var(--accent-soft), var(--accent) 12%);
 }
 .fx-chip {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2-5);
-  border-radius: var(--radius-pill);
-  padding: var(--space-2) var(--space-3-5);
   font-family: var(--ui);
   font-size: var(--fs-small);
   color: var(--muted);
@@ -166,6 +165,10 @@ label:has(> .fx-tick) {
   font-weight: var(--weight-semibold);
   color: var(--text);
   cursor: pointer;
+}
+/* Filters (ui.tsx): the ones that are on are named beside the summary's own words. */
+.fx-filters > summary > span {
+  margin-inline-start: var(--space-3);
 }
 /* A setting or a picked book in its own quiet box. */
 .fx-row-card {

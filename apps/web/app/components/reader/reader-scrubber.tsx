@@ -29,11 +29,9 @@ export function PageEdges({ engine, onTurn }: { engine: ReaderEngine | null; onT
 
 export function ProgressScrubber({
   pct,
-  background,
   onSeek,
 }: {
   pct: number;
-  background: string;
   onSeek: (percent: number) => void;
 }) {
   // Dragging fires an input event per 0.5%; the page jump runs at most every 100 ms, and the last value always lands.
@@ -61,7 +59,7 @@ export function ProgressScrubber({
     }, wait);
   };
   return (
-    <footer className="py-2 fx-reader-view-foot" style={{ background }}>
+    <footer className="py-2 fx-reader-view-foot">
       <label className="fx-reader-view-row">
         <span className="cap-num" aria-hidden>
           {pct.toFixed(0)}%

@@ -3,7 +3,16 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
@@ -16,9 +25,10 @@ import {
 } from "~/lib/reader/marks";
 import {
   parseSettings,
-  READING_CANVAS,
   type ReaderSettings,
+  type ReaderTheme,
   SETTINGS_KEY,
+  withChoice,
 } from "~/lib/reader/settings";
 import { chapterAt, ChapterLeft, type ReaderChapterRow } from "./chapter-left";
 import { ChapterEnd } from "./chapter-end";
@@ -72,6 +82,23 @@ type Open =
   // `anchor` is where the mark was tapped; null from the Contents list, and the popover then floats at the bottom.
   | { kind: "mark"; id: string; anchor: DecorationRect | null };
 
+const never = () => () => {};
+const siteThemeNow = () => (document.documentElement.dataset.site === "dark" ? "dark" : "light");
+
+/** The document in the page's own theme while the reader is open, and back in the site's after (CANVAS_SCRIPT did the first paint). */
+function useCanvas(theme: ReaderTheme, siteTheme: "light" | "dark" | null) {
+  useLayoutEffect(() => {
+    if (!siteTheme) return;
+    const { dataset } = document.documentElement;
+    dataset.canvas = theme;
+    dataset.theme = theme === "dark" ? "dark" : "light";
+    return () => {
+      delete dataset.canvas;
+      dataset.theme = siteTheme;
+    };
+  }, [theme, siteTheme]);
+}
+
 export function ReaderView(props: ReaderViewProps) {
   const { book, manifestUrl, drawTitles, signedIn, loginHref, initialLocator, read } = props;
   const bookId = book.id;
@@ -93,7 +120,13 @@ export function ReaderView(props: ReaderViewProps) {
 
   // Settings and layers are kept in this browser (useRemembered): defaults on the server and while hydrating.
   const [storedSettings, rememberSettings] = useRemembered(SETTINGS_KEY);
-  const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
+  // Null on the server and while hydrating, which do not know it.
+  const siteTheme = useSyncExternalStore(never, siteThemeNow, () => null);
+  const settings = useMemo(
+    () => parseSettings(storedSettings, siteTheme ?? "light"),
+    [storedSettings, siteTheme],
+  );
+  useCanvas(settings.theme, siteTheme);
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
   const marks = useReaderLayers(bookId, readId, props.layers);
@@ -120,7 +153,7 @@ export function ReaderView(props: ReaderViewProps) {
     { manifestUrl, drawTitles, initialLocator },
     marks,
     layers,
-    settings.theme,
+    settings,
     {
       onPosition: (at, end) => {
         // The container's position, which a browser test waits on for a page turn or Contents jump.
@@ -154,20 +187,15 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const chapterIndex = chapterAt(props.chapters, place?.href);
-  const canvas = READING_CANVAS[settings.theme];
-  const companion = useReaderHelp(bookId, read?.id, canvas);
+  const companion = useReaderHelp(bookId, read?.id);
   usePageKeys(
     engine,
     !!(panel || companion.panel || editing || attribution || open?.kind === "draft"),
   );
 
   const updateSettings = (patch: Partial<ReaderSettings>) => {
-    const next = { ...settings, ...patch };
-    rememberSettings(JSON.stringify(next));
     jump();
-    engine
-      ?.applySettings(next)
-      .catch((error: unknown) => console.warn("[reader] settings not applied", error));
+    rememberSettings(withChoice(storedSettings, patch));
   };
   const toggleLayer = (key: keyof LayerState) =>
     rememberLayers(JSON.stringify({ ...layers, [key]: !layers[key] }));
@@ -214,11 +242,10 @@ export function ReaderView(props: ReaderViewProps) {
   };
 
   return (
-    <div className="fx-reader-view-stack" style={{ background: canvas.bg, color: canvas.text }}>
+    <div className="fx-reader-view-stack">
       <ReaderTopBar
         book={book}
         chapter={typeof place?.title === "string" ? place.title : ""}
-        background={canvas.bg}
         panel={panel}
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={toggleBookmark}
@@ -293,7 +320,6 @@ export function ReaderView(props: ReaderViewProps) {
 
       <ProgressScrubber
         pct={pct}
-        background={canvas.bg}
         onSeek={(v) => {
           setPct(v);
           leavePage();
@@ -305,7 +331,6 @@ export function ReaderView(props: ReaderViewProps) {
       {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
       {open?.kind === "passage" ? (
         <SelectionToolbar
-          canvas={canvas}
           canShare={canShare}
           saving={writes.savingNote}
           onColor={(color, share) => void saveMark(open, { color, text: "", share })}
@@ -326,7 +351,6 @@ export function ReaderView(props: ReaderViewProps) {
       {open?.kind === "draft" ? (
         <NoteComposer
           draft={open.draft}
-          canvas={canvas}
           canShare={canShare}
           saving={writes.savingNote}
           onChange={(patch) => setOpen({ ...open, draft: { ...open.draft, ...patch } })}
@@ -341,7 +365,6 @@ export function ReaderView(props: ReaderViewProps) {
           key={editing.id}
           annotation={editing}
           anchor={mark!.anchor}
-          canvas={canvas}
           onColor={(c) => patchAnnotation(editing.id, { color: c })}
           onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
           onDelete={() => {
@@ -359,7 +382,6 @@ export function ReaderView(props: ReaderViewProps) {
           key={attribution.id}
           other={attribution}
           anchor={mark!.anchor}
-          canvas={canvas}
           replies={replies.filter((c) => c.parentId === attribution.id)}
           revealed={revealed.has(attribution.id)}
           talk={talk}
@@ -374,7 +396,7 @@ export function ReaderView(props: ReaderViewProps) {
       {companion.panel}
 
       {panel === "toc" ? (
-        <SidePanel title="Contents" onClose={() => setPanel(null)} canvas={canvas}>
+        <SidePanel title="Contents" onClose={() => setPanel(null)}>
           <ContentsList
             toc={engine?.toc ?? []}
             bookmarks={bookmarks}
@@ -393,7 +415,7 @@ export function ReaderView(props: ReaderViewProps) {
       ) : null}
 
       {panel === "type" ? (
-        <SidePanel title="Text settings" onClose={() => setPanel(null)} canvas={canvas}>
+        <SidePanel title="Text settings" onClose={() => setPanel(null)}>
           <TypographyControls settings={settings} onChange={updateSettings} />
         </SidePanel>
       ) : null}

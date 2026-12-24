@@ -69,6 +69,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const hydrates =
     signedIn ||
     matches.some((m) => (m.handle as { hydrate?: boolean } | undefined)?.hydrate === true);
+  // A page whose theme can differ from the site's (the reader) settles it here too, before paint.
+  const pageTheme = matches
+    .map((m) => (m.handle as { themeScript?: string } | undefined)?.themeScript ?? "")
+    .join("");
   // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
   // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a client
   // navigation from a private page to a public one must not make React create the beacon `<script src>`, which the
@@ -94,7 +98,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <meta key={tag.media} {...tag} />
         ))}
         {/* Raw HTML: static no-flash theme script. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={markup(NO_FLASH)} />
+        <script nonce={nonce} dangerouslySetInnerHTML={markup(NO_FLASH + pageTheme)} />
         <Meta />
         <Links nonce={nonce} />
         {/* Same-origin, so script-src 'self' allows it; the nonce is renewed per reader like every other. Not on a

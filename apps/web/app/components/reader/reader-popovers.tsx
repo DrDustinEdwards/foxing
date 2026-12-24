@@ -45,11 +45,7 @@ function Swatches({
 }
 
 /** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then) and whenever its size changes. */
-function useAnchoredPopover(
-  anchor: DecorationRect | null,
-  onClose: () => void,
-  canvas: { bg: string; text: string },
-) {
+function useAnchoredPopover(anchor: DecorationRect | null, onClose: () => void) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -95,17 +91,12 @@ function useAnchoredPopover(
     };
   }, [placed]);
 
-  const colors = { background: canvas.bg, color: canvas.text };
   return {
     ref,
     tabIndex: -1,
     "data-gap": "3",
     className: anchor ? "cap-stack fx-reader-pop" : "cap-stack fx-reader-pop fx-reader-pop-docked",
-    style: !anchor
-      ? colors
-      : pos
-        ? { top: pos.top, left: pos.left, ...colors }
-        : { top: 0, left: 0, visibility: "hidden" as const, ...colors },
+    style: !anchor ? undefined : (pos ?? { top: 0, left: 0, visibility: "hidden" as const }),
   };
 }
 
@@ -113,7 +104,6 @@ function useAnchoredPopover(
 export function AttributionPopover({
   other,
   anchor,
-  canvas,
   replies,
   revealed,
   talk,
@@ -124,7 +114,6 @@ export function AttributionPopover({
 }: {
   other: ReaderNote;
   anchor: DecorationRect | null;
-  canvas: { bg: string; text: string };
   replies: ReaderNote[];
   revealed: boolean;
   /** The chapters whose talk is open to the reader; null when they may answer nowhere. */
@@ -136,7 +125,7 @@ export function AttributionPopover({
 }) {
   const [replyText, setReplyText] = useState("");
   const [busy, setBusy] = useState(false);
-  const pop = useAnchoredPopover(anchor, onClose, canvas);
+  const pop = useAnchoredPopover(anchor, onClose);
 
   const gated = other.containsSpoilers;
 
@@ -259,7 +248,6 @@ export function SelectionToolbar({
   explainLabel,
   onExplain,
   onDismiss,
-  canvas,
   canShare,
   saving,
 }: {
@@ -269,19 +257,13 @@ export function SelectionToolbar({
   explainLabel: string;
   onExplain: () => void;
   onDismiss: () => void;
-  canvas: { bg: string; text: string };
   canShare: boolean;
   saving: boolean;
 }) {
   // Asked for each note: nothing is shared with the read by surprise.
   const [share, setShare] = useState(false);
   return (
-    <div
-      role="toolbar"
-      aria-label="Highlight selection"
-      className="fx-reader-popovers-row-4"
-      style={{ background: canvas.bg, color: canvas.text }}
-    >
+    <div role="toolbar" aria-label="Highlight selection" className="fx-reader-popovers-row-4">
       <Swatches onPick={(c) => onColor(c, share)} disabled={saving} />
       <span className="fx-reader-popovers-label-8" aria-hidden />
       <button
@@ -328,7 +310,6 @@ export function NoteComposer({
   onChange,
   onSave,
   onCancel,
-  canvas,
   canShare,
   saving,
 }: {
@@ -336,16 +317,11 @@ export function NoteComposer({
   onChange: (patch: Partial<NoteDraft>) => void;
   onSave: () => void;
   onCancel: () => void;
-  canvas: { bg: string; text: string };
   canShare: boolean;
   saving: boolean;
 }) {
   return (
-    <div
-      className="cap-stack fx-reader-popovers-box"
-      data-gap="3"
-      style={{ background: canvas.bg, color: canvas.text }}
-    >
+    <div className="cap-stack fx-reader-popovers-box" data-gap="3">
       <div className="fx-reader-popovers-row-5">
         <Swatches value={draft.color} onPick={(color) => onChange({ color })} />
       </div>
@@ -394,7 +370,6 @@ export function NoteComposer({
 export function EditPopover({
   annotation,
   anchor,
-  canvas,
   onColor,
   onSaveNote,
   onDelete,
@@ -402,14 +377,13 @@ export function EditPopover({
 }: {
   annotation: ReaderNote;
   anchor: DecorationRect | null;
-  canvas: { bg: string; text: string };
   onColor: (c: HighlightColor) => void;
   onSaveNote: (body: string) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const [body, setBody] = useState(annotation.body ?? "");
-  const pop = useAnchoredPopover(anchor, onClose, canvas);
+  const pop = useAnchoredPopover(anchor, onClose);
 
   // No full-screen backdrop: it would intercept every reader click and read as a frozen page.
   return (

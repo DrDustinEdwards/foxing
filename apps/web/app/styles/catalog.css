@@ -43,6 +43,11 @@ a:hover > .fx-book > :is(h2, h3) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+@media (min-width: 64rem) {
+  .fx-book-grid[data-six] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
 
 .cover-img {
   position: relative;
@@ -56,21 +61,26 @@ a:hover > .fx-book > :is(h2, h3) {
   block-size: 100%;
   object-fit: cover;
 }
+/* The title set for the cover's own width, smaller where a word is long, so it wraps between words. */
 .cover-img-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 100%;
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
   block-size: 100%;
-  padding: var(--space-4);
   text-align: center;
-}
-.cover-img-fallback > span {
-  overflow-wrap: anywhere;
-  font-family: var(--display);
-  font-size: var(--fs-body);
-  line-height: var(--leading-tight-5);
-  color: var(--dim);
+
+  & > span {
+    padding-inline: 6cqi;
+    overflow-wrap: anywhere;
+    font-size: 17cqi;
+    color: var(--muted);
+  }
+  &[data-word="long"] > span {
+    font-size: 13cqi;
+  }
+  &[data-word="longest"] > span {
+    font-size: 8cqi;
+  }
 }
 
 .fx-search-field {
@@ -190,7 +200,6 @@ a:hover > .fx-book > :is(h2, h3) {
   line-height: var(--line-box-7);
   color: var(--muted);
 }
-.fx-book-detail-row,
 .fx-journal-archive-row,
 .fx-vocabulary-row {
   display: flex;
@@ -222,7 +231,6 @@ a:hover > .fx-book > :is(h2, h3) {
     padding-block-end: var(--space-5);
   }
 }
-.fx-book-detail-title-2,
 .fx-botm-title-2 {
   font-family: var(--display);
   font-size: var(--title-3);
@@ -261,12 +269,6 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
-.fx-club-detail-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-5);
-}
 .fx-find-next-book-card {
   justify-content: space-between;
   gap: var(--space-4);
@@ -375,7 +377,17 @@ a:hover > .fx-book > :is(h2, h3) {
     content: none;
   }
 }
+.fx-book-detail-genres a:hover {
+  text-decoration: underline;
+}
 .fx-book-detail-head .fx-book-detail-title {
   font-size: clamp(2.25rem, 1.5rem + 3vw, 3rem);
   overflow-wrap: break-word;
+
+  &[data-word="long"] {
+    font-size: 2rem;
+  }
+  &[data-word="longest"] {
+    font-size: 1.5rem;
+  }
 }
