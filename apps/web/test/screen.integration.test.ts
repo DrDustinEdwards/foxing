@@ -10,9 +10,7 @@ const screening: companion.StructuredCaller = async (args) => {
   const text = String(args.messages[0]?.content);
   if (text.includes("BREAK")) throw new Error("The model call did not finish (unavailable).");
   return {
-    value: text.includes("SELL")
-      ? { verdict: "hold", reason: "spam" }
-      : { verdict: "clear", reason: "other" },
+    value: text.includes("SELL") ? { harm: "spam" } : { harm: "none" },
     usage: companion.emptyUsage(),
   };
 };
