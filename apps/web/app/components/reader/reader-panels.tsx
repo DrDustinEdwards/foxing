@@ -453,27 +453,27 @@ export function ReaderTopBar({
         <ChromeButton onClick={onBookmark} pressed={bookmarked}>
           Bookmark
         </ChromeButton>
-      </header>
 
-      {/* Social layer toggles: read your book with optional social layers overlaid. */}
-      <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
-        <span className="fx-reader-panels-label-12">Layers</span>
-        {signedIn ? (
-          <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
-        ) : null}
-        {(["read", "friends", "everyone"] as const).map((key) =>
-          // Signed out there are no friends to show the notes of.
-          counts[key] === null || (key === "friends" && !signedIn) ? null : (
-            <LayerChip
-              key={key}
-              label={{ read: "My read", friends: "Close friends", everyone: "Everyone" }[key]}
-              on={layers[key]}
-              count={counts[key]}
-              onClick={() => onToggleLayer(key)}
-            />
-          ),
-        )}
-      </div>
+        {/* Social layer toggles: read your book with optional social layers overlaid. */}
+        <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
+          <span className="fx-reader-panels-label-12">Layers</span>
+          {signedIn ? (
+            <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
+          ) : null}
+          {(["read", "friends", "everyone"] as const).map((key) =>
+            // Signed out there are no friends to show the notes of.
+            counts[key] === null || (key === "friends" && !signedIn) ? null : (
+              <LayerChip
+                key={key}
+                label={{ read: "My read", friends: "Close friends", everyone: "Everyone" }[key]}
+                on={layers[key]}
+                count={counts[key]}
+                onClick={() => onToggleLayer(key)}
+              />
+            ),
+          )}
+        </div>
+      </header>
     </>
   );
 }

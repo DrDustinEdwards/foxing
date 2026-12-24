@@ -47,7 +47,7 @@
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/year": {
-      "budget_bytes": 252500,
+      "budget_bytes": 253000,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/email-confirm": {

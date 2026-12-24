@@ -155,22 +155,37 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* The layer switches take their own row under the buttons; on a phone they share it with the title. */
 .fx-reader-panels-row-3 {
+  flex-wrap: wrap;
   justify-content: flex-end;
   padding-inline: var(--space-4);
 }
 /* A phone has no room for the title between the buttons: it takes its own line under them. */
 @media (max-width: 40rem) {
+  .fx-reader-panels-row-3 > .fx-reader-panels-row-4 {
+    flex-basis: auto;
+  }
   .fx-reader-panels-row-3 {
-    flex-wrap: wrap;
     gap: var(--space-1);
+
+    & > :is(a, button) {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+    }
 
     & > .fx-reader-panels-link-2 {
       margin-inline-end: auto;
     }
     & > .fx-reader-panels-box-2 {
       order: 1;
-      flex-basis: 100%;
+      flex: 1 1 8rem;
+      text-align: start;
+      padding-inline-start: var(--space-3);
+    }
+    & > .fx-reader-panels-row-4 {
+      order: 2;
+      padding: 0;
     }
   }
 }
@@ -197,7 +212,8 @@
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-panels-row-4 {
-  padding: var(--space-2-5) var(--space-4) var(--space-4);
+  flex-basis: 100%;
+  padding: var(--space-2-5) 0 var(--space-4);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
 }

@@ -234,7 +234,8 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   <p className="fx-book-detail-text">
                     {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
                     {book.yearLabel
-                      ? `${capitalize(book.yearLabel)}. `
+                      ? // "c. 430 BC" keeps its small c.
+                        `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
                       : year
                         ? `First published ${year}. `
                         : ""}
@@ -290,24 +291,25 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
             </div>
 
             <div className="cap-stack" data-gap="7">
-              {times.length > 1 || descriptionHtml ? (
+              {times.length > 1 ? (
+                <div className="cap-stack fx-block" data-gap="3">
+                  <h2 className="fx-head" data-size="block">
+                    Chapters
+                  </h2>
+                  <ChapterBars
+                    chapters={chapters}
+                    read={new Set(loaderData.read)}
+                    label={`${plural(chapters.length, "chapter")}, from ${Math.min(...times)} to ${plural(Math.max(...times), "minute")} long`}
+                  />
+                  <p className="fx-bars-ends">
+                    <span>Shortest chapter, {plural(Math.min(...times), "minute")}</span>
+                    <span>Longest, {plural(Math.max(...times), "minute")}</span>
+                  </p>
+                </div>
+              ) : null}
+
+              {descriptionHtml || book.publisher ? (
                 <div className="cap-stack fx-block" data-gap="5">
-                  {times.length > 1 ? (
-                    <div className="cap-stack" data-gap="3">
-                      <h2 className="fx-head" data-size="block">
-                        Chapters
-                      </h2>
-                      <ChapterBars
-                        chapters={chapters}
-                        read={new Set(loaderData.read)}
-                        label={`${plural(chapters.length, "chapter")}, from ${Math.min(...times)} to ${plural(Math.max(...times), "minute")} long`}
-                      />
-                      <p className="fx-bars-ends">
-                        <span>Shortest chapter, {plural(Math.min(...times), "minute")}</span>
-                        <span>Longest, {plural(Math.max(...times), "minute")}</span>
-                      </p>
-                    </div>
-                  ) : null}
                   {descriptionHtml ? (
                     <div
                       className="cap-stack fx-book-detail-box-3"
