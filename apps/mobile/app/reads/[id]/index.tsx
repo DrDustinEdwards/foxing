@@ -206,7 +206,8 @@ function SeatChapters({ page }: { page: W.ReadSeatPage }) {
   const [all, setAll] = useState(false);
   const { read, chapters } = page;
   const next = chapters.findIndex((c) => !c.finishedAt);
-  const from = next === -1 ? Math.max(0, chapters.length - 3) : next;
+  const last = Math.max(0, chapters.length - 3);
+  const from = next === -1 ? last : Math.min(next, last);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   return (
     <View>

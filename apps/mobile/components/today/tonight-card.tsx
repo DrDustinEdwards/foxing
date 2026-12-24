@@ -93,7 +93,7 @@ export function TonightCard({
             ))}
           </View>
         ) : null}
-        {chosen && chapters.length - read > 1 ? (
+        {chosen && "percent" in at && chapters.length - read > 1 ? (
           <SegmentTabs
             tabs={PICKS.slice(0, chapters.length - read)}
             active={pick}
