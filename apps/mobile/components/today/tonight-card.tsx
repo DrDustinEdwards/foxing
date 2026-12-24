@@ -75,7 +75,7 @@ export function TonightCard({
               <CoverBox uri={book.coverUrl} width="100%" />
             </Pressable>
           ) : null}
-          <View className="justify-between" style={{ flex: 1, gap: 12 }}>
+          <View style={{ flex: 1, gap: 12 }}>
             <Pressable style={{ minHeight: 44 }} accessibilityRole="link" onPress={onBook}>
               <Text
                 numberOfLines={4}

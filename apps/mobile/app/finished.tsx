@@ -77,15 +77,7 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
         />
       ) : null}
       {shut > 0 ? (
-        <Text
-          className="p-4 rounded-lg"
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 16,
-            color: colors.textPrimary,
-            backgroundColor: colors.bgSunken,
-          }}
-        >
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
           {count(shut, "more note or post", "more notes and posts")} further on. Still shut.
         </Text>
       ) : null}

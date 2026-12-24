@@ -159,7 +159,7 @@ export function ReaderBottomBar({
                 // Under large type the button goes below the line instead of squeezing it to a word a row.
                 flexGrow: 1,
                 flexShrink: 1,
-                flexBasis: 90,
+                flexBasis: 130,
                 fontFamily: Fonts.ui,
                 fontSize: 14,
                 color: chapter.failed ? colors.error : colors.textSecondary,
@@ -167,7 +167,7 @@ export function ReaderBottomBar({
             >
               {chapter.failed ??
                 (chapter.next
-                  ? `Next is chapter ${chapter.number + 1}.${chapter.next.minutes === null ? "" : ` It is ${readingTime(chapter.next.minutes)}.`}`
+                  ? `Next is chapter ${chapter.number + 1}.${chapter.next.minutes === null ? "" : `\nIt is ${readingTime(chapter.next.minutes)}.`}`
                   : "This is the last chapter.")}
             </Text>
             <Pressable

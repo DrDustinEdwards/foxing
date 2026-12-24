@@ -88,7 +88,13 @@ export default function Discover() {
           </Pressable>
           <View className="flex-row flex-wrap" style={{ gap: 6 }}>
             {KINDS.map(([key, label]) => (
-              <Pill key={key} label={label} active={kind === key} onPress={() => setKind(key)} />
+              <Pill
+                key={key}
+                snug
+                label={label}
+                active={kind === key}
+                onPress={() => setKind(key)}
+              />
             ))}
           </View>
         </View>
