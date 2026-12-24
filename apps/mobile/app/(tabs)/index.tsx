@@ -194,7 +194,7 @@ export default function Today() {
           <View style={{ marginTop: 12 }}>
             <BookCard
               cover={reading.coverUrl}
-              book={`${reading.title} by ${reading.author}`}
+              book={[reading.title, reading.author].filter(Boolean).join(" by ")}
               over="Also reading"
               title={reading.title}
               ratio={reading.progressPct / 100}
@@ -264,7 +264,7 @@ function readLines(t: W.TodayRead): string[] {
       ? `${count(t.behind, "earlier chapter")} to read, from ${t.continueWith.title}.`
       : null,
     opensLine(t),
-    t.streak !== null && t.streak > 1 ? `${t.streak} chapters in a row` : null,
+    t.streak !== null && t.streak > 1 ? `${count(t.streak, "chapter")} in a row` : null,
   ].filter((l): l is string => l !== null);
 }
 
@@ -277,7 +277,7 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
   return (
     <BookCard
       cover={read.book.coverUrl}
-      book={`${read.book.title} by ${read.book.author}`}
+      book={[read.book.title, read.book.author].filter(Boolean).join(" by ")}
       over={read.title}
       title={chapter ? chapter.title : read.book.title}
       lines={lines}

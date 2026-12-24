@@ -33,6 +33,8 @@ export function SegmentTabs<T extends string>({
             className="flex-1 flex-row items-center justify-center gap-1 rounded-lg"
             style={{
               minHeight: 46,
+              paddingHorizontal: 4,
+              paddingVertical: 6,
               backgroundColor: selected
                 ? colors.textPrimary
                 : onCard
@@ -41,7 +43,18 @@ export function SegmentTabs<T extends string>({
             }}
           >
             {Icon ? <Icon color={color} size={16} /> : null}
-            <Text style={{ fontFamily: Fonts.strong, fontSize: 15, color }}>{label}</Text>
+            {/* A label too long for its share of the row wraps inside its own tab. */}
+            <Text
+              style={{
+                flexShrink: 1,
+                textAlign: "center",
+                fontFamily: Fonts.strong,
+                fontSize: 15,
+                color,
+              }}
+            >
+              {label}
+            </Text>
           </Pressable>
         );
       })}

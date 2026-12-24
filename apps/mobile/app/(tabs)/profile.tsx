@@ -107,7 +107,7 @@ export default function ProfileScreen() {
           </Text>
           <Pressable
             onPress={() => router.push("/settings")}
-            hitSlop={10}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel="Open settings"
           >
