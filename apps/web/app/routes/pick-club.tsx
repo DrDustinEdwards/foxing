@@ -31,7 +31,6 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 export default function PickClub({ loaderData }: Route.ComponentProps) {
   const { club } = loaderData;
-  const picks = club.picks.flatMap(({ book, ...p }) => (book ? [{ ...p, book }] : []));
 
   return (
     <PageShell>
@@ -44,9 +43,9 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
           ]}
         />
         <PageHeader title={club.name} lede={club.description ?? club.curator ?? undefined} />
-        {picks.length === 0 ? <EmptyState title="No picks yet" /> : null}
+        {club.picks.length === 0 ? <EmptyState title="No picks yet" /> : null}
         <ul className="fx-card-grid fx-pick-club-grid">
-          {picks.map(({ book: b, ...p }) => {
+          {club.picks.map(({ book: b, ...p }) => {
             const line = [
               p.pickYear && monthText(p.pickYear, p.pickMonth, MONTH_ABBR),
               p.category,

@@ -1,7 +1,8 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { catalogRepo } from "@foxing/core";
 import { runClubPicks } from "../app/lib/club-picks.server";
-import { seedBook, wipe } from "./test-api";
+import { db, seedBook, wipe } from "./test-api";
 
 const monthName = new Date().toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 const year = new Date().getUTCFullYear();
@@ -131,5 +132,16 @@ describe("club picks from BookNotification", () => {
       /oprahs-book-club: BookNotification oprahs-book-club: 503/,
     );
     expect((await picks()).results).toHaveLength(1);
+  });
+
+  it("shows a club's page the published picks whose book anyone may see", async () => {
+    await seedBook("open");
+    await seedBook("hidden", { sourceType: "upload" });
+    await env.DB.prepare(
+      "INSERT INTO external_book_club_picks (id, club_id, book_id, is_published, created_at, updated_at) VALUES ('p1', 'c1', 'open', 1, 1, 1), ('p2', 'c1', 'hidden', 1, 1, 1), ('p3', 'c1', NULL, 1, 1, 1)",
+    ).run();
+    const club = await catalogRepo.getClubBySlug(db(), "oprah");
+    expect(club?.picks.map((p) => p.book.slug)).toEqual(["book-open"]);
+    expect(club?.pickCount).toBe(1);
   });
 });

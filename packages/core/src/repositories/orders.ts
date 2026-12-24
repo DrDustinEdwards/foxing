@@ -160,7 +160,6 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
   return row ?? null;
 }
 
-/** Every order of a read that holds money or may still take it. */
 /** The orders ending a read has to close. A finish leaves alone what was bought after it: a self-paced read goes on selling. */
 export async function listLiveOrdersForRead(
   db: Db,
