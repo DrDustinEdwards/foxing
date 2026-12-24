@@ -48,14 +48,16 @@ export function ChapterDone({
             type="button"
             className="cap-btn"
             data-variant="primary"
-            disabled={finish.pending}
-            onClick={() =>
+            // Not `disabled`, which drops focus: the dialog hands focus back to what had it.
+            aria-disabled={finish.pending}
+            onClick={() => {
+              if (finish.pending) return;
               void finish.run({ bookId, chapterId: chapter.id }).then((saved) => {
                 if (!saved) return;
                 setRead(new Set(saved.finished));
                 setDone(index);
-              })
-            }
+              });
+            }}
           >
             Finish {chapter.title}
           </button>
