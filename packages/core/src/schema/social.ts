@@ -122,7 +122,8 @@ export type ReportRecord = {
 /**
  * What a child safety report was about, for Foxing's admins alone. It names people inside `record`, never by a key to their
  * account, so no deletion reaches it. Made when a report is sent to NCMEC (kept until `keepUntil`, one year on: 18 U.S.C.
- * 2258A(h)), and when an account in a report nobody has answered yet is deleted (`sentAt` is null until an admin answers it).
+ * 2258A(h)), and when an account in a report nobody has answered yet is deleted (`sentAt` is null until an admin answers it). Any
+ * report an admin keeps (`keptRecords`) is copied too when its reporter's account is deleted, due at once so the hold alone keeps it.
  */
 export const reportCopies = sqliteTable("report_copies", {
   id: text("id").primaryKey(), // the report's own id
@@ -130,6 +131,15 @@ export const reportCopies = sqliteTable("report_copies", {
   sentAt: ts("sent_at"),
   sentReference: text("sent_reference"),
   keepUntil: ts("keep_until"),
+});
+
+/**
+ * What the nightly clean-up must not erase while a police or court request is open or an audit runs: a report by its id, or under
+ * the id `payers` the names and emails of everyone a school's class was billed to (repositories/kept-records.ts).
+ */
+export const keptRecords = sqliteTable("kept_records", {
+  id: text("id").primaryKey(),
+  createdAt: createdAt(),
 });
 
 export const readingLists = sqliteTable(

@@ -319,6 +319,19 @@ describe("admin 404 report and catalog health", () => {
     expect((await get("/admin/not-found?days=0")).status).toBe(422);
   });
 
+  it("drops a book's date label when a year is set by hand", async () => {
+    await seedBook("old", { publicationYear: -380, yearLabel: "c. 380 BC" });
+    const patch = (body: unknown) =>
+      callApi(api, "/admin/books/old", { method: "PATCH", user: "admin", body });
+    const label = async () =>
+      (await db().select().from(schema.books).where(eq(schema.books.id, "old")))[0].yearLabel;
+
+    expect((await patch({ publisher: "Penguin" })).status).toBe(200);
+    expect(await label()).toBe("c. 380 BC");
+    expect((await patch({ publicationYear: 1813 })).status).toBe(200);
+    expect(await label()).toBeNull();
+  });
+
   it("finds the catalog's problems: counts for every check, findings for the one asked", async () => {
     const base = {
       author: "Jane Austen",

@@ -5,7 +5,7 @@ import { Alert } from "react-native";
 export type SyncResource = "annotation" | "user_book" | "session" | "vocabulary" | "diary";
 export type SyncVerb = "create" | "update" | "delete";
 
-interface SyncOp {
+export interface SyncOp {
   id: string;
   resource: SyncResource;
   verb: SyncVerb;
@@ -90,18 +90,35 @@ export async function enqueue(
   await exclusive(async () => writeQueue(key, [...(await readQueue(key)), op]));
 }
 
+// Rows whose delete has been sent since the app started. One not sent yet is still in the queue.
+const deleted = new Set<string>();
+
+/** Queues notes again, to be shared as they were meant, except any deleted since. */
+export async function shareAgain(key: string, ops: SyncOp[]): Promise<void> {
+  await exclusive(async () => {
+    const queue = await readQueue(key);
+    const gone = (id: string) =>
+      deleted.has(id) || queue.some((op) => op.id === id && op.verb === "delete");
+    const again = ops
+      .filter((op) => !gone(op.id))
+      .map((op): SyncOp => ({ ...op, verb: "update", clientTs: Date.now() }));
+    await writeQueue(key, [...queue, ...again]);
+  });
+}
+
 /**
  * Sends the queue in batches. The server answers a batch op by op, in order; an answered op leaves the queue, whether it was applied
  * or refused. One pass at a time: the caller sees to that. `answered` counts the ops the server settled, `notDeleted` the
- * deletes it did not make because the thing was changed elsewhere later.
+ * deletes it did not make because the thing was changed elsewhere later. A note deleted after it was kept private is not in
+ * `keptPrivate`.
  */
 export async function flush(
   key: string,
   transport: SyncTransport,
-): Promise<{ answered: number; keptPrivate: string[]; notDeleted: number }> {
+): Promise<{ answered: number; keptPrivate: { why: string; op: SyncOp }[]; notDeleted: number }> {
   let answered = 0;
   let notDeleted = 0;
-  const keptPrivate: string[] = [];
+  const keptPrivate: { why: string; op: SyncOp }[] = [];
   for (;;) {
     const batch = (await exclusive(() => readQueue(key))).slice(0, MAX_BATCH);
     if (batch.length === 0) break;
@@ -137,7 +154,9 @@ export async function flush(
           `sync op refused: ${op.resource} ${op.verb} ${result.error}`,
           "error",
         );
-      if (result.keptPrivate) keptPrivate.push(result.keptPrivate);
+      if (result.keptPrivate) keptPrivate.push({ why: result.keptPrivate, op });
+      if (op.verb === "delete") deleted.add(op.id);
+      if (op.verb === "create") deleted.delete(op.id);
       if (op.verb === "delete" && result.reason === "stale") notDeleted++;
       return true;
     });
@@ -152,5 +171,5 @@ export async function flush(
     // No forward progress: stop rather than hot-loop on a failing head op.
     if (done === 0 || left === 0) break;
   }
-  return { answered, keptPrivate, notDeleted };
+  return { answered, keptPrivate: keptPrivate.filter((k) => !deleted.has(k.op.id)), notDeleted };
 }

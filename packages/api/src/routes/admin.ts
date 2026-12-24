@@ -12,6 +12,7 @@ import {
   writersDomain,
   uploadFilesOf,
   messagesDomain,
+  keptRecordsRepo,
   safetyRepo,
   videoRooms,
   webUrl,
@@ -389,6 +390,16 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
   await audit(c, `report.${status}`, { id });
+  return c.json({ ok: true });
+});
+
+// What the nightly clean-up leaves alone while police, a court or an audit needs it (core repositories/kept-records.ts).
+adminRoutes.put("/admin/kept/:id", rateLimit("write"), async (c) => {
+  requireAdmin(c);
+  const id = c.req.param("id");
+  const { on } = await parseJson(c, onOff);
+  found(await (on ? keptRecordsRepo.keep : keptRecordsRepo.letGo)(c.get("db"), id));
+  await audit(c, on ? "record.keep" : "record.let_go", { id });
   return c.json({ ok: true });
 });
 

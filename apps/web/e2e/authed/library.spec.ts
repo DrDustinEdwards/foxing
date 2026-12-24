@@ -1,9 +1,25 @@
 import { expect, test } from "@playwright/test";
-import { failApiWrite } from "../helpers";
+import { failApiWrite, removeAndWait } from "../helpers";
 
 const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
 
 test.describe("library writes (signed in)", () => {
+  let shelf = "";
+
+  // Whatever failed, the shelf this run made does not stay on the shared account.
+  test.afterEach(async ({ page, baseURL }) => {
+    if (!shelf) return;
+    const headers = { origin: baseURL ?? "" };
+    const res = await page.request.get("/api/v1/shelves", { headers });
+    expect(res.ok(), "the shelves were not listed to clean up").toBe(true);
+    const { shelves } = (await res.json()) as { shelves: { id: string; name: string }[] };
+    for (const s of shelves.filter((s) => s.name === shelf)) {
+      const gone = await page.request.delete(`/api/v1/shelves/${s.id}`, { headers });
+      expect(gone.ok(), `${s.name} was not removed`).toBe(true);
+    }
+    shelf = "";
+  });
+
   test("choosing a status from the visible select issues the write and reflects it", async ({
     page,
   }) => {
@@ -45,6 +61,7 @@ test.describe("library writes (signed in)", () => {
 
   test("creating then removing a shelf through the visible controls", async ({ page }) => {
     const name = `e2e-shelf-${Date.now()}`;
+    shelf = name;
     await page.goto("/library", { waitUntil: "networkidle" });
 
     // ShelvesCard: type into the visible "New shelf" input and click Add.
@@ -56,11 +73,8 @@ test.describe("library writes (signed in)", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     // Clean up so the shared e2e account stays tidy; this also exercises delete.
-    await page
-      .locator("li", { hasText: name })
-      .getByRole("button", { name: /^remove$/i })
-      .click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    const remove = page.locator("li", { hasText: name }).getByRole("button", { name: /^remove$/i });
+    await removeAndWait(page, remove, /^\/api\/v1\/shelves\/[^/]+$/);
     await expect(shelfLink).toHaveCount(0);
   });
 });

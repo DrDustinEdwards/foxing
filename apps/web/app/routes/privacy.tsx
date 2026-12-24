@@ -11,7 +11,7 @@ import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-23";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -27,12 +27,13 @@ const policy = privacyPolicy({
       id: "account",
       title: "Your account",
       blocks: [
-        "An account holds your email address and name, and the profile details you choose to add: username, display name, bio and avatar.",
+        "An account holds your email address and name, and the profile details you choose to add: username, display name, bio, and avatar.",
         "You sign in with an email link or code, a passkey, or Google or Apple. A passkey leaves only its public key with Foxing; the private key stays on your device. If you sign in with Google or Apple, Foxing receives your name and email address from them and keeps none of their access tokens.",
         [
-          "Each sign-in session, for 30 days: your IP address, browser, and the city, region and country Cloudflare places the request in.",
+          "Each sign-in session, for 30 days: your IP address, browser, and the city, region, and country Cloudflare places the request in.",
           "A history of sign-ins and account changes, kept for a year.",
         ],
+        "If you confirm that you are 18 or older, Foxing keeps the date you did.",
         "Cloudflare Turnstile checks the sign-up form to stop automated requests.",
       ],
     },
@@ -40,7 +41,7 @@ const policy = privacyPolicy({
       id: "reading",
       title: "What you read and write",
       blocks: [
-        "Your shelves and each book's status, your ratings, reading progress, reading sessions and streaks, the goals you set, your highlights and notes, diary entries, reading lists, vocabulary and custom shelves. They are yours: if you mark something private it stays private, and if you post it in a public space it is public.",
+        "Your shelves and each book's status, your ratings, reading progress, reading sessions and streaks, the goals you set, your highlights and notes, diary entries, reading lists, vocabulary, and custom shelves. They are yours: if you mark something private it stays private, and if you post it in a public space it is public.",
         "Your reading position and changes sync between the website and the phone app through Foxing's servers.",
       ],
     },
@@ -48,10 +49,12 @@ const policy = privacyPolicy({
       id: "clubs",
       title: "Clubs and sharing",
       blocks: [
-        "A club holds its members, threads, posts, polls and votes, meetings and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
+        "A club holds its members, threads, posts, polls and votes, meetings, and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
         "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
         "A read's leader sees your email address only if you tick the box that shares it with them. Untick it and they stop seeing it.",
-        "When you report a post, note or person, Foxing keeps the report: what you reported, the reason and any note you add. Its staff read it to decide what to do. When you block someone, Foxing keeps that so it can hide what they write from you.",
+        "When you report a post, note, or person, Foxing keeps the report: what you reported, the reason and any note you add. Foxing reads it to decide what to do. Unless it is about a child's safety, the leaders of the club or read can see what was reported too, but not who reported it. When you block someone, Foxing keeps that so it can hide what they write from you.",
+        "One-to-one messages are for adults who turn them on. Foxing stores them so both readers can see them. A person at Foxing reads a message only if the check described under AI features holds it or the reader who got it reports it. A report also shows up to five messages before it. Deleting either account deletes the conversation for both.",
+        "A post can carry one picture. Foxing removes the location and camera details stored in it, and shows it only to people who may read the post.",
       ],
     },
     {
@@ -65,11 +68,13 @@ const policy = privacyPolicy({
       id: "ai",
       title: "AI features",
       blocks: [
-        "Plus has two AI features, both run by Anthropic, through Cloudflare AI Gateway, which logs no request or reply text.",
+        "Before other readers see a post, shared note, review, or message you write, an AI model from Anthropic reads the words and answers one question: should a person look at this first? Foxing does not send your name with them. If the model is unsure, only you can see the piece until a person decides. That person is someone at Foxing or, in a club or read, one of its leaders. The model deletes nothing and closes no account. If it cannot be reached, a word filter decides alone.",
+        "The features below are also run by Anthropic. All of these requests go through Cloudflare AI Gateway, which logs no request or reply text.",
         [
-          "The reading companion sends Anthropic the book's title and author, the passage you selected, your message, the last ten messages of that conversation, summaries of the chapters you have finished, the text of the chapter you are reading up to your place, and the notes the leader of your read shared for those chapters. Other readers' notes and posts are never sent. Foxing keeps each conversation with your account.",
+          "With Plus, the reading companion sends Anthropic the book's title and author, the passage you selected, your message, the last ten messages of that conversation, summaries of the chapters you have finished, the text of the chapter you are reading up to your place, and the notes the leader of your read shared for those chapters. Nothing else other readers write is sent. Foxing keeps each conversation with your account.",
           "The chapter summaries are made by Anthropic from the book's text, once per chapter, and only for a book that allows AI: classics do, and an upload or a writer's release does only if its owner switches it on.",
-          "Find your next book sends Anthropic your favorite genres and the titles and authors of the books you recently read or rated highly, with your ratings, and the authors you return to.",
+          "If you lead a read, you can ask for draft discussion questions. That sends Anthropic the chapters they cover, summaries of the chapters before, and your chapter introductions.",
+          "With Plus, Find your next book sends Anthropic your favorite genres and the titles and authors of the books you recently read or rated highly, with your ratings, and the authors you return to.",
         ],
       ],
     },
@@ -94,6 +99,17 @@ const policy = privacyPolicy({
       does: "your light or dark choice",
       lasts: "until you clear your browser's data",
     },
+    ...[
+      ["foxing:recent-searches", "your last few searches"],
+      ["foxing.reader.settings", "your text size, colors, and page layout in the reader"],
+      ["foxing.reader.layers", "which notes you choose to see in the reader"],
+      ["foxing:welcome: and the read's id", "that you closed a read's welcome card"],
+    ].map(([name, does]) => ({
+      name,
+      kind: "local storage" as const,
+      does,
+      lasts: "until you clear your browser's data",
+    })),
   ],
   recipients: [
     {
@@ -103,7 +119,7 @@ const policy = privacyPolicy({
     },
     {
       name: "Anthropic",
-      does: "writes the AI features' replies from what the section above lists",
+      does: "checks shared writing and messages before others see them, and runs the AI features, using what the section above lists",
       policy: "https://www.anthropic.com/legal/privacy",
     },
     {
@@ -117,8 +133,11 @@ const policy = privacyPolicy({
   ],
   retention: [
     "Sign-in sessions: 30 days. Sign-in history: a year. Activity and notifications: a year.",
-    "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, goals and conversations.",
-    "Books you upload are deleted with your account. Backup copies of them are kept for up to four months after that.",
+    "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, posts, goals, and conversations.",
+    "Books and pictures you upload are deleted with your account. Backup copies of them are kept for up to four months after that.",
+    "Reports: erased one year after they are answered. If you delete your account, answered reports about you are erased with it. One still waiting is kept until it is answered, and for up to a year after that. While police, a court, or an audit needs a report, Foxing keeps it longer, with the account details of the people in it.",
+    "If a child safety report involves your account, Foxing keeps a copy of it, with your account details, after you delete the account: until a person settles it or, if it was sent to the national child safety center, for one year from that day, as the law requires.",
+    "Foxing's own record of a payment stays after you delete your account. Your account is removed from it, and Stripe's reference number stays. If you paid for a read, so does the number of its chapters you had finished, which decides what a refund returns.",
   ],
   choices: [
     "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright. [Delete your account](/delete-account) has the steps, and what to do if you cannot sign in.",

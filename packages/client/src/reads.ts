@@ -72,6 +72,13 @@ export function useReadPage<S extends W.ReadPage | undefined = undefined>(
   );
 }
 
+/** Asks what ending the read, or removing `userId` from it, would give back now: null when the answer did not come. */
+export function useAskRefunds() {
+  const api = useApi();
+  return (readId: string, why: "canceled" | "finished" | "removed", userId?: string) =>
+    api.get<W.RefundsDue>(path`/reads/${readId}/refunds` + qs({ why, userId })).catch(() => null);
+}
+
 type OfRead = { readId: string };
 type OfSeat = { readId: string; userId: string };
 const all = (): QueryKey[] => [keys.reads];

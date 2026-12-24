@@ -39,8 +39,9 @@ export default function AppGuide() {
         <Section id="reading" heading="Reading offline">
           <Prose>
             Open a book from your library and it downloads to your device in a few seconds. Once it
-            is on your device, it reads offline, with no connection needed. Your place is saved
-            every time you leave the reader, so you return to exactly where you left off.
+            is on your device, it reads offline, with no connection needed, until you remove the
+            download from your library or sign out. Your place is saved every time you leave the
+            reader, so you return to exactly where you left off.
           </Prose>
           <FeatureList
             items={[

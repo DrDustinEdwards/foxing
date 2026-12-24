@@ -6,19 +6,31 @@ import type { ReportReason } from "@foxing/types";
 import type { StructuredCaller } from "../companion/client";
 import { type ScreenAnswer, screenWriting } from "../companion/screen";
 import type { Db } from "../db";
+import { getProfileById } from "../repositories/profiles";
 import * as safetyRepo from "../repositories/safety";
+import { domainErrors } from "./errors";
 
 /** The longest piece the screen holds is a post or a review, 20,000 characters: the person answering reads all of it. */
 const HELD_TEXT_MAX = 20_000;
 
 export type Hold = { at: Date; reason: ReportReason };
 
-/** Null lets the piece show at once, which is also the answer when there is no caller or the call fails. */
-export async function screen(
-  caller: StructuredCaller | null | undefined,
-  ...texts: (string | null | undefined)[]
-): Promise<Hold | null> {
-  return held(await screenWriting(caller ?? null, texts));
+type Writer = { userId: string; screen?: StructuredCaller | null };
+type Texts = (string | null | undefined)[];
+
+/** Whether the screen may read these words: their writer has agreed to it once, or there is nothing to send to a model. */
+export async function mayScreen(db: Db, by: Writer, ...texts: Texts): Promise<boolean> {
+  if (!by.screen || !texts.some((t) => t?.trim())) return true;
+  return !!(await getProfileById(db, by.userId))?.shareConsentAt;
+}
+
+/**
+ * Null lets the piece show at once, which is also the answer when there is no caller or the call fails. A writer who has not agreed
+ * to the check is asked first (`share_consent`), and nothing is sent or saved.
+ */
+export async function screen(db: Db, by: Writer, ...texts: Texts): Promise<Hold | null> {
+  if (!(await mayScreen(db, by, ...texts))) throw domainErrors.shareConsent();
+  return held(await screenWriting(by.screen ?? null, texts));
 }
 
 const held = (answer: ScreenAnswer): Hold | null =>

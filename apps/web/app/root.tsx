@@ -7,10 +7,11 @@ import { createApiClient, createFoxingQueryClient, FoxingDataProvider } from "@f
 import { createDb, views } from "@foxing/core";
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import { LinkPrefetch } from "capsomer/react/link";
+import type { Asking } from "./components/share-consent";
 import { MARKS_SEEN } from "./lib/prefetch";
 import { themeColorTags, themeScript } from "capsomer/theme-server";
 import { THEME_PREF_KEY } from "./lib/theme";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { SITE_SCRIPT } from "virtual:islands";
 import {
   Links,
@@ -132,15 +133,33 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-const api = createApiClient();
+const ShareConsent = lazy(() => import("./components/share-consent"));
 
 export default function App() {
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [api] = useState(() =>
+    createApiClient({
+      askToShare: (privately) =>
+        new Promise((resolve) => {
+          const answer = (agreed: boolean) => {
+            setAsking(null);
+            resolve(agreed);
+          };
+          setAsking({ privately, answer });
+        }),
+    }),
+  );
   // One QueryClient per document, so the server never shares a cache between requests.
   const [queryClient] = useState(createFoxingQueryClient);
   return (
     <LinkPrefetch exclude={MARKS_SEEN}>
       <FoxingDataProvider api={api} queryClient={queryClient}>
         <Outlet />
+        {asking ? (
+          <Suspense>
+            <ShareConsent {...asking} />
+          </Suspense>
+        ) : null}
       </FoxingDataProvider>
     </LinkPrefetch>
   );

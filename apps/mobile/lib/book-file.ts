@@ -2,22 +2,74 @@
 // here opens at once and is checked against the server meanwhile. What the check finds waits for the next open, since a book may be
 // open: a changed book is swapped in then, and one no longer theirs is deleted.
 
+import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
+import { requireNativeModule } from "expo";
 import * as FileSystem from "expo-file-system/legacy";
+import { Platform } from "react-native";
 
 import { bookFilePath } from "@foxing/client";
 
 import { sessionHeaders } from "@/lib/api";
 import { webPage } from "./web-url";
 
-// Among the caches, since every file here can be fetched again: the phone's backup leaves them out, a reader's own uploads included.
-const ROOT = `${FileSystem.cacheDirectory}books/`;
-// Where earlier builds kept them, inside the backup and out of sign-out's reach.
-const OLD_ROOTS = ["books/", "epubs/"].map((name) => `${FileSystem.documentDirectory}${name}`);
+// Not among the caches: a phone low on space empties those, and a downloaded book must open with no connection. Every file here can be
+// fetched again, so the phone's backup leaves the folder out: on Android plugins/with-backup-rules.js, on an iPhone `makeReaderFolder`.
+const ROOT = `${FileSystem.documentDirectory}offline/`;
+// Where the build before kept the same files, under the same names.
+const LAST_ROOT = `${FileSystem.cacheDirectory}books/`;
+// Where still earlier builds kept them.
+const OLD_ROOTS = [
+  `${FileSystem.documentDirectory}books/`,
+  `${FileSystem.documentDirectory}epubs/`,
+];
+
+// modules/backup-exclude, which only an iPhone has.
+const backup =
+  Platform.OS === "ios"
+    ? requireNativeModule<{ exclude(folder: string): Promise<void> }>("BackupExclude")
+    : null;
 
 /** The folder that holds everything this phone keeps for one reader. */
 export function readerFolder(userId: string): string {
   return `${ROOT}${userId}/`;
+}
+
+let moving: Promise<void> | null = null;
+/** Moves what the build before downloaded into its place here. Run before anything looks for a file, and never fails. */
+export function moveLastFiles(): Promise<void> {
+  moving ??= moveAll()
+    .catch((error: unknown) => void Sentry.captureException(error))
+    .finally(() => (moving = null));
+  return moving;
+}
+
+async function moveAll(): Promise<void> {
+  if (!(await FileSystem.getInfoAsync(LAST_ROOT)).exists) return;
+  for (const reader of await FileSystem.readDirectoryAsync(LAST_ROOT)) {
+    const [from, to] = [`${LAST_ROOT}${reader}/`, `${ROOT}${reader}/`];
+    await makeFolder(to);
+    const here = await FileSystem.readDirectoryAsync(to);
+    for (const name of await FileSystem.readDirectoryAsync(from)) {
+      // A book already here keeps its own version file; an unfinished download is of no use.
+      const whole = name.replace(/\.epub\..*$/, ".epub");
+      if (!here.includes(whole) && !name.endsWith(".part"))
+        await FileSystem.moveAsync({ from: `${from}${name}`, to: `${to}${name}` });
+    }
+  }
+  await remove(LAST_ROOT);
+}
+
+/** Makes that folder. The mark that keeps it out of an iPhone's backup is set each time, since sign-out deletes the folder with its mark. */
+export async function makeReaderFolder(userId: string): Promise<void> {
+  await moveLastFiles();
+  await makeFolder(readerFolder(userId));
+}
+
+async function makeFolder(folder: string): Promise<void> {
+  await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
+  // A book still opens when the mark could not be set.
+  await backup?.exclude(ROOT).catch((error: unknown) => void Sentry.captureException(error));
 }
 
 /** Where that copy sits once `ensureBookFile` has answered. */
@@ -30,14 +82,32 @@ export function bookFileKey(userId: string, bookId: string): string {
   return `${userId}/${bookId}`;
 }
 
-// Downloads under way, by side file; and how many times the phone was cleared, so one that ends after a sign-out keeps nothing.
+// Downloads under way, by side file. One taken out before it ends keeps nothing.
 const running = new Set<string>();
-let cleared = 0;
 
 /** Deletes every book file on this phone, at sign-out. */
 export async function clearBookFiles(): Promise<void> {
-  cleared++;
-  for (const root of [ROOT, ...OLD_ROOTS]) await remove(root);
+  running.clear();
+  await moving;
+  for (const root of [ROOT, LAST_ROOT, ...OLD_ROOTS]) await remove(root);
+}
+
+/** The ids of the books this phone holds for a reader. */
+export async function downloadedBooks(userId: string): Promise<string[]> {
+  await moveLastFiles();
+  const dir = readerFolder(userId);
+  if (!(await FileSystem.getInfoAsync(dir)).exists) return [];
+  return (await FileSystem.readDirectoryAsync(dir))
+    .filter((name) => name.endsWith(".epub"))
+    .map((name) => name.slice(0, -".epub".length));
+}
+
+/** Takes one book off this phone; the next open downloads it again. */
+export async function removeBookFile(key: string): Promise<void> {
+  const file = bookFileOnPhone(key);
+  // A check of this book still under way would put it back.
+  for (const part of running) if (part.startsWith(`${file}.`)) running.delete(part);
+  for (const end of ["", ".etag", ".next", ".next.etag", ".gone"]) await remove(`${file}${end}`);
 }
 
 // Returns the file:// URI of the book, since ReadiumView only accepts local paths. Callers opening the same book share one fetch.
@@ -71,7 +141,7 @@ async function fetchBookFile(key: string): Promise<string> {
   const dir = file.slice(0, file.lastIndexOf("/") + 1);
   const next = `${file}.next`;
   for (const root of OLD_ROOTS) await remove(root);
-  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  await makeReaderFolder(key.slice(0, key.indexOf("/")));
   // Side files an earlier run of the app left unfinished; one still being written is left alone.
   for (const name of await FileSystem.readDirectoryAsync(dir)) {
     const path = `${dir}${name}`;
@@ -109,7 +179,6 @@ async function download(key: string): Promise<void> {
     : null;
   // Into a side file: a "not changed" answer has no body, and must not replace the copy.
   const part = `${file}.${Date.now()}.part`;
-  const at = cleared;
   running.add(part);
   try {
     const result = await FileSystem.downloadAsync(
@@ -117,7 +186,7 @@ async function download(key: string): Promise<void> {
       part,
       { headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) } },
     );
-    if (at !== cleared) throw new Error("You signed out while the book was downloading.");
+    if (!running.has(part)) throw new Error("The download was stopped.");
     // Header names arrive in whatever case the phone's network layer gives them.
     const header = (wanted: string) =>
       Object.entries(result.headers).find(([name]) => name.toLowerCase() === wanted)?.[1];

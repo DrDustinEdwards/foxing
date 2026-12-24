@@ -1,5 +1,6 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
+  useAskRefunds,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -9,7 +10,8 @@ import {
   useUpdateRead,
 } from "@foxing/client";
 import {
-  READ_ENDINGS,
+  ENDING_LABELS,
+  endingWords,
   leadFacts,
   type ReadEnding,
   readEndings,
@@ -263,6 +265,20 @@ function Endings({ page }: { page: LeaderPage }) {
   const cancel = useCancelRead();
   const remove = useDeleteRead();
   const writes = [finish, cancel, remove];
+  const refunds = useAskRefunds();
+
+  async function ask(kind: ReadEnding) {
+    const due =
+      kind === "delete"
+        ? null
+        : await refunds(read.id, kind === "cancel" ? "canceled" : "finished");
+    confirmAct({
+      ...endingWords(kind, read, due),
+      cancelLabel: "Keep it",
+      destructive: kind !== "finish",
+      perform: () => void perform(kind),
+    });
+  }
 
   async function perform(ending: ReadEnding) {
     for (const w of writes) w.reset();
@@ -279,17 +295,10 @@ function Endings({ page }: { page: LeaderPage }) {
         {readEndings(read).map((kind) => (
           <Button
             key={kind}
-            label={READ_ENDINGS[kind].action}
+            label={ENDING_LABELS[kind]}
             quiet
             disabled={writes.some((w) => w.pending)}
-            onPress={() =>
-              confirmAct({
-                ...READ_ENDINGS[kind],
-                cancelLabel: "Keep it",
-                destructive: kind !== "finish",
-                perform: () => void perform(kind),
-              })
-            }
+            onPress={() => void ask(kind)}
           />
         ))}
       </View>

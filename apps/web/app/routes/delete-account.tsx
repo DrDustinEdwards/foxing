@@ -9,7 +9,7 @@ import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/delete-account";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-23";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -58,8 +58,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Your profile, library, the books you uploaded, reading history, highlights, notes, posts,
-        goals, AI conversations and sign-in records, at once and for good. A club you created passes
-        to the member you choose, or is deleted if it has no one else.
+        goals, AI conversations, and sign-in records, at once and for good. A club you created
+        passes to the member you choose, or is deleted if it has no one else. If others answered a
+        discussion you started, its title stays without your name. Meetings and polls you made for a
+        club stay with the club.
       </p>
     ),
   },
@@ -68,10 +70,17 @@ const SECTIONS: LegalSection[] = [
     title: "What is kept",
     body: (
       <p>
-        Records of payments stay with Stripe, Apple or Google, which took them. Backup copies of
-        Foxing's database made before the deletion are kept, encrypted and private, for up to six
-        months. A book you uploaded stays in Foxing's backups for up to four months after you delete
-        it.
+        Records of payments stay with Stripe, Apple, or Google, which took them. Foxing keeps its
+        own record of each payment with your account removed from it, and for a paid read the number
+        of chapters you had finished, which decides what a refund returns. If a child safety report
+        involves your account, Foxing keeps a copy of it, with your account details, until a person
+        settles it or, if it was sent to the national child safety center, for one year from that
+        day, as the law requires. A report about you that is still waiting is kept until it is
+        answered, and for up to a year after that. While police, a court, or an audit needs a
+        report, Foxing keeps it longer, with the account details of the people in it. Backup copies
+        of Foxing's database made before the deletion are kept, encrypted and private, for up to six
+        months. A book or picture you uploaded stays in Foxing's backups for up to four months after
+        you delete it.
       </p>
     ),
   },

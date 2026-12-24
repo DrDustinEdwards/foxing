@@ -41,5 +41,10 @@ the target D1; `scripts/seed-e2e-passkeys.mjs` makes the key they share, `E2E_PA
 local D1 unless `E2E_D1_REMOTE=true`. `E2E_BOOK_SLUG` names the book the specs read, `E2E_PLUS_OPEN=false` says Plus cannot be
 bought there. A missing address or key fails: a skipped signed-in suite once let a broken flow ship.
 
+A spec takes away what it made, whether it passed or not, and waits for the server's answer to a removal: pages drop a row before
+the request is answered, so ending on the empty page can leave it in the live database. What no page can remove (a finished
+read, an unpaid checkout's order) goes with `d1()` from `passkey.ts`, by this run's own name or account. That needs a
+Cloudflare token on the live D1.
+
 Tag a test `@live` when it needs what only the live site has (a book's files, the dictionary, the edge): the pull
 request's Browser check skips it, and the run after the deploy does not.
