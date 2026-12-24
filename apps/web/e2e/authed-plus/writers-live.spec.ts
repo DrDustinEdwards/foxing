@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 // A writer's side through the visible pages only: the page saved, a book started, a chapter written, put on the page and read by
 // someone signed out, then taken off. A book readers could open is only ever withdrawn, so one is kept and used again, not removed.
 // No membership or price, which need payouts; the account's page is left closed.
+// No step waits for ever, so one that cannot happen is named rather than the whole test running out.
+test.use({ actionTimeout: 30_000, navigationTimeout: 30_000 });
+
 test("a writer puts a book on their page, a visitor reads it, and takes it off", async ({
   page,
   browser,
@@ -37,6 +40,12 @@ test("a writer puts a book on their page, a visitor reads it, and takes it off",
     }
     await page.waitForURL(/\/write\/(?!new)[^/]+$/);
     release = new URL(page.url()).pathname.split("/").pop();
+    // A run that stopped early can leave the book on the page, where the form offers Save instead of putting it there.
+    const before = await page.request.delete(`/api/v1/releases/${release}/page`, {
+      headers: { Origin: baseURL! },
+    });
+    expect(before.ok(), `clearing an earlier run answered ${before.status()}`).toBe(true);
+    await page.reload({ waitUntil: "networkidle" });
 
     const add = page.getByRole("button", { name: "Add a chapter" });
     await expect(add.or(page.getByRole("textbox", { name: "Text", exact: true }))).toBeVisible();
@@ -70,10 +79,9 @@ test("a writer puts a book on their page, a visitor reads it, and takes it off",
       storageState: { cookies: [], origins: [] },
     });
     const out = await visitor.newPage();
-    // Each step has its own limit, so one that hangs is named rather than the whole test running out.
-    await out.goto(`/writers/${username}`, { timeout: 30_000 });
+    await out.goto(`/writers/${username}`);
     await expect(out.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await out.getByRole("link", { name: /the first evening/i }).click({ timeout: 30_000 });
+    await out.getByRole("link", { name: /the first evening/i }).click();
     await expect(out).toHaveURL(/\/read\//);
     await expect(out.frameLocator("iframe").first().getByText("A lamp was lit")).toBeVisible({
       timeout: 30_000,
