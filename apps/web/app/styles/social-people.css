@@ -10,6 +10,16 @@
   font-weight: var(--weight-semibold);
   text-decoration: none;
 }
+.fx-me-head .fx-avatar {
+  background: var(--surface);
+}
+/* On a wide screen the record's links sit three across. */
+@media (min-width: 64rem) {
+  .fx-rows.fx-me-rows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .fx-me-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -203,7 +203,7 @@
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-panels-row-4 {
-  padding: var(--space-2-5) var(--space-4);
+  padding: var(--space-2-5) var(--space-4) var(--space-4);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
 }

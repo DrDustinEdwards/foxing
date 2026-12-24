@@ -149,3 +149,22 @@
   justify-content: space-between;
   font-weight: var(--weight-semibold);
 }
+@media (min-width: 64rem) {
+  .fx-cover-row {
+    grid-template-columns: 10rem minmax(0, 1fr);
+
+    & > .cap-stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+
+      & > * {
+        grid-column: 1;
+      }
+      & > .cap-btn {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+    }
+  }
+}

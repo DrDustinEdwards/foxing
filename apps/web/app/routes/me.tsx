@@ -123,7 +123,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
             <h2 className="fx-head" data-size="block">
               {group.title}
             </h2>
-            <nav className="fx-rows" aria-label={group.title}>
+            <nav className="fx-rows fx-me-rows" aria-label={group.title}>
               {group.links.map((l) => (
                 <Link key={l.to} to={l.to} className="fx-row">
                   <span className="fx-row-main">

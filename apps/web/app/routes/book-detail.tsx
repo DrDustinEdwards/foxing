@@ -237,7 +237,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               <div className="fx-book-detail-stack" data-no-prefetch>
                 {readable ? (
                   <Button to={`/read/${book.slug}`} variant="primary" className="fx-wide">
-                    Start reading
+                    {mine?.status === "reading" ? "Continue reading" : "Start reading"}
                   </Button>
                 ) : null}
                 <BookStatusControl
@@ -273,6 +273,9 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 <div className="cap-stack fx-block" data-gap="5">
                   {times.length > 1 ? (
                     <div className="cap-stack" data-gap="3">
+                      <h2 className="fx-head" data-size="block">
+                        Chapters
+                      </h2>
                       <ChapterBars
                         chapters={chapters}
                         read={new Set(loaderData.read)}
