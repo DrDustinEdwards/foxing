@@ -1,6 +1,7 @@
 // A book's chapter list in D1: filled from the book's stored files (or typed, for a listing), read in book order, edited by whoever
 // owns the list. Ids never change, so notes, threads and reading records hang off them; a chapter in use is merged, never deleted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { readingMinutes } from "@drdustinedwards/site-helpers/text";
 import { and, asc, eq, gt, or, sql } from "drizzle-orm";
 import type { BookChapter, BookChapters, SetBookChaptersInput } from "@foxing/types";
 import { inList, insertChunks, type Db } from "../db";
@@ -40,6 +41,14 @@ export function listChapters(db: Db, bookId: string): Promise<BookChapterRow[]> 
     .orderBy(asc(bookChapters.position), asc(bookChapters.id));
 }
 
+/** An English word and its space: how a length in characters becomes the words the shared reading speed counts. */
+const CHARS_PER_WORD = 6;
+
+function chapterMinutes(spans: ChapterSpan[] | null): number | null {
+  const chars = spans?.reduce((sum, s) => sum + s.weight, 0) ?? 0;
+  return chars > 0 ? readingMinutes(chars / CHARS_PER_WORD) : null;
+}
+
 export function toBookChapter(row: BookChapterRow): BookChapter {
   return {
     id: row.id,
@@ -48,6 +57,7 @@ export function toBookChapter(row: BookChapterRow): BookChapter {
     fragment: row.fragment,
     startProgression: row.startProgression,
     isBody: row.isBody,
+    minutes: chapterMinutes(row.spans),
     status: row.status as BookChapter["status"],
     contentVersion: row.contentVersion,
   };
