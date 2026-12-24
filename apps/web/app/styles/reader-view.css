@@ -217,3 +217,21 @@
   background: #3a3a3d;
   color: #f3f3f1;
 }
+.fx-book-done-cover {
+  inline-size: min(16rem, 70%);
+  align-self: center;
+  rotate: -3deg;
+}
+.fx-book-done-counts {
+  display: flex;
+  gap: var(--space-9);
+  margin: 0;
+
+  & dd {
+    margin: 0;
+  }
+}
+.fx-chapter-done .cap-btn[data-variant="ink"] {
+  background: #1b1b1d;
+  color: #ffffff;
+}

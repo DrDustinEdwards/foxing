@@ -5,6 +5,7 @@ import { useFinishChapter } from "@foxing/client";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 import { ChapterBars } from "~/components/chapter-bars";
+import { CoverImage } from "~/components/cover-image";
 import { FormError } from "~/components/ui";
 
 export type ReaderChapterRow = {
@@ -43,6 +44,9 @@ export function ChapterLeft({
 export function ChapterDone({
   bookId,
   bookTitle,
+  slug,
+  coverUrl,
+  withRead,
   chapters,
   index,
   show,
@@ -50,6 +54,10 @@ export function ChapterDone({
 }: {
   bookId: string;
   bookTitle: string;
+  slug: string;
+  coverUrl: string | null;
+  /** The name of the read the reader is in for this book. */
+  withRead: string | null;
   chapters: readonly ReaderChapterRow[];
   index: number;
   /** The chapter's last lines are on screen. */
@@ -87,7 +95,16 @@ export function ChapterDone({
         </div>
       ) : null}
 
-      {finished ? (
+      {finished && !after ? (
+        <BookDone
+          chapters={chapters}
+          slug={slug}
+          title={bookTitle}
+          coverUrl={coverUrl}
+          withRead={withRead}
+          onClose={() => setDone(null)}
+        />
+      ) : finished ? (
         <div
           className="fx-fox fx-chapter-done"
           role="dialog"
@@ -111,27 +128,23 @@ export function ChapterDone({
               label={`${done! + 1} of ${chapters.length} chapters read`}
             />
             <div className="fx-block fx-ink cap-stack" data-gap="4">
-              {after ? (
-                <>
-                  <h3 className="fx-head" data-size="block">
-                    {after.minutes
-                      ? `${after.title} is ${plural(after.minutes, "minute")}.`
-                      : `${after.title} is next.`}
-                  </h3>
-                  <button
-                    type="button"
-                    className="cap-btn fx-wide"
-                    data-variant="primary"
-                    autoFocus
-                    onClick={() => {
-                      setDone(null);
-                      if (after.href) onNext(after.href);
-                    }}
-                  >
-                    Keep going
-                  </button>
-                </>
-              ) : null}
+              <h3 className="fx-head" data-size="block">
+                {after?.minutes
+                  ? `${after.title} is ${plural(after.minutes, "minute")}.`
+                  : `${after?.title} is next.`}
+              </h3>
+              <button
+                type="button"
+                className="cap-btn fx-wide"
+                data-variant="primary"
+                autoFocus
+                onClick={() => {
+                  setDone(null);
+                  if (after?.href) onNext(after.href);
+                }}
+              >
+                Keep going
+              </button>
               <ButtonLink to="/today" className="fx-wide">
                 That is enough for tonight
               </ButtonLink>
@@ -140,5 +153,70 @@ export function ChapterDone({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** The last chapter's finish is the book's: the cover, what it took, and the two things to do next. */
+function BookDone({
+  chapters,
+  slug,
+  title,
+  coverUrl,
+  withRead,
+  onClose,
+}: {
+  chapters: readonly ReaderChapterRow[];
+  slug: string;
+  title: string;
+  coverUrl: string | null;
+  withRead: string | null;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const minutes = chapters.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
+  async function share() {
+    const url = `${window.location.origin}/books/${slug}`;
+    if (navigator.share) return navigator.share({ title, url }).catch(() => {});
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+  }
+  return (
+    <div
+      className="fx-fox fx-chapter-done"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="book-done"
+    >
+      <div className="fx-wrap cap-stack" data-gap="6">
+        <button type="button" className="fx-chapter-done-close" onClick={onClose}>
+          Close
+        </button>
+        <h2 className="fx-head" data-size="poster" id="book-done">
+          You finished the foxing book.
+        </h2>
+        <div className="fx-book-done-cover">
+          <CoverImage src={coverUrl} alt={title} fallbackLabel={title} sizes="260px" />
+        </div>
+        <dl className="fx-book-done-counts">
+          <div className="fx-flip cap-stack" data-gap="1">
+            <dt>chapters</dt>
+            <dd className="fx-head">{chapters.length}</dd>
+          </div>
+          {minutes >= 60 ? (
+            <div className="fx-flip cap-stack" data-gap="1">
+              <dt>hours</dt>
+              <dd className="fx-head">{Math.round(minutes / 60)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        {withRead ? <p>You read it with {withRead}.</p> : null}
+        <button type="button" className="cap-btn fx-wide" data-variant="ink" onClick={share}>
+          {copied ? "Link copied" : "Share it"}
+        </button>
+        <ButtonLink to="/books" className="fx-wide">
+          Pick the next one
+        </ButtonLink>
+      </div>
+    </div>
   );
 }

@@ -56,6 +56,7 @@ interface ReaderViewProps {
   after: AfterChapter | null;
   /** The book's body chapters, for the time left and for finishing one. */
   chapters: ReaderChapterRow[];
+  coverUrl: string | null;
 }
 
 /** A passage the reader picked. The id is the note's to be: a second press or a retry saves the same one. */
@@ -264,6 +265,9 @@ export function ReaderView(props: ReaderViewProps) {
         <ChapterDone
           bookId={bookId}
           bookTitle={book.title}
+          slug={book.slug}
+          coverUrl={props.coverUrl}
+          withRead={read?.name ?? null}
           chapters={props.chapters}
           index={chapterIndex}
           show={chapterEnd}

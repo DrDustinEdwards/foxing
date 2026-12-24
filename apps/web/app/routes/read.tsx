@@ -53,6 +53,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     layers,
     after,
     chapters,
+    coverUrl: row.coverUrl,
     read,
     initialLocator: page.initialLocator as Locator | null,
   };
