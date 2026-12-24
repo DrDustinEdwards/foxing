@@ -40,7 +40,7 @@ import { requireProfile } from "~/lib/profile.server";
 import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
-import { bookHref } from "~/lib/book-href";
+import { bookHref, readPath } from "~/lib/book-href";
 import "~/styles/stats.css";
 
 // The hour in the saved timezone, or null so the client falls back to the visitor's local hour (avoids a UTC greeting).
@@ -361,9 +361,6 @@ export default function Today({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-const readPath = (read: { id: string; slug: string | null }) =>
-  `/reads/${read.slug ?? read.id}`;
 
 /** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
 function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {

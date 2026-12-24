@@ -32,3 +32,45 @@
     }
   }
 }
+
+/* Discover's rows. */
+.fx-discover-top {
+  max-inline-size: 40rem;
+}
+.fx-discover-reads {
+  display: grid;
+  gap: var(--space-3);
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fx-discover-read {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+
+  & .cap-btn {
+    justify-self: start;
+  }
+}
+.fx-discover-short {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 12rem));
+  gap: var(--space-4);
+
+  & a {
+    text-decoration: none;
+  }
+}
+.fx-discover-own {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--weight-semibold);
+}
+.fx-row > .cover-img {
+  flex: none;
+  inline-size: 4rem;
+}
