@@ -189,23 +189,25 @@ async function tapOpen(passage: Passage, popover: Locator): Promise<void> {
 }
 
 test.describe("social reading: three-reader gate", () => {
-  let answer = "";
+  // What the run has written, each with the account that wrote it. The accounts persist across runs, and B's answer outlives A's
+  // highlight, so each takes its own back, whether the test passed or not.
+  const made: { as: "plus" | "social-b"; id: string }[] = [];
 
-  // B's answer is B's own, so it outlives A's highlight: B takes it back, whether the test passed or not.
   test.afterEach(async ({ browser, baseURL }) => {
-    if (!answer) return;
-    const b = await browser.newContext({ storageState: "e2e/.auth/social-b.json" });
-    const gone = await b.request.delete(`/api/v1/annotations/${answer}`, {
-      headers: { origin: baseURL ?? "" },
-    });
-    expect(gone.ok(), "B's answer was not removed").toBe(true);
-    answer = "";
-    await b.close();
+    for (const { as, id } of made.splice(0)) {
+      const context = await browser.newContext({ storageState: `e2e/.auth/${as}.json` });
+      const gone = await context.request.delete(`/api/v1/annotations/${id}`, {
+        headers: { origin: baseURL ?? "" },
+      });
+      // 404: the write it names never reached the server.
+      expect(gone.ok() || gone.status() === 404, `${as}'s note was not removed`).toBe(true);
+      await context.close();
+    }
   });
 
   test("A shares with the read, B sees and answers, C never sees it", async ({ browser }) => {
     // Three signed-in readers against the live site, each opening a book and paging to a
-    // chapter, then A undoing its highlight.
+    // chapter.
     test.setTimeout(240_000);
 
     const { title, chapter } = await ensureRead(browser);
@@ -229,6 +231,7 @@ test.describe("social reading: three-reader gate", () => {
       .first()
       .click();
     const { id: highlight } = (await saving).postDataJSON() as { id: string };
+    made.push({ as: "plus", id: highlight });
     // The write surfaces through the visible saving indicator, never swallowed: wait for
     // it to settle, then confirm no error took its place.
     await expect(toolbar).toHaveCount(0);
@@ -252,7 +255,8 @@ test.describe("social reading: three-reader gate", () => {
       (r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/annotations"),
     );
     await attribution.getByRole("button", { name: /^reply$/i }).click();
-    answer = ((await saved).request().postDataJSON() as { id: string }).id;
+    const { id: answer } = (await saved).request().postDataJSON() as { id: string };
+    made.push({ as: "social-b", id: answer });
     expect((await saved).status()).toBe(201);
     await expect(attribution.getByText(replyText)).toBeVisible();
 
@@ -301,7 +305,11 @@ test.describe("social reading: three-reader gate", () => {
     const note = "A note on the second passage.";
     await a.getByRole("textbox", { name: "Add a note" }).last().fill(note);
     const save = a.getByRole("button", { name: "Save", exact: true });
+    const noting = a.waitForRequest(
+      (r) => r.method() === "POST" && r.url().endsWith("/api/v1/annotations"),
+    );
     await save.click();
+    made.push({ as: "plus", id: ((await noting).postDataJSON() as { id: string }).id });
     // The mark is drawn before the server answers. The note box closes after, and until then a tap on a mark does nothing.
     await expect(save).toHaveCount(0);
     await expect.poll(() => isMarked(second)).toBe(true);
@@ -310,14 +318,6 @@ test.describe("social reading: three-reader gate", () => {
     await expect(box).toHaveValue("");
     await tapParagraph(second);
     await expect(box).toHaveValue(note);
-
-    // The accounts persist across runs, so leave A's page unmarked for the next one.
-    await edit.getByRole("button", { name: /^delete$/i }).click();
-    await expect(edit).toHaveCount(0);
-    await tapOpen(own, edit);
-    await edit.getByRole("button", { name: /^delete$/i }).click();
-    await expect(edit).toHaveCount(0);
-    await expect(a.getByText(/could not/i)).toHaveCount(0);
 
     await a.context().close();
     await b.context().close();

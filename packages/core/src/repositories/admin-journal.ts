@@ -185,7 +185,7 @@ export async function createJournalPost(
   return row.id;
 }
 
-export type JournalVersionEvent = "save" | "publish" | "unpublish" | "rename";
+type JournalVersionEvent = "save" | "publish" | "unpublish" | "rename";
 
 type JournalRow = typeof journalPosts.$inferSelect;
 

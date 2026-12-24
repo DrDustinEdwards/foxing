@@ -6,7 +6,6 @@ import {
   type BillingClient,
   type BillingPlan,
   type BillingPriceConfig,
-  APPROVED_PAY_MS,
   PLUS_PRICING,
   SEAT_HOLD_MS,
   TRIAL_DAYS,
@@ -52,7 +51,7 @@ import { type RefundAsk, refundable } from "./refund-rule";
 export type Money = { db: Db; client: BillingClient };
 export type { Buyer };
 
-export { APPROVED_PAY_MS, orderViews };
+export { orderViews };
 
 export async function listOrders(db: Db, userId: string): Promise<W.Order[]> {
   return orderViews(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");

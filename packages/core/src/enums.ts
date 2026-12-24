@@ -4,12 +4,6 @@ import { z } from "zod";
 
 const tuple = <T extends readonly [string, ...string[]]>(v: T) => v;
 
-export const sourceType = z.enum(["catalog", "community", "upload", "release"]);
-
-export const pacing = z.enum(["slow", "medium", "fast"]);
-
-export const subscriptionTier = z.enum(["free", "plus"]);
-
 export const userBookStatus = z.enum(["want", "reading", "finished", "paused", "abandoned"]);
 export type UserBookStatus = z.infer<typeof userBookStatus>;
 export const librarySort = z.enum(["updated", "title", "author", "finished"]);
@@ -31,7 +25,6 @@ export type AnnotationType = z.infer<typeof annotationType>;
 
 // `club` is on notes from before reads; no write takes it.
 export const noteVisibility = z.enum(["private", "friends", "read", "public"]);
-export type NoteVisibility = z.infer<typeof noteVisibility>;
 
 export const highlightColor = z.enum(HIGHLIGHT_COLORS);
 export type { HighlightColor } from "@foxing/types";
@@ -40,7 +33,7 @@ export const reactionTarget = z.enum(REACTION_TARGETS);
 
 export const clubVisibility = z.enum(["public", "private"]);
 
-export const clubMemberStatus = z.enum([
+const clubMemberStatus = z.enum([
   "active",
   "invited",
   "requested",
@@ -53,7 +46,7 @@ export const clubMemberStatus = z.enum([
 ]);
 export type ClubMemberStatus = z.infer<typeof clubMemberStatus>;
 
-export const clubMemberRole = z.enum(["owner", "moderator", "member"]);
+const clubMemberRole = z.enum(["owner", "moderator", "member"]);
 export type ClubMemberRole = z.infer<typeof clubMemberRole>;
 
 export const clubThreadType = z.enum(["discussion", "announcement"]);
@@ -63,7 +56,6 @@ export const pollType = z.enum(["single", "irv"]);
 export const meetingType = z.enum(["virtual", "in_person", "hybrid"]);
 export const meetingKind = z.enum(["meeting", "reading_hour", "writing_hour"]);
 export const groupBell = z.enum(GROUP_BELLS);
-export type GroupBell = z.infer<typeof groupBell>;
 /** A repeat makes this meeting and the next three. */
 export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
 export const rsvpStatus = z.enum(["going", "maybe", "not_going"]);
@@ -74,7 +66,7 @@ export type ReportTarget = z.infer<typeof reportTarget>;
 
 /** Only Foxing's admins see or answer a report with this reason; a club's leaders never do. */
 export const CHILD_SAFETY = "child_safety";
-export const reportReasonValues = tuple([
+const reportReasonValues = tuple([
   "spam",
   "harassment",
   "hate",
@@ -87,7 +79,7 @@ export const reportReason = z.enum(reportReasonValues);
 export const pushPlatform = z.enum(["ios", "android"]);
 
 // Emitted only by the core event emitter; add a value when a new emit() call needs it.
-export const activityType = z.enum([
+const activityType = z.enum([
   "started_book",
   "finished_book",
   "rated",

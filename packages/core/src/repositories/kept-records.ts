@@ -14,7 +14,7 @@ export function yearsFrom(from: Date, years: number): Date {
 }
 
 /** Not among the records an admin keeps. */
-export const notKept = (db: Db, id: SQLiteColumn) =>
+const notKept = (db: Db, id: SQLiteColumn) =>
   notInArray(id, db.select({ id: keptRecords.id }).from(keptRecords));
 
 export const listKept = (db: Db) =>

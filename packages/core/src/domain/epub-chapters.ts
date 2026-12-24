@@ -14,7 +14,7 @@ import {
 import { normalizeText } from "./text";
 
 /** A chapter before it is stored: BookChapter without its id, status and version. */
-export interface ExtractedChapter {
+interface ExtractedChapter {
   title: string;
   /** The file's path in the book, as in the manifest's reading order. */
   href: string;

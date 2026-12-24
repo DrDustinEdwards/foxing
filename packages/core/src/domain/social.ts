@@ -32,7 +32,7 @@ import { removePost } from "./read-posts";
 import * as readTalk from "./read-talk";
 import { assertAllowed } from "./word-filter";
 
-export type FeedItem =
+type FeedItem =
   | { kind: "activity"; event: socialRepo.ActivityEvent }
   | { kind: "follower"; notification: notificationsRepo.Notification; createdAt: Date };
 

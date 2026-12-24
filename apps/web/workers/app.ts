@@ -36,7 +36,6 @@ import {
   bookClubsDomain,
   postPhotos,
   sweepUploads,
-  syncRepo,
   video,
   videoRooms,
 } from "@foxing/core";
@@ -98,7 +97,6 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
       "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
       "old records": () => keptRecordsRepo.sweepRecords(createDb(env.DB)),
     }),
-  "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,

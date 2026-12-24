@@ -21,7 +21,7 @@ type Tally = Extract<ReadLiveMessage, { t: "tally" }>;
 const NO_PAYOUTS = { payoutsEnabled: async () => false };
 
 /** The read a poll's winner started, if it has. `publishedAt` is null while it is a draft. */
-export async function readStartedBy(db: Db, pollId: string) {
+async function readStartedBy(db: Db, pollId: string) {
   const [read] = await db
     .select({ id: clubs.id, slug: clubs.slug, title: clubs.name, publishedAt: clubs.publishedAt })
     .from(clubs)

@@ -4,8 +4,6 @@ import { type Db, inList } from "../db";
 import { annotations, clubPosts, diaryEntries, reactions, readingLists } from "../schema";
 import { notHeld } from "./safety";
 
-export type Reaction = typeof reactions.$inferSelect;
-
 /** Whether this reaction is new. */
 export async function addReaction(
   db: Db,

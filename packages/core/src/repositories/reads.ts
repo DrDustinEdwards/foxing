@@ -33,8 +33,6 @@ import {
 import { isBookClub } from "./clubs";
 import { forLeadersOf } from "./safety";
 
-export type ReadChapterRow = Awaited<ReturnType<typeof listReadChapters>>[number];
-
 /** The chapters in a read, in the read's order, each with its book chapter's title and whether its text is ready. */
 export function listReadChapters(db: Db, readId: string) {
   return db

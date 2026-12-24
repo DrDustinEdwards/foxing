@@ -36,7 +36,7 @@ const download = (filename: string) =>
   `attachment; filename="book.${filename.split(".").at(-1)}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 
 /** The chapter a request carries: JSON, or a Word file as the body with its fields in the query. Carrel's route reads it the same way. */
-export async function chapterInput(c: Context<Env>): Promise<PutReleaseChapter> {
+async function chapterInput(c: Context<Env>): Promise<PutReleaseChapter> {
   if (/^application\/json\b/i.test(c.req.header("content-type") ?? "")) {
     const { format, content, ...fields } = await parseJson(
       c,

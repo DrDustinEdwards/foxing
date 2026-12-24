@@ -1,7 +1,7 @@
 // Stripe Connect: a leader's account, their share of a payment (a transfer tied to its charge), taking a share back, and payouts.
 import { type StripeCall, StripeError, id } from "./stripe-call";
 
-export type LeaderAccountState = {
+type LeaderAccountState = {
   /** The account may receive transfers. */
   transfersActive: boolean;
   payoutsEnabled: boolean;
@@ -11,7 +11,7 @@ export type LeaderAccountState = {
   currency: string | null;
 };
 
-export type LeaderPayout = {
+type LeaderPayout = {
   id: string;
   amountCents: number;
   status: string;
