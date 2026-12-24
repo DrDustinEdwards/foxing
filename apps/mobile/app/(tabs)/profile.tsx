@@ -33,6 +33,7 @@ import { Title } from "@/components/ui/title";
 import { UpgradeSheet } from "@/components/reader/upgrade-sheet";
 
 const YOUR_READING: [label: string, href: Href][] = [
+  ["Stats", "/stats"],
   ["Goals", "/goals"],
   ["Year in reading", "/year-in-reading"],
   ["Diary", "/diary"],

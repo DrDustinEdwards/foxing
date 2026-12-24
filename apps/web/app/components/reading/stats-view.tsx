@@ -1,4 +1,4 @@
-import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
+import { NO_GOALS, goalWords, statsTiles } from "@foxing/client/stats-words";
 import type { ReadingStats } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
 import { Meter } from "capsomer/react/meter";
@@ -6,7 +6,7 @@ import "capsomer/meter.css";
 import type { ReactNode } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
-import { StatTiles, streakTiles } from "./reading-activity";
+import { StatTiles } from "./reading-activity";
 import { genresChart, monthsChart } from "~/lib/reading-charts";
 import "~/styles/stats.css";
 
@@ -15,7 +15,7 @@ type StatsData = ReadingStats & {
 };
 
 export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNode }) {
-  const { year, finishedThisYear, monthly, genres, streak, goals } = data;
+  const { year, finishedThisYear, monthly, genres, goals } = data;
 
   return (
     <PageShell>
@@ -23,15 +23,7 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
         <PageHeader title="Your stats" />
         {notice}
 
-        <StatTiles
-          tiles={[
-            ...streakTiles(streak),
-            [`finished in ${year}`, formatCount(finishedThisYear)],
-            ["pages read", formatCount(streak.totalPagesRead)],
-            ["highlights", formatCount(streak.totalHighlights)],
-            ["words looked up", formatCount(streak.totalWordsLookedUp)],
-          ]}
-        />
+        <StatTiles tiles={statsTiles(data)} />
 
         {finishedThisYear > 0 ? (
           <section className="cap-card">
@@ -51,22 +43,22 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
           </h2>
           {goals.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No goals set.
+              {NO_GOALS}
             </p>
           ) : (
             <ul className="cap-stack" data-gap="3">
               {goals.map((g) => {
-                const of = plural(g.target, "book", undefined, { grouped: true });
+                const words = goalWords(g, g.progress);
                 return (
                   <Meter
                     key={g.id}
                     as="li"
                     className="py-3 fx-stats-card"
-                    label={`${of} this ${g.periodType}`}
+                    label={words.label}
                     value={g.progress}
                     max={g.target}
-                    display={`${formatCount(g.progress)} / ${formatCount(g.target)}`}
-                    valueText={`${formatCount(g.progress)} of ${of} finished this ${g.periodType}`}
+                    display={words.display}
+                    valueText={words.spoken}
                   />
                 );
               })}

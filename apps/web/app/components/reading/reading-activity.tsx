@@ -1,16 +1,10 @@
-import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
+import { streakTiles } from "@foxing/client/stats-words";
 import type { Streak } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
 import { WEEKS_TITLE, weeksChart } from "~/lib/reading-charts";
 import "~/styles/stats.css";
 
 type Tile = [label: string, value: string];
-
-export const streakTiles = (streak: Streak): Tile[] => [
-  ["current streak", plural(streak.currentStreak, "day", undefined, { grouped: true })],
-  ["longest streak", plural(streak.longestStreak, "day", undefined, { grouped: true })],
-  ["books finished, all time", formatCount(streak.totalBooksFinished)],
-];
 
 export function StatTiles({ tiles }: { tiles: Tile[] }) {
   return (
@@ -51,9 +45,7 @@ export function ReadingActivity({
           />
         )}
       </div>
-      <StatTiles
-        tiles={[...streakTiles(streak), ["highlights", formatCount(streak.totalHighlights)]]}
-      />
+      <StatTiles tiles={streakTiles(streak)} />
     </section>
   );
 }

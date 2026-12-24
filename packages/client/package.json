@@ -14,6 +14,7 @@
     "./code-picture": "./src/code-picture.ts",
     "./club-form": "./src/club-form.ts",
     "./held-words": "./src/held-words.ts",
+    "./stats-words": "./src/stats-words.ts",
     "./store-order": "./src/store-order.ts",
     "./earnings": "./src/earnings.ts",
     "./money-forms": "./src/money-forms.ts",
