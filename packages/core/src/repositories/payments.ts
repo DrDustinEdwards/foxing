@@ -375,8 +375,6 @@ export function refundedStmts(
   ];
 }
 
-// The nightly compare
-
 // A read's or a club's money, for its leader
 
 export async function listOrdersForRead(

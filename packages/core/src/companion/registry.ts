@@ -5,7 +5,7 @@ import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anth
 import { WRITING_RULES } from "@dustinedwards/site-runtime/prose";
 import type { CompanionRole } from "./models";
 
-export type CompanionTier = "plus" | "free-cached";
+type CompanionTier = "plus" | "free-cached";
 
 export type CompanionBookContext = {
   id: string;
@@ -16,9 +16,9 @@ export type CompanionBookContext = {
   subjects: string[] | null;
 };
 
-export type CompanionThreadMessage = { role: "user" | "assistant"; content: string };
+type CompanionThreadMessage = { role: "user" | "assistant"; content: string };
 
-export type CompanionSelection = {
+type CompanionSelection = {
   text: string;
   /** Readium Locator JSON; the server reads the place from it, the prompt never carries it. */
   locator?: unknown;

@@ -64,7 +64,7 @@ export async function listGoals(db: Db, userId: string): Promise<ReadingGoal[]> 
 }
 
 /** The instant a local calendar day starts, from its UTC midnight; the UTC midnight itself when there is no zone or Intl does not know it. */
-export function localMidnight(dayStartUtc: number, timezone: string | null): number {
+function localMidnight(dayStartUtc: number, timezone: string | null): number {
   if (!timezone) return dayStartUtc;
   const offset = (at: number): number => {
     try {

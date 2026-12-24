@@ -22,7 +22,7 @@ export type ClubLiveHub = {
 };
 
 // RoomEnv: the three REALTIMEKIT_ secrets of the video rooms (core video/client.ts). Any one unset: no room opens.
-export type Bindings = RoomEnv & {
+type Bindings = RoomEnv & {
   DB: D1Database;
   APP_KV: KVNamespace;
   // The foxing-epubs bucket: a reader's uploaded EPUB is stored and unpacked in it under reader/ (routes/uploads.ts).
@@ -55,7 +55,7 @@ export type Bindings = RoomEnv & {
 
 export type SessionUser = { id: string; email: string };
 
-export type Variables = {
+type Variables = {
   requestId: string;
   db: Db;
   session: SessionUser | null;

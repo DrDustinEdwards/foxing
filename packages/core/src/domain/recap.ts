@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import * as diaryRepo from "../repositories/diary";
 import * as recapRepo from "../repositories/recap";
 
-export type RecapBook = {
+type RecapBook = {
   bookId: string;
   title: string;
   author: string;

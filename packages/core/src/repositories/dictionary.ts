@@ -11,7 +11,7 @@ import {
 import { dictionaryWords } from "../schema";
 
 /** The stored rows for these exact spellings, by word. One read by primary key however many are asked for. */
-export async function findWords(
+async function findWords(
   db: Db,
   language: string,
   words: string[],

@@ -17,11 +17,7 @@ export type CompanionThread = typeof companionThreads.$inferSelect;
 export type CompanionMessageRow = typeof companionMessages.$inferSelect;
 export type BookAiCacheRow = typeof bookAiCache.$inferSelect;
 
-export async function findThread(
-  db: Db,
-  userId: string,
-  bookId: string,
-): Promise<CompanionThread | null> {
+async function findThread(db: Db, userId: string, bookId: string): Promise<CompanionThread | null> {
   const rows = await db
     .select()
     .from(companionThreads)

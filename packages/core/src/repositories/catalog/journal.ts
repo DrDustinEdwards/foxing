@@ -14,7 +14,7 @@ const coverFocus = sql<
   string | null
 >`(SELECT m.focus FROM media m WHERE m.key = substr(${journalPosts.coverImageUrl}, instr(${journalPosts.coverImageUrl}, '/media/') + 7))`;
 
-export type JournalCard = {
+type JournalCard = {
   slug: string;
   title: string;
   excerpt: string | null;

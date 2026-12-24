@@ -2,9 +2,9 @@
 // The Worker builds the real ones on site-runtime's Anthropic caller.
 import type { Usage } from "@dustinedwards/site-runtime/anthropic";
 
-export type CompanionMessage = { role: "user" | "assistant"; content: string };
+type CompanionMessage = { role: "user" | "assistant"; content: string };
 
-export type CompanionStreamEvent = { type: "text"; delta: string } | { type: "done"; usage: Usage };
+type CompanionStreamEvent = { type: "text"; delta: string } | { type: "done"; usage: Usage };
 
 export type CompanionCallArgs = {
   model: string;
