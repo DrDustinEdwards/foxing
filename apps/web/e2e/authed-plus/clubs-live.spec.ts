@@ -76,7 +76,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(pageB.getByRole("heading", { name: /opening chapter/i })).toBeVisible();
 
     // A posts; B, already listening, should see it arrive live (no manual reload).
-    const postText = `The first chapter pulled me right in. Read ${suffix}.`;
+    const postText = `The first chapter pulled me right in (${suffix}).`;
     await page.getByLabel("Add a reply").fill(postText);
     await page.getByRole("button", { name: /^post reply$/i }).click();
     await expect(page.getByText(postText)).toBeVisible();
