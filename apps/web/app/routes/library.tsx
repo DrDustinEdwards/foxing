@@ -76,19 +76,9 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-spread" data-gap="4" data-align="end">
-          <h1 className="cap-title" data-size="1">
-            Your library
-          </h1>
-          <div className="cap-cluster" data-gap="3">
-            <ButtonLink to="/import" className="cap-keep">
-              Import
-            </ButtonLink>
-            <ButtonLink to="/diary" className="cap-keep">
-              Diary
-            </ButtonLink>
-          </div>
-        </div>
+        <h1 className="fx-head" data-size="poster">
+          Your shelf.
+        </h1>
         <UploadBook />
 
         <div className="fx-library-grid">
@@ -145,23 +135,20 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                             {SHELF_LABELS[e.status]}
                           </span>
                         ) : null}
-                        {e.status === "reading" && e.progressPct > 0 ? (
-                          <span
-                            className="fx-library-label-3"
-                            role="progressbar"
-                            aria-label="Reading progress"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.min(100, Math.round(e.progressPct))}
-                            aria-valuetext={`${Math.min(100, Math.round(e.progressPct))}% read`}
-                          >
-                            <span
-                              className="block fx-library-label-4"
-                              style={{ width: `${Math.min(100, e.progressPct)}%` }}
-                            />
-                          </span>
-                        ) : null}
                       </BookLink>
+                      {e.status === "reading" && e.progressPct > 0 ? (
+                        <div className="cap-stack fx-library-box" data-gap="2">
+                          <progress
+                            className="fx-progress"
+                            aria-label={`${e.title}: reading progress`}
+                            value={Math.min(100, e.progressPct)}
+                            max={100}
+                          />
+                          <span className="fx-small-dim">
+                            {Math.min(100, Math.round(e.progressPct))}% read
+                          </span>
+                        </div>
+                      ) : null}
                       <div className="cap-stack fx-library-box" data-gap="2">
                         <BookLink entry={e} className="fx-item-title fx-library-link-2">
                           {e.title}
@@ -193,6 +180,14 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               )}
               <ShowMore list={library} />
             </div>
+
+            <section className="fx-block cap-stack" data-gap="4">
+              <h2 className="fx-head" data-size="block">
+                Bring your list with you.
+              </h2>
+              <p>Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.</p>
+              <ButtonLink to="/import">Import a list</ButtonLink>
+            </section>
           </div>
 
           {/* Sidebar: streak, goals, shelves */}
@@ -234,9 +229,12 @@ function UploadBook() {
   const upload = useUploadBook();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
-      <FileButton accept={ACCEPT} pending={upload.pending} onFile={(file) => upload.fire(file)}>
-        {upload.pending ? "Uploading..." : UPLOAD_LABEL}
-      </FileButton>
+      <div className="cap-cluster" data-gap="3">
+        <FileButton accept={ACCEPT} pending={upload.pending} onFile={(file) => upload.fire(file)}>
+          {upload.pending ? "Uploading..." : UPLOAD_LABEL}
+        </FileButton>
+        <ButtonLink to="/diary">Diary</ButtonLink>
+      </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         {UPLOAD_HINT}
       </p>

@@ -38,7 +38,6 @@ function Frame({ step, children }: { step?: 1 | 2; children: React.ReactNode }) 
     <div className="fx-onboarding-box">
       <div className="cap-stack fx-onboarding-stack" data-gap="7">
         <Link to="/" className="fx-onboarding-link">
-          <span aria-hidden="true">🦊</span>
           <span>Foxing</span>
         </Link>
         <div className="cap-stack" data-gap="4">

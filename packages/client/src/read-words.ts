@@ -43,13 +43,14 @@ const STATE: Record<ReadCard["state"], string> = {
   cancelled: "Called off", // codespell:ignore
 };
 
+/** "Starts January 5, 2027". A start day has no time of day, so it is worded in UTC and reads the same everywhere. */
+export const startsOn = (day: string) =>
+  `Starts ${new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`;
+
 /** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. */
 export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
   const readers = count(read.seatsTaken, "reader");
-  const state =
-    read.state === "open" && read.opensOn
-      ? `Starts ${new Date(read.opensOn).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`
-      : STATE[read.state];
+  const state = read.state === "open" && read.opensOn ? startsOn(read.opensOn) : STATE[read.state];
   return [
     `Led by ${personName(read.leader)}`,
     state,

@@ -23,16 +23,16 @@ export default function Write({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="items-start fx-club-detail-row">
-          <h1 className="cap-title" data-size="1">
-            Your books
+        <div className="cap-stack" data-gap="5">
+          <h1 className="fx-head" data-size="poster">
+            Just write the foxing chapter.
           </h1>
           <div className="cap-cluster" data-gap="3">
-            <Link to="/write/page" className="cap-btn">
-              Your page
-            </Link>
             <Link to="/write/new" className="cap-btn" data-variant="primary">
               Start a book
+            </Link>
+            <Link to="/write/page" className="cap-btn">
+              Your page
             </Link>
           </div>
         </div>
@@ -45,25 +45,40 @@ export default function Write({ loaderData }: Route.ComponentProps) {
             </p>
           </EmptyState>
         ) : (
-          <ul className="divided">
+          <ul className="cap-stack" data-gap="3">
             {releases.map((r) => (
-              <li key={r.book.id} className="cap-stack py-2" data-gap="2">
-                <h2 className="cap-title" data-size="3">
+              <li key={r.book.id} className="fx-block cap-stack" data-gap="3">
+                <h2 className="fx-head" data-size="block">
                   <Link to={`/write/${r.book.id}`}>{r.book.title}</Link>
                   {r.withdrawnAt ? <span className="badge ml-2">Withdrawn</span> : null}
                 </h2>
-                <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+                <progress
+                  className="fx-progress"
+                  value={r.chaptersReady}
+                  max={Math.max(1, r.chapterCount)}
+                  aria-hidden
+                />
+                <p className="fx-small-dim">
                   {r.chaptersReady} of {count(r.chapterCount, "chapter")} ready
                 </p>
                 {r.reads.length > 0 ? (
-                  <p className="cap-text cap-cluster" data-size="small" data-face="ui" data-gap="3">
+                  <p className="cap-cluster" data-gap="3">
                     {r.reads.map((read) => (
-                      <Link key={read.id} to={`/reads/${read.slug ?? read.id}`}>
+                      <Link key={read.id} to={`/reads/${read.slug ?? read.id}`} className="link">
                         {read.title}
                       </Link>
                     ))}
                   </p>
                 ) : null}
+                {r.withdrawnAt ? null : (
+                  <Link
+                    to={`/write/${r.book.id}`}
+                    className="cap-btn fx-wide"
+                    data-variant="primary"
+                  >
+                    Keep writing
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

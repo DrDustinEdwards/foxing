@@ -430,9 +430,11 @@ export function ReaderTopBar({
         <Link
           to={opensInReader(book.slug) ? "/library" : `/books/${book.slug}`}
           className="fx-reader-panels-link-2"
-          aria-label={opensInReader(book.slug) ? "Back to your library" : "Back to book page"}
+          aria-label={
+            opensInReader(book.slug) ? "Close, back to your library" : "Close, back to book page"
+          }
         >
-          ‹ Back
+          Close
         </Link>
         <div
           className="cap-text cap-clamp fx-reader-panels-box-2"

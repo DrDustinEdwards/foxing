@@ -228,12 +228,9 @@ export function CreateGoal() {
   return (
     <section className="cap-card cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="3">
-        <p className="fx-field-label">Set a new goal</p>
+        <p className="fx-field-label">Set a new goal, in books</p>
         <div className="cap-cluster" data-gap="3">
           <TargetInput label="Number of books" value={target} onChange={setTarget} />
-          <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-            books
-          </span>
           <GoalPeriodSelect value={period} onChange={setPeriod} />
           <button
             type="button"
