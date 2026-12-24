@@ -50,7 +50,7 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
           ) : (
             <ul className="cap-stack" data-gap="3">
               {notifications.map((n) => (
-                <li key={n.id} className="items-start cap-card fx-notifications-card">
+                <li key={n.id} className="items-start cap-card fx-card-row">
                   <span
                     aria-hidden="true"
                     className={n.isRead ? "fx-dot" : "fx-dot fx-dot-unread"}
@@ -72,7 +72,7 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
                       )}
                     </p>
                     {n.body ? <p className="fx-ui-muted">{n.body}</p> : null}
-                    <p className="fx-mono-dim">
+                    <p className="fx-small-dim">
                       <Time at={n.createdAt} format="exact" />
                     </p>
                   </div>

@@ -109,7 +109,7 @@
   padding: var(--space-3-5) var(--space-3);
 }
 .fx-acct-stats dt {
-  font-size: var(--fs-tiny);
+  font-size: var(--fs-small);
   line-height: var(--leading-tight-5);
   color: var(--dim);
 }

@@ -23,7 +23,7 @@ function Senses({ senses }: { senses: DictionarySense[] }) {
         {shown.map((s, i) => (
           <li key={`${s.partOfSpeech}:${s.definition}`} className="cap-text">
             {s.partOfSpeech !== shown[i - 1]?.partOfSpeech ? (
-              <span className="fx-reader-panels-label-4">{s.partOfSpeech} </span>
+              <span className="fx-small-dim">{s.partOfSpeech} </span>
             ) : null}
             {s.definition}
             {s.example ? <q className="fx-reader-sense-example">{s.example}</q> : null}

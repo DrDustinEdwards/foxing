@@ -1,10 +1,3 @@
-.fx-auth-shell-link,
-.fx-paywall-title,
-.fx-onboarding-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
 .fx-auth-shell-grid {
   display: grid;
   min-height: 100dvh;
@@ -16,21 +9,14 @@
   width: 100%;
   max-width: 24rem;
 }
-.fx-auth-shell-link,
 .fx-paywall-title {
   font-family: var(--display);
   font-size: var(--title-3);
   line-height: var(--line-box-8);
   font-weight: var(--weight-semibold);
 }
-.fx-auth-shell-link {
-  color: var(--text);
-}
 .fx-auth-shell-card {
   --pad-card: var(--space-6-5);
-}
-.fx-auth-shell-label {
-  color: var(--muted);
 }
 .fx-auth-shell-link-2 {
   font-weight: var(--weight-medium);
@@ -48,9 +34,6 @@
   flex: 1 1 0%;
   background-color: var(--line);
 }
-.fx-auth-shell-label-3 {
-  color: var(--dim);
-}
 .fx-auth-shell-text-2 {
   border-radius: var(--radius-m);
   background-color: var(--sunken);
@@ -59,11 +42,8 @@
 
 .fx-paywall-card {
   --cap-dialog-w: 28rem;
-  --fx-on-dark: #f3f3f1;
   border-radius: var(--radius-l);
-  background-color: #1b1b1d;
   padding: var(--space-7);
-  color: var(--fx-on-dark);
 }
 .fx-paywall-btn {
   position: absolute;
@@ -74,39 +54,28 @@
   width: 2.25rem;
   place-items: center;
   border-radius: var(--radius-full);
-  color: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
+  color: var(--muted);
   transition-property: color, background-color, border-color;
   transition-duration: var(--dur-quick);
   &:hover {
-    background-color: color-mix(in srgb, #fff 10%, transparent);
-    color: var(--fx-on-dark);
+    background-color: var(--surface);
+    color: var(--text);
   }
-}
-.fx-paywall-text {
-  font-family: var(--ui);
-  font-size: var(--title-6);
-  line-height: var(--line-box-6);
-  color: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
 }
 .fx-paywall-row-2 {
   display: flex;
   gap: var(--space-3);
-  color: color-mix(in srgb, var(--fx-on-dark) 90%, transparent);
 }
 .fx-paywall-text-2 {
-  color: color-mix(in srgb, var(--fx-on-dark) 60%, transparent);
+  color: var(--dim);
 }
 .fx-paywall-text-3 {
-  padding-block: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-m);
-  border: var(--line-w) solid color-mix(in srgb, var(--fx-on-dark) 40%, transparent);
-  color: var(--fx-on-dark);
+  border: var(--line-w) solid currentColor;
 }
 .fx-paywall-link {
   text-decoration-line: underline;
-  &:hover {
-    color: var(--fx-on-dark);
-  }
 }
 .fx-account-sections-label-4 {
   color: var(--ok);
@@ -127,16 +96,6 @@
   font-size: var(--title-4);
   line-height: var(--line-box-7);
   color: var(--crit);
-}
-.fx-preference-sections-stack,
-.fx-settings-card-stack {
-  display: flex;
-  flex-direction: column;
-}
-.fx-preference-sections-stack-2 {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 .fx-settings-card-card {
   display: flex;
@@ -174,20 +133,12 @@
     line-height: var(--line-box-10);
   }
 }
-.fx-onboarding-text {
-  color: var(--muted);
-}
 .fx-onboarding-legend {
   margin-block-end: var(--space-2);
 }
 .fx-onboarding-label-3 {
   font-weight: var(--weight-regular);
   color: var(--dim);
-}
-.fx-onboarding-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2-5);
 }
 .fx-onboarding-btn {
   display: inline-flex;
@@ -200,13 +151,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.fx-onboarding-btn-2 {
-  &:hover {
-    color: var(--text);
-  }
-}
 
-/* Capsomer's plan choice on the paywall's dark band: its tokens, set for the band. Each plan is
+/* Capsomer's plan choice on the paywall's dark band: its tokens, set for the near-black block. Each plan is
    the field's card choice (Capsomer 0.151), so the chosen card's edge, tint and radio are set too. */
 .fx-paywall-plans {
   --surface: transparent;
@@ -214,11 +160,9 @@
   --sel: transparent;
   --line: rgb(255 255 255 / 0.2);
   --line-strong: rgb(255 255 255 / 0.4);
-  --accent-line: var(--fx-on-dark);
-  --on: var(--fx-on-dark);
-  --primary-fg: var(--fx-on-dark);
-  --text: var(--fx-on-dark);
-  --muted: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
+  --accent-line: var(--text);
+  --on: var(--text);
+  --primary-fg: var(--text);
   --radius-m: var(--radius-l);
   /* The band is dark in both themes, so the radios draw dark rather than white. */
   color-scheme: dark;

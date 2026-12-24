@@ -1,7 +1,3 @@
-.fx-journal-archive-stack {
-  display: flex;
-  flex-direction: column;
-}
 .fx-journal-archive-link-2 {
   display: flex;
   justify-content: space-between;
@@ -50,10 +46,6 @@
   a:is(:hover, :focus-visible) & {
     color: var(--accent-text);
   }
-}
-.fx-journal-tag-text,
-.fx-journal-text-3 {
-  color: var(--muted);
 }
 
 .fx-journal-grid {

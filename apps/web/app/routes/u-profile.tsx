@@ -97,8 +97,8 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <Avatar src={profile.avatarUrl} name={name} size="lg" />
             <div className="cap-stack cap-shrink" data-gap="4">
               <div className="cap-stack fx-flip" data-gap="2">
-                <h1 className="fx-u-profile-title">{name}</h1>
-                <p className="fx-mono-body-dim">@{profile.username}</p>
+                <h1 className="measure fx-u-profile-title">{name}</h1>
+                <p className="fx-ui-dim">@{profile.username}</p>
               </div>
               {profile.bio ? <p className="fx-u-profile-text-2">{profile.bio}</p> : null}
               <dl className="fx-u-profile-stats">
@@ -108,12 +108,12 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                 <StatTile label="Following" value={followingCount} />
               </dl>
               {page.hasWriterPage ? (
-                <Link to={`/writers/${profile.username}`} className="fx-u-profile-link">
+                <Link to={`/writers/${profile.username}`} className="link">
                   Books by {name}
                 </Link>
               ) : null}
               {profile.favoriteGenres.length > 0 ? (
-                <div className="fx-u-profile-row-2">
+                <div className="cap-cluster" data-gap="3">
                   {profile.favoriteGenres.slice(0, 6).map((g) => (
                     <TagPill key={g}>{g}</TagPill>
                   ))}
@@ -121,7 +121,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
               ) : null}
               <Link
                 to={isOwner ? "/year" : `/u/${profile.username}/recap/${page.year}`}
-                className="fx-u-profile-link"
+                className="link"
               >
                 {page.year} in reading
               </Link>
@@ -130,7 +130,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
           {isOwner ? (
             <ButtonLink to="/settings">Edit profile</ButtonLink>
           ) : (
-            <div className="items-end fx-u-profile-stack-2">
+            <div className="cap-stack" data-gap="3" data-align="end">
               <FollowButton userId={profile.id} following={isFollowing} signedIn={signedIn} />
               {signedIn ? (
                 <CloseFriendToggle
@@ -201,7 +201,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="cap-stack fx-flip" data-gap="2">
-      <dt className="fx-caps fx-u-profile-caps-3">{label}</dt>
+      <dt className="fx-small-dim">{label}</dt>
       <dd className="fx-u-profile-title-2">{value}</dd>
     </div>
   );
@@ -223,7 +223,7 @@ function PrivateProfile({
           <h1 className="cap-title" data-size="2">
             {name}
           </h1>
-          <p className="fx-mono-body-dim">@{profile.username}</p>
+          <p className="fx-ui-dim">@{profile.username}</p>
         </div>
         <EmptyState title="This profile is private" />
         <SafetyActions

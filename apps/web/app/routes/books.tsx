@@ -96,10 +96,7 @@ async function shortBooks(db: Db): Promise<ShortBook[]> {
           {
             slug: b.slug,
             title: b.title,
-            author: b.author,
             coverUrl: b.coverUrl,
-            publicationYear: b.publicationYear,
-            yearLabel: b.yearLabel,
             hours: Math.max(1, Math.round(b.wordCount / (250 * 60))),
           },
         ]

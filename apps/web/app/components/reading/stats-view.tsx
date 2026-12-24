@@ -61,7 +61,7 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
                   <Meter
                     key={g.id}
                     as="li"
-                    className="py-3 fx-stats-card"
+                    className="fx-stats-card"
                     label={`${of} this ${g.periodType}`}
                     value={g.progress}
                     max={g.target}

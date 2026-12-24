@@ -51,7 +51,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             {leads ? (
               <button
                 type="button"
-                className="fx-small-dim fx-club-sections-btn"
+                className="fx-text-btn"
                 disabled={pin.pending}
                 onClick={() => pin.fire({ ...at, on: !thread.isPinned })}
               >
@@ -62,7 +62,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             {!thread.chapterId && (leads || (own && !thread.ofMeeting)) ? (
               <button
                 type="button"
-                className="fx-small-dim fx-club-sections-btn"
+                className="fx-text-btn"
                 disabled={remove.pending}
                 onClick={() => void remove.run(at).then((done) => done && leave())}
               >

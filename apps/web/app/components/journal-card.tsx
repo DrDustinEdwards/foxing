@@ -21,7 +21,11 @@ export function JournalCard({
       <div className="cap-card cap-stack fx-journal-tag-card" data-gap="5">
         {label ? <span className="group-label">{label}</span> : null}
         <Heading className="fx-journal-tag-title">{title}</Heading>
-        {excerpt ? <p className="fx-clamp-3 fx-journal-tag-text">{excerpt}</p> : null}
+        {excerpt ? (
+          <p className="cap-clamp cap-muted" data-lines="3">
+            {excerpt}
+          </p>
+        ) : null}
         {minutes ? <p className="fx-small-dim">{minutes} min read</p> : null}
       </div>
     </Link>

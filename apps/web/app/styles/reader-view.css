@@ -3,12 +3,11 @@
 /* The page's colors (READING_CANVAS in lib/reader/settings.ts). The document takes the page's theme while the reader is
    open, so Capsomer's tokens agree with them. */
 :root {
-  --fx-canvas-bg: #ffffff;
-  --fx-canvas-text: #1b1b1d;
+  --fx-canvas-bg: var(--surface);
+  --fx-canvas-text: var(--text);
 }
 :root[data-theme="dark"] {
-  --fx-canvas-bg: #131314;
-  --fx-canvas-text: #f3f3f1;
+  --fx-canvas-bg: var(--ground);
 }
 :root[data-canvas="sepia"] {
   --fx-canvas-bg: #f5edda;
@@ -126,14 +125,24 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+/* The button is as big as a finger needs, and its color a disc in the middle. */
 .fx-reader-swatch {
-  block-size: 1.25rem;
-  inline-size: 1.25rem;
-  border: var(--line-w) solid var(--line-strong);
-  border-radius: var(--radius-full);
-}
-.fx-reader-swatch[aria-pressed="true"] {
-  box-shadow: 0 0 0 var(--line-w-thick) var(--ring);
+  display: grid;
+  place-items: center;
+  block-size: var(--target);
+  inline-size: var(--target);
+  forced-color-adjust: none;
+  &::before {
+    content: "";
+    block-size: 1.25rem;
+    inline-size: 1.25rem;
+    border: var(--line-w) solid var(--line-strong);
+    border-radius: var(--radius-full);
+    background: currentColor;
+  }
+  &[aria-pressed="true"]::before {
+    box-shadow: 0 0 0 var(--line-w-thick) var(--ring);
+  }
 }
 .fx-reader-note {
   block-size: 6rem;
@@ -221,7 +230,6 @@
   margin: 0;
   border: 0;
   padding-inline: 0;
-  z-index: var(--z-dialog, 50);
   overflow-y: auto;
   padding-block: var(--space-6);
 }
@@ -237,14 +245,10 @@
   cursor: pointer;
 }
 /* On the chapter's fox field the block keeps the two answers of the night apart: fox to go on, gray to stop. */
-.fx-chapter-done .fx-ink .cap-btn[data-variant="primary"] {
-  background: #b04a1c;
-  border-color: transparent;
-  color: #ffffff;
-}
-.fx-chapter-done .fx-ink .cap-btn:not([data-variant]) {
-  background: #3a3a3d;
-  color: #f3f3f1;
+.fx-chapter-done .fx-ink {
+  --primary: var(--fx-fox);
+  --primary-hover: var(--fx-fox-deep);
+  --primary-line: var(--fx-fox);
 }
 .fx-book-done-cover {
   inline-size: min(16rem, 70%);
@@ -259,8 +263,4 @@
   & dd {
     margin: 0;
   }
-}
-.fx-chapter-done .cap-btn[data-variant="ink"] {
-  background: #1b1b1d;
-  color: #ffffff;
 }

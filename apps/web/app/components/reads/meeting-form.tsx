@@ -268,7 +268,7 @@ export default function MeetingForm({
           </label>
         </fieldset>
       ) : null}
-      <div className="fx-club-schedule-row">
+      <div className="cap-cluster" data-gap="3">
         <button
           type="submit"
           disabled={pending}
@@ -278,7 +278,7 @@ export default function MeetingForm({
         >
           {meeting ? "Save" : "Schedule"}
         </button>
-        <button type="button" onClick={onDone} className="fx-ui-small fx-club-schedule-btn-2">
+        <button type="button" onClick={onDone} className="fx-text-btn">
           Cancel
         </button>
       </div>

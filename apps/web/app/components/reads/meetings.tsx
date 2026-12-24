@@ -120,7 +120,7 @@ function Meeting({
         <>
           {past ? null : (
             <div className="cap-stack" data-gap="2">
-              <div className="fx-club-schedule-row">
+              <div className="cap-cluster" data-gap="3">
                 {meetingAnswers(m, owner).map(({ status, label, mine }) => (
                   <button
                     key={status}
@@ -141,7 +141,8 @@ function Meeting({
               ) : null}
               {m.myRsvp === "going" ? (
                 <form
-                  className="fx-club-schedule-row"
+                  className="cap-cluster"
+                  data-gap="3"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const bringing = String(new FormData(e.currentTarget).get("bringing") ?? "");
@@ -197,7 +198,7 @@ function Meeting({
               ))}
             </fieldset>
           ) : null}
-          <div className="fx-club-schedule-row">
+          <div className="cap-cluster" data-gap="3">
             {past ? null : (
               <a href={`/api/v1/meetings/${m.id}.ics`} className="fx-ui-accent">
                 Add to calendar
@@ -224,7 +225,7 @@ function Meeting({
                     type="button"
                     disabled={cancel.pending}
                     onClick={(e) => calling.ask("one", e.currentTarget)}
-                    className="fx-ui-small fx-club-schedule-btn-2"
+                    className="fx-text-btn"
                   >
                     Call off
                   </button>
@@ -234,7 +235,7 @@ function Meeting({
                     type="button"
                     disabled={cancel.pending}
                     onClick={(e) => calling.ask("following", e.currentTarget)}
-                    className="fx-ui-small fx-club-schedule-btn-2"
+                    className="fx-text-btn"
                   >
                     Call off this and the later ones
                   </button>

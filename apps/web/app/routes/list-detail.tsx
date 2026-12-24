@@ -90,7 +90,7 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
             {books.map((entry, i) => (
               <li key={entry.bookId} className="cap-card fx-between fx-list-detail-card">
                 <div className="fx-list-detail-row">
-                  <span className="fx-mono-body-dim">{i + 1}</span>
+                  <span className="fx-ui-dim">{i + 1}</span>
                   <div className="cap-stack cap-shrink" data-gap="2">
                     <div>
                       {entry.book ? (

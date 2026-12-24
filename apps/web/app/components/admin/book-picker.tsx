@@ -28,11 +28,7 @@ export function BookPicker({
               by {selected.author}
             </span>
           </span>
-          <button
-            type="button"
-            onClick={() => onPick(null)}
-            className="cap-keep fx-ui fx-book-picker-btn"
-          >
+          <button type="button" onClick={() => onPick(null)} className="cap-keep fx-text-btn">
             Change
           </button>
         </div>

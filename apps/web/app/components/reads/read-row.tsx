@@ -12,7 +12,7 @@ export function ReadRow({ read }: { read: ReadCard }) {
           {read.title}
         </h3>
         {read.book ? (
-          <p className="fx-prose-muted fx-clubs-text">
+          <p className="fx-prose-muted cap-clamp">
             {read.book.title} by {read.book.author}
           </p>
         ) : null}

@@ -20,8 +20,8 @@ export function AuthShell({
   return (
     <main className="fx-auth-shell-grid">
       <div className="cap-stack fx-auth-shell-box" data-gap="7">
-        <Link to="/" className="justify-center fx-auth-shell-link">
-          <span>Foxing</span>
+        <Link to="/" className="cap-text fx-wordmark" data-align="center">
+          Foxing
         </Link>
         <div className="cap-stack" data-gap="5">
           <div className="cap-card cap-stack fx-auth-shell-card" data-gap="7">
@@ -84,7 +84,7 @@ export function AuthDivider() {
   return (
     <div className="cap-cluster" data-gap="4" aria-hidden="true">
       <span className="fx-auth-shell-label-2" />
-      <span className="fx-ui-small fx-auth-shell-label-3">or</span>
+      <span className="fx-small-dim">or</span>
       <span className="fx-auth-shell-label-2" />
     </div>
   );

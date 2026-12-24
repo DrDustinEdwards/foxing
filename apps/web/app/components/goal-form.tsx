@@ -170,13 +170,13 @@ export function GoalItem({
           ) : null}
         </span>
         <div className="cap-keep cap-cluster" data-gap="4">
-          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-goals-btn">
+          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-text-btn">
             {editing ? "Cancel" : "Edit"}
           </button>
           <RemoveButton
             title={`Remove your goal of ${goalLine(goal)}?`}
             body="The books you finished stay in your record."
-            className="fx-ui-small fx-goals-btn-2"
+            className="fx-text-btn"
             disabled={remove.pending}
             remove={() => remove.run({ id: goal.id })}
           />

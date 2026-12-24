@@ -36,10 +36,14 @@ const DEFAULT_LAYERS: LayerState = { mine: true, read: true, friends: true, ever
 
 const fromFriend = (note: ReaderNote) => note.visibility === "friends";
 
-/** How many marks each layer's chip counts. `read` is null when the reader holds no seat in a read of this book: no such layer. */
+/** How many marks each layer's chip counts; null for a layer there is none of: no seat in a read of this book, or no popular passage. */
 export function layerCounts(others: ReaderNote[], popular: ReaderPopular[], inRead: boolean) {
   const friends = others.filter(fromFriend).length;
-  return { read: inRead ? others.length - friends : null, friends, everyone: popular.length };
+  return {
+    read: inRead ? others.length - friends : null,
+    friends,
+    everyone: popular.length || null,
+  };
 }
 
 export const LAYERS_KEY = "foxing.reader.layers";

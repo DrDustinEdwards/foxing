@@ -24,7 +24,7 @@ export function FollowButton({
   }
 
   return (
-    <div className="items-start fx-follow-button-stack">
+    <div className="cap-stack" data-gap="3" data-align="start">
       <button
         type="button"
         onClick={() => fire({ userId, on: !following })}

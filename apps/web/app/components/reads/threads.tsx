@@ -134,7 +134,7 @@ export function ThreadsSection({
               <Link to={`${base}/t/${t.id}`}>
                 <div className="cap-card">
                   {t.type === "announcement" || t.isPinned || t.unread ? (
-                    <p className="fx-caps-wide fx-club-sections-caps">
+                    <p className="badge">
                       {[
                         t.unread ? "New" : null,
                         t.type === "announcement" ? "Announcement" : t.isPinned ? "Pinned" : null,

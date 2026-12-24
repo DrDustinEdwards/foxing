@@ -167,13 +167,13 @@ function PollCard({ poll, readId, leads, member }: Leading & { poll: ReadPoll })
           </p>
         </div>
         {poll.isClosed ? (
-          <span className="fx-caps-wide">Closed</span>
+          <span className="fx-small-dim">Closed</span>
         ) : leads || poll.createdBy === member ? (
           <button
             type="button"
             onClick={() => close.fire({ readId, pollId: poll.id })}
             disabled={pending}
-            className="fx-small-dim fx-club-schedule-btn-3"
+            className="fx-text-btn"
           >
             Close poll
           </button>

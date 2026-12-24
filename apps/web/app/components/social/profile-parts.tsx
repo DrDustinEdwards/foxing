@@ -65,7 +65,7 @@ export function ProfileCovers({ books }: { books: (W.ProfileBook & { progressPct
                 {b.title}
               </span>
               {b.progressPct === undefined ? null : (
-                <span className="cap-clamp block fx-u-profile-label-5" data-lines="1">
+                <span className="cap-clamp block fx-small-dim" data-lines="1">
                   {Math.round(b.progressPct)}% read
                 </span>
               )}
@@ -83,10 +83,10 @@ export function ProfileHighlights({ highlights }: { highlights: OpenProfile["pub
       {highlights.map((h) => (
         <li key={h.id} className="cap-card">
           {h.selectedText ? (
-            <blockquote className="fx-u-profile-quote">"{h.selectedText}"</blockquote>
+            <blockquote className="cap-muted">"{h.selectedText}"</blockquote>
           ) : null}
           {h.bookTitle ? (
-            <p className="fx-mono-dim">
+            <p className="fx-small-dim">
               {h.bookSlug ? (
                 <Link to={`/books/${h.bookSlug}`} className="hover-accent">
                   {h.bookTitle}
@@ -116,7 +116,7 @@ export function ProfileShelves({ shelves }: { shelves: OpenProfile["publicShelve
           >
             {s.name}
           </p>
-          <p className="fx-mono-dim">{count(s.bookCount, "book")}</p>
+          <p className="fx-small-dim">{count(s.bookCount, "book")}</p>
         </li>
       ))}
     </ul>
@@ -125,7 +125,7 @@ export function ProfileShelves({ shelves }: { shelves: OpenProfile["publicShelve
 
 /** A review; one its writer marked for spoilers stays folded until the reader opens it. */
 function Review({ text, hidden }: { text: string; hidden: boolean }) {
-  const review = <p className="fx-u-profile-quote">{text}</p>;
+  const review = <p className="cap-muted">{text}</p>;
   if (!hidden) return review;
   return (
     <details>
@@ -164,7 +164,7 @@ export function ProfileDiary({
           </div>
           {d.review ? <Review text={d.review} hidden={d.containsSpoilers} /> : null}
           {d.visibility !== "public" ? (
-            <p className="fx-caps-wide">{VISIBILITY_LABELS[d.visibility]}</p>
+            <p className="fx-small-dim">{VISIBILITY_LABELS[d.visibility]}</p>
           ) : null}
           {d.review ? (
             <SafetyActions person={person} targetType="book_review" targetId={d.id} />
@@ -186,7 +186,7 @@ export function ProfileLists({ lists }: { lists: OpenProfile["lists"] }) {
         <li key={l.id}>
           <Link to={`/lists/${l.id}`} className="fx-between fx-profile-row">
             <span className="fx-ui-text">{l.title}</span>
-            {!l.isPublic ? <span className="fx-u-profile-caps-2">Private</span> : null}
+            {!l.isPublic ? <span className="fx-small-dim">Private</span> : null}
           </Link>
         </li>
       ))}
@@ -202,7 +202,7 @@ export function ProfileActivity({ activity }: { activity: OpenProfile["activity"
       Nothing recent.
     </p>
   ) : (
-    <ul className="fx-ui-muted fx-u-profile-stack-3">
+    <ul className="fx-ui-muted">
       {activity.map((a) => (
         <li key={a.id} className="fx-u-profile-item-2">
           {capitalized(activityText(a))}

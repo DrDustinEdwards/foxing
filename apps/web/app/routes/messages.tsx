@@ -30,7 +30,7 @@ function Row({ c }: { c: ConversationItem }) {
   return (
     <li>
       <Link to={`/messages/${c.id}`}>
-        <div className="cap-card fx-message-row">
+        <div className="cap-card fx-baseline-between">
           <span className="cap-text" data-tone="ink" data-face="ui">
             {personName(c.with)}
             {c.unread > 0 ? ` · ${c.unread} new` : ""}

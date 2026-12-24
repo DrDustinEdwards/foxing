@@ -1,5 +1,5 @@
-import { personName } from "@foxing/client/read-words";
-import { startsOn } from "@foxing/client/read-words";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { personName, startsOn } from "@foxing/client/read-words";
 import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
@@ -11,21 +11,17 @@ import { bookHref, readPath } from "~/lib/book-href";
 export type ShortBook = {
   slug: string;
   title: string;
-  author: string;
   coverUrl: string | null;
-  publicationYear: number | null;
-  yearLabel: string | null;
   hours: number;
 };
 
 const WAYS = [
-  ["/books", "Everything"],
-  ["#books", "Classics"],
+  ["#books", "Everything"],
   ["/clubs", "Clubs"],
   ["/writers", "Writers"],
 ] as const;
 
-/** The top of Discover: the search, the four ways in, and what is starting, short, or new. */
+/** The top of Discover: the search, the three ways in, and what is starting, short, or new. */
 export function Discover({
   reads,
   short,
@@ -41,9 +37,9 @@ export function Discover({
         <SearchBox />
         <nav aria-label="What to look for" className="cap-cluster" data-gap="3">
           {WAYS.map(([href, label]) => (
-            <a key={label} href={href} className="cap-chip" aria-current={label === "Everything"}>
+            <Link key={href} to={href} className="cap-chip">
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
       </div>
@@ -66,7 +62,7 @@ export function Discover({
                   <h3 className="fx-head">{r.title}</h3>
                   <p>
                     {r.opensOn ? `${startsOn(r.opensOn)}. ` : ""}
-                    {r.seatsTaken} {r.seatsTaken === 1 ? "reader" : "readers"}.
+                    {plural(r.seatsTaken, "reader")}.
                   </p>
                   <Button to={readPath(r)} variant="secondary">
                     {r.price ? "See the club" : "Join"}
@@ -94,9 +90,7 @@ export function Discover({
                     sizes="(min-width: 64rem) 200px, 30vw"
                   />
                   <strong>{b.title}</strong>
-                  <span className="fx-small-dim">
-                    {b.hours} {b.hours === 1 ? "hour" : "hours"}
-                  </span>
+                  <span className="fx-small-dim">{plural(b.hours, "hour")}</span>
                 </Link>
               </li>
             ))}
@@ -134,7 +128,7 @@ export function Discover({
       <div className="fx-block fx-aside" data-tone="quiet">
         <p>Not here? Bring your own ebook. It stays private to you.</p>
         <Button to="/library" variant="secondary">
-          Add
+          Add your ebook
         </Button>
       </div>
     </>

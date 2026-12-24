@@ -49,8 +49,8 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <p className="cap-title" data-size="2">
               {t.value}
             </p>
-            <p className="fx-caps fx-admin-caps">{t.label}</p>
-            {t.sub ? <p className="fx-ui-small fx-admin-text">{t.sub}</p> : null}
+            <p className="fx-small-dim">{t.label}</p>
+            {t.sub ? <p className="fx-small-dim">{t.sub}</p> : null}
           </div>
         ))}
       </div>
@@ -81,12 +81,12 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
           {(a) => (
             <li key={a.id} className="py-2 cap-stack" data-gap="1">
               <div className="cap-spread" data-gap="4" data-align="center">
-                <span className="fx-admin-label">{a.action}</span>
+                <span className="fx-small-dim">{a.action}</span>
                 <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
                   {a.actor ?? "System"} · {adminTime(a.performedAt)}
                 </span>
               </div>
-              {a.params ? <p className="fx-admin-text">{auditTarget(a.params)}</p> : null}
+              {a.params ? <p className="cap-muted">{auditTarget(a.params)}</p> : null}
             </li>
           )}
         </AdminList>

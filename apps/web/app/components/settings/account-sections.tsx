@@ -132,7 +132,7 @@ export function UsernameSection({ initial }: { initial: string }) {
           <span className="fx-label">Username</span>
           <span className="cap-stack" data-gap="2">
             <span className="cap-cluster" data-gap="3">
-              <span className="fx-mono-body-dim">@</span>
+              <span className="fx-ui-dim">@</span>
               <input
                 id={inputId}
                 value={value}

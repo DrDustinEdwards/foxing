@@ -21,7 +21,7 @@ export function YearNumbers({ recap }: { recap: RecapPage["recap"] }) {
           <p className="cap-title" data-size="2">
             {s.value}
           </p>
-          <p className="fx-caps-wide">{s.label}</p>
+          <p className="fx-small-dim">{s.label}</p>
         </div>
       ))}
     </section>
@@ -37,7 +37,7 @@ export function TopBooks({ books }: { books: RecapPage["recap"]["topBooks"] }) {
       </h2>
       <ol className="cap-stack" data-gap="3">
         {books.map((b) => (
-          <li key={b.bookId} className="py-3 fx-year-card-2">
+          <li key={b.bookId} className="fx-row fx-baseline-between">
             <Link to={bookHref(b.slug)} className="fx-year-link">
               {b.title}
             </Link>

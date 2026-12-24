@@ -1,11 +1,6 @@
 /* The shared pieces of components/ui.tsx that Capsomer has no component for: the tag pill and
    metadata chip, the entity card, the page heading, and Foxing's avatar sizes. */
 .fx-tag,
-.fx-lists-caps,
-.fx-vocabulary-caps {
-  font-size: var(--fs-tiny-5);
-}
-.fx-tag,
 .fx-chip {
   display: inline-flex;
   align-items: center;
@@ -13,12 +8,12 @@
   padding: var(--space-2) var(--space-3-5);
 }
 .fx-tag {
-  background: var(--accent-soft);
+  font-size: var(--fs-small);
   color: var(--accent-text);
 }
 a.fx-tag:hover {
   color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent-soft), var(--accent) 12%);
+  background: color-mix(in srgb, var(--text) 18%, transparent);
 }
 .fx-chip {
   gap: var(--space-2-5);
@@ -40,7 +35,9 @@ a:hover > .fx-entity {
   }
 }
 
+/* Nothing yet is a white block like any other, not a dashed outline. */
 .fx-empty {
+  border-style: none;
   border-radius: var(--radius-l);
   background: var(--surface);
   padding: var(--space-9) var(--space-6);
@@ -62,7 +59,6 @@ a:hover > .fx-entity {
 }
 
 .fx-avatar {
-  background: var(--accent-soft);
   color: var(--accent-text);
   font-family: var(--ui);
 }

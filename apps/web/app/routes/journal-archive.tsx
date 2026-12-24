@@ -56,7 +56,7 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
         <div className="cap-stack" data-gap="8">
           <div className="cap-stack" data-gap="7">
             {tags.length > 0 ? (
-              <div className="fx-journal-archive-row">
+              <div className="cap-cluster" data-gap="3">
                 {tags.map((t) => (
                   <TagPill key={t.tag} to={journalTagPath(t.tag)}>
                     {titleCase(t.tag)} &middot; {t.count}
@@ -68,7 +68,7 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
             {result.posts.length === 0 ? (
               <EmptyState title="Nothing published yet" />
             ) : (
-              <ul className="fx-journal-archive-stack">
+              <ul>
                 {result.posts.map((post) => (
                   <li key={post.slug}>
                     <Link
@@ -86,7 +86,7 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
                         ) : null}
                       </div>
                       {post.tags?.[0] ? (
-                        <span className="cap-keep fx-mono-dim">{titleCase(post.tags[0])}</span>
+                        <span className="cap-keep fx-small-dim">{titleCase(post.tags[0])}</span>
                       ) : null}
                     </Link>
                   </li>

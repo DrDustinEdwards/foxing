@@ -304,6 +304,7 @@ export function ReaderView(props: ReaderViewProps) {
             (~single 40rem column, wider for two-column mode). */}
         <div
           ref={containerRef}
+          tabIndex={-1}
           data-testid="reader-container"
           className="relative fx-reader-view-box-2"
           style={{ maxWidth: !settings.scroll && settings.columns === 2 ? "64rem" : "40rem" }}
@@ -332,6 +333,8 @@ export function ReaderView(props: ReaderViewProps) {
                 leavePage();
                 jump();
                 engine?.goToHref(href);
+                // The finish button goes with its chapter, so the page takes the focus.
+                containerRef.current?.focus();
               }}
             />
           </Suspense>

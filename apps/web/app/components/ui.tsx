@@ -20,27 +20,18 @@ export function Container({
   );
 }
 
-export function TagPill({
-  children,
-  to,
-  className,
-}: {
-  children: React.ReactNode;
-  to?: string;
-  className?: string;
-}) {
-  const cls = cn("fx-tag", className);
+export function TagPill({ children, to }: { children: React.ReactNode; to?: string }) {
   return to ? (
-    <Link to={to} className={cls}>
+    <Link to={to} className="fx-tag">
       {children}
     </Link>
   ) : (
-    <span className={cls}>{children}</span>
+    <span className="fx-tag">{children}</span>
   );
 }
 
-export function Chip({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn("fx-chip", className)}>{children}</span>;
+export function Chip({ children }: { children: React.ReactNode }) {
+  return <span className="fx-chip">{children}</span>;
 }
 
 export function FilterTab({
@@ -119,17 +110,9 @@ export function Button({
 }
 
 /** Capsomer's card as one destination: the link wraps the card's <div> (an <article> there leaves the link with no name). */
-export function EntityCard({
-  to,
-  children,
-  className,
-}: {
-  to: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+export function EntityCard({ to, children }: { to: string; children: React.ReactNode }) {
   return (
-    <Link to={to} className={className}>
+    <Link to={to}>
       <div className="cap-card fx-entity">{children}</div>
     </Link>
   );

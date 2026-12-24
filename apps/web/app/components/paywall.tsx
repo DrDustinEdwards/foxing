@@ -49,7 +49,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
       size="sm"
       closeButton={false}
       aria-labelledby={titleId}
-      className="fx-paywall-card"
+      className="fx-ink fx-paywall-card"
     >
       <link rel="stylesheet" href={planChoiceCss} precedence="default" />
       <div className="cap-stack" data-gap="6">
@@ -57,7 +57,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
           <p id={titleId} className="fx-paywall-title">
             Foxing Plus
           </p>
-          <p className="italic fx-paywall-text">your AI reading companion.</p>
+          <p className="italic cap-muted">your AI reading companion.</p>
         </div>
 
         <ul className="cap-stack" data-gap="3">

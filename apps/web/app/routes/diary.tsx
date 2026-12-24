@@ -108,7 +108,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
           <div className="cap-stack" data-gap="6">
             <div className="cap-cluster" data-gap="5">
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-caps fx-diary-caps-2">Rating</span>
+                <span className="fx-small-dim">Rating</span>
                 <NativeSelect
                   value={rating}
                   onChange={(e) => setRating(e.target.value as RatingFilter)}
@@ -120,7 +120,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-caps fx-diary-caps-2">Review</span>
+                <span className="fx-small-dim">Review</span>
                 <NativeSelect
                   value={review}
                   onChange={(e) => setReview(e.target.value as ReviewFilter)}
@@ -131,7 +131,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-caps fx-diary-caps-2">Sort</span>
+                <span className="fx-small-dim">Sort</span>
                 <NativeSelect
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortOrder)}
@@ -153,7 +153,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
               <div className="cap-stack" data-gap="7">
                 {groups.map((g) => (
                   <section key={g.label ?? "all"} className="cap-stack">
-                    {g.label ? <h2 className="fx-diary-caps-3">{g.label}</h2> : null}
+                    {g.label ? <h2 className="fx-small-dim">{g.label}</h2> : null}
                     <ul className="cap-stack">
                       {g.items.map((e) => (
                         <EntryCard key={e.id} entry={e} reread={rereadIds.has(e.id)} />
@@ -171,13 +171,13 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
 }
 
 function RereadBadge() {
-  return <span className="cap-keep fx-caps fx-diary-caps-4">Re-read</span>;
+  return <span className="cap-keep badge">Re-read</span>;
 }
 
 function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean }) {
   const remove = useDeleteDiaryEntry();
   return (
-    <li className="cap-card fx-diary-card">
+    <li className="cap-card fx-card-row">
       <div className="cap-keep fx-diary-box">
         {e.book ? (
           <Link to={bookHref(e.book.slug)} className="block">
@@ -191,7 +191,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
           </Link>
         ) : null}
       </div>
-      <div className="cap-stack fx-diary-box-2" data-gap="3">
+      <div className="cap-stack cap-grow" data-gap="3">
         <div className="cap-spread" data-gap="4" data-align="start">
           <div className="cap-stack cap-shrink" data-gap="2">
             <div className="cap-cluster" data-gap="3">
@@ -215,17 +215,21 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
               ) : null}
             </div>
           </div>
-          <span className="cap-keep fx-diary-caps">{VISIBILITY_LABELS[e.visibility]}</span>
+          <span className="cap-keep badge">{VISIBILITY_LABELS[e.visibility]}</span>
         </div>
-        {e.review?.trim() ? <p className="fx-clamp-3 fx-diary-text">{e.review}</p> : null}
+        {e.review?.trim() ? (
+          <p className="cap-clamp fx-ui-muted" data-lines="3">
+            {e.review}
+          </p>
+        ) : null}
         <Waiting held={e.held} />
         <div className="cap-cluster" data-gap="4">
-          <Link to={`/diary/${e.id}/edit`} className="fx-small-dim fx-diary-link-2">
+          <Link to={`/diary/${e.id}/edit`} className="fx-text-btn">
             Edit
           </Link>
           <RemoveButton
             title={`Remove your entry for ${e.book?.title ?? "this book"}?`}
-            className="fx-small-dim fx-diary-link-2"
+            className="fx-text-btn"
             disabled={remove.pending}
             remove={() => remove.run({ id: e.id })}
           />
