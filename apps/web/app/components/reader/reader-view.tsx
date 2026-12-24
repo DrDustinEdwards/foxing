@@ -7,6 +7,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -83,7 +84,24 @@ type Open =
   | { kind: "mark"; id: string; anchor: DecorationRect | null };
 
 const never = () => () => {};
-const siteThemeNow = () => (document.documentElement.dataset.site === "dark" ? "dark" : "light");
+
+/**
+ * The site's theme, read once as the reader mounts: what CANVAS_SCRIPT set aside, or, where it did not run (Back into the
+ * reader inside one document), the document's own. Forgotten on leaving, since the theme button can change it after.
+ */
+function useSiteTheme() {
+  const found = useRef<"light" | "dark">(null);
+  useEffect(() => () => void delete document.documentElement.dataset.site, []);
+  // Null on the server and while hydrating, which do not know it.
+  return useSyncExternalStore(
+    never,
+    () => {
+      const { site, theme } = document.documentElement.dataset;
+      return (found.current ??= (site ?? theme) === "dark" ? "dark" : "light");
+    },
+    () => null,
+  );
+}
 
 /** The document in the page's own theme while the reader is open, and back in the site's after (CANVAS_SCRIPT did the first paint). */
 function useCanvas(theme: ReaderTheme, siteTheme: "light" | "dark" | null) {
@@ -120,8 +138,7 @@ export function ReaderView(props: ReaderViewProps) {
 
   // Settings and layers are kept in this browser (useRemembered): defaults on the server and while hydrating.
   const [storedSettings, rememberSettings] = useRemembered(SETTINGS_KEY);
-  // Null on the server and while hydrating, which do not know it.
-  const siteTheme = useSyncExternalStore(never, siteThemeNow, () => null);
+  const siteTheme = useSiteTheme();
   const settings = useMemo(
     () => parseSettings(storedSettings, siteTheme ?? "light"),
     [storedSettings, siteTheme],
