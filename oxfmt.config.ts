@@ -5,7 +5,7 @@ export default defineConfig({
   ...format,
   ignorePatterns: [
     ...(format.ignorePatterns ?? []),
-    // Generated SQL migrations and their drizzle-kit metadata, kept byte for byte.
+    // An applied migration is kept byte for byte (migrations-manifest.json).
     "packages/core/migrations/",
   ],
 });
