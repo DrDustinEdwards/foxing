@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pageKeyAction } from "../app/components/reader/reader-writes";
 import { takesLiterata } from "../app/lib/reader/book-font";
 import { parseLayers } from "../app/lib/reader/marks";
-import { DEFAULT_SETTINGS, parseSettings } from "../app/lib/reader/settings";
+import { DEFAULT_SETTINGS, parseSettings, withChoice } from "../app/lib/reader/settings";
 
 const key = (
   k: string,
@@ -66,6 +66,12 @@ describe("stored reader preferences", () => {
     expect(s.fontSize).toBe(DEFAULT_SETTINGS.fontSize);
     expect(s.margin).toBe(56);
     expect("extra" in s).toBe(false);
+  });
+  it("opens in the site's theme until the reader picks one, whatever else they set", () => {
+    const larger = withChoice(null, { fontSize: 1.2 });
+    expect(parseSettings(larger, "dark")).toMatchObject({ theme: "dark", fontSize: 1.2 });
+    const light = withChoice(larger, { theme: "light" });
+    expect(parseSettings(light, "dark")).toMatchObject({ theme: "light", fontSize: 1.2 });
   });
   it("refuses a theme or column count outside the set", () => {
     const s = parseSettings(JSON.stringify({ theme: "neon", columns: 7 }));

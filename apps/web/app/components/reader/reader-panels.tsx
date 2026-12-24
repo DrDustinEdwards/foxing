@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "capsomer/react/dialog";
 import { opensInReader } from "@foxing/client/book-links";
-import { useCallback } from "react";
 import { Link } from "capsomer/react/link";
 import type { TocEntry } from "~/lib/reader/engine.client";
 import { type Locator, tintFor } from "~/lib/reader/locator";
@@ -71,21 +70,11 @@ export function SidePanel({
   title,
   children,
   onClose,
-  canvas,
 }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
-  canvas: { bg: string; text: string };
 }) {
-  // Themed with the reading canvas, not site tokens (a site-surface panel would show light text on a light panel in dark theme); the dialog takes no style prop, so it is set on the element.
-  const paint = useCallback(
-    (el: HTMLDialogElement | null) => {
-      el?.style.setProperty("--fx-canvas-bg", canvas.bg);
-      el?.style.setProperty("--fx-canvas-text", canvas.text);
-    },
-    [canvas.bg, canvas.text],
-  );
   return (
     <Dialog
       open
@@ -95,7 +84,6 @@ export function SidePanel({
       placement="right"
       size="sm"
       className="fx-reader-sheet"
-      ref={paint}
     >
       <DialogHeader divider>
         <DialogTitle className="fx-reader-panels-title">{title}</DialogTitle>
@@ -400,7 +388,6 @@ export function WriteStatus({
 export function ReaderTopBar({
   book,
   chapter,
-  background,
   panel,
   onTogglePanel,
   onBookmark,
@@ -412,7 +399,6 @@ export function ReaderTopBar({
 }: {
   book: { slug: string; title: string };
   chapter: string;
-  background: string;
   panel: string | null;
   onTogglePanel: (panel: "toc" | "type") => void;
   onBookmark: () => void;
@@ -426,7 +412,7 @@ export function ReaderTopBar({
   return (
     <>
       {/* Top bar */}
-      <header className="py-2 fx-reader-panels-row-3" style={{ background }}>
+      <header className="py-2 fx-reader-panels-row-3">
         <Link
           to={opensInReader(book.slug) ? "/library" : `/books/${book.slug}`}
           className="fx-reader-panels-link-2"
@@ -468,12 +454,7 @@ export function ReaderTopBar({
       </header>
 
       {/* Social layer toggles: read your book with optional social layers overlaid. */}
-      <div
-        className="fx-reader-panels-row-4"
-        style={{ background }}
-        role="group"
-        aria-label="Reading layers"
-      >
+      <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
         <span className="fx-reader-panels-label-12">Layers</span>
         <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
         {(["read", "friends", "everyone"] as const).map((key) =>

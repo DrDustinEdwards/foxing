@@ -73,8 +73,33 @@ test.describe("reader", { tag: "@live" }, () => {
     await waitForRenderedText(page);
   });
 
+  test("opens dark on a dark device, and in the theme a reader saved", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    const canvas = () =>
+      page.evaluate(
+        () =>
+          getComputedStyle(document.body.querySelector("header")!.parentElement!).backgroundColor,
+      );
+    const pages = () =>
+      inBook(page, () => getComputedStyle(document.documentElement).backgroundColor);
+    expect(await canvas()).toBe("rgb(19, 19, 20)");
+    expect(await pages()).toContain("rgb(19, 19, 20)");
+
+    await page.getByRole("button", { name: "Aa, text settings" }).click();
+    await page.getByRole("button", { name: "Sepia" }).click();
+    await page.reload();
+    await waitForRenderedText(page);
+    expect(await canvas()).toBe("rgb(245, 237, 218)");
+    expect(await pages()).toContain("rgb(245, 237, 218)");
+  });
+
   test("a drawing on a light page stays dark ink under a dark device", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript(() =>
+      localStorage.setItem("foxing.reader.settings", '{"theme":"light"}'),
+    );
     await page.goto(`/read/${SLUG}`);
     await waitForRenderedText(page);
     // The title page's drawing, which the book's own style sheet would turn white for the device.

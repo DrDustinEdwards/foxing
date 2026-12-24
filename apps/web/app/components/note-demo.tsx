@@ -6,7 +6,7 @@ import { notesAhead } from "~/lib/notes-ahead";
 /** Each chapter's height, in the steps styles/blocks.css draws, low enough that a face fits over the longest. */
 const BARS = [4, 3, 4, 3, 4, 5, 5, 4, 4, 5, 4, 6, 4, 4, 4, 4, 5, 5, 4, 5, 7, 6, 7, 3];
 /** The chapter each friend has reached. */
-const FRIENDS: Readonly<Record<number, string>> = { 6: "Jo", 11: "Maya", 14: "Priya" };
+const FRIENDS: Readonly<Record<number, string>> = { 5: "Jo", 10: "Maya", 14: "Priya" };
 const NOTES = [
   {
     chapter: 1,

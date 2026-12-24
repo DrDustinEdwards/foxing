@@ -6,7 +6,7 @@ import { Link } from "capsomer/react/link";
 import { Pager } from "~/components/pager";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState } from "~/components/ui";
+import { Container, EmptyState, Filters } from "~/components/ui";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { loaderBase } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -140,6 +140,8 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   ];
 }
 
+const SORT_LABELS = { title: "A to Z", "year-desc": "Newest", "year-asc": "Oldest" };
+
 function FacetLink({
   active,
   to,
@@ -170,11 +172,12 @@ function FacetGroup({ label, children }: { label: string; children: React.ReactN
 export default function Books({ loaderData }: Route.ComponentProps) {
   const { filters, result, genres, discover } = loaderData;
   const anyFilterSet = !!(filters.subject || filters.era || filters.length);
-  const activeLabels = [
-    filters.subject ? catalogRepo.genreLabel(filters.subject) : null,
+  const on = [
+    filters.subject ? catalogRepo.genreLabel(filters.subject) : undefined,
     catalogRepo.resolveEra(filters.era)?.label,
     catalogRepo.resolveLength(filters.length)?.label,
-  ].filter((l): l is string => !!l);
+    filters.sort === "title" ? undefined : SORT_LABELS[filters.sort],
+  ];
 
   return (
     <PageShell>
@@ -189,17 +192,8 @@ export default function Books({ loaderData }: Route.ComponentProps) {
             <h2 className="fx-head" data-size="block">
               {formatCount(result.total)} books
             </h2>
-            {/* Filters: plain links, no client JS, fully cacheable. A native disclosure, closed on a phone so the
-              first books are on screen; from 40rem it is always open and its summary is hidden (styles/books.css). */}
-            <details className="fx-books-filters">
-              <summary className="fx-summary">
-                Filter and sort
-                {activeLabels.length ? (
-                  <span className="cap-text" data-tone="dim" data-size="small">
-                    {activeLabels.join(", ")}
-                  </span>
-                ) : null}
-              </summary>
+            {/* Plain links, no client JS, fully cacheable. */}
+            <Filters label="Filter and sort" on={on}>
               <div className="cap-card fx-books-card">
                 <FacetGroup label="Genre">
                   {genres.map((g) => (
@@ -246,13 +240,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                 <div className="fx-ruled fx-books-row">
                   <div className="cap-cluster" data-gap="3">
                     <span className="group-label">Sort</span>
-                    {(
-                      [
-                        ["title", "A to Z"],
-                        ["year-desc", "Newest"],
-                        ["year-asc", "Oldest"],
-                      ] as const
-                    ).map(([value, label]) => (
+                    {(["title", "year-desc", "year-asc"] as const).map((value) => (
                       <FacetLink
                         key={value}
                         active={filters.sort === value}
@@ -261,7 +249,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                           page: null,
                         })}
                       >
-                        {label}
+                        {SORT_LABELS[value]}
                       </FacetLink>
                     ))}
                   </div>
@@ -272,7 +260,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                   ) : null}
                 </div>
               </div>
-            </details>
+            </Filters>
 
             {result.books.length === 0 ? (
               <EmptyState title="No books match those filters" />

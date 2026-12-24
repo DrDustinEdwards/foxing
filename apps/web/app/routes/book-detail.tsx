@@ -8,10 +8,10 @@ import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { BookShelvesPicker } from "~/components/book-shelves-picker";
 import { BookStatusControl } from "~/components/book-status-control";
-import { CoverImage } from "~/components/cover-image";
+import { CoverImage, wordFit } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { ChapterBars } from "~/components/chapter-bars";
-import { Button, Container, TagPill } from "~/components/ui";
+import { Button, Container } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { coverAttributes } from "~/lib/images";
 import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
@@ -22,7 +22,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
-import { lazy, Suspense } from "react";
+import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
@@ -217,7 +217,9 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   sizes="(min-width: 64rem) 180px, 40vw"
                 />
                 <div className="cap-stack" data-gap="3">
-                  <h1 className="fx-book-detail-title">{book.title}</h1>
+                  <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
+                    {book.title}
+                  </h1>
                   <p className="fx-book-detail-by">
                     {book.authorSlug ? (
                       <Link to={`/authors/${book.authorSlug}`} className="link">
@@ -231,6 +233,18 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   <p className="fx-book-detail-text">
                     {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount, readable)}
                   </p>
+                  {book.subjects.length > 0 ? (
+                    <p className="cap-text fx-book-detail-genres" data-tone="muted">
+                      {book.subjects.map((s, i) => (
+                        <Fragment key={s}>
+                          {i ? ", " : null}
+                          <Link to={`/books?subject=${encodeURIComponent(s)}`}>
+                            {catalogRepo.genreLabel(s)}
+                          </Link>
+                        </Fragment>
+                      ))}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -380,16 +394,6 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   ))}
                 </div>
               ) : null}
-
-              {book.subjects.length > 0 ? (
-                <div className="cap-cluster" data-gap="3">
-                  {book.subjects.map((s) => (
-                    <TagPill key={s} to={`/books?subject=${encodeURIComponent(s)}`}>
-                      {catalogRepo.genreLabel(s)}
-                    </TagPill>
-                  ))}
-                </div>
-              ) : null}
             </div>
           </div>
         </div>
@@ -399,7 +403,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
             <h2 className="fx-head" data-size="block">
               More like this
             </h2>
-            <BookGrid>
+            <BookGrid six>
               {related.map((b) => (
                 <BookCard key={b.slug} book={b} />
               ))}
