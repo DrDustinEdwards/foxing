@@ -4,6 +4,7 @@ import { personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { Line, dayText } from "@/components/ui/form-parts";
@@ -198,6 +199,47 @@ function ChapterRow({
   );
 }
 
+/** The chapter the reader is on and the two after it; the rest a tap away. */
+function SeatChapters({ page }: { page: W.ReadSeatPage }) {
+  const colors = useColors();
+  const router = useRouter();
+  const [all, setAll] = useState(false);
+  const { read, chapters } = page;
+  const next = chapters.findIndex((c) => !c.finishedAt);
+  const last = Math.max(0, chapters.length - 3);
+  const from = next === -1 ? last : Math.min(next, last);
+  const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
+  return (
+    <View>
+      <View
+        className="flex-row items-center justify-between"
+        style={{ marginTop: 24, marginBottom: 10 }}
+      >
+        <SectionLabel>Chapters</SectionLabel>
+        {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
+      </View>
+      {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}
+      {(all ? chapters : chapters.slice(from, from + 3)).map((c) => (
+        <ChapterRow
+          key={c.chapterId}
+          chapter={c}
+          seats={read.seatsTaken}
+          onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}`)}
+        />
+      ))}
+      {chapters.length > 3 ? (
+        <View className="flex-row">
+          <Button
+            label={all ? "Show fewer" : `All ${chapters.length} chapters`}
+            quiet
+            onPress={() => setAll(!all)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const colors = useColors();
   const router = useRouter();
@@ -248,23 +290,6 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         <WhereEveryoneIs readId={read.id} bookId={read.book.id} chapters={chapters} />
       ) : null}
 
-      <View
-        className="flex-row items-center justify-between"
-        style={{ marginTop: 24, marginBottom: 10 }}
-      >
-        <SectionLabel>Chapters</SectionLabel>
-        {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
-      </View>
-      {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}
-      {chapters.map((c) => (
-        <ChapterRow
-          key={c.chapterId}
-          chapter={c}
-          seats={read.seatsTaken}
-          onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}`)}
-        />
-      ))}
-
       <ThreadsSection
         readId={read.id}
         threads={page.threads}
@@ -272,6 +297,8 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         canWrite={canWrite}
         leads={leads}
       />
+
+      <SeatChapters page={page} />
 
       <MeetingsPollsSection
         readId={read.id}

@@ -25,7 +25,6 @@ import { ReadTogether } from "@/components/book/read-together";
 import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
-import { Button } from "@/components/ui/button";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { confirmAct } from "@/components/ui/form-parts";
 import { bookTalkPath } from "@/lib/forum-words";
@@ -137,16 +136,26 @@ export default function BookDetail() {
               onChange={(key) => key !== "none" && setStatus(key)}
             />
           </View>
-          <View className="flex-row justify-center mt-3">
-            <Button
-              label="Talk about this book"
-              quiet
-              onPress={() => router.push(bookTalkPath(book.slug))}
-            />
-          </View>
+          <Text
+            accessibilityRole="link"
+            onPress={() => router.push(bookTalkPath(book.slug))}
+            style={{
+              alignSelf: "center",
+              paddingVertical: 12,
+              fontFamily: Fonts.strong,
+              fontSize: 15,
+              color: colors.brandText,
+            }}
+          >
+            Talk about this book
+          </Text>
         </View>
 
-        <BookLength bookId={book.id} description={description} />
+        <BookLength
+          bookId={book.id}
+          description={description}
+          percent={userBook?.status === "finished" ? 100 : (userBook?.progressPct ?? 0)}
+        />
 
         <ReadTogether bookId={book.id} />
         <BookCommunity book={book} page={page} />

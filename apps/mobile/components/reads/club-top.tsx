@@ -12,11 +12,10 @@ import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-const when = (at: number) =>
+/** "Sunday, 7:00 PM" for the week ahead, where the day says which; "December 27, 7:00 PM" past it. */
+const when = (at: number, now: number) =>
   new Date(at).toLocaleString(undefined, {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
+    ...(at - now < 6 * 86_400_000 ? { weekday: "long" } : { month: "long", day: "numeric" }),
     hour: "numeric",
     minute: "2-digit",
   });
@@ -31,7 +30,8 @@ export function NextMeeting({
   const colors = useColors();
   const router = useRouter();
   const rsvp = useRsvp();
-  const m = splitMeetings(meetings, useNow()).upcoming.find((x) => !x.isCancelled);
+  const now = useNow();
+  const m = splitMeetings(meetings, now).upcoming.find((x) => !x.isCancelled);
   if (!m) return null;
   // A meeting with money on it is answered on its own page, where the price is said.
   const answer = !m.money && !m.myRsvp;
@@ -43,7 +43,7 @@ export function NextMeeting({
       {coverUrl ? <CoverBox uri={coverUrl} width={110} radius={0} /> : null}
       <View style={{ flex: 1, padding: 16, gap: 8 }}>
         <Title size={30} color={colors.textOnDark}>
-          {when(m.meetingDate)}
+          {when(m.meetingDate, now)}
         </Title>
         <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
           {m.title}

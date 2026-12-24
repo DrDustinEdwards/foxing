@@ -168,8 +168,8 @@ export default function Today() {
             onRead={() => router.push(readerPath(due.read.book.id, target))}
           />
         ) : null}
-        {reading ? (
-          <View style={{ marginTop: due ? 12 : 0 }}>
+        {reading && !due ? (
+          <View>
             <TonightCard
               key={reading.bookId}
               book={{ ...reading, id: reading.bookId }}
@@ -186,6 +186,25 @@ export default function Today() {
                     )
                   : openBook(reading.slug)
               }
+            />
+          </View>
+        ) : null}
+
+        {reading && due ? (
+          <View style={{ marginTop: 12 }}>
+            <BookCard
+              cover={reading.coverUrl}
+              book={`${reading.title} by ${reading.author}`}
+              over="Also reading"
+              title={reading.title}
+              ratio={reading.progressPct / 100}
+              progress={`${Math.round(reading.progressPct)}% read`}
+              action={reading.readable ? "Continue reading" : "See the book"}
+              quiet
+              onAction={() =>
+                reading.readable ? router.push(`/reader/${reading.bookId}`) : openBook(reading.slug)
+              }
+              onOpen={() => openBook(reading.slug)}
             />
           </View>
         ) : null}

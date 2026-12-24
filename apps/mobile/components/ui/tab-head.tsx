@@ -10,14 +10,14 @@ export function TabHead({ headline, children }: { headline: string; children?: R
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16, gap: 10 }}>
       <View className="flex-row items-center justify-between" style={{ minHeight: 44, gap: 12 }}>
-        <Text style={{ fontFamily: Fonts.wordmark, fontSize: 24, color: colors.textPrimary }}>
+        <Text style={{ fontFamily: Fonts.wordmark, fontSize: 28, color: colors.textPrimary }}>
           Foxing
         </Text>
         <View className="flex-row items-center" style={{ gap: 14 }}>
           {children}
         </View>
       </View>
-      <Title size={56}>{headline}</Title>
+      <Title size={68}>{headline}</Title>
     </View>
   );
 }

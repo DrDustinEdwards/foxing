@@ -5,14 +5,17 @@ import { ChapterBars } from "@/components/book/chapter-bars";
 import { ExpandableText } from "@/components/book/book-detail-parts";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { bodyChapters, readingTime } from "@/lib/chapters";
+import { bodyChapters, chaptersRead, readingTime } from "@/lib/chapters";
 
 export function BookLength({
   bookId,
   description,
+  percent,
 }: {
   bookId: string;
   description: string | null;
+  /** How far the reader is, by their shelf; the chapters behind them are drawn as read. */
+  percent: number;
 }) {
   const colors = useColors();
   const chapters = bodyChapters(useBookChapters(bookId).data);
@@ -27,7 +30,11 @@ export function BookLength({
     >
       {bars ? (
         <>
-          <ChapterBars chapters={chapters} read={0} label={`${chapters.length} chapters`} />
+          <ChapterBars
+            chapters={chapters}
+            read={chaptersRead(chapters, percent)}
+            label={`${chapters.length} chapters`}
+          />
           <View className="flex-row flex-wrap justify-between" style={{ columnGap: 12 }}>
             <Text style={small}>Shortest chapter, {readingTime(Math.min(...timed))}</Text>
             <Text style={small}>Longest, {readingTime(Math.max(...timed))}</Text>

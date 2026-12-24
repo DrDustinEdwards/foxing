@@ -46,14 +46,12 @@ export function TonightCard({
   const colors = useColors();
   const chapters = bodyChapters(useBookChapters(book.id).data);
   const [pick, setPick] = useState<(typeof PICKS)[number]["key"]>("1");
+  // -1: the read's chapter is not in the list, so no chapter can be named for it.
   const read =
     "percent" in at
       ? chaptersRead(chapters, at.percent)
-      : Math.max(
-          0,
-          chapters.findIndex((c) => c.id === at.chapterId),
-        );
-  const tonight = chapters.slice(read, read + Number(pick));
+      : chapters.findIndex((c) => c.id === at.chapterId);
+  const tonight = read < 0 ? [] : chapters.slice(read, read + Number(pick));
   const minutes = minutesOf(tonight);
   const left = minutesOf(chapters.slice(read));
   const chosen = tonight.length > 0 && !action;
@@ -83,19 +81,24 @@ export function TonightCard({
             </Title>
           ) : null}
         </View>
-        {lines.map((line) => (
-          <Text
-            key={line}
-            style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
-          >
-            {line}
-          </Text>
-        ))}
+        {lines.length > 0 ? (
+          <View style={{ gap: 4 }}>
+            {lines.map((line) => (
+              <Text
+                key={line}
+                style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {chosen && "percent" in at && chapters.length - read > 1 ? (
           <SegmentTabs
             tabs={PICKS.slice(0, chapters.length - read)}
             active={pick}
             onChange={setPick}
+            onCard
           />
         ) : null}
         <Button
@@ -106,7 +109,7 @@ export function TonightCard({
           // The first chapter picked opens at the reader's own place in it, or at its start.
           onPress={() => onRead(chosen ? tonight[0]!.id : undefined)}
         />
-        {chapters.length > 0 ? (
+        {chapters.length > 0 && read >= 0 ? (
           <>
             <ChapterBars
               chapters={chapters}
