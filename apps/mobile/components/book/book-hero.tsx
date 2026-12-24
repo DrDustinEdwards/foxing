@@ -1,87 +1,91 @@
-import { View, Pressable, Image } from "react-native";
-import { CaretLeft, type Icon, ShareNetwork } from "phosphor-react-native";
-import type * as W from "@foxing/types";
+// The top of a book's page: the cover beside what it is and how long it takes, and its subjects.
+import { useBookChapters } from "@foxing/client";
+import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
+import { type BookPage, GENRES } from "@foxing/types";
+import { useRouter } from "expo-router";
+import { ShareNetwork } from "phosphor-react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
-import { Screen } from "@/components/ui/screen";
+import { BackHeader } from "@/components/ui/back-header";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
+import { bodyChapters, minutesOf, readingTime } from "@/lib/chapters";
 
-function HeroButton({ Icon, label, onPress }: { Icon: Icon; label: string; onPress: () => void }) {
+export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: () => void }) {
   const colors = useColors();
+  const router = useRouter();
+  const chapters = bodyChapters(useBookChapters(book.id).data);
+  const minutes =
+    minutesOf(chapters) || (book.wordCount ? Math.round(book.wordCount / WORDS_PER_MINUTE) : 0);
+  const long = readingTime(minutes);
+  const facts = [
+    chapters.length > 1 ? `${chapters.length} chapters` : null,
+    minutes ? long.charAt(0).toUpperCase() + long.slice(1) : null,
+    book.readable ? "Free" : null,
+  ].filter(Boolean);
+  const subjects = (book.subjects ?? []).slice(0, 8);
+  const byline = { fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary };
   return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: colors.scrimLight,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Icon color={colors.textOnDark} size={18} />
-    </Pressable>
-  );
-}
-
-export function BookHero({
-  book,
-  onBack,
-  onShare,
-}: {
-  book: W.BookPage["book"];
-  onBack: () => void;
-  onShare: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <View style={{ height: 320, backgroundColor: colors.bgSunken }}>
-      {/* The backdrop: the cover again, blurred, fading into the page in two steps. */}
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        className="absolute inset-0"
-      >
-        {book.coverUrl ? (
-          <Image
-            source={{ uri: book.coverUrl }}
-            style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
-            blurRadius={4}
-          />
-        ) : null}
-        {[
-          { height: 120, opacity: 0.55 },
-          { height: 60, opacity: 0.85 },
-        ].map((fade) => (
-          <View
-            key={fade.height}
-            className="absolute inset-x-0 bottom-0"
-            style={{ backgroundColor: colors.bgBase, ...fade }}
-          />
-        ))}
-      </View>
-      <Screen bare edges={["top"]} className="absolute inset-x-0 top-0">
-        <View className="flex-row items-center justify-between px-3 pt-1">
-          <HeroButton Icon={CaretLeft} label="Back" onPress={onBack} />
-          <HeroButton Icon={ShareNetwork} label="Share book" onPress={onShare} />
-        </View>
-      </Screen>
-      <View className="absolute inset-x-0 items-center" style={{ bottom: -30 }}>
+    <View>
+      <BackHeader>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={onShare}
+          hitSlop={10}
+          className="p-2"
+          accessibilityRole="button"
+          accessibilityLabel="Share book"
+        >
+          <ShareNetwork color={colors.textPrimary} size={22} />
+        </Pressable>
+      </BackHeader>
+      <View className="flex-row px-4" style={{ gap: 16, alignItems: "flex-end" }}>
         <CoverBox
           uri={book.coverUrl}
           title={book.title}
           imageLabel={`${book.title} book cover`}
-          width={120}
-          height={180}
-          radius={8}
-          style={{ borderWidth: 1 }}
+          width={140}
+          height={210}
         />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Title size={36}>{book.title}</Title>
+          <Text
+            accessibilityRole={book.authorSlug ? "link" : undefined}
+            onPress={book.authorSlug ? () => router.push(`/author/${book.authorSlug}`) : undefined}
+            style={byline}
+          >
+            {book.author}
+            {book.publicationYear ? `, ${book.publicationYear}` : ""}
+          </Text>
+          {book.seriesName ? (
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
+              {book.seriesName}
+              {book.seriesOrder ? `, book ${book.seriesOrder}` : ""}
+            </Text>
+          ) : null}
+          {facts.length > 0 ? (
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
+              {facts.join(". ")}.
+            </Text>
+          ) : null}
+        </View>
       </View>
+      {subjects.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, gap: 6 }}
+        >
+          {subjects.map((s) => (
+            <View key={s} className="px-3 py-2 rounded-lg" style={{ backgroundColor: colors.fill }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textPrimary }}>
+                {GENRES.find((g) => g.slug === s)?.label ?? s}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
     </View>
   );
 }
