@@ -1,5 +1,4 @@
 import { useBookChapters } from "@foxing/client";
-import type * as W from "@foxing/types";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";

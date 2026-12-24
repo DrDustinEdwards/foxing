@@ -80,7 +80,6 @@ function Loading() {
 
 /** A row of the card with words in it and nothing to press. */
 function FactRow({ label, children }: { label: string; children: string }) {
-  const colors = useColors();
   return (
     <View className="px-3 py-3">
       <Line size={12} tone="dim">

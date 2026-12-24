@@ -15,14 +15,7 @@ import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { bookPath } from "@/lib/book-path";
-import {
-  CaretDown,
-  Check,
-  MinusCircle,
-  Trash,
-  ArrowsLeftRight,
-  PencilSimple,
-} from "phosphor-react-native";
+import { CaretDown, Check, MinusCircle, Trash, ArrowsLeftRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";

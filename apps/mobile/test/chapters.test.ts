@@ -1,6 +1,6 @@
 import type * as W from "@foxing/types";
 import { describe, expect, it } from "vitest";
-import { bodyChapters, chapterName, chaptersRead, minutesOf, readingTime } from "@/lib/chapters";
+import { bodyChapters, chapterName, chaptersRead, minutesOf, readingTime } from "../lib/chapters";
 
 const chapter = (title: string, minutes: number | null, isBody = true): W.BookChapter => ({
   id: title,

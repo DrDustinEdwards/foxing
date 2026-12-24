@@ -58,7 +58,7 @@ export default function ProfileScreen() {
   const missing = [statsQuery, following, followers].find((q) => q.isError && !q.data);
   const highlights = (useMyAnnotations(["highlight"]).data?.pages[0]?.notes ?? []).slice(0, 3);
   const unread = useNotifications().data?.unread ?? 0;
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const goal = useGoals().data?.find(
     ({ goal: g }) => g.type === "books" && g.periodType === "year" && goalIsCurrent(g, now),
   );

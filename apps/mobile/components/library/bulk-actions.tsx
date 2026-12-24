@@ -68,7 +68,7 @@ export function BulkShelfPicker({
         </SectionLabel>
       }
     >
-      {STATUS_SHELVES.map((s, i) => (
+      {STATUS_SHELVES.map((s) => (
         <Pressable
           key={s.status}
           onPress={() => void onPick(s.status)}

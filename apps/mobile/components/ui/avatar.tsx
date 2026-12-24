@@ -19,7 +19,8 @@ export function Avatar({
   style?: StyleProp<ViewStyle>;
 }) {
   const initial = (profile?.displayName || profile?.username || "?")[0]?.toUpperCase() ?? "?";
-  const tint = TINTS[[...(profile?.username ?? "")].reduce((n, c) => n + c.charCodeAt(0), 0) % 4];
+  const tint =
+    TINTS[Array.from(profile?.username ?? "").reduce((n, c) => n + c.charCodeAt(0), 0) % 4];
   return (
     <View
       style={[
