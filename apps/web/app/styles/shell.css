@@ -13,6 +13,10 @@
 .cap-site-header-link[aria-current="page"] {
   color: var(--accent-text);
 }
+/* The row scrolls, so it clips at its own box: room for a link's focus ring on every side. */
+.cap-site-header-sections {
+  padding: var(--space-2);
+}
 .cap-site-header-link::after {
   display: none;
 }

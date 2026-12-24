@@ -11,6 +11,7 @@ import { BackHead } from "~/components/reads/back-head";
 import { Container, EmptyState } from "~/components/ui";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/read-chapter";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -74,7 +75,7 @@ export default function ReadChapter({ loaderData }: Route.ComponentProps) {
     loaderData.page,
   ).data;
   const { read, chapter } = page;
-  const home = `/reads/${read.slug ?? read.id}`;
+  const home = readPath(read);
   const to = (chapterId: string) => `${home}/chapters/${chapterId}`;
   const place: NotePlace = {
     readId: read.id,

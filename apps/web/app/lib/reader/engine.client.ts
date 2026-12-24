@@ -275,7 +275,11 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     : positions[0];
 
   const navListeners: EpubNavigatorListeners = {
-    frameLoaded: () => {},
+    // Readium makes the frames, a new one for a new file, and names none.
+    frameLoaded: () => {
+      for (const frame of host.querySelectorAll("iframe"))
+        frame.title = manifest.metadata.title.getTranslation();
+    },
     positionChanged: (loc) =>
       listeners.onPosition(serialize(loc), nav.viewport.progressions.get(loc.href)?.end ?? 0),
     viewportChanged: ({ readingOrder, progressions }) => {

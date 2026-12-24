@@ -23,6 +23,7 @@ const published = and(
   isNotNull(picks.bookId),
 );
 
+/** The clubs with a published pick: one with none is an empty page. */
 export function listExternalClubs(db: Db): Promise<PickClubSummary[]> {
   const pickCount = sql<number>`count(${picks.id})`;
   // Read by the nav on every page and by the picks page and sitemap; the club list changes when an admin publishes a pick.
@@ -30,14 +31,14 @@ export function listExternalClubs(db: Db): Promise<PickClubSummary[]> {
     db
       .select({ ...club, pickCount })
       .from(clubs)
-      .leftJoin(picks, published)
+      .innerJoin(picks, published)
       .where(eq(clubs.isActive, true))
       .groupBy(clubs.id)
       .orderBy(asc(clubs.sortOrder), desc(pickCount)),
   );
 }
 
-/** The clubs with something to read about: one with no published pick is an empty page. */
+/** The same clubs, for the sitemap. */
 export async function listSitemapClubs(db: Db): Promise<Array<{ slug: string; updatedAt: Date }>> {
   const rows = await db
     .select({

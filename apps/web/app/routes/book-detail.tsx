@@ -3,7 +3,8 @@ import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { useMyBook, useShelves } from "@foxing/client";
 import { bookDate } from "@foxing/client/book-date";
-import { catalogRepo, finishedChapterIds, views } from "@foxing/core";
+import { readingTime, WORDS_PER_MINUTE } from "@foxing/client/read-words";
+import { catalogRepo, type Db, finishedChapterIds, views } from "@foxing/core";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { BookShelvesPicker } from "~/components/book-shelves-picker";
@@ -24,6 +25,7 @@ import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import "~/styles/prose.css";
@@ -52,6 +54,20 @@ function coverLink(src: string | null): string {
   }
 }
 
+async function chapterBars(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  userId: string | null,
+  bookId: string,
+) {
+  const row = await catalogRepo.getBookById(db, bookId, userId);
+  const chapters = row ? await bodyBars(db, bucket, userId, row) : [];
+  return {
+    chapters,
+    read: userId && chapters.length ? await finishedChapterIds(db, userId, bookId) : [],
+  };
+}
+
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
   const page = await views.bookFacts(db, params.slug, affiliateConfig(env));
@@ -76,15 +92,14 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     ? await Promise.all([views.myBook(db, userId, book.id), views.shelves(db, userId)])
     : [undefined, []];
 
-  // The chapters and their minutes; a book with no text to count has none, and its page says its length in words.
-  const chapters = await catalogRepo
-    .getBookById(db, book.id, userId)
-    .then((row) => (row ? bodyBars(db, env.MEDIA, userId, row) : []))
-    .catch((error) => {
+  // The chapters, their minutes, and the ones this reader has finished. A book with no text to count has none, and its page
+  // says its length in words; so does one whose chapters could not be read.
+  const { chapters, read } = await chapterBars(db, env.MEDIA, userId, book.id).catch(
+    (error: unknown) => {
       logEvent("book_chapters_failed", { bookId: book.id, error }, { level: "error" });
-      return [];
-    });
-  const read = userId && chapters.length ? await finishedChapterIds(db, userId, book.id) : [];
+      return { chapters: [], read: [] };
+    },
+  );
 
   // The catalog's own description first, the generated one only where it was filler or empty.
   const [descriptionHtml, authorBio, readingOrder, similarBooks] = await Promise.all([
@@ -100,7 +115,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
       community,
       // Listed reads of the book, a book club's among them.
       reads: page.reads.map((r) => ({
-        to: `/reads/${r.slug ?? r.id}`,
+        to: readPath(r),
         title: r.title,
         club: r.club?.name ?? null,
         seatsTaken: r.seatsTaken,
@@ -152,7 +167,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   const { book, community, readable } = data;
   const description =
     (book.description ? excerpt(book.description, 200) : null) ??
-    `${book.title} by ${book.author} on Foxing.${readable ? " Read it free in your browser." : ""}`;
+    `${book.title} by ${book.author} on Foxing.${readable ? " Read it in your browser." : ""}`;
   return [
     ...buildMeta({
       title: `${book.title} by ${book.author}`,
@@ -176,14 +191,10 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 /** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. */
 function facts(chapters: number, minutes: number | null, words: number | null) {
-  const total = minutes ?? (words ? Math.round(words / 250) : null);
+  const total = minutes ?? (words ? Math.round(words / WORDS_PER_MINUTE) : null);
   return [
     chapters > 1 ? plural(chapters, "chapter") : null,
-    total
-      ? total < 90
-        ? `About ${plural(total, "minute")}`
-        : `About ${plural(Math.round(total / 60), "hour")}`
-      : null,
+    total ? capitalize(readingTime(total)) : null,
   ]
     .filter(Boolean)
     .map((part) => `${part}.`)

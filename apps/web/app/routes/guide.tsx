@@ -51,8 +51,7 @@ export default function Guide() {
         <Section id="read" heading="Reading in the browser">
           <Prose>
             Open any book to read it in the web reader. Your place is saved as you go, so you return
-            to where you left off. The reader shares your account, so a book you start on the web
-            picks up on the mobile app, and the reverse.
+            to where you left off.
           </Prose>
         </Section>
 

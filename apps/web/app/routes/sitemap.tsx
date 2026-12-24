@@ -4,6 +4,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { catalogRepo, shop, sitemapClubs, views } from "@foxing/core";
 import { submitIndexNowIfChanged } from "@drdustinedwards/site-helpers/indexnow";
 import { INDEXNOW_KEY } from "~/lib/indexnow";
+import { isOpen } from "~/lib/features";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "~/lib/page-dates";
 import { absoluteUrl, journalSeriesPath, journalTagPath } from "~/lib/seo";
@@ -42,7 +43,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     views.home(db),
     views.browse(db, {}),
     views.sitemapWriters(db),
-    // Printful's list, once the shop is open. A sitemap without it is better than none.
+    // Printful's list, once the shop is open. A sitemap without it is better than none, and an empty shop is left out.
     merch
       ? shop.listProducts(merch.printfulToken).catch((err: unknown) => {
           logEvent("sitemap_shop_missing", { error: String(err) }, { level: "error" });
@@ -59,7 +60,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 
   const urls: SitemapEntry[] = [
-    ...TRACKED_PAGES.map((loc) => ({
+    // A page not open to readers yet is not offered to a search engine.
+    ...TRACKED_PAGES.filter((loc) => isOpen(loc.slice(1))).map((loc) => ({
       loc,
       ...hub(loc),
       ...(loc === "/"
@@ -84,7 +86,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       lastmod: p.updatedAt,
     })),
     ...tags.map((t) => ({ loc: journalTagPath(t.tag), lastmod: t.updatedAt })),
-    ...(merch
+    ...(products.length > 0
       ? ["/shop", ...products.map((p) => `/shop/item/${p.id}`)].map((loc) => ({ loc }))
       : []),
     ...series.map((s) => ({

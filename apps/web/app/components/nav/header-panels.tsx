@@ -9,16 +9,16 @@ const BROWSE = [
   { href: "/awards", label: "Award winners" },
   { href: "/picks", label: "Celebrity picks" },
   { href: "/book-of-the-month", label: "Book of the Month" },
-  { href: "/writers", label: "Writers" },
 ];
+const WRITERS = { href: "/writers", label: "Writers" };
 /** The addresses that light the Books section. */
-export const BOOKS_PATHS = [FIND_NEXT, ...BROWSE].map((l) => l.href);
+export const BOOKS_PATHS = [FIND_NEXT, ...BROWSE, WRITERS].map((l) => l.href);
 
 const ERAS = ERA_BUCKETS.map((era) => ({ href: `/books?era=${era.slug}`, label: era.label }));
 
-/** Finding your next book needs your shelf, so it shows signed in. */
+/** Finding your next book needs your shelf, so it shows signed in. Signed out, Writers has its own place in the header. */
 const browse = (signedIn: boolean) =>
-  signedIn ? [BROWSE[0], FIND_NEXT, ...BROWSE.slice(1)] : BROWSE;
+  signedIn ? [BROWSE[0], FIND_NEXT, ...BROWSE.slice(1), WRITERS] : BROWSE;
 
 export function booksGroups(signedIn: boolean): HeaderGroup[] {
   return [

@@ -139,7 +139,7 @@ export function ReaderView(props: ReaderViewProps) {
   useLayoutEffect(() => {
     openNow.current = open;
   });
-  const [panel, setPanel] = useState<"toc" | "type" | "signIn" | null>(null);
+  const [panel, setPanel] = useState<"toc" | "type" | "signIn" | "askSignIn" | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
 
   // Settings and layers are kept in this browser (useRemembered): defaults on the server and while hydrating.
@@ -161,12 +161,15 @@ export function ReaderView(props: ReaderViewProps) {
   const editing = mark && annotations.find((a) => a.id === mark.id);
   const attribution = mark && others.find((o) => o.id === mark.id);
 
-  const requireSignIn = useCallback((): boolean => {
-    if (signedIn) return true;
-    setOpen(null);
-    setPanel("signIn");
-    return false;
-  }, [signedIn]);
+  const requireSignIn = useCallback(
+    (prompt: "signIn" | "askSignIn" = "signIn"): boolean => {
+      if (signedIn) return true;
+      setOpen(null);
+      setPanel(prompt);
+      return false;
+    },
+    [signedIn],
+  );
   const writes = useReaderWrites({ bookId, readId, talk, requireSignIn });
   const { persistAnnotation, patchAnnotation, removeAnnotation } = writes;
   const { onPlace, jump } = useReadingProgress(bookId, initialLocator, writes.saveProgress);
@@ -273,7 +276,7 @@ export function ReaderView(props: ReaderViewProps) {
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={toggleBookmark}
         bookmarked={!!bookmark}
-        onAsk={() => requireSignIn() && companion.open()}
+        onAsk={() => requireSignIn("askSignIn") && companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
         counts={layerCounts(others, popular, !!read)}
@@ -365,7 +368,7 @@ export function ReaderView(props: ReaderViewProps) {
             }}
             explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
             onExplain={() => {
-              if (!requireSignIn()) return;
+              if (!requireSignIn(isDefinable(open.quote) ? "signIn" : "askSignIn")) return;
               companion.open(open.quote);
               close();
             }}
@@ -446,8 +449,12 @@ export function ReaderView(props: ReaderViewProps) {
         </SidePanel>
       ) : null}
 
-      {panel === "signIn" ? (
-        <SignInPrompt loginHref={loginHref} onClose={() => setPanel(null)} />
+      {panel === "signIn" || panel === "askSignIn" ? (
+        <SignInPrompt
+          ask={panel === "askSignIn"}
+          loginHref={loginHref}
+          onClose={() => setPanel(null)}
+        />
       ) : null}
 
       <WriteStatus

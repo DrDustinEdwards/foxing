@@ -1,6 +1,7 @@
+import type { TodayRead } from "@foxing/types";
 import { describe, expect, it } from "vitest";
 import { chapterAt } from "../app/components/reader/chapter-left";
-import { chapterPlace, minutesFrom, timeLeft } from "../app/lib/tonight";
+import { chapterPlace, minutesFrom, seatPlace, timeLeft } from "../app/lib/tonight";
 
 const chapters = [
   { id: "a", minutes: 10 },
@@ -25,8 +26,30 @@ describe("tonight's chapter", () => {
   it("counts minutes only where every chapter has them", () => {
     expect(minutesFrom(chapters, 1)).toBe(90);
     expect(minutesFrom([...chapters, { id: "d", minutes: null }], 1)).toBeNull();
-    expect(timeLeft(1)).toBe("About 1 minute left");
+    expect(timeLeft(1)).toBe("1 minute left");
     expect(timeLeft(240)).toBe("About 4 hours left");
+  });
+});
+
+describe("a seat in a read tonight", () => {
+  const item = (chapterId: string, finishedAt: number | null) =>
+    ({ chapterId, finishedAt }) as TodayRead["chapter"];
+
+  it("reads what is behind first, up to the newest open chapter", () => {
+    const t = { continueWith: item("a", null), chapter: item("c", null), streak: 0 };
+    expect(seatPlace(t)).toEqual({ nextId: "a", caughtUp: false, lastOpenId: "c" });
+  });
+
+  it("has nothing to read once the newest open chapter is finished, or before the first opens", () => {
+    const done = { continueWith: null, chapter: item("b", 1), streak: 2 };
+    expect(seatPlace(done)).toEqual({ nextId: "b", caughtUp: true, lastOpenId: "b" });
+    const early = { continueWith: null, chapter: null, streak: 0 };
+    expect(seatPlace(early)).toMatchObject({ nextId: null, caughtUp: true });
+  });
+
+  it("has every chapter open at the reader's own pace", () => {
+    const t = { continueWith: null, chapter: item("b", null), streak: null };
+    expect(seatPlace(t)).toEqual({ nextId: "b", caughtUp: false, lastOpenId: null });
   });
 });
 

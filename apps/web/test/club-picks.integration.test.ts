@@ -71,6 +71,27 @@ describe("club picks from BookNotification", () => {
     expect(stored?.httpMetadata?.contentType).toBe("image/png");
   });
 
+  it("takes Open Library's cover when Google has no picture to give", async () => {
+    const png = new Uint8Array(2048);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("booknotification.com")) return new Response(page);
+        if (url.includes("googleapis.com"))
+          return Response.json({
+            items: [{ volumeInfo: { imageLinks: { thumbnail: "https://img.test/c?zoom=1" } } }],
+          });
+        if (url.includes("search.json")) return Response.json({ docs: [{ cover_i: 7 }] });
+        return url === "https://covers.openlibrary.org/b/id/7-L.jpg"
+          ? new Response(png)
+          : new Response("no picture");
+      }),
+    );
+    await runClubPicks({ ...env, APP_KV: undefined } as never);
+    expect(await env.COVERS.head("tom-lake-patchett.png")).not.toBeNull();
+  });
+
   it("never attaches the pick to a different book that owns the slug", async () => {
     await seedBook("other", {
       title: "A Different Work",
@@ -132,6 +153,18 @@ describe("club picks from BookNotification", () => {
       /oprahs-book-club: BookNotification oprahs-book-club: 503/,
     );
     expect((await picks()).results).toHaveLength(1);
+  });
+
+  it("lists only the clubs with a published pick", async () => {
+    await seedBook("open");
+    await env.DB.prepare(
+      "INSERT INTO external_book_club_picks (id, club_id, book_id, is_published, created_at, updated_at) VALUES ('p1', 'c1', 'open', 0, 1, 1)",
+    ).run();
+    expect(await catalogRepo.listExternalClubs(db())).toEqual([]);
+    await env.DB.prepare("UPDATE external_book_club_picks SET is_published = 1").run();
+    expect(await catalogRepo.listExternalClubs(db())).toMatchObject([
+      { slug: "oprah", pickCount: 1 },
+    ]);
   });
 
   it("shows a club's page the published picks whose book anyone may see", async () => {
