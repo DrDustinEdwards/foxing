@@ -14,7 +14,7 @@ import { Line, Problem, TextField, confirmAct } from "@/components/ui/form-parts
 import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { shareFromApi } from "@/lib/share-file";
@@ -178,7 +178,9 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
 
       {leading.drafts.length > 0 ? (
         <View>
-          <SectionLabel style={{ marginBottom: 10 }}>Drafts</SectionLabel>
+          <Title size={32} style={{ marginBottom: 10 }}>
+            Drafts
+          </Title>
           {leading.drafts.map((read) =>
             // Only the person who started a draft leads it; to the club's other leaders it does not open yet.
             read.leader?.id === viewerId ? (

@@ -15,7 +15,6 @@ import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { Ratings } from "@/components/reads/ratings";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { SectionLabel } from "@/components/ui/section-label";
 import { Title } from "@/components/ui/title";
 import { NextMeeting, WhereEveryoneIs } from "@/components/reads/club-top";
 import { useColors } from "@/constants/colors";
@@ -136,7 +135,9 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         code={code}
       />
       <BuyLinks label="Get the book" links={page.buys} />
-      <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapters</SectionLabel>
+      <Title size={32} style={{ marginTop: 20, marginBottom: 10 }}>
+        Chapters
+      </Title>
       {page.chapters.map((c) => (
         <View key={c.chapterId} className={ROW}>
           <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}>
@@ -215,7 +216,7 @@ function SeatChapters({ page }: { page: W.ReadSeatPage }) {
         className="flex-row items-center justify-between"
         style={{ marginTop: 24, marginBottom: 10 }}
       >
-        <SectionLabel>Chapters</SectionLabel>
+        <Title size={32}>Chapters</Title>
         {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
       </View>
       {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}
@@ -285,7 +286,12 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         </Text>
       ) : null}
 
-      <NextMeeting meetings={page.meetings} coverUrl={read.coverUrl} />
+      <NextMeeting
+        readId={read.id}
+        meetings={page.meetings}
+        coverUrl={read.coverUrl}
+        owner={seat.role === "owner"}
+      />
       {read.book ? (
         <WhereEveryoneIs readId={read.id} bookId={read.book.id} chapters={chapters} />
       ) : null}

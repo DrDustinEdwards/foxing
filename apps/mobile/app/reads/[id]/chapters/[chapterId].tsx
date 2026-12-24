@@ -13,7 +13,7 @@ import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Line, ShowMore, whenText } from "@/components/ui/form-parts";
 import { useToNewest } from "@/components/ui/pull-scroll";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
@@ -24,7 +24,10 @@ const HEADING = { marginTop: 24, marginBottom: 10 };
 export default function ChapterScreen() {
   const colors = useColors();
   const router = useRouter();
-  const { id, chapterId } = useLocalSearchParams<{ id: string; chapterId: string }>();
+  const { id, chapterId } = useLocalSearchParams<{
+    id: string;
+    chapterId: string;
+  }>();
   const chapterPage = useChapterPage(id ?? "", chapterId ?? "");
   const writer = useWriterInstead(chapterPage, id ?? "", chapterId);
   const readPage = useReadPage(id ?? "").data;
@@ -91,7 +94,9 @@ export default function ChapterScreen() {
               <>
                 {page.intro ? (
                   <>
-                    <SectionLabel style={HEADING}>From the leader</SectionLabel>
+                    <Title size={32} style={HEADING}>
+                      From the leader
+                    </Title>
                     <Text
                       style={{
                         fontFamily: Fonts.ui,
@@ -114,7 +119,9 @@ export default function ChapterScreen() {
                 )}
                 {page.leaderNotes && page.leaderNotes.length > 0 ? (
                   <>
-                    <SectionLabel style={HEADING}>The leader's notes</SectionLabel>
+                    <Title size={32} style={HEADING}>
+                      The leader's notes
+                    </Title>
                     <NoteList notes={page.leaderNotes} place={place} />
                   </>
                 ) : null}
@@ -140,7 +147,9 @@ export default function ChapterScreen() {
                 ) : null}
                 {own.length > 0 ? (
                   <>
-                    <SectionLabel style={HEADING}>Your own notes</SectionLabel>
+                    <Title size={32} style={HEADING}>
+                      Your own notes
+                    </Title>
                     <NoteList notes={own} place={{ ...place, canReply: false }} />
                   </>
                 ) : null}
@@ -172,14 +181,18 @@ function GroupTalk({
   const notes = [...first.notes, ...(more.data?.pages.flatMap((p) => p.notes) ?? [])];
   return (
     <>
-      <SectionLabel style={HEADING}>The group's notes</SectionLabel>
+      <Title size={32} style={HEADING}>
+        The group's notes
+      </Title>
       {notes.length === 0 ? (
         <Line>Nobody has shared a note on this chapter yet.</Line>
       ) : (
         <NoteList notes={notes} place={place} />
       )}
       <ShowMore list={more} label="More notes" />
-      <SectionLabel style={HEADING}>Talk about this chapter</SectionLabel>
+      <Title size={32} style={HEADING}>
+        Talk about this chapter
+      </Title>
       {posts}
     </>
   );

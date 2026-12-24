@@ -7,7 +7,7 @@ import { inputStyle, Line, ShowMore } from "@/components/ui/form-parts";
 import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
 import { ThreadRow } from "@/components/reads/thread-row";
 import { Button } from "@/components/ui/button";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { noThreadsLine } from "@/lib/forum-words";
 
@@ -38,9 +38,11 @@ export function ThreadsSection({
   };
 
   return (
-    <View style={{ marginTop: 20 }}>
-      <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
-        <SectionLabel>Discussions</SectionLabel>
+    <View style={{ marginTop: 24 }}>
+      <View className="flex-row items-center justify-between" style={{ marginBottom: 10, gap: 12 }}>
+        <Title size={32} style={{ flexShrink: 1 }}>
+          Discussions
+        </Title>
         {canWrite ? <Button label="New thread" quiet onPress={() => setWriting(true)} /> : null}
       </View>
       {threads.length > 0 || asked ? (
