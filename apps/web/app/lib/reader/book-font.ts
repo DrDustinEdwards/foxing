@@ -52,3 +52,23 @@ export function literataRule(
   };
   return { resources: [/.*/], append: [sheet] };
 }
+
+/**
+ * A Standard Ebooks drawing of black on nothing is turned over by the book's own style sheet when the device is dark, so
+ * on a light page under a dark device it is white on white. It follows the reader's page instead, which ReadiumCSS names
+ * in the root's style. A realistic drawing is not turned over: on a dark page it stands on the text's color.
+ */
+export function drawingRule(darkPage: string): IInjectableRule {
+  const drawing = "img.epub-type-contains-word-se-image-color-depth-black-on-transparent";
+  const realistic = ".epub-type-contains-word-se-image-style-realistic";
+  const dark = `:root[style*="${darkPage}"] ${drawing}`;
+  const css = `:root ${drawing}{filter:none!important}:root ${drawing}${realistic}{background:transparent!important}${dark}:not(${realistic}){filter:invert(100%)!important}${dark}${realistic}{background:currentColor!important}`;
+  const sheet: IInjectable = {
+    id: "foxing-drawings",
+    as: "link",
+    rel: "stylesheet",
+    target: "head",
+    blob: new Blob([css], { type: "text/css" }),
+  };
+  return { resources: [/.*/], append: [sheet] };
+}
