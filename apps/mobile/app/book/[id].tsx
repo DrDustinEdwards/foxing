@@ -160,9 +160,9 @@ export default function BookDetail() {
               accessibilityRole="button"
               accessibilityLabel="Read this book in Foxing"
               className="px-4 py-3 rounded-lg items-center"
-              style={{ backgroundColor: colors.brandUi }}
+              style={{ backgroundColor: colors.fill }}
             >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 14 }}>
+              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 Read free in Foxing
               </Text>
             </Pressable>

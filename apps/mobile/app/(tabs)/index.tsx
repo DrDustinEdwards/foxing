@@ -2,6 +2,7 @@ import {
   fromFollowed,
   keys,
   useDiscover,
+  useBookChapters,
   useFeed,
   useGoals,
   useLibrary,
@@ -34,7 +35,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { bookPath } from "@/lib/book-path";
+import { bodyChapters } from "@/lib/chapters";
 import { readerPath } from "@/lib/chapter-start";
 import { BookRow } from "@/components/book/book-row";
 
@@ -62,12 +63,16 @@ export default function Today() {
 
   const reads = today.data?.reads ?? [];
   const waiting = today.data?.waiting ?? [];
-  // A read with a chapter to read now comes first; else the book the reader is on alone.
-  const due = reads.find((t) => t.chapter && !t.chapter.finishedAt);
+  // A read with a chapter to read comes first: the earliest one not finished, then the book the reader is on alone.
+  const chapterDue = (t: W.TodayRead) =>
+    t.continueWith ?? (t.chapter && !t.chapter.finishedAt ? t.chapter : null);
+  const due = reads.find(chapterDue);
+  const target = due ? chapterDue(due) : null;
+  const dueChapters = bodyChapters(useBookChapters(due?.read.book.id ?? "").data);
   const inReads = new Set(reads.map((r) => r.read.book.id));
   const alone = library.data?.pages.flatMap((p) => p.books).filter((e) => !inReads.has(e.bookId));
   // One Foxing has the text of comes first: it can go on from here.
-  const reading = due ? undefined : (alone?.find((e) => e.readable) ?? alone?.[0]);
+  const reading = alone?.find((e) => e.readable) ?? alone?.[0];
   const others = reads.filter((t) => t !== due);
   const next = (wanted.data?.pages.flatMap((p) => p.books) ?? []).slice(0, 3);
 
@@ -77,11 +82,18 @@ export default function Today() {
   const friends = fromFollowed(feed.data?.rows ?? []);
   const record = recordLine(streak.data, goals.data, year);
   const when = now.getHours() >= 17 || now.getHours() < 4 ? "Tonight" : "Today";
+  const dueNumber = dueChapters.findIndex((c) => c.id === target?.chapterId) + 1;
   const headline = due
-    ? `${when}, chapter ${due.chaptersFinished + 1}.`
+    ? dueNumber > 0
+      ? `${when}, chapter ${dueNumber}.`
+      : `${when}, your club's chapter.`
     : reading
       ? `${when}, your book.`
-      : "Pick a book.";
+      : today.isPending || library.isPending
+        ? `${when}.`
+        : reads.length > 0
+          ? "Your clubs."
+          : "Pick a book.";
   // The reader's groups: the invitations and unpaid places, then each read not already on top.
   const groups = (
     <>
@@ -146,53 +158,36 @@ export default function Today() {
           </Text>
         ) : null}
 
-        {due?.chapter ? (
-          <>
-            <TonightCard
-              key={due.read.id}
-              book={due.read.book}
-              at={{ chapterId: due.chapter.chapterId }}
-              lines={readLines(due)}
-              onBook={() => router.push(`/reads/${due.read.id}`)}
-              onRead={() => router.push(readerPath(due.read.book.id, due.chapter!))}
-            />
-            {due.chapter.gate.group && due.leaderNoteCount > 0 ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() =>
-                  router.push(`/reads/${due.read.id}/chapters/${due.chapter!.chapterId}`)
-                }
-                className={`${CARD} mx-3 mt-3 p-4`}
-              >
-                <Text style={{ fontFamily: Fonts.strong, fontSize: 18, color: colors.textPrimary }}>
-                  {count(due.leaderNoteCount, "note")} from your leader
-                </Text>
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
-                  {due.read.title}
-                </Text>
-              </Pressable>
-            ) : null}
-          </>
-        ) : reading ? (
+        {due && target ? (
           <TonightCard
-            key={reading.bookId}
-            book={{ ...reading, id: reading.bookId }}
-            at={{ percent: reading.progressPct }}
-            action={reading.readable ? undefined : "See the book"}
-            onBook={() => openBook(reading.slug)}
-            onRead={(chapterId) =>
-              router.push(
-                chapterId
-                  ? readerPath(reading.bookId, {
-                      chapterId,
-                      reachedAt: reading.updatedAt,
-                      finishedAt: null,
-                      revealedAt: null,
-                    })
-                  : bookPath({ ...reading, id: reading.bookId }),
-              )
-            }
+            key={due.read.id}
+            book={due.read.book}
+            at={{ chapterId: target.chapterId }}
+            lines={readLines(due)}
+            onBook={() => router.push(`/reads/${due.read.id}`)}
+            onRead={() => router.push(readerPath(due.read.book.id, target))}
           />
+        ) : null}
+        {reading ? (
+          <View style={{ marginTop: due ? 12 : 0 }}>
+            <TonightCard
+              key={reading.bookId}
+              book={{ ...reading, id: reading.bookId }}
+              at={{ percent: reading.progressPct }}
+              action={reading.readable ? undefined : "See the book"}
+              onBook={() => openBook(reading.slug)}
+              onRead={(chapterId) =>
+                reading.readable
+                  ? router.push(
+                      // The reader keeps the saved place when it is already inside this chapter.
+                      chapterId
+                        ? `/reader/${reading.bookId}?chapter=${encodeURIComponent(chapterId)}`
+                        : `/reader/${reading.bookId}`,
+                    )
+                  : openBook(reading.slug)
+              }
+            />
+          </View>
         ) : null}
 
         {today.data && library.data && reads.length === 0 && !reading ? (

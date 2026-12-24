@@ -1,23 +1,35 @@
 // A chapter just finished: how far that is, the notes it opened, and whether to read the next one now.
-import { keys, useBookChapters, useChapterPage, useReaderPage, useReadPage } from "@foxing/client";
+import {
+  keys,
+  useBookChapters,
+  useBookPage,
+  useChapterPage,
+  useReaderPage,
+  useReadPage,
+  useSetBookStatus,
+} from "@foxing/client";
 import { count, personName } from "@foxing/client/read-words";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { ActivityIndicator, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
+import { SpoilerGate } from "@/components/ui/spoiler-gate";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { authClient } from "@/lib/api";
 import { bodyChapters, readingTime } from "@/lib/chapters";
 
 /** What finishing opened in the reader's read: the group's notes on this chapter, and how much is still shut further on. */
 function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string }) {
   const colors = useColors();
   const router = useRouter();
+  const viewerId = authClient.useSession().data?.user.id;
   const chapterPage = useChapterPage(readId, chapterId).data;
   const readPage = useReadPage(readId).data;
   const notes = (chapterPage?.groupNotes?.notes ?? []).filter((n) => !n.parentId);
@@ -41,16 +53,18 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
             <Text style={{ fontFamily: Fonts.strong, fontSize: 15, color: colors.textPrimary }}>
               {personName(n.author)}
             </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 17,
-                lineHeight: 25,
-                color: colors.textPrimary,
-              }}
-            >
-              {n.body ?? n.quote}
-            </Text>
+            <SpoilerGate covers={n.containsSpoilers && n.author?.id !== viewerId}>
+              <Text
+                style={{
+                  fontFamily: Fonts.ui,
+                  fontSize: 17,
+                  lineHeight: 25,
+                  color: colors.textPrimary,
+                }}
+              >
+                {n.body ?? n.quote}
+              </Text>
+            </SpoilerGate>
           </View>
         </View>
       ))}
@@ -87,6 +101,10 @@ export default function Finished() {
   const book = readerPage.data?.book;
   const read = readerPage.data?.shareableClubs[0];
   const list = useBookChapters(book?.id ?? "");
+  const setBookStatus = useSetBookStatus();
+  // The cover, for the shelf and the finished screen.
+  const full = useBookPage(book?.slug ?? "").data?.book;
+  const scheme = useColorScheme();
   const pull = usePull([keys.reads]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
@@ -114,6 +132,8 @@ export default function Finished() {
   const next = body[index + 1];
   return (
     <Screen bare edges={["bottom"]} className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+      {/* The status bar's words sit on the fox field. */}
+      <StatusBar style={scheme === "dark" ? "dark" : "light"} />
       <ScrollView refreshControl={pull} contentContainerStyle={{ paddingBottom: 24 }}>
         {/* The fox field reaches behind the status bar. */}
         <Screen bare edges={["top"]} style={{ backgroundColor: colors.brandUi }}>
@@ -163,6 +183,25 @@ export default function Finished() {
                 : `Chapter ${number + 1} is ${readingTime(next.minutes)}.`}
           </Title>
           <View style={{ gap: 10, marginTop: 16 }}>
+            {!next && full ? (
+              <Button
+                wide
+                label="I finished the book"
+                onPress={() => {
+                  setBookStatus.fire({ bookId: book.id, status: "finished", book: full });
+                  router.replace({
+                    pathname: "/quote-card",
+                    params: {
+                      type: "finished",
+                      bookId: full.id,
+                      bookTitle: full.title,
+                      author: full.author,
+                      coverUrl: full.coverUrl ?? "",
+                    },
+                  });
+                }}
+              />
+            ) : null}
             {next ? (
               <Button
                 wide

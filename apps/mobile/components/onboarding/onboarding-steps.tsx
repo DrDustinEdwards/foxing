@@ -180,7 +180,7 @@ export function ProfileStep({
 }) {
   const colors = useColors();
   const input =
-    "font-ui rounded-xl px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border ";
+    "font-ui rounded-lg px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark";
   const note =
     status === "invalid"
       ? USERNAME_HINT

@@ -117,7 +117,7 @@ export default function NotificationsScreen() {
             { key: "messages", label: "Messages" },
           ]}
           active="notifications"
-          onChange={(key) => key === "messages" && router.replace("/messages")}
+          onChange={(key) => key === "messages" && router.push("/messages")}
         />
       </View>
 

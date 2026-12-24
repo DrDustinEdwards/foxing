@@ -17,7 +17,7 @@ import { Fonts } from "@/constants/fonts";
 import { chapterLine, forumChapterPath, isChapterClosed } from "@/lib/forum-words";
 
 const ROW =
-  "flex-row items-center p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark ";
+  "flex-row items-center p-3 mb-2 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark ";
 
 /** A book's talk page: open to every reader, with a chapter's talk closed until the reader has got that far. `?chapter=` opens a chapter's thread. */
 export default function BookTalkScreen() {

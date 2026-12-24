@@ -1,7 +1,8 @@
 // A book just finished: the fox field, the cover, and what it took.
 import { useBookChapters } from "@foxing/client";
 import { useRouter } from "expo-router";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { Image, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
@@ -24,6 +25,7 @@ export function BookDone({
 }) {
   const colors = useColors();
   const router = useRouter();
+  const scheme = useColorScheme();
   const chapters = bodyChapters(useBookChapters(bookId).data);
   const hours = Math.round(minutesOf(chapters) / 60);
   const stats = [
@@ -43,6 +45,8 @@ export function BookDone({
   );
   return (
     <Screen style={{ backgroundColor: colors.brandUi }}>
+      {/* The status bar's words sit on the fox field. */}
+      <StatusBar style={scheme === "dark" ? "dark" : "light"} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}

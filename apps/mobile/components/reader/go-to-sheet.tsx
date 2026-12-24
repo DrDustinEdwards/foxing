@@ -30,7 +30,7 @@ const TABS = [
   { key: "places", label: "My places", Icon: MapPin },
 ] as const;
 
-const ROW = "px-3 py-3 border-b ";
+const ROW = "px-3 py-3 mb-1 rounded-lg ";
 
 /** Mount it only while it is open: the contents, the history, and the percentage are read once. */
 export function GoToSheet({

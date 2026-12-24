@@ -100,7 +100,7 @@ export function CompanionChat({
             key={i}
             className={
               mine
-                ? "rounded-2xl px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
+                ? "rounded-lg px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
                 : `${CARD} px-4 py-3 self-start`
             }
             style={{ maxWidth: "85%" }}

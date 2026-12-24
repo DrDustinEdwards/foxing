@@ -30,6 +30,7 @@ export function ReadTogether({ bookId }: { bookId: string }) {
         <>
           <Line size={14}>{togetherWords(week)}</Line>
           <Button
+            quiet
             label="Read together"
             disabled={start.pending}
             onPress={() =>

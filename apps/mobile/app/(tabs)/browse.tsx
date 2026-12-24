@@ -1,3 +1,4 @@
+import type { BookCard } from "@foxing/types";
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { keys, useDiscover, useRecommendations } from "@foxing/client";
@@ -17,10 +18,10 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { useJoinable, usePriceLine } from "@/lib/store";
 import { useWritersIndex } from "@foxing/client/writers";
-import { personName } from "@foxing/client/read-words";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
+import { releaseRow } from "@/lib/club-words";
 import { ListCard } from "@/components/reads/list-card";
-import { dayText } from "@/components/ui/form-parts";
+import { Line } from "@/components/ui/form-parts";
 import { Pill } from "@/components/ui/pill";
 import { TabHead } from "@/components/ui/tab-head";
 import { BookRow } from "@/components/book/book-row";
@@ -65,6 +66,8 @@ export default function Discover() {
   const recommended = recs.data?.recommendations ?? [];
   const chapters = writers.data?.newest.slice(0, 3) ?? [];
   const books = kind === "all" || kind === "classics";
+  // A free classic is a book Foxing has the text of.
+  const shelf = (list: BookCard[]) => (kind === "classics" ? list.filter((b) => b.readable) : list);
 
   return (
     <Screen>
@@ -117,21 +120,19 @@ export default function Discover() {
 
         {(kind === "all" || kind === "writers") && chapters.length > 0 ? (
           <SectionBlock title="New chapters from writers" inset={16}>
-            {chapters.map((r) => (
-              <ListCard
-                key={r.book.id}
-                row={{
-                  id: r.book.id,
-                  coverUrl: r.book.coverUrl,
-                  title: r.book.title,
-                  book: personName(r.writer),
-                  about: null,
-                  line: `Newest chapter ${dayText(r.lastOpenedAt)}`,
-                  href: `/writers/${r.writer.username}`,
-                }}
-              />
-            ))}
+            <View style={{ paddingHorizontal: 12 }}>
+              {chapters.map((r) => (
+                <ListCard key={r.book.id} row={releaseRow(r, null)} />
+              ))}
+            </View>
           </SectionBlock>
+        ) : null}
+
+        {(kind === "clubs" && page && reads.length === 0) ||
+        (kind === "writers" && writers.data && chapters.length === 0) ? (
+          <Line size={15} style={{ paddingHorizontal: 20, marginTop: 8 }}>
+            {kind === "clubs" ? "No clubs to join right now." : "No new chapters right now."}
+          </Line>
         ) : null}
 
         {books ? (
@@ -141,10 +142,14 @@ export default function Discover() {
             ) : null}
             {page ? (
               <>
-                <BookRow title="Staff picks" books={page.staffPicks} onOpen={openBook} />
-                <BookRow title="Popular this month" books={page.trending} onOpen={openBook} />
-                <BookRow title="Award winners" books={page.awardWinners} onOpen={openBook} />
-                <BookRow title="New to Foxing" books={page.newest} onOpen={openBook} />
+                <BookRow title="Staff picks" books={shelf(page.staffPicks)} onOpen={openBook} />
+                <BookRow
+                  title="Popular this month"
+                  books={shelf(page.trending)}
+                  onOpen={openBook}
+                />
+                <BookRow title="Award winners" books={shelf(page.awardWinners)} onOpen={openBook} />
+                <BookRow title="New to Foxing" books={shelf(page.newest)} onOpen={openBook} />
                 {page.genres.length > 0 ? (
                   <ChipRow
                     title="Browse by genre"

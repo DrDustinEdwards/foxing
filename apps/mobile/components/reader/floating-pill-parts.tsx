@@ -1,6 +1,7 @@
 import { type Icon, Lock } from "phosphor-react-native";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Fonts } from "@/constants/fonts";
 
 export function PillAction({
@@ -30,7 +31,7 @@ export function PillAction({
         alignItems: "center",
         paddingHorizontal: primary ? 12 : 10,
         paddingVertical: 10,
-        borderRadius: 999,
+        borderRadius: Radius,
         backgroundColor: primary ? colors.bgSunken : "transparent",
       }}
     >
