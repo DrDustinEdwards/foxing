@@ -66,6 +66,7 @@
     "0064_one_pick_a_month.sql": "175ec8929b12da9be1ca0f83a9ee10ab30800bcb3646845314a734d4449e4a82",
     "0065_book_year_label.sql": "431b34e33c6e42b352d6fb826d381cf8e0d55c68420260da636747a3d843fccd",
     "0066_sharing_and_report_keeping.sql": "5ab2140f5797d5e211079c7f77c39b82a07fa00605a63ea4fb9087dfdfbeafa6",
-    "0067_order_chapters_finished.sql": "8f1f87782cc8ab6e95e9ab1180591a72f8dd179b671f5c41724d3d6b141708a3"
+    "0067_order_chapters_finished.sql": "8f1f87782cc8ab6e95e9ab1180591a72f8dd179b671f5c41724d3d6b141708a3",
+    "0068_drop_leftovers.sql": "fa4c901648ad9f0f43a80419d3737f409ec2ab0d5b8aebaf0d251e94a9da613a"
   }
 }
