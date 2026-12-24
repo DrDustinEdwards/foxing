@@ -1,14 +1,11 @@
-/* The search row over a list of clubs or reads: the box takes the row and the button keeps its size. Loaded with the two lists. */
+/* The search row over a list of clubs or reads: the box takes the row and the button keeps its size, no wider than a
+   search of a few words needs. Loaded with the two lists. */
 .fx-find-row {
   display: flex;
   gap: var(--space-3);
+  max-inline-size: 36rem;
   & .cap-input {
     flex: 1;
     min-width: 0;
   }
-}
-
-/* A search of a few words does not need the width of a desktop. */
-.fx-find-row {
-  max-inline-size: 36rem;
 }

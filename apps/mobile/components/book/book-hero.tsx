@@ -52,13 +52,16 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           <Title size={book.title.length > 40 ? 26 : 36} numberOfLines={7}>
             {book.title}
           </Title>
-          <Text
+          <Pressable
             accessibilityRole={book.authorSlug ? "link" : undefined}
-            onPress={book.authorSlug ? () => router.push(`/author/${book.authorSlug}`) : undefined}
-            style={byline}
+            disabled={!book.authorSlug}
+            onPress={() => router.push(`/author/${book.authorSlug}`)}
+            style={{ minHeight: 44, justifyContent: "center" }}
           >
-            {[book.author, book.publicationYear].filter(Boolean).join(", ")}
-          </Text>
+            <Text style={byline}>
+              {[book.author, book.publicationYear].filter(Boolean).join(", ")}
+            </Text>
+          </Pressable>
           {book.seriesName ? (
             <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
               {book.seriesName}

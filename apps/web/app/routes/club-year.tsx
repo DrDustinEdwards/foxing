@@ -9,6 +9,7 @@ import { yearParam } from "~/lib/loader.server";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { plural } from "@drdustinedwards/site-helpers/text";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/club-year";
 import "~/styles/clubs.css";
 
@@ -57,13 +58,13 @@ export default function ClubYear({ loaderData: page }: Route.ComponentProps) {
             <ul className="cap-stack" data-gap="2">
               {page.books.map(({ read, book, finished }) => (
                 <li key={read.id} className="cap-text" data-face="ui">
-                  <Link to={`/reads/${read.slug ?? read.id}`} className="fx-ui-accent">
+                  <Link to={readPath(read)} className="fx-ui-accent">
                     {book.title}
                   </Link>
                   {book.author ? ` by ${book.author}` : ""}
                   {finished ? "" : " (still reading)"}
                   {" · "}
-                  <Link to={`/reads/${read.slug ?? read.id}/keepsake`} className="fx-ui-accent">
+                  <Link to={`${readPath(read)}/keepsake`} className="fx-ui-accent">
                     Our copy
                   </Link>
                 </li>
@@ -117,7 +118,7 @@ export default function ClubYear({ loaderData: page }: Route.ComponentProps) {
             </h2>
             <p className="cap-text" data-face="ui">
               <Link
-                to={`/reads/${page.club.slug ?? page.club.id}/t/${page.longestThread.id}`}
+                to={`${readPath(page.club)}/t/${page.longestThread.id}`}
                 className="fx-ui-accent"
               >
                 {page.longestThread.title}

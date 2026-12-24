@@ -1,6 +1,6 @@
 import { useSetBookStatus } from "@foxing/client";
 import { type BookRef, SHELF_LABELS, type ShelfStatus } from "@foxing/types";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Segmented } from "capsomer/react/segmented";
 import { NativeSelect } from "capsomer/react/select-native";
 import "capsomer/segmented.css";
@@ -20,6 +20,7 @@ export function BookStatusControl({
   signedIn,
   loginHref,
   segmented,
+  upload,
 }: {
   book: BookRef;
   currentStatus: ShelfStatus | null;
@@ -27,10 +28,14 @@ export function BookStatusControl({
   loginHref: string;
   /** The book page draws the three everyday shelves as one control, and keeps the rest in the list under it. */
   segmented?: boolean;
+  /** A reader's own upload only leaves by removing the upload, so the shelves offer no way out of the library. */
+  upload?: boolean;
 }) {
   const setStatus = useSetBookStatus();
   const [status, setLocal] = useState<ShelfStatus | null>(currentStatus);
   const [followed, setFollowed] = useState(currentStatus);
+  const chosen = useRef<{ status: ShelfStatus | null } | null>(null);
+  const writing = useRef(false);
   if (currentStatus !== followed) {
     setFollowed(currentStatus);
     setLocal(currentStatus);
@@ -40,11 +45,21 @@ export function BookStatusControl({
     return <ButtonLink to={loginHref}>Sign in to track</ButtonLink>;
   }
 
-  async function apply(next: ShelfStatus | null) {
-    const before = status;
-    setLocal(next);
-    const ok = await setStatus.run({ bookId: book.id, status: next, book });
-    if (!ok) setLocal(before);
+  // One write at a time, and the last choice made during it is the next. The controls are never disabled, which would
+  // take the focus from the one just used.
+  async function apply(choice: ShelfStatus | null) {
+    setLocal(choice);
+    chosen.current = { status: choice };
+    if (writing.current) return;
+    writing.current = true;
+    let saved = status;
+    while (chosen.current) {
+      const next: ShelfStatus | null = chosen.current.status;
+      chosen.current = null;
+      if (await setStatus.run({ bookId: book.id, status: next, book })) saved = next;
+      else if (!chosen.current) setLocal(saved);
+    }
+    writing.current = false;
   }
 
   const options = Object.entries(SHELF_LABELS).map(([value, label]) => ({
@@ -54,7 +69,7 @@ export function BookStatusControl({
   const shown = segmented ? options.filter((o) => !EVERYDAY.has(o.value)) : options;
 
   return (
-    <div className="cap-stack fx-book-status-control-box" data-gap="3">
+    <div className="cap-stack fx-full" data-gap="3">
       {segmented ? (
         <div className="fx-seg">
           <Segmented
@@ -63,11 +78,7 @@ export function BookStatusControl({
             fill
             value={status ?? ""}
             onChange={(v) => void apply(v as ShelfStatus)}
-            options={[...EVERYDAY].map(([value, label]) => ({
-              value,
-              label,
-              disabled: setStatus.pending,
-            }))}
+            options={[...EVERYDAY].map(([value, label]) => ({ value, label }))}
           />
         </div>
       ) : null}
@@ -75,18 +86,17 @@ export function BookStatusControl({
         <span className="cap-sr-only">Reading status</span>
         <NativeSelect
           value={shown.some((o) => o.value === status) ? (status as string) : ""}
-          disabled={setStatus.pending}
           onChange={(e) =>
             void apply(e.target.value === "remove" ? null : (e.target.value as ShelfStatus))
           }
           options={[
             ...(segmented
-              ? [{ value: "", label: "More shelves" }]
+              ? [{ value: "", label: "More shelves", disabled: true }]
               : status
                 ? []
-                : [{ value: "", label: "Add to library" }]),
+                : [{ value: "", label: "Add to library", disabled: true }]),
             ...shown,
-            ...(status ? [{ value: "remove", label: "Remove from library" }] : []),
+            ...(status && !upload ? [{ value: "remove", label: "Remove from library" }] : []),
           ]}
         />
       </label>

@@ -6,7 +6,7 @@ const HUBS = [
   {
     path: "/books",
     title: "Books",
-    description: "The catalog of public-domain classics, readable free.",
+    description: "The catalog of public-domain classics, readable in the browser.",
   },
   {
     path: "/awards",
@@ -44,7 +44,7 @@ export function loader({ request }: Route.LoaderArgs) {
     request,
     title: "Foxing",
     summary:
-      "Foxing is a reading home for the classics: read public-domain books free, track what you finish, and follow the conversations around great books.",
+      "Foxing is a reading home for the classics: read public-domain books, track what you finish, and follow the conversations around great books.",
     intro: ["Citation is welcome. Please cite Foxing and link the page's URL."],
     sections: [
       { heading: "Site", links: HUBS.map((hub) => ({ ...hub, url: `${SITE_ORIGIN}${hub.path}` })) },

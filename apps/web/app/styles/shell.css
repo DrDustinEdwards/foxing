@@ -13,6 +13,10 @@
 .cap-site-header-link[aria-current="page"] {
   color: var(--accent-text);
 }
+/* The row scrolls, so it clips at its own box: room for a link's focus ring on every side. */
+.cap-site-header-sections {
+  padding: var(--space-2);
+}
 .cap-site-header-link::after {
   display: none;
 }
@@ -109,7 +113,7 @@
   padding: var(--space-3-5) var(--space-3);
 }
 .fx-acct-stats dt {
-  font-size: var(--fs-tiny);
+  font-size: var(--fs-small);
   line-height: var(--leading-tight-5);
   color: var(--dim);
 }

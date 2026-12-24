@@ -47,10 +47,10 @@ export type DeliverResult = {
 const nothing = { delivered: 0, pruned: 0, emailed: false };
 
 /** Nothing reached the reader, so the notification is safe to send again. Any other throw may follow a send, and is not retried. */
-export class NotSent extends Error {}
+class NotSent extends Error {}
 
 /** How long past its time a notification is still worth sending. */
-export const DELIVERY_WINDOW_MS = DAY_MS;
+const DELIVERY_WINDOW_MS = DAY_MS;
 /** A send that did not go is tried again after this long. */
 const RETRY_AFTER_MS = 15 * 60 * 1000;
 

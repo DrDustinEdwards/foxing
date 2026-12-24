@@ -1,3 +1,4 @@
+import { CARD } from "@/components/ui/card";
 import {
   useBookStatuses,
   useRecommendations,
@@ -80,10 +81,7 @@ export default function FindNextBookScreen() {
               </Text>
             ) : (
               data.recommendations.map((r) => (
-                <View
-                  key={r.bookId}
-                  className="p-3 mb-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
-                >
+                <View key={r.bookId} className={`${CARD} p-3 mb-3`}>
                   <Text
                     style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}
                   >

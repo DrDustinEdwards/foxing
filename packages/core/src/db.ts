@@ -10,7 +10,7 @@ import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "./schema";
 import { attachKv, type KvLike } from "./kv-cache";
 
-export type Schema = typeof schema;
+type Schema = typeof schema;
 export type Db = DrizzleD1Database<Schema>;
 
 /** Every table of the schema, by its name in the database. */
@@ -22,7 +22,6 @@ export const tableNames = Object.values(schema)
 export {
   chunked,
   D1_MAX_BOUND_PARAMS,
-  IN_LIST_CHUNK,
   inList,
   notInList,
   olderThan,

@@ -38,14 +38,14 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
     <li className="cap-card cap-stack fx-message" data-gap="2" data-mine={m.mine}>
       <p className="fx-club-thread-text">{m.body}</p>
       <Waiting held={m.held} />
-      <p className="fx-caps-wide">
+      <p className="fx-small-dim">
         {m.mine ? "You" : personName(them)} · <Time at={m.createdAt} format="exact" />
       </p>
       <div className="cap-cluster" data-gap="4">
         {m.mine ? (
           <button
             type="button"
-            className="fx-small-dim fx-club-sections-btn"
+            className="fx-text-btn"
             disabled={remove.pending}
             onClick={() => remove.fire({ messageId: m.id })}
           >
@@ -110,7 +110,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
             <div>
               <button
                 type="button"
-                className="fx-small-dim fx-club-sections-btn"
+                className="fx-text-btn"
                 disabled={more.isFetchingNextPage}
                 onClick={() => void more.fetchNextPage()}
               >

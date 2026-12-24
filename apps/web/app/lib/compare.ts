@@ -2,8 +2,12 @@
 // null: null draws as a dash, "not found on their pages", never "no". Re-open every source and move CHECKED when editing.
 
 import { money } from "@foxing/client/read-words";
-import { PLUS_PRICING } from "@foxing/core/billing/config";
-import { CLASSICS } from "./features";
+import {
+  BOOK_SHARE_PERCENT,
+  LEADER_SHARE_PERCENT,
+  PLUS_PRICING,
+} from "@foxing/core/billing/config";
+import { CLASSICS, isOpen } from "./features";
 
 export const CHECKED = "December 22, 2026";
 
@@ -16,6 +20,11 @@ export const APPS = [
   "Kindle",
   "Substack",
 ];
+
+/** Foxing's own part of what readers pay each other, as the other companies' is said. */
+const SHARES = isOpen("payouts")
+  ? `. ${100 - LEADER_SHARE_PERCENT}% of a paid seat or membership, ${100 - BOOK_SHARE_PERCENT}% of an ebook a writer sells`
+  : "";
 
 const BOTH = "iOS and Android";
 
@@ -82,7 +91,7 @@ export const ROWS: { label: string; cells: (string | null)[] }[] = [
   {
     label: "What costs money",
     cells: [
-      `Plus, ${money(PLUS_PRICING.monthlyCents, "usd")} a month: AI that helps you through a book`,
+      `Plus, ${money(PLUS_PRICING.monthlyCents, "usd")} a month: AI that helps you through a book${SHARES}`,
       null,
       "Plus, $4.99 a month: deeper stats",
       "Ebooks",

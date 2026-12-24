@@ -13,6 +13,7 @@ import { LeadSchedule } from "@/components/reads/lead-schedule";
 import { Line, Problem } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
 import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { useColors } from "@/constants/colors";
 import { authClient } from "@/lib/api";
@@ -34,8 +35,6 @@ const NEEDS: Record<ReadLeading["publishNeeds"][number], string> = {
   adult: "A read with a price needs you to confirm you are 18 or older, under Payouts.",
 };
 
-const CARD = "p-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark";
-
 function Publish({
   readId,
   needs,
@@ -49,7 +48,7 @@ function Publish({
   const publish = usePublishRead();
   const router = useRouter();
   return (
-    <View className={CARD} style={{ gap: 8, marginTop: 16 }}>
+    <View className={`${CARD} p-3`} style={{ gap: 8, marginTop: 16 }}>
       {needs.length > 0 ? (
         <>
           <Line tone="strong" size={14}>

@@ -6,6 +6,7 @@ import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
 import { Button } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
+import { isOpen } from "~/lib/features";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
@@ -30,7 +31,7 @@ export function meta({ location }: Route.MetaArgs) {
     ...buildMeta({
       title: "Foxing: find, read, and keep track of books",
       description:
-        "Foxing is a home for readers: find your next book, read the classics free in your browser, track what you finish, and follow friends.",
+        "Foxing is a home for readers: find your next book, read the classics in your browser, track what you finish, and follow friends.",
       pathname: location.pathname,
     }),
     jsonLd(websiteLd()),
@@ -91,9 +92,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               Your friends write in the margins as they read. Each note stays shut until you reach
               its chapter, so the group chat is finally safe to open.
             </p>
-            <p className="fx-home-hint">
-              Go on, drag yourself to chapter 12 and see what Priya said.
-            </p>
+            <p className="cap-muted">Go on, drag yourself to chapter 12 and see what Priya said.</p>
           </div>
           <NoteDemo />
         </div>
@@ -118,22 +117,26 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      <section className="fx-band fx-ink">
-        <div className="fx-wrap fx-home-split">
-          <div className="cap-stack" data-gap="5" data-align="start">
-            <h2 className="fx-head">Just write the foxing chapter.</h2>
-            <p>Writers release a book one chapter at a time, to readers who are waiting for it.</p>
-            <Button to="/write">Open a writer's desk</Button>
+      {isOpen("write") ? (
+        <section className="fx-band fx-ink">
+          <div className="fx-wrap fx-home-split">
+            <div className="cap-stack" data-gap="5" data-align="start">
+              <h2 className="fx-head">Just write the foxing chapter.</h2>
+              <p>
+                Writers release a book one chapter at a time, to readers who are waiting for it.
+              </p>
+              <Button to="/write">Open a writer's desk</Button>
+            </div>
+            <img
+              src="/home/flowers.webp"
+              alt="Degas: a woman sitting beside a large vase of flowers"
+              width={600}
+              height={488}
+              loading="lazy"
+            />
           </div>
-          <img
-            src="/home/flowers.webp"
-            alt="Degas: a woman sitting beside a large vase of flowers"
-            width={600}
-            height={488}
-            loading="lazy"
-          />
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <div className="fx-wrap cap-stack fx-home-after" data-gap="6">
         {posts.length > 0 ? (

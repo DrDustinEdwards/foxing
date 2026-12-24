@@ -68,7 +68,7 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="cap-keep fx-ui fx-find-next-book-btn"
+              className="cap-keep fx-text-btn"
             >
               See Plus
             </button>

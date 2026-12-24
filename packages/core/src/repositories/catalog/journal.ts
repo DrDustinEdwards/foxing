@@ -14,7 +14,7 @@ const coverFocus = sql<
   string | null
 >`(SELECT m.focus FROM media m WHERE m.key = substr(${journalPosts.coverImageUrl}, instr(${journalPosts.coverImageUrl}, '/media/') + 7))`;
 
-export type JournalCard = {
+type JournalCard = {
   slug: string;
   title: string;
   excerpt: string | null;
@@ -27,10 +27,13 @@ export type JournalCard = {
   readingTimeMinutes: number | null;
 };
 
+/** An excerpt is plain text and skips the Markdown that draws a post's typed "--" as a dash, so it is drawn here. */
+const excerpt = sql<string | null>`replace(${journalPosts.excerpt}, '--', '—')`;
+
 const CARD_COLUMNS = {
   slug: journalPosts.slug,
   title: journalPosts.title,
-  excerpt: journalPosts.excerpt,
+  excerpt,
   coverImageUrl: journalPosts.coverImageUrl,
   coverImageAlt: journalPosts.coverImageAlt,
   coverFocus,
@@ -91,7 +94,7 @@ export async function getPostBySlug(
   slug: string,
 ): Promise<(JournalPost & { coverFocus: string | null }) | null> {
   const rows = await db
-    .select({ ...getTableColumns(journalPosts), coverFocus })
+    .select({ ...getTableColumns(journalPosts), excerpt, coverFocus })
     .from(journalPosts)
     .where(and(eq(journalPosts.slug, slug), live))
     .limit(1);

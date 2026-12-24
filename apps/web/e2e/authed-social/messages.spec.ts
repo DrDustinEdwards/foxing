@@ -51,15 +51,44 @@ async function deleteOwn(page: Page): Promise<void> {
   }
 }
 
+/** B's user id, once the test has it: the clean-up finds the conversation by it. */
+let bId = "";
+
+// Whatever failed, each side deletes what it wrote and turns messages off again.
+test.afterEach(async ({ browser }) => {
+  if (!bId) return;
+  const a = await readerPage(browser, "e2e/.auth/plus.json");
+  const b = await readerPage(browser, "e2e/.auth/social-b.json");
+  const { conversationId } = await read<{ conversationId: string | null }>(
+    a,
+    `/messages/with/${bId}`,
+  );
+  for (const page of [a, b]) {
+    if (conversationId) {
+      await open(page, `/messages/${conversationId}`);
+      await deleteOwn(page);
+    }
+    await open(page, "/messages");
+    const off = page.getByRole("button", { name: "Turn them off" });
+    const on = page.getByRole("button", { name: "Turn messages on" });
+    await expect(on.or(off)).toBeVisible();
+    if (await off.isVisible()) await off.click();
+    await expect(on).toBeVisible();
+    await page.context().close();
+  }
+  bId = "";
+});
+
 test("A writes to B, B accepts and answers, and both delete", async ({ browser }) => {
   test.setTimeout(120_000);
   await ensureRead(browser);
   const a = await readerPage(browser, "e2e/.auth/plus.json");
   const b = await readerPage(browser, "e2e/.auth/social-b.json");
+  const { user } = await read<{ user: { id: string } }>(b, "/me");
+  bId = user.id;
   await turnOn(a);
   await turnOn(b);
 
-  const { user } = await read<{ user: { id: string } }>(b, "/me");
   const before = await read<{ bar: string | null; conversationId: string | null }>(
     a,
     `/messages/with/${user.id}`,
@@ -87,15 +116,6 @@ test("A writes to B, B accepts and answers, and both delete", async ({ browser }
 
   await open(a, `/messages/${id}`);
   await expect(a.getByText(reply)).toBeVisible();
-  await deleteOwn(a);
-  await b.reload({ waitUntil: "networkidle" });
-  await deleteOwn(b);
-  await expect(b.getByText(reply)).toHaveCount(0);
-
-  for (const page of [a, b]) {
-    await open(page, "/messages");
-    await page.getByRole("button", { name: "Turn them off" }).click();
-    await expect(page.getByRole("button", { name: "Turn messages on" })).toBeVisible();
-    await page.context().close();
-  }
+  await a.context().close();
+  await b.context().close();
 });

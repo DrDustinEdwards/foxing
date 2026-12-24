@@ -1,7 +1,7 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { bookChapterList, bookKind, bookNotes, views } from "@foxing/core";
+import { bookKind, bookNotes, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
@@ -10,6 +10,7 @@ import { ReaderView } from "~/components/reader/reader-view";
 import "~/styles/reader-panels.css";
 import "~/styles/reader-popovers.css";
 import "~/styles/reader-view.css";
+import { bodyChapters } from "~/lib/tonight.server";
 import type { Route } from "./+types/read";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
@@ -31,12 +32,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     bookNotes(db, userId, row, { read: read?.id }),
     views.afterChapter(db, userId, row, (email) => isAdminEmail(env, email)),
     // Without them the book still opens: there is only no time left and no finish button.
-    bookChapterList(db, env.MEDIA, userId, row)
-      .then((list) =>
-        list.chapters
-          .filter((c) => c.isBody)
-          .map(({ id, href, title, minutes }) => ({ id, href, title, minutes })),
-      )
+    bodyChapters(db, env.MEDIA, userId, row)
+      .then((list) => list.map(({ id, href, title, minutes }) => ({ id, href, title, minutes })))
       .catch((error) => {
         logEvent("reader_chapters_failed", { bookId: row.id, error }, { level: "error" });
         return [];

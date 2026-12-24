@@ -1,5 +1,5 @@
 import type * as W from "@foxing/types";
-import { schema } from "@foxing/core";
+import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -308,6 +308,15 @@ describe("a read's life", () => {
     expect((await list("?bookId=book")).sort()).toEqual([a, b].sort());
     const priced = (await api<W.ReadsPage>("/reads?q=persuasion")).body.reads[0];
     expect(priced.price).toEqual({ cents: 650, currency: "usd", kind: "monthly" });
+  });
+
+  it("Discover gets the reads still to start, the soonest first, however new the rest are", async () => {
+    const later = await seedRead("lead", "book", [9]);
+    const soon = await seedRead("lead", "book", [2, 3]);
+    await seedRead("lead", "book", [20]);
+    await seedRead("lead", "book", [-1, 1]);
+    await seedRead("lead", "book", [1], { visibility: "private" });
+    expect((await views.startingReads(db(), 2)).map((r) => r.id)).toEqual([soon, later]);
   });
 
   it("the discover and book pages show the public reads, and no draft or private one", async () => {

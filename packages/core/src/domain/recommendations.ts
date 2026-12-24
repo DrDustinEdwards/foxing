@@ -34,7 +34,7 @@ export interface RecommendationSet {
   canAsk: boolean;
 }
 
-export interface RecKv {
+interface RecKv {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 }

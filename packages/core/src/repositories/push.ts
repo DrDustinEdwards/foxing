@@ -3,7 +3,7 @@ import { type Db, inList, insertChunks } from "../db";
 import type { NotificationPrefs } from "../domain/push";
 import { notifications, profiles, pushTickets, pushTokens, user } from "../schema";
 
-export type PushToken = typeof pushTokens.$inferSelect;
+type PushToken = typeof pushTokens.$inferSelect;
 
 /** A token names one device: registering it takes it off any other account, so a phone handed on stops getting the last reader's alerts. */
 export async function registerToken(

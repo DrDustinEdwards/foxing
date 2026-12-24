@@ -36,7 +36,7 @@ export function BookShelvesPicker({
             .
           </p>
         ) : (
-          <div className="fx-book-shelves-picker-row">
+          <div className="cap-cluster" data-gap="3">
             {shelves.map((shelf) => {
               const on = members.has(shelf.id);
               return (

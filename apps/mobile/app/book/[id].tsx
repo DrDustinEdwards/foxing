@@ -1,17 +1,22 @@
 import { Screen } from "@/components/ui/screen";
-import { useBookNotes, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
+import {
+  useBookPage,
+  useMyBook,
+  useSetBookStatus,
+  useShelves,
+  useToggleShelfBook,
+} from "@foxing/client";
 import { SHELF_LABELS } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { useRef, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
+import { useState } from "react";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Linking } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { queueWrite } from "@/lib/api";
-import { haptic } from "@/lib/haptics";
 import { useDownloads } from "@/lib/use-downloads";
-import { FinishReviewSheet } from "@/components/book/finish-review-sheet";
+import { useFinishBook } from "@/components/book/use-finish-book";
 import { PrimaryCta } from "@/components/book/primary-cta";
 import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
 import { PauseNoteSheet } from "@/components/book/pause-note-sheet";
@@ -26,7 +31,9 @@ import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
 import { ErrorScreen } from "@/components/ui/error-state";
-import { confirmAct } from "@/components/ui/form-parts";
+import { Button } from "@/components/ui/button";
+import { Problem } from "@/components/ui/form-parts";
+import { confirmTakeOff } from "@/components/library/bulk-actions";
 import { bookTalkPath } from "@/lib/forum-words";
 
 export default function BookDetail() {
@@ -38,61 +45,23 @@ export default function BookDetail() {
   const book = page?.book ?? null;
   const myBook = useMyBook(book?.id ?? "", undefined, !!book);
   const userBook = myBook.data ?? null;
-  const annotations = useBookNotes(book?.id ?? "", null);
+  const shelves = useShelves().data ?? [];
+  const toggleShelfBook = useToggleShelfBook();
   const setBookStatus = useSetBookStatus();
   const { downloaded, removeDownloads } = useDownloads();
 
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
-  // Celebration flow runs after the sheet closes so two routes do not stack.
-  const [finishReviewOpen, setFinishReviewOpen] = useState(false);
-  const finishCelebrationRef = useRef<((ratingHalf: number | null) => void) | null>(null);
+
+  const { finish, sheet } = useFinishBook(book, {
+    series: page && { name: page.book.seriesName, next: page.nextInSeries },
+  });
 
   function setStatus(status: W.ShelfStatus) {
     if (!book) return;
-    const wasFinished = userBook?.status === "finished";
-    setBookStatus.fire({ bookId: book.id, status, book });
-    if (status !== "finished" || wasFinished) return;
-    haptic.success();
-    const daysToRead = userBook?.startedAt
-      ? Math.max(1, Math.round((Date.now() - userBook.startedAt) / 86_400_000))
-      : null;
-    const highlightCount = (annotations.data?.mine ?? []).filter(
-      (m) => m.type === "highlight",
-    ).length;
-    const next = page?.nextInSeries ?? null;
-    finishCelebrationRef.current = (ratingHalf) => {
-      router.push({
-        pathname: "/quote-card",
-        params: {
-          type: "finished",
-          bookId: book.id,
-          bookTitle: book.title,
-          author: book.author,
-          coverUrl: book.coverUrl ?? "",
-          daysToRead: daysToRead != null ? String(daysToRead) : "",
-          highlightCount: String(highlightCount),
-          ratingHalf: String(ratingHalf ?? ""),
-        },
-      });
-      if (!next) return;
-      setTimeout(() => {
-        Alert.alert(
-          `Next in ${book.seriesName ?? "the series"}`,
-          `${next.title} is up next. Add it to your library?`,
-          [
-            { text: "Maybe later", style: "cancel" },
-            {
-              text: "Add to Want to read",
-              onPress: () => setBookStatus.fire({ bookId: next.id, status: "want", book: next }),
-            },
-            { text: "Open", onPress: () => router.push(`/book/${next.slug}`) },
-          ],
-        );
-      }, 600);
-    };
-    setFinishReviewOpen(true);
+    if (status === "finished" && userBook?.status !== "finished") finish();
+    else setBookStatus.fire({ bookId: book.id, status, book });
   }
 
   if (pageQuery.isPending) {
@@ -106,8 +75,8 @@ export default function BookDetail() {
     return <ErrorScreen query={pageQuery} notFound="We couldn't find that book." />;
 
   const description = page.ai.description ?? book.description;
-  // A book in progress is opened by the top button, so Where to read does not offer it again.
-  const offerRead = book.readable && userBook?.status !== "reading";
+  // A book on a shelf is opened by the top button, so Where to read does not offer it again.
+  const offerRead = book.readable && !userBook?.status;
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
@@ -139,19 +108,19 @@ export default function BookDetail() {
               onChange={(key) => key !== "none" && setStatus(key)}
             />
           </View>
-          <Text
-            accessibilityRole="link"
-            onPress={() => router.push(bookTalkPath(book.slug))}
-            style={{
-              alignSelf: "center",
-              paddingVertical: 12,
-              fontFamily: Fonts.strong,
-              fontSize: 15,
-              color: colors.brandText,
-            }}
-          >
-            Talk about this book
-          </Text>
+          <Problem error={setBookStatus.error ?? toggleShelfBook.error} />
+          <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
+            {/* Without the book's text the button on top says this already. */}
+            {userBook?.status && book.readable ? (
+              <Button quiet grow label="Change shelf" onPress={() => setStatusMenuOpen(true)} />
+            ) : null}
+            <Button
+              quiet
+              grow
+              label="Talk about this book"
+              onPress={() => router.push(bookTalkPath(book.slug))}
+            />
+          </View>
         </View>
 
         <BookLength
@@ -167,31 +136,23 @@ export default function BookDetail() {
         {offerRead || page.buys.length > 0 ? <SectionHeading>Where to read</SectionHeading> : null}
         <View style={{ paddingHorizontal: 20, gap: 8 }}>
           {offerRead ? (
-            <Pressable
+            <Button
+              quiet
+              wide
+              label="Read in Foxing"
               onPress={() => router.push(`/reader/${book.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel="Read this book in Foxing"
-              className="px-4 py-3 rounded-lg items-center justify-center"
-              style={{ minHeight: 44, backgroundColor: colors.fill }}
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
-                Read in Foxing
-              </Text>
-            </Pressable>
+            />
           ) : null}
           {page.buys.map((b) => (
-            <Pressable
+            <Button
               key={b.retailer}
-              onPress={() => void Linking.openURL(b.url)}
-              accessibilityRole="link"
+              quiet
+              wide
+              label={b.label}
+              link
               accessibilityLabel={b.sponsored ? `${b.label} (affiliate link)` : b.label}
-              className="px-4 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark items-center justify-center"
-              style={{ minHeight: 44 }}
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
-                {b.label}
-              </Text>
-            </Pressable>
+              onPress={() => void Linking.openURL(b.url)}
+            />
           ))}
         </View>
 
@@ -293,27 +254,34 @@ export default function BookDetail() {
         title={userBook?.status ? "Change shelf" : "Add to library"}
         onClose={() => setStatusMenuOpen(false)}
         items={[
-          { id: "want", label: SHELF_LABELS.want, onPress: () => setStatus("want") },
-          { id: "reading", label: SHELF_LABELS.reading, onPress: () => setStatus("reading") },
-          ...(book.readable
-            ? [
-                {
-                  id: "now",
-                  label: "Start Reading Now",
-                  onPress: () => {
-                    setStatus("reading");
-                    router.push(`/reader/${book.id}`);
-                  },
-                },
-              ]
+          // On a shelf already, the tabs move it between these.
+          ...(userBook?.status
+            ? []
+            : (["want", "reading", "finished"] as const).map((status) => ({
+                id: status as string,
+                label: SHELF_LABELS[status],
+                onPress: () => setStatus(status),
+              }))),
+          ...(userBook?.status && userBook.status !== "paused"
+            ? [{ id: "pause", label: "Pause Reading", onPress: () => setPauseOpen(true) }]
             : []),
-          { id: "finished", label: SHELF_LABELS.finished, onPress: () => setStatus("finished") },
-          {
-            id: "pause",
-            label: "Pause Reading",
-            onPress: () => setPauseOpen(true),
-          },
-          { id: "abandoned", label: SHELF_LABELS.abandoned, onPress: () => setStatus("abandoned") },
+          ...(userBook?.status === "abandoned"
+            ? []
+            : [
+                {
+                  id: "abandoned",
+                  label: SHELF_LABELS.abandoned,
+                  onPress: () => setStatus("abandoned"),
+                },
+              ]),
+          ...shelves.map((s) => {
+            const on = !!userBook?.shelfIds.includes(s.id);
+            return {
+              id: s.id,
+              label: on ? `Take off ${s.name}` : `Add to ${s.name}`,
+              onPress: () => toggleShelfBook.fire({ shelfId: s.id, bookId: book.id, on: !on }),
+            };
+          }),
           ...(downloaded.has(book.id)
             ? [
                 {
@@ -329,31 +297,16 @@ export default function BookDetail() {
                   id: "remove",
                   label: "Take off my shelves",
                   onPress: () =>
-                    confirmAct({
-                      title: "Take this book off your shelves?",
-                      body: ["Your place in it goes too. Your highlights and notes stay."],
-                      action: "Take off",
-                      cancelLabel: "Keep it",
-                      destructive: true,
-                      perform: () => setBookStatus.fire({ bookId: book.id, status: null }),
-                    }),
+                    confirmTakeOff("this book", () =>
+                      setBookStatus.fire({ bookId: book.id, status: null }),
+                    ),
                 },
               ]
             : []),
         ]}
       />
 
-      {finishReviewOpen ? (
-        <FinishReviewSheet
-          bookId={book.id}
-          bookTitle={book.title}
-          onClose={(ratingHalf) => {
-            setFinishReviewOpen(false);
-            finishCelebrationRef.current?.(ratingHalf);
-            finishCelebrationRef.current = null;
-          }}
-        />
-      ) : null}
+      {sheet}
 
       {pauseOpen ? (
         <PauseNoteSheet

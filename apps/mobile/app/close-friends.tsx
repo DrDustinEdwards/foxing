@@ -1,3 +1,4 @@
+import { CARD } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { useCloseFriend, usePeople } from "@foxing/client";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
@@ -99,7 +100,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 function Note({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View className="p-4 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark">
+    <View className={`${CARD} p-4`}>
       <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {children}
       </Text>

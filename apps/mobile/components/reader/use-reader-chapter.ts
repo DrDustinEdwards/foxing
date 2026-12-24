@@ -1,7 +1,9 @@
 // The chapter on the reader's page, and finishing it: the bars name it, say what is left of it, and lead to the next one.
-import { useBookChapters, useFinishChapter } from "@foxing/client";
+import { keys, useBookChapters } from "@foxing/client";
+import type { BookChapters } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { decodeLocator } from "@/components/reader/readium-helpers";
+import { queryClient, queueWrite } from "@/lib/api";
 import { bodyChapters, chapterAt } from "@/lib/chapters";
 
 export function useReaderChapter(
@@ -12,7 +14,6 @@ export function useReaderChapter(
 ) {
   const router = useRouter();
   const list = useBookChapters(bookId).data;
-  const finish = useFinishChapter();
   const progression =
     (decodeLocator(spot ?? undefined)?.locations as { progression?: number } | undefined)
       ?.progression ?? 0;
@@ -26,11 +27,20 @@ export function useReaderChapter(
     minutesLeft: minutes === null ? null : Math.max(1, Math.round(minutes * (1 - at.through))),
     through: at.through,
     next: body[index + 1] ?? null,
-    finishing: finish.pending,
-    failed: finish.error,
+    /** Kept on the phone first, so a chapter finished with no connection counts too. */
     async finish() {
-      const done = await finish.run({ bookId, chapterId: at.chapter.id });
-      if (done) router.replace(`/finished?id=${id}&chapter=${encodeURIComponent(at.chapter.id)}`);
+      const chapterId = at.chapter.id;
+      const kept = await queueWrite({
+        resource: "reader_chapter",
+        verb: "create",
+        payload: { bookId, chapterId, finishedAt: Date.now() },
+      });
+      if (!kept) return;
+      queryClient.setQueryData<BookChapters>(
+        keys.chapters(bookId),
+        (d) => d && { ...d, finished: [...new Set([...(d.finished ?? []), chapterId])] },
+      );
+      router.replace(`/finished?id=${id}&chapter=${encodeURIComponent(chapterId)}`);
     },
   };
 }

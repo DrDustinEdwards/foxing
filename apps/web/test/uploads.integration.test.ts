@@ -144,6 +144,15 @@ describe("uploaded books", () => {
     expect(await views.readerPage(db(), "up-other", slug)).toBeNull();
     expect(await views.readerPage(db(), null, slug)).toBeNull();
 
+    // Taking books off the shelves leaves an upload: only Remove upload deletes its file, and it is on the shelf.
+    expect(await libraryRepo.removeFromLibrary(db(), "up-owner", bookId)).toBe(false);
+    expect(await library("up-owner")).toHaveLength(1);
+    // On a shelf the reader made, it is known for an upload too.
+    const shelf = await libraryRepo.createShelf(db(), "up-owner", { name: "Mine" });
+    await libraryRepo.addBookToShelf(db(), "up-owner", shelf.id, bookId);
+    const detail = await views.shelfDetail(db(), "up-owner", shelf.id);
+    expect(detail?.books[0]).toMatchObject({ id: bookId, fileStatus: "ready" });
+
     await removeUpload(db(), env.MEDIA, "up-owner", bookId);
     expect(await keys(slug)).toEqual([]);
   });

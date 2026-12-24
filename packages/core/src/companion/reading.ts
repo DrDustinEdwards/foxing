@@ -3,7 +3,7 @@
 // the leader's notes keep a share of their own, the newest first.
 import type { CompanionReading } from "./registry";
 
-export const READING_CAP_CHARS = 90_000;
+const READING_CAP_CHARS = 90_000;
 const OPEN_CHAPTER_SHARE = 0.6;
 const LEADER_NOTES_SHARE = 0.2;
 /** How much chapter text one request carries in full. */

@@ -164,7 +164,28 @@ function inState(state: NonNullable<W.ReadsQuery["state"]>, nowMs: number): SQL 
   return state === "running" ? sql`NOT ${over} AND ${begun}` : sql`NOT ${over} AND NOT ${begun}`;
 }
 
-/** GET /reads: listed reads only, newest first. A book club and what it reads are found under book clubs, never here. */
+/** What a read must be to be listed for anyone. A book club and what it reads are found under book clubs, never here. */
+const listed = and(
+  eq(clubs.visibility, "public"),
+  isNotNull(clubs.publishedAt),
+  isNull(clubs.cancelledAt),
+  isNotNull(clubs.currentBookId),
+  isNull(clubs.clubId),
+);
+
+/** Listed reads whose first chapter has yet to open, the soonest first. */
+export async function startingReads(db: Db, limit: number): Promise<W.ReadCard[]> {
+  const first = sql`(SELECT min(opens_at) FROM read_chapters WHERE club_id = ${clubs.id})`;
+  const rows = await db
+    .select()
+    .from(clubs)
+    .where(and(listed, inState("open", Date.now()), isNotNull(first)))
+    .orderBy(first, clubs.id)
+    .limit(limit);
+  return readCards(db, rows);
+}
+
+/** GET /reads: listed reads only, newest first. */
 export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsPage> {
   const after = decodeCursor(query.cursor);
   const rows = await db
@@ -172,11 +193,7 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
     .from(clubs)
     .where(
       and(
-        eq(clubs.visibility, "public"),
-        isNotNull(clubs.publishedAt),
-        isNull(clubs.cancelledAt),
-        isNotNull(clubs.currentBookId),
-        isNull(clubs.clubId),
+        listed,
         query.q
           ? or(
               likeContains(clubs.name, query.q),

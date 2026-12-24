@@ -188,6 +188,9 @@ export const NOT_OPEN: (Feature & { needs: string })[] = [
   { text: "iPhone and Android apps", needs: "Store accounts and release", pages: [] },
 ];
 
+/** Whether readers can use the page at this route path yet. A page that offers something asks here first. */
+export const isOpen = (page: string) => !NOT_OPEN.some((f) => f.pages.includes(page));
+
 /** Pages that are not features: sign-in steps, site information, and admin. */
 export const NOT_FEATURES = [
   "login",

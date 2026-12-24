@@ -45,7 +45,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
           <EmptyState title="No lists yet." />
         ) : (
           <div className="cap-stack" data-gap="6">
-            <div role="group" aria-label="Filter lists" className="fx-lists-row-2">
+            <div role="group" aria-label="Filter lists" className="cap-cluster" data-gap="3">
               <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>
                 All {lists.length}
               </FilterTab>
@@ -62,21 +62,21 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
                   <EntityCard to={`/lists/${l.id}`}>
                     <div className="fx-lists-row-3">
                       {l.covers.length > 0 ? <CoverStack covers={l.covers} /> : null}
-                      <div className="cap-stack fx-lists-box" data-gap="3">
+                      <div className="cap-stack cap-grow" data-gap="3">
                         <div className="cap-stack" data-gap="2">
                           <div className="fx-baseline-between">
                             <h2 className="cap-title" data-size="5">
                               {l.title}
                             </h2>
                             {!l.isPublic ? (
-                              <span className="cap-keep fx-lists-caps">Private</span>
+                              <span className="cap-keep fx-small-dim">Private</span>
                             ) : null}
                           </div>
                           {l.description ? (
-                            <p className="fx-ui-muted fx-lists-text">{l.description}</p>
+                            <p className="fx-ui-muted cap-clamp">{l.description}</p>
                           ) : null}
                         </div>
-                        <p className="fx-mono-dim">{plural(l.bookCount, "book")}</p>
+                        <p className="fx-small-dim">{plural(l.bookCount, "book")}</p>
                       </div>
                     </div>
                   </EntityCard>

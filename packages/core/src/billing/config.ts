@@ -183,7 +183,7 @@ export const MIN_CHARGE_CENTS = 50;
 /** The least and the most a person may give a club at once. */
 export const GIVE_CENTS = { min: 100, max: 50_000 } as const;
 
-/** Splits one payment once Stripe has said what the card cost. With no transfer (a house read, or a leader paying for their own class) Foxing keeps it all. */
+/** Splits one payment once Stripe has said what the card cost. With no transfer (a house read) Foxing keeps it all. */
 export function splitPayment(
   amountCents: number,
   cardFeeCents: number,

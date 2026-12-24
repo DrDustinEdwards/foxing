@@ -58,14 +58,15 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
       {note.quote ? <blockquote className="fx-chapter-quote">{note.quote}</blockquote> : null}
       {note.body ? <p className="fx-club-thread-text">{note.body}</p> : null}
       <Waiting held={note.held} />
-      <p className="fx-caps-wide">
+      <p className="fx-small-dim">
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}
       </p>
       <div className="cap-cluster" data-gap="4">
         <button
           type="button"
-          className="fx-small-dim fx-club-sections-btn"
+          className="cap-chip"
+          data-size="sm"
           aria-pressed={note.likedByMe}
           disabled={own || like.pending}
           onClick={() => like.fire({ bookId, id: note.id, on: !note.likedByMe })}
@@ -73,18 +74,14 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
           {note.likeCount > 0 ? `Like · ${note.likeCount}` : "Like"}
         </button>
         {place.canReply ? (
-          <button
-            type="button"
-            className="fx-small-dim fx-club-sections-btn"
-            onClick={() => setAnswering((v) => !v)}
-          >
+          <button type="button" className="fx-text-btn" onClick={() => setAnswering((v) => !v)}>
             {answering ? "Cancel" : "Answer"}
           </button>
         ) : null}
         {leads && !note.parentId ? (
           <button
             type="button"
-            className="fx-small-dim fx-club-sections-btn"
+            className="fx-text-btn"
             disabled={pin.pending}
             onClick={() => pin.fire({ bookId, id: note.id, on: !note.isPinned })}
           >
@@ -94,7 +91,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         {own || leads ? (
           <button
             type="button"
-            className="fx-small-dim fx-club-sections-btn"
+            className="fx-text-btn"
             disabled={remove.pending}
             onClick={(e) => removing.ask(true, e.currentTarget)}
           >

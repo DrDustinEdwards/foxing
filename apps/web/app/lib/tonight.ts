@@ -1,3 +1,6 @@
+import { readingTime } from "@foxing/client/read-words";
+import type { TodayRead } from "@foxing/types";
+
 /** One chapter as the bars and the minutes need it. */
 export interface Bar {
   id: string;
@@ -41,8 +44,21 @@ export function minutesFrom(chapters: readonly Bar[], from: number, count = chap
     : some.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
 }
 
-/** "About 4 hours left", or minutes under an hour and a half. */
+/** "11 minutes left", "About 4 hours left". */
 export function timeLeft(minutes: number): string {
-  if (minutes < 90) return `About ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`;
-  return `About ${Math.round(minutes / 60)} hours left`;
+  const time = readingTime(minutes);
+  return `${time.charAt(0).toUpperCase()}${time.slice(1)} left`;
+}
+
+/**
+ * Where a seat in a read stands tonight: the chapter to open, whether nothing is left to read until another opens, and the last
+ * chapter open to it. A self-paced read, which has no streak, has every chapter open.
+ */
+export function seatPlace(t: Pick<TodayRead, "chapter" | "continueWith" | "streak">) {
+  const next = t.continueWith ?? t.chapter;
+  return {
+    nextId: next?.chapterId ?? null,
+    caughtUp: !next || next.finishedAt !== null,
+    lastOpenId: t.streak === null ? null : (t.chapter?.chapterId ?? null),
+  };
 }

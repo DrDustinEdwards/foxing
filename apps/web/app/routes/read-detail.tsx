@@ -63,7 +63,11 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     page,
     code,
     adult: !!reader.profile.adultConfirmedAt,
-    minutes: await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id),
+    // Only the seat's page draws the bars.
+    minutes:
+      page.view === "seat"
+        ? await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id)
+        : {},
     signIn: null,
     viewerId: reader.user.id,
   };
@@ -125,10 +129,10 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
         </h2>
         <ol className="cap-stack" data-gap="2">
           {page.chapters.map((c) => (
-            <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
+            <li key={c.chapterId} className="fx-between fx-row fx-ui">
               <span className="cap-text">{c.title}</span>
               {c.opensAt ? (
-                <span className="fx-caps-wide">
+                <span className="fx-small-dim">
                   <Time at={c.opensAt} format="date" />
                 </span>
               ) : null}
@@ -160,7 +164,7 @@ function ChapterRow({
     "No date yet"
   );
   return (
-    <li className="fx-between fx-club-schedule-card-4">
+    <li className="fx-between fx-row fx-ui">
       {chapter.isOpen ? (
         <Link to={`/reads/${slug}/chapters/${chapter.chapterId}`}>{chapter.title}</Link>
       ) : (
@@ -168,7 +172,7 @@ function ChapterRow({
           {chapter.title}
         </span>
       )}
-      <span className="fx-caps-wide">
+      <span className="fx-small-dim">
         {state}
         {group ? ` · ${group}` : ""}
       </span>
@@ -238,7 +242,7 @@ function SeatRead({
                 Chapters
               </h2>
               {page.streak ? (
-                <span className="fx-caps-wide">{page.streak} in a row on time</span>
+                <span className="fx-small-dim">{page.streak} in a row on time</span>
               ) : null}
             </div>
             {chapters.length === 0 ? (

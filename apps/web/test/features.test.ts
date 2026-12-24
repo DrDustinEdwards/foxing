@@ -1,6 +1,6 @@
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
-import { FEATURE_SECTIONS, NOT_FEATURES, NOT_OPEN } from "../app/lib/features";
+import { FEATURE_SECTIONS, isOpen, NOT_FEATURES, NOT_OPEN } from "../app/lib/features";
 import routes from "../app/routes";
 
 function paths(entries: RouteConfigEntry[], prefix = ""): string[] {
@@ -25,6 +25,11 @@ describe("the features list", () => {
 
   it("shows no page that is not open yet", () => {
     expect(closed.filter((p) => shown.includes(p))).toEqual([]);
+  });
+
+  it("answers whether a page is open, for the pages that offer it", () => {
+    expect(isOpen("books")).toBe(true);
+    expect(closed.filter(isOpen)).toEqual([]);
   });
 
   it("names only pages that exist", () => {

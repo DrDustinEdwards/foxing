@@ -69,7 +69,8 @@ function Reactions({
           <button
             key={kind}
             type="button"
-            className="fx-post-reaction"
+            className="cap-chip"
+            data-size="sm"
             aria-pressed={mine}
             aria-label={count > 0 ? `${label}, ${count}` : label}
             title={label}
@@ -190,7 +191,7 @@ function PostForm({
           {post ? (pending ? "Saving..." : "Save") : pending ? "Posting..." : "Post reply"}
         </button>
         {onDone ? (
-          <button type="button" className="fx-small-dim fx-club-sections-btn" onClick={onDone}>
+          <button type="button" className="fx-text-btn" onClick={onDone}>
             Cancel
           </button>
         ) : null}
@@ -251,16 +252,12 @@ function Post({
         ) : (
           <p className="cap-text" data-tone="dim" data-face="ui">
             This gives something away.{" "}
-            <button
-              type="button"
-              className="fx-small-dim fx-club-sections-btn"
-              onClick={() => setShown(true)}
-            >
+            <button type="button" className="fx-text-btn" onClick={() => setShown(true)}>
               Show it
             </button>
           </p>
         )}
-        <p className="fx-caps-wide">
+        <p className="fx-small-dim">
           {p.isPinned ? "Pinned · " : ""}
           {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />
           {p.isEdited ? " · edited" : ""}
@@ -271,7 +268,7 @@ function Post({
           {canWrite ? (
             <button
               type="button"
-              className="fx-small-dim fx-club-sections-btn"
+              className="fx-text-btn"
               onClick={() => setForm(form === "reply" ? null : "reply")}
             >
               Reply
@@ -280,7 +277,7 @@ function Post({
           {own && canWrite ? (
             <button
               type="button"
-              className="fx-small-dim fx-club-sections-btn"
+              className="fx-text-btn"
               onClick={() => setForm(form === "edit" ? null : "edit")}
             >
               Edit
@@ -289,7 +286,7 @@ function Post({
           {leads ? (
             <button
               type="button"
-              className="fx-small-dim fx-club-sections-btn"
+              className="fx-text-btn"
               disabled={pin.pending}
               onClick={() => pin.fire({ ...at, postId: p.id, on: !p.isPinned })}
             >
@@ -299,7 +296,7 @@ function Post({
           {own || leads ? (
             <button
               type="button"
-              className="fx-small-dim fx-club-sections-btn"
+              className="fx-text-btn"
               disabled={remove.pending}
               onClick={(e) => removing.ask(true, e.currentTarget)}
             >

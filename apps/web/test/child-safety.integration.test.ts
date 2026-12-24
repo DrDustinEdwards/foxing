@@ -57,7 +57,6 @@ describe("child safety reports", () => {
   beforeEach(async () => {
     await wipe();
     const d = db();
-    await wipe();
     await seedBook("b1");
     for (const id of ["ana", "bob", "cy", "admin"])
       await seedUser(id, "free", { shareConsentAt: new Date() });

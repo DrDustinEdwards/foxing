@@ -66,8 +66,6 @@ export function useAfterClose(onClose: () => void) {
   return { choose, onDismiss };
 }
 
-const FOOTER_CLASS = "";
-
 export function SheetScaffold({
   visible,
   onClose,
@@ -133,10 +131,7 @@ export function SheetScaffold({
   );
 
   const footerView = footer ? (
-    <View
-      className={FOOTER_CLASS}
-      style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}
-    >
+    <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
       {footer}
     </View>
   ) : null;

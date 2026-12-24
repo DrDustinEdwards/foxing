@@ -58,19 +58,6 @@ export async function getThreadById(db: Db, id: string): Promise<ClubThread | nu
   return row ?? null;
 }
 
-export async function removeThread(
-  db: Db,
-  id: string,
-  removedBy: string,
-): Promise<ClubThread | null> {
-  const [row] = await db
-    .update(clubThreads)
-    .set({ isRemoved: true, removedBy, removedAt: new Date() })
-    .where(eq(clubThreads.id, id))
-    .returning();
-  return row ?? null;
-}
-
 export async function createPost(
   db: Db,
   threadId: string,

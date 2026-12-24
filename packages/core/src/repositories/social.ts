@@ -52,14 +52,6 @@ export async function listFollowingIds(db: Db, userId: string): Promise<string[]
   return rows.map((r) => r.id);
 }
 
-export async function listFollowerIds(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ id: follows.followerId })
-    .from(follows)
-    .where(eq(follows.followingId, userId));
-  return rows.map((r) => r.id);
-}
-
 export const countFollowers = (db: Db, userId: string): Promise<number> =>
   db.$count(follows, eq(follows.followingId, userId));
 
@@ -86,14 +78,6 @@ export async function isCloseFriend(db: Db, userId: string, friendId: string): P
       and(eq(closeFriends.userId, userId), eq(closeFriends.friendId, friendId)),
     )) > 0
   );
-}
-
-export async function listCloseFriendIds(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ id: closeFriends.friendId })
-    .from(closeFriends)
-    .where(eq(closeFriends.userId, userId));
-  return rows.map((r) => r.id);
 }
 
 /** Where each of a reader's lists is kept: the table, whose list a row is on, and who the row names. */

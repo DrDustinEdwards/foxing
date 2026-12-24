@@ -1,5 +1,7 @@
 import { Avatar } from "capsomer/react/avatar";
 import "capsomer/avatar.css";
+import { useEffect, useRef } from "react";
+import start from "~/islands/note-demo";
 import { notesAhead } from "~/lib/notes-ahead";
 
 // An example club reading Persuasion, drawn to show what a note does; no reader on Foxing is in it.
@@ -48,12 +50,22 @@ function Face({ who, size }: { who: string; size?: "sm" }) {
 }
 
 /**
- * The home page's club: drag through the book, and each friend's note opens as you reach its chapter. The page sends no
- * React, so the server draws every note and islands/note-demo.ts opens and shuts them.
+ * The home page's club: drag through the book, and each friend's note opens as you reach its chapter. The server draws
+ * every note and islands/note-demo.ts opens and shuts them: /site.js starts it on the home page itself, and React does
+ * where a link on a hydrated page (sign in, search) brought the reader here.
  */
 export function NoteDemo() {
+  const demo = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (demo.current) start(demo.current);
+  }, []);
   return (
-    <figure className="cap-stack fx-block fx-home-demo" data-gap="4" data-island="note-demo">
+    <figure
+      ref={demo}
+      className="cap-stack fx-block fx-home-demo"
+      data-gap="4"
+      data-island="note-demo"
+    >
       <figcaption className="fx-small-dim">An example club reading Persuasion.</figcaption>
       <div
         className="fx-bars"

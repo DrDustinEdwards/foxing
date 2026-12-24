@@ -10,9 +10,7 @@
   & i {
     flex: 1;
     min-inline-size: 1px;
-    border-radius: 2px;
-    /* A see-through gray, which stands off a card in the dark as much as in the light. */
-    background: #8887;
+    background: var(--line-strong);
   }
   & i[data-state="read"] {
     background: var(--text);
@@ -45,9 +43,9 @@
     block-size: 100%;
   }
 }
-/* On the fox field: the read ones white, the rest a pale white. */
+/* On the fox field: the read ones white, the rest a paler one that still stands 3:1 off it. */
 .fx-fox .fx-bars i {
-  background: color-mix(in srgb, #ffffff 35%, transparent);
+  background: color-mix(in srgb, #ffffff 62%, transparent);
   &[data-state] {
     background: #ffffff;
   }
@@ -95,15 +93,10 @@
 }
 
 /* On the fox field a second action is a white button with ink words. */
-.fx-fox .cap-btn[data-variant="secondary"],
-.fx-fox .cap-btn:not([data-variant]) {
-  --text: #1b1b1d;
-  background: #ffffff;
-  border-color: transparent;
-  color: #1b1b1d;
-}
-.fx-row-main > span {
-  display: block;
+.fx-fox .cap-btn:not([data-variant="primary"], [data-variant="ink"], .fx-ink *) {
+  --cap-btn-bg: #ffffff;
+  --cap-btn-hover: var(--fx-ink-text);
+  --cap-btn-fg: var(--fx-ink);
 }
 
 .fx-progress {
@@ -111,7 +104,7 @@
   inline-size: 100%;
   block-size: 0.5rem;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
   overflow: hidden;
 
@@ -124,12 +117,6 @@
   &::-moz-progress-bar {
     background: var(--primary);
   }
-}
-
-/* Nothing yet is a white block like any other, not a dashed outline. */
-.cap-empty.fx-empty {
-  border-style: none;
-  background: var(--surface);
 }
 
 /* A cover beside what it is and the one thing to tap: Discover's reads and the next meeting. */
@@ -169,5 +156,34 @@
         grid-row: 1 / span 2;
       }
     }
+  }
+}
+
+/* A card that is one row: a cover or a face, then what it says. */
+.fx-card-row {
+  --pad-card: var(--space-5);
+  display: flex;
+  gap: var(--space-5);
+}
+
+/* What only a fill says, in the reader's own colors. */
+@media (forced-colors: active) {
+  .fx-bars i,
+  .fx-week-dot,
+  .fx-progress {
+    forced-color-adjust: none;
+  }
+  .fx-bars i {
+    background: GrayText;
+  }
+  .fx-bars i[data-state="read"],
+  .fx-week-dot[data-read] {
+    background: CanvasText;
+    color: Canvas;
+  }
+  .fx-bars i[data-state="now"],
+  [data-today] > .fx-week-dot[data-read] {
+    background: Highlight;
+    color: HighlightText;
   }
 }

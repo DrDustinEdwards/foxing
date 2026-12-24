@@ -30,7 +30,7 @@ export type Told = { readId: string; live: W.ReadLiveMessage };
 const PAGE = 50;
 
 /** May this viewer read the thread, and write in it? A chapter's thread by that chapter's answers, a general one by the seat. */
-export function threadAccess(gate: ReadGate, thread: Pick<Thread, "chapterId">) {
+function threadAccess(gate: ReadGate, thread: Pick<Thread, "chapterId">) {
   if (!thread.chapterId) return { read: gate.talk, write: gate.post };
   const answers = gate.answers(thread.chapterId);
   return { read: answers.group, write: answers.group && answers.write };

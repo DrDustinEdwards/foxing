@@ -1,32 +1,8 @@
-.fx-club-schedule-btn-2 {
-  color: var(--dim);
-  text-decoration-line: underline;
-}
 .fx-club-schedule-card-2 {
   --pad-card: var(--space-4);
 }
-.fx-club-schedule-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.fx-club-schedule-card-4 {
-  padding-block: var(--space-3);
-  border-radius: var(--radius-l);
-  background-color: var(--surface);
-}
-.fx-club-sections-btn,
-.fx-club-schedule-btn-3 {
-  text-decoration-line: underline;
-  &:hover {
-    color: var(--text);
-  }
-}
 .fx-club-sections-card-2 {
   --pad-card: var(--space-5);
-}
-.fx-club-sections-caps {
-  justify-self: start;
 }
 
 .fx-club-detail-label {
@@ -40,7 +16,7 @@
   height: 0.5rem;
   width: 0.5rem;
   border-radius: var(--radius-full);
-  background-color: var(--accent);
+  background-color: var(--primary);
 }
 .fx-club-detail-grid {
   display: grid;
@@ -48,9 +24,6 @@
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) 300px;
   }
-}
-.fx-club-thread-title {
-  font-size: var(--title-2);
 }
 .fx-club-thread-text {
   white-space: pre-wrap;
@@ -72,9 +45,6 @@
   font-size: var(--fs-h3);
   color: var(--dim);
 }
-.fx-clubs-text {
-  overflow: hidden;
-}
 .fx-clubs-grid {
   display: grid;
   gap: var(--space-4);
@@ -83,29 +53,11 @@
   }
 }
 
-.fx-join-code-caps {
-  color: var(--dim);
-}
-.fx-join-code-text {
-  font-family: var(--ui);
-  color: var(--muted);
-}
-
 .fx-pick-club-grid {
   --grid-gap: var(--space-5-5);
 }
-.fx-pick-club-card {
-  display: flex;
-  gap: var(--space-5);
-  --pad-card: var(--space-5);
-}
 .fx-pick-club-link {
   width: 5rem;
-}
-.fx-club-new-text-2 {
-  border-color: color-mix(in srgb, var(--crit) 50%, transparent);
-  background-color: var(--crit-soft);
-  color: var(--crit);
 }
 
 /* An answer, set in under the post or note it answers. */

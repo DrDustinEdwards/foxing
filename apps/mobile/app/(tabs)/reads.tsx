@@ -131,128 +131,141 @@ export default function ReadsScreen() {
 
   return (
     <Screen>
-      <TabHead headline="Read it together.">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            Alert.alert("New", undefined, [
-              { text: WORDS.clubs.start, onPress: () => setMaking("club") },
-              { text: WORDS.reads.start, onPress: () => setMaking("read") },
-              { text: "Cancel", style: "cancel" },
-            ])
-          }
-          accessibilityLabel="Start a book club or a read"
-          hitSlop={14}
-        >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
-            New
-          </Text>
-        </Pressable>
-      </TabHead>
+      <SectionList
+        // The invite and the search are typed in here: a tap on Join is a tap, not the keyboard going away.
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={{ marginHorizontal: -12 }}>
+            <TabHead headline="Read it together.">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  Alert.alert("New", undefined, [
+                    { text: WORDS.clubs.start, onPress: () => setMaking("club") },
+                    { text: WORDS.reads.start, onPress: () => setMaking("read") },
+                    { text: "Cancel", style: "cancel" },
+                  ])
+                }
+                accessibilityLabel="Start a book club or a read"
+                hitSlop={14}
+              >
+                <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+                  New
+                </Text>
+              </Pressable>
+            </TabHead>
 
-      <SegmentTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={openTab} />
+            <SegmentTabs
+              className="flex-row px-4 mb-3"
+              tabs={TABS}
+              active={tab}
+              onChange={openTab}
+            />
 
-      <View className="flex-row items-center px-3 mb-3" style={{ gap: 8 }}>
-        <TextInput
-          value={invite}
-          onChangeText={setInvite}
-          onSubmitEditing={join}
-          placeholder="Have an invite? Paste the code or link"
-          placeholderTextColor={colors.textSecondary}
-          accessibilityLabel="Invite code or link"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          returnKeyType="join"
-          style={[inputStyle(colors), { flex: 1 }]}
-        />
-        <Button
-          label="Join"
-          quiet
-          accessibilityLabel="Join with this invite"
-          disabled={!code}
-          onPress={join}
-        />
-      </View>
-
-      {shown.isPending ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brandUi} />
-        </View>
-      ) : shown.isError && !shown.data ? (
-        <ErrorState query={shown} />
-      ) : (
-        <SectionList
-          sections={[
-            { key: "mine", title: words.mine, data: mine },
-            // Suggestions show only when there are some.
-            ...[
-              { key: "shelf", title: words.shelf, data: onShelf },
-              { key: "friends", title: words.friends, data: ofFriends },
-            ].filter((s) => s.data.length > 0),
-            { key: "join", title: words.join, data: toJoin },
-          ]}
-          keyExtractor={(row, i) => `${row.id} ${i}`}
-          renderItem={({ item }) => <ListCard row={item} />}
-          renderSectionHeader={({ section }) => (
-            <View style={{ marginTop: 8, marginBottom: 10, gap: 10 }}>
-              <Title size={32}>{section.title}</Title>
-              {section.key === "join" ? (
-                <Finder key={tab} label={words.search} found={found} onFind={setFound} />
-              ) : null}
+            <View className="flex-row items-center px-3 mb-3" style={{ gap: 8 }}>
+              <TextInput
+                value={invite}
+                onChangeText={setInvite}
+                onSubmitEditing={join}
+                placeholder="Have an invite? Paste the code or link"
+                placeholderTextColor={colors.textSecondary}
+                accessibilityLabel="Invite code or link"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="join"
+                style={[inputStyle(colors), { flex: 1 }]}
+              />
+              <Button
+                label="Join"
+                quiet
+                accessibilityLabel="Join with this invite"
+                disabled={!code}
+                onPress={join}
+              />
             </View>
-          )}
-          renderSectionFooter={({ section }) => {
-            if (section.data.length > 0) return null;
-            if (section.key === "mine")
-              return (
-                <View style={{ gap: 10, marginBottom: 16 }}>
-                  <Line size={14}>{words.none}</Line>
-                  <Button label={words.start} onPress={() => setMaking(words.making)} />
-                </View>
-              );
+          </View>
+        }
+        ListEmptyComponent={
+          shown.isError ? (
+            <ErrorState query={shown} />
+          ) : (
+            <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+          )
+        }
+        sections={
+          !shown.data
+            ? []
+            : [
+                { key: "mine", title: words.mine, data: mine },
+                // Suggestions show only when there are some.
+                ...[
+                  { key: "shelf", title: words.shelf, data: onShelf },
+                  { key: "friends", title: words.friends, data: ofFriends },
+                ].filter((s) => s.data.length > 0),
+                { key: "join", title: words.join, data: toJoin },
+              ]
+        }
+        keyExtractor={(row, i) => `${row.id} ${i}`}
+        renderItem={({ item }) => <ListCard row={item} />}
+        renderSectionHeader={({ section }) => (
+          <View style={{ marginTop: 8, marginBottom: 10, gap: 10 }}>
+            <Title size={32}>{section.title}</Title>
+            {section.key === "join" ? (
+              <Finder key={tab} label={words.search} found={found} onFind={setFound} />
+            ) : null}
+          </View>
+        )}
+        renderSectionFooter={({ section }) => {
+          if (section.data.length > 0) return null;
+          if (section.key === "mine")
             return (
-              <Line size={14} style={{ marginBottom: 16 }}>
-                {finding.isPending
-                  ? "Loading..."
-                  : finding.isError
-                    ? "The list did not load. Pull down to try again."
-                    : narrowed
-                      ? words.noMatch
-                      : words.noneToJoin}
-              </Line>
-            );
-          }}
-          ListFooterComponent={
-            closed.length > 0 ? (
-              <View style={{ gap: 10, marginTop: 8 }}>
-                <Title size={32}>Closed by you</Title>
-                {closed.map((club) => (
-                  <View key={club.id} style={{ gap: 6 }}>
-                    <Line size={14}>
-                      {club.name} · can come back until {dayText(club.restoreBy)}
-                    </Line>
-                    <Button
-                      label="Bring it back"
-                      quiet
-                      accessibilityLabel={`Bring back ${club.name}`}
-                      disabled={restore.pending}
-                      onPress={() => restore.fire({ clubId: club.id })}
-                    />
-                  </View>
-                ))}
-                <Problem error={restore.error} />
+              <View style={{ gap: 10, marginBottom: 16 }}>
+                <Line size={14}>{words.none}</Line>
+                <Button label={words.start} onPress={() => setMaking(words.making)} />
               </View>
-            ) : undefined
-          }
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64 }}
-          refreshControl={pull}
-          onEndReached={() => {
-            if (tab === "reads" && readsFound.hasNextPage && !readsFound.isFetchingNextPage)
-              void readsFound.fetchNextPage();
-          }}
-        />
-      )}
+            );
+          return (
+            <Line size={14} style={{ marginBottom: 16 }}>
+              {finding.isPending
+                ? "Loading..."
+                : finding.isError
+                  ? "The list did not load. Pull down to try again."
+                  : narrowed
+                    ? words.noMatch
+                    : words.noneToJoin}
+            </Line>
+          );
+        }}
+        ListFooterComponent={
+          closed.length > 0 ? (
+            <View style={{ gap: 10, marginTop: 8 }}>
+              <Title size={32}>Closed by you</Title>
+              {closed.map((club) => (
+                <View key={club.id} style={{ gap: 6 }}>
+                  <Line size={14}>
+                    {club.name} · can come back until {dayText(club.restoreBy)}
+                  </Line>
+                  <Button
+                    label="Bring it back"
+                    quiet
+                    accessibilityLabel={`Bring back ${club.name}`}
+                    disabled={restore.pending}
+                    onPress={() => restore.fire({ clubId: club.id })}
+                  />
+                </View>
+              ))}
+              <Problem error={restore.error} />
+            </View>
+          ) : undefined
+        }
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64 }}
+        refreshControl={pull}
+        onEndReached={() => {
+          if (tab === "reads" && readsFound.hasNextPage && !readsFound.isFetchingNextPage)
+            void readsFound.fetchNextPage();
+        }}
+      />
 
       {making === "club" ? (
         <ClubSheet

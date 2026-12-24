@@ -91,7 +91,7 @@ export default function PollForm({
                   </span>
                   <button
                     type="button"
-                    className="fx-ui-small fx-club-schedule-btn-2"
+                    className="fx-text-btn"
                     aria-label={`Remove ${b.title}`}
                     onClick={() => setBooks((list) => list.filter((x) => x.id !== b.id))}
                   >
@@ -128,11 +128,7 @@ export default function PollForm({
           ))}
           {count < MAX_POLL_OPTIONS ? (
             <div>
-              <button
-                type="button"
-                onClick={() => setCount((n) => n + 1)}
-                className="fx-ui-small fx-club-schedule-btn-2"
-              >
+              <button type="button" onClick={() => setCount((n) => n + 1)} className="fx-text-btn">
                 {kind === "dates" ? "Add date" : "Add option"}
               </button>
             </div>

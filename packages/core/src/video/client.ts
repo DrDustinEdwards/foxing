@@ -17,7 +17,7 @@ export type RoomEnv = {
   REALTIMEKIT_API_TOKEN?: string;
 };
 
-export interface RoomParticipant {
+interface RoomParticipant {
   participantId: string;
   /** What the browser's SDK joins with. It names one person in one room and stops working at `expiresAt`. */
   token: string;

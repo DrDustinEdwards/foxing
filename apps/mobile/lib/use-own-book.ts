@@ -21,7 +21,7 @@ export function useOwnBook() {
       const picked = (await DocumentPicker.getDocumentAsync()).assets?.[0];
       if (!picked) return null;
       copy = new File(picked.uri);
-      // A write made offline waits for a connection without saying so.
+      // Said before a long upload is tried.
       const refused = onlineManager.isOnline()
         ? uploadProblem({ name: picked.name, size: copy.size })
         : OFFLINE_MESSAGE;

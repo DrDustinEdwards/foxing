@@ -51,7 +51,7 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
               p.category,
             ].filter(Boolean);
             return (
-              <li key={p.id} className="cap-card fx-pick-club-card">
+              <li key={p.id} className="cap-card fx-card-row">
                 <Link to={`/books/${b.slug}`} className="cap-keep fx-pick-club-link">
                   <CoverImage
                     src={b.coverUrl}

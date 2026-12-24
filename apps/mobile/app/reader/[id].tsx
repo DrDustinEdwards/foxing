@@ -41,6 +41,7 @@ import { FloatingPill } from "@/components/reader/floating-pill";
 import { bookFileKey } from "@/lib/book-file";
 import { authClient } from "@/lib/api";
 import { clearHistory } from "@/lib/position-history";
+import { useLeave } from "@/lib/use-leave";
 import { useReaderWrites } from "@/lib/reader-data";
 import { useBookNotes, useMe, useMyBook, useReadLive, useReaderPage } from "@foxing/client";
 import { encodeLocator } from "@/components/reader/readium-helpers";
@@ -56,7 +57,7 @@ export default function Reader() {
   // `chapter` or `at` (a locator) is where the page that sent the reader here wants the book opened.
   const { id, chapter, at } = useLocalSearchParams<{ id: string; chapter?: string; at?: string }>();
   const router = useRouter();
-  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+  const leave = useLeave();
   const isTablet = useWindowDimensions().width >= 768;
   const readerRef = useRef<ReaderRef>(null);
   const goTo = useCallback((spot: string) => readerRef.current?.goTo(spot), []);

@@ -13,7 +13,7 @@ import {
 import type * as W from "@foxing/types";
 import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { bookPath } from "@/lib/book-path";
 import { bulkRemovable } from "@/lib/bulk-remove";
 import { useDownloads } from "@/lib/use-downloads";
@@ -28,7 +28,7 @@ import {
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
-import { Problem, ShowMore } from "@/components/ui/form-parts";
+import { confirmAct, Problem, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { ShelfTabs } from "@/components/library/shelf-tabs";
 import { LibraryEmptyState } from "@/components/library/library-empty-state";
@@ -38,13 +38,18 @@ import { LibraryTile } from "@/components/library/library-tile";
 import { TabHead } from "@/components/ui/tab-head";
 import { Title } from "@/components/ui/title";
 import { Button } from "@/components/ui/button";
-import { BulkActionButton, BulkShelfPicker } from "@/components/library/bulk-actions";
+import { CARD } from "@/components/ui/card";
+import {
+  BulkActionButton,
+  BulkShelfPicker,
+  confirmTakeOff,
+} from "@/components/library/bulk-actions";
 import { CreateShelfSheet } from "@/components/library/create-shelf-sheet";
 import {
   type BookRow,
   SORT_OPTIONS,
-  type ShelfKey,
   type SortKey,
+  STATUS_SHELVES,
 } from "@/components/library/library-types";
 
 export default function Library() {
@@ -56,28 +61,25 @@ export default function Library() {
   const toggleShelfBook = useToggleShelfBook();
   const { downloaded, removeDownloads } = useDownloads();
   const pull = usePull([keys.library, keys.shelves]);
-  const [activeShelf, setActiveShelf] = useState<ShelfKey>({
-    kind: "status",
-    status: "reading",
-    label: "Reading",
-  });
-  const customShelf = useShelf(activeShelf.kind === "custom" ? activeShelf.shelfId : "");
+  // In the address, so another screen can open the shelf it means: a status, or the id of a shelf the reader made.
+  const { shelf = "reading" } = useLocalSearchParams<{ shelf?: string }>();
+  const shelfStatus = STATUS_SHELVES.find((s) => s.status === shelf)?.status ?? null;
+  const customShelf = useShelf(shelfStatus ? "" : shelf);
   const [createShelfOpen, setCreateShelfOpen] = useState(false);
   const [sort, setSort] = useState<SortKey>("updated");
   const [sortPickerOpen, setSortPickerOpen] = useState(false);
-  const library = useLibrary(activeShelf.kind === "status" ? activeShelf.status : "reading", {
-    sort,
-  });
+  const library = useLibrary(shelfStatus ?? "reading", { sort });
   const statuses = useBookStatuses().data;
   const [addOpen, setAddOpen] = useState(false);
 
-  const [editMode, setEditMode] = useState(false);
+  // The shelf being edited: another one opened leaves the edit, so a selection never carries over.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editMode = editing === shelf;
   const [selectedBookIds, setSelectedBookIds] = useState<Set<string>>(new Set());
   const [bulkShelfPickerOpen, setBulkShelfPickerOpen] = useState(false);
 
   const books = useMemo<BookRow[]>(() => {
-    if (activeShelf.kind === "status")
-      return library.data?.pages.flatMap((page) => page.books) ?? [];
+    if (shelfStatus) return library.data?.pages.flatMap((page) => page.books) ?? [];
     return (customShelf.data?.books ?? [])
       .map(({ id, ...b }) => ({
         ...b,
@@ -89,21 +91,20 @@ export default function Library() {
         if (sort === "author") return a.author.localeCompare(b.author);
         return b.updatedAt - a.updatedAt;
       });
-  }, [activeShelf, library.data, customShelf.data, statuses, sort]);
-  const active = activeShelf.kind === "status" ? library : customShelf;
+  }, [shelfStatus, library.data, customShelf.data, statuses, sort]);
+  const active = shelfStatus ? library : customShelf;
 
   const exitBulkEdit = useCallback(() => {
-    setEditMode(false);
+    setEditing(null);
     setSelectedBookIds(new Set());
   }, []);
 
-  // Switching shelf leaves bulk edit, so the selection never carries over to another shelf.
   const selectShelf = useCallback(
-    (shelf: ShelfKey) => {
-      setActiveShelf(shelf);
+    (next: string) => {
+      router.setParams({ shelf: next });
       exitBulkEdit();
     },
-    [exitBulkEdit],
+    [exitBulkEdit, router],
   );
 
   const setStatus = useCallback(
@@ -145,51 +146,29 @@ export default function Library() {
 
   const selectedDownloads = Array.from(selectedBookIds).filter((id) => downloaded.has(id));
 
-  const bulkDelete = useCallback(() => {
-    if (selectedBookIds.size === 0) return;
+  const bulkTakeOff = useCallback(() => {
     const removable = bulkRemovable(books, selectedBookIds);
-    const n = removable.length;
-    const uploads = selectedBookIds.size - n;
     const kept = "Books you added stay. Use Remove upload under each one.";
-    if (n === 0) return Alert.alert("Nothing to remove here", kept);
-    Alert.alert(
-      `Remove ${count(n, "book")}?`,
-      ["They'll be removed from your library. You can re-add them anytime.", uploads ? kept : ""]
-        .join(" ")
-        .trim(),
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => bulk((row) => removable.includes(row) && setStatus(row, null)),
-        },
-      ],
+    if (removable.length === 0) return Alert.alert("Nothing to take off here", kept);
+    confirmTakeOff(
+      count(removable.length, "book"),
+      () => bulk((row) => removable.includes(row) && setStatus(row, null)),
+      removable.length < selectedBookIds.size ? [kept] : [],
     );
   }, [books, bulk, selectedBookIds, setStatus]);
 
-  const onLongPressShelf = useCallback(
-    (shelf: W.Shelf) => {
-      Alert.alert(shelf.name, undefined, [
-        {
-          text: "Delete shelf",
-          style: "destructive",
-          onPress: () => {
-            deleteShelf.fire({ id: shelf.id });
-            if (activeShelf.kind === "custom" && activeShelf.shelfId === shelf.id) {
-              selectShelf({
-                kind: "status",
-                status: "reading",
-                label: "Reading",
-              });
-            }
-          },
-        },
-        { text: "Cancel", style: "cancel" },
-      ]);
-    },
-    [activeShelf, deleteShelf, selectShelf],
-  );
+  const onLongPressShelf = ({ id, name }: W.Shelf) =>
+    confirmAct({
+      title: `Delete ${name}?`,
+      body: ["The books on it stay in your library."],
+      action: "Delete shelf",
+      cancelLabel: "Keep it",
+      destructive: true,
+      perform: () => {
+        deleteShelf.fire({ id });
+        if (shelf === id) selectShelf("reading");
+      },
+    });
 
   const headline = !editMode
     ? "Your shelf."
@@ -239,13 +218,16 @@ export default function Library() {
                 </>
               ) : (
                 <>
-                  {action("Edit", "Edit library", () => setEditMode(true))}
+                  {action("Edit", "Edit library", () => {
+                    setSelectedBookIds(new Set());
+                    setEditing(shelf);
+                  })}
                   {action("Add a book", "Add a book", () => setAddOpen(true))}
                 </>
               )}
             </TabHead>
             <ShelfTabs
-              activeShelf={activeShelf}
+              activeShelf={shelf}
               counts={statuses}
               shelves={shelves}
               onSelectShelf={selectShelf}
@@ -272,7 +254,7 @@ export default function Library() {
                 <CaretDown color={colors.textSecondary} size={12} />
               </Pressable>
               {sortPickerOpen ? (
-                <View className="rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark">
+                <View className={CARD}>
                   {SORT_OPTIONS.map((o) => (
                     <Pressable
                       accessibilityRole="button"
@@ -310,7 +292,7 @@ export default function Library() {
           ) : active.isError ? (
             <ErrorState query={active} />
           ) : (
-            <LibraryEmptyState activeShelf={activeShelf} />
+            <LibraryEmptyState status={shelfStatus} />
           )
         }
         renderItem={({ item }) => (
@@ -330,12 +312,9 @@ export default function Library() {
         )}
         ListFooterComponent={
           <View style={{ paddingHorizontal: 16 }}>
-            {activeShelf.kind === "status" ? <ShowMore list={library} /> : null}
+            {shelfStatus ? <ShowMore list={library} /> : null}
             <BoughtBooks />
-            <View
-              className="rounded-lg p-5 mt-4 bg-bg-surface-light dark:bg-bg-surface-dark"
-              style={{ gap: 12 }}
-            >
+            <View className={`${CARD} p-5 mt-4`} style={{ gap: 12 }}>
               <Title size={32}>Bring your list with you.</Title>
               <Text
                 style={{
@@ -358,11 +337,7 @@ export default function Library() {
           onClose={() => setCreateShelfOpen(false)}
           onCreated={(shelf) => {
             setCreateShelfOpen(false);
-            selectShelf({
-              kind: "custom",
-              shelfId: shelf.id,
-              label: shelf.name,
-            });
+            selectShelf(shelf.id);
           }}
         />
       ) : null}
@@ -380,22 +355,16 @@ export default function Library() {
               onPress={() => setBulkShelfPickerOpen(true)}
               disabled={selectedBookIds.size === 0}
             />
-            {activeShelf.kind === "custom" ? (
+            {shelfStatus ? null : (
               <BulkActionButton
                 Icon={MinusCircle}
-                label="Take off shelf"
+                label="Take off this shelf"
                 onPress={() =>
-                  bulk(({ bookId }) =>
-                    toggleShelfBook.fire({
-                      shelfId: activeShelf.shelfId,
-                      bookId,
-                      on: false,
-                    }),
-                  )
+                  bulk(({ bookId }) => toggleShelfBook.fire({ shelfId: shelf, bookId, on: false }))
                 }
                 disabled={selectedBookIds.size === 0}
               />
-            ) : null}
+            )}
             <BulkActionButton
               Icon={DeviceMobileSlash}
               label="Remove download"
@@ -404,8 +373,8 @@ export default function Library() {
             />
             <BulkActionButton
               Icon={Trash}
-              label="Delete"
-              onPress={bulkDelete}
+              label="Take off my shelves"
+              onPress={bulkTakeOff}
               disabled={selectedBookIds.size === 0}
               destructive
             />
@@ -417,7 +386,11 @@ export default function Library() {
       <BulkShelfPicker
         visible={bulkShelfPickerOpen}
         onClose={() => setBulkShelfPickerOpen(false)}
-        onPick={(status) => bulk((row) => setStatus(row, status))}
+        shelves={shelves.filter((s) => s.id !== shelf)}
+        onMove={(status) => bulk((row) => row.status !== status && setStatus(row, status))}
+        onAdd={(shelfId) =>
+          bulk(({ bookId }) => toggleShelfBook.fire({ shelfId, bookId, on: true }))
+        }
       />
 
       {addOpen ? (
@@ -429,11 +402,7 @@ export default function Library() {
           }}
           onUploaded={() => {
             setAddOpen(false);
-            selectShelf({
-              kind: "status",
-              status: "reading",
-              label: "Reading",
-            });
+            selectShelf("reading");
           }}
           onMatch={(slug) => {
             setAddOpen(false);

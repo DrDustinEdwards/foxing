@@ -1,7 +1,3 @@
-.fx-journal-archive-stack {
-  display: flex;
-  flex-direction: column;
-}
 .fx-journal-archive-link-2 {
   display: flex;
   justify-content: space-between;
@@ -51,10 +47,6 @@
     color: var(--accent-text);
   }
 }
-.fx-journal-tag-text,
-.fx-journal-text-3 {
-  color: var(--muted);
-}
 
 .fx-journal-grid {
   --grid-gap: var(--space-7);
@@ -66,8 +58,10 @@
     --pad-card: var(--space-7);
   }
   @media (min-width: 48rem) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
+    &:has(.fx-journal-box) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 }
 .fx-journal-box {
@@ -78,11 +72,6 @@
   aspect-ratio: 16 / 10;
   width: 100%;
   object-fit: cover;
-}
-.fx-journal-box-2 {
-  aspect-ratio: 16 / 10;
-  border-radius: var(--radius-l);
-  background-color: var(--sunken);
 }
 .fx-journal-title {
   font-family: var(--display);

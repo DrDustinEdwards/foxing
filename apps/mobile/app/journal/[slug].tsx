@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { PostBody, PostImage } from "@/components/journal/post-body";
 import { PickScreen } from "@/components/book/pick-screen";
-import { dayText, Heading, Line } from "@/components/ui/form-parts";
+import { dayText, Heading, Line, LinkLine } from "@/components/ui/form-parts";
 import { Title } from "@/components/ui/title";
 import { postBlocks } from "@/lib/journal-body";
 
@@ -39,14 +39,13 @@ export default function JournalPost() {
                     {part.title} (this post)
                   </Line>
                 ) : (
-                  <Line
+                  <LinkLine
                     key={part.slug}
-                    tone="link"
                     size={15}
                     onPress={() => router.push(`/journal/${part.slug}`)}
                   >
                     {part.title}
-                  </Line>
+                  </LinkLine>
                 ),
               )}
             </View>

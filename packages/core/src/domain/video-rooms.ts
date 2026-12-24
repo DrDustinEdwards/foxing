@@ -44,7 +44,7 @@ type Rsvp = clubsRepo.ClubMeetingRsvp;
 const NO_MEETING = "Meeting not found.";
 
 /** When the room may open and when it ends. */
-export function roomHours(meeting: Pick<Meeting, "meetingDate" | "endDate">) {
+function roomHours(meeting: Pick<Meeting, "meetingDate" | "endDate">) {
   const start = meeting.meetingDate.getTime();
   const end = Math.min(meeting.endDate?.getTime() ?? Infinity, start + ROOM_MAX_MS);
   return { opensAt: start - ROOM_EARLY_MS, endsAt: Math.max(end, start) };

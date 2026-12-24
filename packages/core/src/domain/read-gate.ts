@@ -66,7 +66,7 @@ type ReadRow = Pick<
 >;
 type SeatRow = { status: string; role: string } | null | undefined;
 
-export type ReadChapterRow = Pick<
+type ReadChapterRow = Pick<
   typeof readChapters.$inferSelect,
   "chapterId" | "position" | "opensAt" | "intro" | "threadId"
 > & { status: string };

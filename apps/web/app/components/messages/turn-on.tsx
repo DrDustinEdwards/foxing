@@ -23,7 +23,7 @@ export function MessagesSwitch({ on, adult }: { on: boolean; adult: boolean }) {
           Messages are on.{" "}
           <button
             type="button"
-            className="fx-small-dim fx-club-sections-btn"
+            className="fx-text-btn"
             disabled={pending}
             onClick={() => set.fire({ on: false })}
           >

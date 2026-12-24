@@ -15,7 +15,6 @@ export function resolveLength(slug?: string | null): Bucket | undefined {
   return slug ? LENGTH_BUCKETS.find((b) => b.slug === slug) : undefined;
 }
 
-export { GENRES };
 export const GENRE_SLUGS = GENRES.map((g) => g.slug) as [GenreSlug, ...GenreSlug[]];
 
 // Library of Congress form headings and subdivisions that name a genre, tested on the lowercased heading.

@@ -51,7 +51,7 @@ function UserRow({
           @{user.username}
           <span className="badge badge-quiet ml-2">{user.tier === "plus" ? "Plus" : "Free"}</span>
           {user.isSuspended ? (
-            <span className="ml-2 fx-admin-users-caps">Suspended</span>
+            <span className="ml-2 badge badge-crit">Suspended</span>
           ) : (
             <span className="badge ml-2">Active</span>
           )}

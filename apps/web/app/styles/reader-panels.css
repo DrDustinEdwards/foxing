@@ -29,11 +29,6 @@
   line-height: var(--line-box-5);
   font-variant-numeric: tabular-nums;
 }
-.fx-reader-panels-label-4 {
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--dim);
-}
 .fx-reader-panels-stack {
   display: flex;
   flex-direction: column;
@@ -59,16 +54,6 @@
     background-color: var(--fx-hover);
   }
 }
-.fx-reader-panels-btn-7 {
-  border-radius: var(--radius-m);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--dim);
-  &:hover {
-    text-decoration-line: underline;
-  }
-}
 .fx-reader-panels-btn-8 {
   display: flex;
   width: 100%;
@@ -88,20 +73,6 @@
   border-radius: var(--radius-full);
   background: var(--surface);
 }
-.fx-reader-panels-label-6 {
-  flex-grow: 1;
-}
-.fx-reader-panels-label-7,
-.fx-reader-panels-label-10 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.fx-reader-panels-label-7 {
-  overflow: hidden;
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-}
 .fx-reader-panels-label-8 {
   display: flex;
   gap: var(--space-2);
@@ -114,9 +85,6 @@
   background-color: var(--fx-hover);
   padding-inline: var(--space-2);
   font-weight: var(--weight-medium);
-}
-.fx-reader-panels-label-10 {
-  overflow: hidden;
 }
 .fx-reader-panels-text {
   position: fixed;
@@ -142,12 +110,6 @@
   padding-inline: var(--space-4);
   color: var(--crit);
   border-color: color-mix(in srgb, var(--crit) 25%, var(--surface));
-}
-.fx-reader-panels-btn-10 {
-  font-weight: var(--weight-medium);
-  color: var(--dim);
-  text-decoration-line: underline;
-  text-underline-offset: 2px;
 }
 .fx-reader-panels-row-3,
 .fx-reader-panels-row-4 {
@@ -201,8 +163,7 @@
     text-decoration-line: underline;
   }
 }
-.fx-reader-panels-box-2,
-.fx-reader-popovers-label-2 {
+.fx-reader-panels-box-2 {
   min-width: 0;
   flex: 1 1 0%;
   font-size: var(--fs-body);

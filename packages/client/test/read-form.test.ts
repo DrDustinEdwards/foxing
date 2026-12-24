@@ -50,6 +50,7 @@ describe("momentFrom", () => {
     const at = new Date(2027, 0, 15, 6, 30).getTime();
     expect(momentText(at)).toBe("2027-01-15 06:30");
     expect(momentFrom(momentText(at))).toBe(at);
+    expect(momentFrom("2027-01-15T06:30")).toBe(at);
   });
 
   it("is null when empty and NaN when it is not a date and time", () => {
@@ -77,6 +78,10 @@ describe("fieldsProblem", () => {
     );
     expect(fieldsProblem({ ...ok, chaptersPerOpening: "0" })).toMatch(/1 to 50/);
     expect(fieldsProblem({ ...ok, seatLimit: "many" })).toMatch(/seat limit/);
+    expect(fieldsProblem({ ...ok, seatLimit: "2001" })).toMatch(/seat limit/);
+    expect(fieldsProblem({ ...ok, title: " " })).toMatch(/title/);
+    expect(fieldsProblem({ ...ok, startsOn: "2027-02-30" })).toMatch(/first day/);
+    expect(fieldsProblem({ ...ok, openTime: "24:00" })).toMatch(/time/);
   });
 
   it("does not ask a self-paced read for days", () => {
@@ -85,7 +90,7 @@ describe("fieldsProblem", () => {
 });
 
 describe("newReadFrom", () => {
-  it("leaves out empty fields, sends the zone and never a price", () => {
+  it("leaves out empty fields and sends the zone", () => {
     expect(newReadFrom({ ...NEW_READ, title: " A read " }, "America/Chicago")).toEqual({
       title: "A read",
       openTime: "06:00",
@@ -112,6 +117,18 @@ describe("changedFields", () => {
       pace: { chaptersPerOpening: 2, weekdays: [1, 5] },
     });
   });
+
+  it("sends each other kind of change on its own", () => {
+    const sent = (change: Partial<typeof NEW_READ>) =>
+      changedFields({ ...fieldsOfRead(read), ...change }, read);
+    expect(sent({ title: "Emma" })).toEqual({ title: "Emma" });
+    expect(sent({ selfPaced: true })).toEqual({ selfPaced: true });
+    expect(sent({ adultsOnly: true })).toEqual({ adultsOnly: true });
+    expect(sent({ joinQuestions: " Why this book? \n\n", welcome: "Hello." })).toEqual({
+      joinQuestions: ["Why this book?"],
+      welcome: "Hello.",
+    });
+  });
 });
 
 describe("the price", () => {
@@ -133,6 +150,11 @@ describe("the price", () => {
     expect(priced("5.555")).toMatch(/price/);
     expect(priced("0.50")).toMatch(/price/);
     expect(priced("abc")).toMatch(/price/);
+    // From one dollar to ten thousand, as the web's own field allows.
+    expect(priced("0.99")).toMatch(/price/);
+    expect(priced("1")).toBeNull();
+    expect(priced("10000")).toBeNull();
+    expect(priced("10000.01")).toMatch(/price/);
   });
 
   it("is sent only when its leader changed it, and null when the read is made free", () => {

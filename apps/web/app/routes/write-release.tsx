@@ -35,7 +35,7 @@ export default function WriteRelease({ loaderData, params }: Route.ComponentProp
         <WriteHeading title={release.book.title}>{release.book.author}</WriteHeading>
 
         {withdrawn ? (
-          <p className="py-2 fx-club-new-text-2" role="status">
+          <p className="cap-banner" data-tone="crit" role="status">
             This book was withdrawn on <Time at={release.withdrawnAt} format="date" />. It takes no
             new readers and can't be changed. {KEPT}
           </p>

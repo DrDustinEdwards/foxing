@@ -15,16 +15,13 @@ import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { BookSearch } from "@/components/reads/book-search";
-import { Line, Problem, TextField, dayText } from "@/components/ui/form-parts";
+import { Line, LinkLine, Problem, TextField, dayText } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { Title } from "@/components/ui/title";
-import { useColors } from "@/constants/colors";
+import { SectionTitle } from "@/components/ui/title";
 import { bookPath } from "@/lib/book-path";
 import { ErrorState } from "@/components/ui/error-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
-
-const LABEL = { marginTop: 24, marginBottom: 10 };
 
 /** A book with what is said of it, and a button of its own. */
 function ShelfBook({
@@ -108,9 +105,7 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
 
   return (
     <View>
-      <Title size={32} style={LABEL}>
-        Books we want to read
-      </Title>
+      <SectionTitle>Books we want to read</SectionTitle>
       {want.length === 0 ? (
         <Line style={{ marginBottom: 10 }}>Nothing yet. Suggest the first one.</Line>
       ) : null}
@@ -148,9 +143,7 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
       <Problem error={poll.error ?? remove.error} />
       {suggestions.length > 0 ? (
         <>
-          <Title size={32} style={LABEL}>
-            Books that fit this club
-          </Title>
+          <SectionTitle>Books that fit this club</SectionTitle>
           {suggestions.map((s) => (
             <ShelfBook key={s.book.id} book={s.book} by={s.reason}>
               {canWrite ? (
@@ -174,7 +167,6 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
 
 /** The goal for the year, what is coming up, and the club's record. */
 export function ClubRecord({ clubId }: { clubId: string }) {
-  const colors = useColors();
   const router = useRouter();
   const shelf = useClubShelf(clubId);
   if (!shelf.data) return shelf.error ? <ErrorState query={shelf} /> : null;
@@ -185,9 +177,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
     <View>
       {goal ? (
         <>
-          <Title size={32} style={LABEL}>
-            Our goal
-          </Title>
+          <SectionTitle>Our goal</SectionTitle>
           <Line size={14}>{goalWords(goal)}</Line>
           <View style={{ marginTop: 8 }}>
             <ProgressBar ratio={goal.finished / goal.books} />
@@ -196,30 +186,25 @@ export function ClubRecord({ clubId }: { clubId: string }) {
       ) : null}
       {comingUp.length > 0 ? (
         <>
-          <Title size={32} style={LABEL}>
-            Coming up
-          </Title>
-          {comingUp.map((e) => (
-            <Line
-              key={`${e.kind}${e.at}${e.title}`}
-              size={14}
-              style={{ paddingVertical: 4 }}
-              onPress={e.readSlug ? () => openRead(e.readSlug!) : undefined}
-            >
-              {dayText(e.at)}
-              {` · ${COMING_UP[e.kind]}: `}
-              <Line size={14} style={e.readSlug ? { color: colors.brandText } : undefined}>
-                {e.title}
+          <SectionTitle>Coming up</SectionTitle>
+          {comingUp.map((e) => {
+            const words = `${dayText(e.at)} · ${COMING_UP[e.kind]}: ${e.title}`;
+            const key = `${e.kind}${e.at}${e.title}`;
+            return e.readSlug ? (
+              <LinkLine key={key} size={14} onPress={() => openRead(e.readSlug!)}>
+                {words}
+              </LinkLine>
+            ) : (
+              <Line key={key} size={14} style={{ paddingVertical: 4 }}>
+                {words}
               </Line>
-            </Line>
-          ))}
+            );
+          })}
         </>
       ) : null}
       {record.books.length > 0 ? (
         <>
-          <Title size={32} style={LABEL}>
-            Club record
-          </Title>
+          <SectionTitle>Club record</SectionTitle>
           <Line size={14}>{recordWords(record)}</Line>
           {record.best.length > 0 ? (
             <Line tone="dim" style={{ marginTop: 8 }}>
@@ -227,17 +212,10 @@ export function ClubRecord({ clubId }: { clubId: string }) {
             </Line>
           ) : null}
           {record.best.map((b) => (
-            <Line
-              key={b.read.id}
-              size={14}
-              style={{ paddingVertical: 4 }}
-              onPress={() => openRead(b.read.id)}
-            >
-              <Line size={14} style={{ color: colors.brandText }}>
-                {b.book.title}
-              </Line>
+            <LinkLine key={b.read.id} size={14} onPress={() => openRead(b.read.id)}>
+              {b.book.title}
               {` · ${bestWords(b)}`}
-            </Line>
+            </LinkLine>
           ))}
         </>
       ) : null}

@@ -1,7 +1,7 @@
 // The app's small text and form parts.
 import { Title } from "@/components/ui/title";
 import { Check as CheckIcon } from "phosphor-react-native";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -54,6 +54,22 @@ export function Line({
       {...text}
       style={[{ fontFamily: Fonts.ui, fontSize: size, lineHeight: size + 6, color }, style]}
     />
+  );
+}
+
+/** A line of its own that goes somewhere, tall enough to tap. */
+export function LinkLine({
+  onPress,
+  ...line
+}: ComponentProps<typeof Line> & { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={onPress}
+      style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+    >
+      <Line tone="link" {...line} />
+    </Pressable>
   );
 }
 

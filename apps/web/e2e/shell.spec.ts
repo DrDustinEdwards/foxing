@@ -27,6 +27,20 @@ test.describe("app shell", () => {
     await expectNoSeriousViolations(page);
   });
 
+  test("its example club works for a reader who came by a link, with no page load", async ({
+    page,
+  }) => {
+    await page.goto("/search", { waitUntil: "networkidle" });
+    const loaded = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("banner").getByRole("link", { name: "Foxing", exact: true }).click();
+    const slider = page.getByRole("slider", { name: "Drag to read ahead." });
+    await slider.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("I gasped on the train.")).toBeVisible();
+    await expect(page.getByText("Every note is open.")).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(loaded);
+  });
+
   test("a chart's toolbar shows its inline icons and responds to hover", async ({ page }) => {
     await page.goto("/demos/stats", { waitUntil: "networkidle" });
     const toolbar = page.getByRole("toolbar", { name: "Chart controls" }).first();

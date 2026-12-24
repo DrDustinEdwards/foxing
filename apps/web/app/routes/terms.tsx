@@ -1,4 +1,5 @@
 import {
+  BOOK_SHARE_PERCENT,
   DISPUTE_FEE_CENTS,
   LEADER_SHARE_PERCENT,
   MIN_PAYOUT_CENTS,
@@ -150,10 +151,10 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           The writer receives what you pay, less the card fee and Foxing's share of what is left:
-          20% of a finished ebook, and 10% of a membership or a support payment. Prices do not
-          include sales tax. Foxing collects the sales tax due on what readers pay through Foxing
-          and sends it to the state, so writers do not. A writer in Texas may still need their own
-          sales tax permit.
+          {100 - BOOK_SHARE_PERCENT}% of a finished ebook, and {100 - LEADER_SHARE_PERCENT}% of a
+          membership or a support payment. Prices do not include sales tax. Foxing collects the
+          sales tax due on what readers pay through Foxing and sends it to the state, so writers do
+          not. A writer in Texas may still need their own sales tax permit.
         </p>
         <p>
           If you share your email with a writer, the writer has it and may write to you outside
@@ -208,8 +209,8 @@ const SECTIONS: LegalSection[] = [
         Reading is free. Foxing Plus is a paid subscription that renews automatically until
         canceled. Your first Plus subscription starts with a {inWords(TRIAL_DAYS)}-day free trial.
         You are charged when it ends unless you cancel first, and canceling before then costs
-        nothing. You can cancel any time from settings. Refunds are at our discretion within seven
-        days of a charge.
+        nothing. You can cancel any time from settings. Refunds are at our discretion within{" "}
+        {REFUND_DAYS} days of a charge.
       </p>
     ),
   },

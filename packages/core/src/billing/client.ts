@@ -9,7 +9,7 @@ import { StripeError, id, stripeCaller } from "./stripe-call";
 import { pickCurrentSubscription } from "./webhook";
 
 /** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
-export type CheckoutLine =
+type CheckoutLine =
   | { priceId: string }
   | {
       name: string;
@@ -20,7 +20,7 @@ export type CheckoutLine =
       interval: "month" | "year" | null;
     };
 
-export type BillingCheckoutArgs = {
+type BillingCheckoutArgs = {
   /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
   orderId: string;
   line: CheckoutLine;
@@ -39,7 +39,7 @@ export type BillingCheckoutArgs = {
 };
 
 /** `updateCard` opens the portal on its one "add a payment method" step, and comes back to `returnUrl` once the card is saved. */
-export type BillingPortalArgs = { customerId: string; returnUrl: string; updateCard?: boolean };
+type BillingPortalArgs = { customerId: string; returnUrl: string; updateCard?: boolean };
 
 /** `account` is set on an event about a leader's connected account. */
 export type BillingEventLite = {
@@ -60,7 +60,7 @@ export type BillingSubscriptionLite = {
   plusPlan: BillingPlan | null;
 };
 
-export type BillingPayment = {
+type BillingPayment = {
   chargeId: string;
   amountCents: number;
   /** What Stripe kept; null until Stripe has written the charge to the balance. */

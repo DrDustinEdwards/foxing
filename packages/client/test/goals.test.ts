@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { goalIsCurrent, isoWeek, periodElapsedFraction } from "../src/goals";
+import type { GoalWithProgress } from "@foxing/types";
+import { currentGoal, goalIsCurrent, isoWeek, periodElapsedFraction } from "../src/goals";
 
 // Local dates, like the forms: new Date(y, m, d) is the reader's own day.
 describe("isoWeek", () => {
@@ -23,6 +24,24 @@ describe("goalIsCurrent", () => {
     expect(goalIsCurrent({ periodType: "month", year: 2026, month: 6 }, now)).toBe(true);
     expect(goalIsCurrent({ periodType: "month", year: 2026, month: 7 }, now)).toBe(false);
     expect(goalIsCurrent({ periodType: "year", year: 2026 }, now)).toBe(true);
+  });
+});
+
+describe("currentGoal", () => {
+  it("is the books goal of the period now is in, not an old one or one of another kind", () => {
+    const goal = (id: string, type: string, periodType: string, year: number) =>
+      ({ goal: { id, type, periodType, year, month: 6 } }) as GoalWithProgress;
+    const goals = [
+      goal("old", "books", "year", 2025),
+      goal("pages", "pages", "year", 2026),
+      goal("month", "books", "month", 2026),
+      goal("year", "books", "year", 2026),
+    ];
+    const now = new Date(2026, 5, 15);
+    expect(currentGoal(goals, "year", now)?.goal.id).toBe("year");
+    expect(currentGoal(goals, "month", now)?.goal.id).toBe("month");
+    expect(currentGoal(goals, "week", now)).toBeUndefined();
+    expect(currentGoal(undefined, "year", now)).toBeUndefined();
   });
 });
 
