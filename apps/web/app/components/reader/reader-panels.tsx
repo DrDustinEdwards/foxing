@@ -332,7 +332,16 @@ export function ContentsList({
   );
 }
 
-export function SignInPrompt({ loginHref, onClose }: { loginHref: string; onClose: () => void }) {
+export function SignInPrompt({
+  ask,
+  loginHref,
+  onClose,
+}: {
+  /** They pressed Ask, which needs Plus as well as an account. */
+  ask: boolean;
+  loginHref: string;
+  onClose: () => void;
+}) {
   return (
     <Dialog
       open
@@ -343,8 +352,12 @@ export function SignInPrompt({ loginHref, onClose }: { loginHref: string; onClos
       closeButton={false}
     >
       <DialogHeader>
-        <DialogTitle>Sign in to save</DialogTitle>
-        <DialogDescription>Sign in to keep highlights, notes, and your place.</DialogDescription>
+        <DialogTitle>{ask ? "Sign in to ask" : "Sign in to save"}</DialogTitle>
+        <DialogDescription>
+          {ask
+            ? "Asking about a book is part of Foxing Plus."
+            : "Sign in to keep highlights, notes, and your place."}
+        </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <DialogClose part="cancel">Keep reading</DialogClose>
