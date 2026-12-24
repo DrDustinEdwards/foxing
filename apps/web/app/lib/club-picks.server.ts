@@ -1,3 +1,4 @@
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { unescapeHtml } from "@dustinedwards/site-runtime/html";
 import { adminRepo, createDb, type Db, postPhotos } from "@foxing/core";
@@ -68,7 +69,11 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-async function coverSource(env: Env, title: string, author: string) {
+/** Google's "image not available" picture, which it sends with a 200 for a size it does not hold. */
+const NO_IMAGE = "3efa8c43e5b4348f303a528c81adf435f0111ea752fe9f0f6241478b60987fa6";
+
+/** The addresses to try for a book's cover, the best first; each is looked up only when the one before it had no picture. */
+async function* coverSources(env: Env, title: string, author: string) {
   const first = encodeURIComponent(author.split(",")[0]);
   const google = await getJson<{
     items?: { volumeInfo?: { imageLinks?: Record<string, string> } }[];
@@ -76,25 +81,27 @@ async function coverSource(env: Env, title: string, author: string) {
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${title}`)}+inauthor:${first}${env.GOOGLE_BOOKS_API_KEY ? `&key=${env.GOOGLE_BOOKS_API_KEY}` : ""}`,
   );
   const src = google?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
-  if (src) return src.replace("zoom=1", "zoom=3").replace("&edge=curl", "");
+  if (src) yield src.replace("zoom=1", "zoom=3").replace("&edge=curl", "");
   const open = await getJson<{ docs?: { cover_i?: number }[] }>(
     `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${first}`,
   );
   const id = open?.docs?.find((d) => d.cover_i)?.cover_i;
-  return id ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : null;
+  if (id) yield `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
 }
 
 async function coverUrl(env: Env, title: string, author: string, slug: string) {
   try {
-    const src = await coverSource(env, title, author);
-    if (!src) return null;
-    const image = await get(src);
-    const bytes = new Uint8Array(await image.arrayBuffer());
-    const contentType = postPhotos.photoKind(bytes);
-    if (!image.ok || bytes.byteLength < 1024 || !contentType) return null;
-    const key = `${slug}.${contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length)}`;
-    await env.COVERS.put(key, bytes, { httpMetadata: { contentType } });
-    return `${COVER_ORIGIN}/${key}`;
+    for await (const src of coverSources(env, title, author)) {
+      const image = await get(src);
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      const contentType = postPhotos.photoKind(bytes);
+      if (!image.ok || bytes.byteLength < 1024 || !contentType) continue;
+      if ((await sha256Hex(bytes)) === NO_IMAGE) continue;
+      const key = `${slug}.${contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length)}`;
+      await env.COVERS.put(key, bytes, { httpMetadata: { contentType } });
+      return `${COVER_ORIGIN}/${key}`;
+    }
+    return null;
   } catch (error) {
     logEvent("cover_fetch_failed", { slug, error: errorMessage(error) }, { level: "warn" });
     return null;

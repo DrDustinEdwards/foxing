@@ -3,6 +3,7 @@ import { PageShell } from "~/components/page-shell";
 import { Container, EntityCard, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
+import { awardBooks } from "~/lib/award-books";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/awards";
@@ -46,8 +47,7 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
             <EntityCard key={a.slug} to={`/awards/${a.slug}`}>
               <h2 className="fx-awards-title">{a.name}</h2>
               <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {a.count} {a.count === 1 ? "title" : "titles"}
-                {a.scope ? ` · ${a.scope}` : ""}
+                {awardBooks(a.count, a.scope)}
               </p>
             </EntityCard>
           ))}
