@@ -70,9 +70,10 @@ test("a writer puts a book on their page, a visitor reads it, and takes it off",
       storageState: { cookies: [], origins: [] },
     });
     const out = await visitor.newPage();
-    await out.goto(`/writers/${username}`, { waitUntil: "networkidle" });
+    // Each step has its own limit, so one that hangs is named rather than the whole test running out.
+    await out.goto(`/writers/${username}`, { timeout: 30_000 });
     await expect(out.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await out.getByRole("link", { name: /the first evening/i }).click();
+    await out.getByRole("link", { name: /the first evening/i }).click({ timeout: 30_000 });
     await expect(out).toHaveURL(/\/read\//);
     await expect(out.frameLocator("iframe").first().getByText("A lamp was lit")).toBeVisible({
       timeout: 30_000,

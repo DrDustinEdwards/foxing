@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectHeaderClear } from "../helpers";
 
 test.describe("header nav (signed in)", () => {
   test("every account-panel destination opens", async ({ page }) => {
@@ -24,5 +25,9 @@ test.describe("header nav (signed in)", () => {
       expect(res.status(), href).toBe(200);
       expect(new URL(res.url()).pathname).toBe(new URL(href, page.url()).pathname);
     }
+  });
+
+  test("the header's links and controls never cover each other on a laptop", async ({ page }) => {
+    await expectHeaderClear(page, "/today");
   });
 });
