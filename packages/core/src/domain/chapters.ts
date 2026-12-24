@@ -40,6 +40,14 @@ export function listChapters(db: Db, bookId: string): Promise<BookChapterRow[]> 
     .orderBy(asc(bookChapters.position), asc(bookChapters.id));
 }
 
+/** 250 words of English, with their spaces. */
+const CHARS_PER_MINUTE = 1400;
+
+function readingMinutes(spans: ChapterSpan[] | null): number | null {
+  const chars = spans?.reduce((sum, s) => sum + s.weight, 0) ?? 0;
+  return chars > 0 ? Math.max(1, Math.round(chars / CHARS_PER_MINUTE)) : null;
+}
+
 export function toBookChapter(row: BookChapterRow): BookChapter {
   return {
     id: row.id,
@@ -48,6 +56,7 @@ export function toBookChapter(row: BookChapterRow): BookChapter {
     fragment: row.fragment,
     startProgression: row.startProgression,
     isBody: row.isBody,
+    minutes: readingMinutes(row.spans),
     status: row.status as BookChapter["status"],
     contentVersion: row.contentVersion,
   };
