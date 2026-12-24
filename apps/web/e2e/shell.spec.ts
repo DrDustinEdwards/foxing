@@ -9,7 +9,7 @@ test.describe("app shell", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: /find your next read/i }),
+      page.getByRole("heading", { level: 1, name: /just finish the foxing book/i }),
     ).toBeVisible();
   });
 
@@ -27,12 +27,14 @@ test.describe("app shell", () => {
     await expect.poll(background).not.toBe(rest);
   });
 
-  test("anonymous header shows Sign in and Join free, not the account button", async ({ page }) => {
+  test("anonymous header shows Sign in and Start reading free, not the account button", async ({
+    page,
+  }) => {
     await page.goto("/");
     // Scope to the header; "Sign in" also appears in the footer account column.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
-    await expect(header.getByRole("link", { name: /join free/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /start reading free/i })).toBeVisible();
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 

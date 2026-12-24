@@ -25,7 +25,7 @@ test.describe("library writes (signed in)", () => {
     await shelf.getByText("Reading").click();
     await expect(shelf.getByRole("radio", { name: "Reading" })).toBeChecked();
 
-    expect(writes.length).toBeGreaterThan(0);
+    await expect.poll(() => writes.length).toBeGreaterThan(0);
     for (const status of writes) expect(status).toBeLessThan(300);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
