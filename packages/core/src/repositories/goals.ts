@@ -2,12 +2,14 @@
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { readingGoals, readingSessions, readingStreaks, readThroughs } from "../schema";
+import { goalPeriodKey } from "../schema/library";
 import type { CreateGoalInput, UpdateGoalInput } from "../validators/library";
 
 export type ReadingGoal = typeof readingGoals.$inferSelect;
 export type ReadingStreak = typeof readingStreaks.$inferSelect;
 
-export async function createGoal(
+/** Sets the goal of a period: a second one for the same period retargets the first. */
+export async function setGoal(
   db: Db,
   userId: string,
   input: CreateGoalInput,
@@ -20,8 +22,12 @@ export async function createGoal(
       target: input.target,
       periodType: input.periodType,
       year: input.year,
-      month: input.month ?? null,
-      week: input.week ?? null,
+      month: input.periodType === "month" ? input.month : null,
+      week: input.periodType === "week" ? input.week : null,
+    })
+    .onConflictDoUpdate({
+      target: [...goalPeriodKey(readingGoals)],
+      set: { target: input.target },
     })
     .returning();
   return row;
@@ -35,7 +41,7 @@ export async function updateGoal(
 ): Promise<ReadingGoal | null> {
   const [row] = await db
     .update(readingGoals)
-    .set({ target: patch.target, ...(patch.type ? { type: patch.type } : {}) })
+    .set({ target: patch.target })
     .where(and(eq(readingGoals.id, goalId), eq(readingGoals.userId, userId)))
     .returning();
   return row ?? null;
