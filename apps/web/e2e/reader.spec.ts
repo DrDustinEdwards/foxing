@@ -34,6 +34,24 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
 
+    // The book's pages are set in Literata, and the page's policy lets the file in.
+    const faces = () =>
+      Promise.all(
+        page
+          .frames()
+          .filter((f) => f.url().startsWith("blob:"))
+          .map((f) =>
+            f
+              .evaluate(
+                () =>
+                  getComputedStyle(document.body).fontFamily.startsWith("Literata") &&
+                  document.fonts.check("1em Literata"),
+              )
+              .catch(() => false),
+          ),
+      );
+    await expect.poll(async () => (await faces()).includes(true)).toBe(true);
+
     const start = await readerPosition(page);
     await page.getByRole("button", { name: "Next page" }).click();
     await expect.poll(() => readerPosition(page)).not.toBe(start);
