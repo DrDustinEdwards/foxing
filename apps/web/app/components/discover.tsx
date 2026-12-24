@@ -54,7 +54,7 @@ export function Discover({
           </h2>
           <ul className="fx-discover-reads">
             {reads.map((r) => (
-              <li key={r.id} className="fx-block fx-ink fx-discover-read">
+              <li key={r.id} className="fx-block fx-ink fx-cover-row">
                 <CoverImage
                   src={r.coverUrl ?? r.book?.coverUrl ?? null}
                   alt=""

@@ -115,7 +115,8 @@
   }
 }
 
-.fx-ui-muted {
+.fx-ui-muted,
+.fx-prose-muted {
   font-family: var(--ui);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -217,12 +218,6 @@
   font-size: var(--fs-h3);
   line-height: var(--line-box-7);
   color: var(--dim);
-}
-.fx-prose-muted {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--muted);
 }
 
 .fx-lists-row-3 {

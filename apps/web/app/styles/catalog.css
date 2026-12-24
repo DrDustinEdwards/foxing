@@ -88,7 +88,9 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-book-status-control-box {
   width: 100%;
 }
-.fx-small-dim {
+.fx-small-dim,
+.fx-reader-panels-text,
+.fx-reader-panels-card-2 {
   font-family: var(--ui);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
@@ -181,7 +183,8 @@ a:hover > .fx-book > :is(h2, h3) {
   gap: var(--space-3-5);
 }
 .fx-book-detail-text,
-.fx-botm-text {
+.fx-botm-text,
+.fx-u-profile-title {
   font-family: var(--ui);
   font-size: var(--fs-h3);
   line-height: var(--line-box-7);

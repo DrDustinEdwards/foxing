@@ -30,7 +30,7 @@ export function NextMeeting({
   if (!next) return null;
   const answer = meetingAnswers(next, owner).find((a) => a.status === "going");
   return (
-    <section className="fx-block fx-ink fx-next-meeting" aria-label="Next meeting">
+    <section className="fx-block fx-ink fx-cover-row" aria-label="Next meeting">
       <CoverImage src={coverUrl} alt="" fallbackLabel={next.title} sizes="120px" />
       <div className="cap-stack" data-gap="3">
         <h2 className="fx-head" data-size="block">

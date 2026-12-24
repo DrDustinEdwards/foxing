@@ -3,7 +3,7 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
@@ -20,7 +20,7 @@ import {
   type ReaderSettings,
   SETTINGS_KEY,
 } from "~/lib/reader/settings";
-import { chapterAt, ChapterDone, ChapterLeft, type ReaderChapterRow } from "./chapter-done";
+import { chapterAt, ChapterLeft, type ReaderChapterRow } from "./chapter-left";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
@@ -41,6 +41,9 @@ import {
   WriteStatus,
 } from "./reader-panels";
 import { useReaderEngine } from "./use-reader-engine";
+
+// The finish button and what follows it: nothing of it is on the first screen.
+const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
 
 interface ReaderViewProps {
   book: { id: string; slug: string; title: string; author: string };
@@ -262,21 +265,23 @@ export function ReaderView(props: ReaderViewProps) {
       </div>
 
       {signedIn && !props.after ? (
-        <ChapterDone
-          bookId={bookId}
-          bookTitle={book.title}
-          slug={book.slug}
-          coverUrl={props.coverUrl}
-          withRead={read?.name ?? null}
-          chapters={props.chapters}
-          index={chapterIndex}
-          show={chapterEnd}
-          onNext={(href) => {
-            leavePage();
-            jump();
-            engine?.goToHref(href);
-          }}
-        />
+        <Suspense>
+          <ChapterDone
+            bookId={bookId}
+            bookTitle={book.title}
+            slug={book.slug}
+            coverUrl={props.coverUrl}
+            withRead={read?.name ?? null}
+            chapters={props.chapters}
+            index={chapterIndex}
+            show={chapterEnd}
+            onNext={(href) => {
+              leavePage();
+              jump();
+              engine?.goToHref(href);
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {props.after ? (

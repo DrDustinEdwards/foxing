@@ -132,10 +132,6 @@
   border-radius: var(--radius-m);
   background-color: color-mix(in srgb, var(--surface) 95%, transparent);
   padding: var(--space-2-5) var(--space-4);
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--dim);
 }
 .fx-reader-panels-card-2 {
   position: fixed;
@@ -150,9 +146,6 @@
   border-style: solid;
   background-color: var(--surface);
   padding-inline: var(--space-4);
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
   color: var(--crit);
   border-color: color-mix(in srgb, var(--crit) 25%, var(--surface));
 }

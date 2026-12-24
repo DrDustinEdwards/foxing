@@ -1,45 +1,13 @@
-// The chapter as the reader reads it: how long is left of it, the button that finishes it at its last lines, and
-// what finishing it looks like.
+// The button that finishes a chapter at its last lines, and what finishing it looks like. The reader loads this file
+// only for a signed-in reader, after the book is on screen.
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { useFinishChapter } from "@foxing/client";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
+import type { ReaderChapterRow } from "./chapter-left";
 import { ChapterBars } from "~/components/chapter-bars";
 import { CoverImage } from "~/components/cover-image";
 import { FormError } from "~/components/ui";
-
-export type ReaderChapterRow = {
-  id: string;
-  href: string | null;
-  title: string;
-  minutes: number | null;
-};
-
-/** The one chapter that is the whole of the file on screen; none where the file holds several or is not a chapter. */
-export function chapterAt(chapters: readonly ReaderChapterRow[], href: string | undefined) {
-  if (!href) return -1;
-  const file = (h: string | null) => h?.split("#")[0].split("/").pop();
-  const hits = chapters.flatMap((c, i) => (file(c.href) === file(href) ? [i] : []));
-  return hits.length === 1 ? hits[0] : -1;
-}
-
-/** "5 minutes left in this chapter", over a bar of how far into it the page is. */
-export function ChapterLeft({
-  minutes,
-  progression,
-}: {
-  minutes: number | null;
-  progression: number;
-}) {
-  if (!minutes) return null;
-  const left = Math.max(1, Math.ceil(minutes * (1 - progression)));
-  return (
-    <div className="fx-chapter-left">
-      <progress className="fx-progress" max={1} value={progression} aria-hidden />
-      <span>{plural(left, "minute")} left in this chapter</span>
-    </div>
-  );
-}
 
 export function ChapterDone({
   bookId,
@@ -85,9 +53,11 @@ export function ChapterDone({
             className="cap-btn"
             data-variant="ink"
             disabled={finish.pending}
-            onClick={async () => {
-              if (await finish.run({ bookId, chapterId: chapter.id })) setDone(index);
-            }}
+            onClick={() =>
+              void finish.run({ bookId, chapterId: chapter.id }).then((ok) => {
+                if (ok) setDone(index);
+              })
+            }
           >
             Finish {chapter.title}
           </button>
@@ -210,7 +180,12 @@ function BookDone({
           ) : null}
         </dl>
         {withRead ? <p>You read it with {withRead}.</p> : null}
-        <button type="button" className="cap-btn fx-wide" data-variant="ink" onClick={share}>
+        <button
+          type="button"
+          className="cap-btn fx-wide"
+          data-variant="ink"
+          onClick={() => void share()}
+        >
           {copied ? "Link copied" : "Share it"}
         </button>
         <ButtonLink to="/books" className="fx-wide">

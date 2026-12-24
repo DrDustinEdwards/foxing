@@ -42,6 +42,7 @@
 @import "capsomer/time.css";
 @import "./styles/reset.css" layer(cap.reset.foxing);
 @import "./styles/base.css";
+@import "./styles/blocks.css";
 @import "./styles/shell.css";
 @import "./styles/ui.css";
 @import "./styles/catalog.css";

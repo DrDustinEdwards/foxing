@@ -121,15 +121,3 @@
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
 }
-
-/* The next meeting: the cover, then when and the one tap. */
-.fx-next-meeting {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: center;
-
-  & .cap-btn {
-    justify-self: start;
-  }
-}
