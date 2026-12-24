@@ -4,12 +4,14 @@ import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
+import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { CoverRadius } from "@/constants/shape";
 import { bodyChapters, minutesOf } from "@/lib/chapters";
+import { useLeave } from "@/lib/use-leave";
 
 export function BookDone({
   bookId,
@@ -26,6 +28,7 @@ export function BookDone({
 }) {
   const colors = useColors();
   const router = useRouter();
+  const leave = useLeave();
   // What is left of the screen once the headline, numbers and buttons have theirs.
   const coverHeight = Math.min(300, Math.max(150, useWindowDimensions().height - 640));
   const chapters = bodyChapters(useBookChapters(bookId).data);
@@ -35,23 +38,13 @@ export function BookDone({
     days ? [days, days === 1 ? "day" : "days"] : null,
     hours ? [hours, hours === 1 ? "hour" : "hours"] : null,
   ].filter((s) => s !== null);
-  const button = (label: string, fill: string, ink: string, onPress: () => void) => (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      className="rounded-lg items-center justify-center"
-      style={{ minHeight: 56, backgroundColor: fill }}
-    >
-      <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: ink }}>{label}</Text>
-    </Pressable>
-  );
   return (
     <Screen style={{ backgroundColor: colors.field }}>
       {/* The status bar's words sit on the fox field. */}
       <StatusBar style="light" />
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+          onPress={leave}
           hitSlop={10}
           accessibilityRole="button"
           className="self-start justify-center"
@@ -123,8 +116,13 @@ export function BookDone({
       </ScrollView>
       {/* The screen's safe area is under this. */}
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 10 }}>
-        {button("Share the card", "#1B1B1D", "#F3F3F1", onShare)}
-        {button("Pick the next one", "#FFFFFF", "#1B1B1D", () => router.replace("/(tabs)/browse"))}
+        <Button wide tone="ink" label="Share the card" onPress={onShare} />
+        <Button
+          wide
+          tone="white"
+          label="Pick the next one"
+          onPress={() => router.replace("/(tabs)/browse")}
+        />
       </View>
     </Screen>
   );

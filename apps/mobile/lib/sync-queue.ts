@@ -2,7 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 import { Alert } from "react-native";
 
-export type SyncResource = "annotation" | "user_book" | "session" | "vocabulary" | "diary";
+export type SyncResource =
+  | "annotation"
+  | "user_book"
+  | "session"
+  | "vocabulary"
+  | "diary"
+  | "reader_chapter";
 export type SyncVerb = "create" | "update" | "delete";
 
 export interface SyncOp {

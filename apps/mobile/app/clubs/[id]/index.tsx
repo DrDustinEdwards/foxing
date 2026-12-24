@@ -11,7 +11,7 @@ import { ClubRecord, ClubWantList } from "@/components/clubs/club-shelf";
 import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { LeadPeople } from "@/components/reads/lead-people";
-import { Line } from "@/components/ui/form-parts";
+import { Line, LinkLine } from "@/components/ui/form-parts";
 import { ListCard } from "@/components/reads/list-card";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { Bell, Leave, Members } from "@/components/reads/members";
@@ -19,7 +19,7 @@ import { ReadFrame } from "@/components/reads/read-frame";
 import { Muted } from "@/components/reads/posts";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
-import { Title } from "@/components/ui/title";
+import { SectionTitle, Title } from "@/components/ui/title";
 import { NextMeeting } from "@/components/reads/club-top";
 import { authClient } from "@/lib/api";
 import { memberCount, readRow } from "@/lib/club-words";
@@ -31,8 +31,6 @@ import { webPage } from "@/lib/web-url";
 
 const clubLink = (club: { id: string; slug: string | null }) =>
   webPage(`clubs/${club.slug ?? club.id}`);
-
-const LABEL = { marginTop: 24, marginBottom: 10 };
 
 /** A book club: to a person who is not in it, what it is and how to join; to its members, its books, its people and its talk. */
 export default function ClubScreen() {
@@ -47,6 +45,7 @@ export default function ClubScreen() {
       notFound="We couldn't find that book club."
       title={() => ""}
       refresh={[keys.reads, keys.earnings, keys.orders]}
+      keyboard
     >
       {(page) => {
         const { club } = page;
@@ -72,18 +71,9 @@ export default function ClubScreen() {
               {club.isVerified ? " · Verified by Foxing" : ""}
             </Line>
             {club.leader ? (
-              <Text
-                accessibilityRole="link"
-                onPress={() => router.push(`/u/${club.leader!.username}`)}
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 13,
-                  color: colors.brandText,
-                  paddingVertical: 8,
-                }}
-              >
+              <LinkLine onPress={() => router.push(`/u/${club.leader!.username}`)}>
                 Led by {personName(club.leader)}
-              </Text>
+              </LinkLine>
             ) : null}
             {club.websiteUrl ? (
               <BuyLinks
@@ -120,9 +110,7 @@ function Reads({ label, reads, none }: { label: string; reads: W.ReadCard[]; non
   if (reads.length === 0 && !none) return null;
   return (
     <View>
-      <Title size={32} style={LABEL}>
-        {label}
-      </Title>
+      <SectionTitle>{label}</SectionTitle>
       {reads.length === 0 ? <Line size={14}>{none}</Line> : null}
       {reads.map((read) => (
         <ListCard key={read.id} row={readRow(read, linePrice(read.price))} />
@@ -203,18 +191,14 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       )}
       {seat.role === "owner" || seat.seesMoney ? (
         <>
-          <Title size={32} style={LABEL}>
-            Earnings
-          </Title>
+          <SectionTitle>Earnings</SectionTitle>
           <LeadEarnings readId={club.id} helper={seat.role !== "owner"} />
         </>
       ) : null}
 
       {leading ? (
         <>
-          <Title size={32} style={LABEL}>
-            Members
-          </Title>
+          <SectionTitle>Members</SectionTitle>
           <LeadPeople
             club
             page={{ read: club, leading, chapters: [] }}

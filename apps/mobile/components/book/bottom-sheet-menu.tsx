@@ -27,7 +27,6 @@ export function BottomSheetMenu({
       onClose={onClose}
       onDismiss={onDismiss}
       variant="bottom"
-      scroll={false}
       title={title}
     >
       {items.map((item) => (

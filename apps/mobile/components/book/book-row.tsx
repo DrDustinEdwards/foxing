@@ -5,18 +5,17 @@ import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
+const WIDTH = 110;
+
 /** A shelf of covers to swipe along, each opening its book. Nothing when there are none. */
 export function BookRow({
   title,
   books,
-  width = 110,
   inset,
   onOpen,
 }: {
   title: string;
   books: Pick<W.BookCard, "slug" | "title" | "author" | "coverUrl">[];
-  /** Of a cover. */
-  width?: number;
   /** The page's side margin; 0 inside a page that has its own. */
   inset?: number;
   onOpen: (slug: string) => void;
@@ -36,9 +35,9 @@ export function BookRow({
             onPress={() => onOpen(b.slug)}
             accessibilityRole="link"
             accessibilityLabel={[b.title, b.author].filter(Boolean).join(" by ")}
-            style={{ width }}
+            style={{ width: WIDTH }}
           >
-            <CoverBox uri={b.coverUrl} width={width} style={{ marginBottom: 6 }} />
+            <CoverBox uri={b.coverUrl} width={WIDTH} style={{ marginBottom: 6 }} />
             <Text
               style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}
               numberOfLines={2}

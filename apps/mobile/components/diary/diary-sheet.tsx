@@ -17,39 +17,52 @@ import { Title } from "@/components/ui/title";
 
 export type SheetEntry = WrittenEntry & { book: PickedBook };
 
-/** Logs a book the reader finds here, or edits the `entry` given. */
-export function DiarySheet({ entry, onClose }: { entry?: SheetEntry; onClose: () => void }) {
-  const [book, setBook] = useState<PickedBook | null>(entry?.book ?? null);
+/** Logs a book the reader finds here or has just `finished`, or edits the `entry` given. `onClose` is told the rating saved, if one was. */
+export function DiarySheet({
+  entry,
+  finished,
+  onClose,
+}: {
+  entry?: SheetEntry;
+  finished?: PickedBook;
+  onClose: (ratingHalf: number | null) => void;
+}) {
+  const [book, setBook] = useState<PickedBook | null>(entry?.book ?? finished ?? null);
   const { fields, set, changed, error, pending, save } = useDiaryForm(entry);
 
+  // Finishing a book asks how it was; an entry that says nothing of it is not saved.
+  const silent = !!finished && !fields.ratingHalf && !fields.review.trim();
+
   const close = () => {
-    if (!changed) return onClose();
+    if (!changed) return onClose(null);
     confirmAct({
       title: "Leave without saving?",
       body: ["What you changed is not saved yet."],
       action: "Leave",
       cancelLabel: "Keep writing",
       destructive: true,
-      perform: onClose,
+      perform: () => onClose(null),
     });
   };
 
   return (
     <FormSheet
-      title={entry ? "Edit entry" : "Log a book"}
+      title={finished ? `How was ${finished.title}?` : entry ? "Edit entry" : "Log a book"}
       action={entry ? "Save changes" : "Save entry"}
       busy={pending}
-      disabled={!book}
+      disabled={!book || silent}
       error={error}
       onClose={close}
-      onSave={() => book && void save(book.id).then((saved) => saved && onClose())}
+      onSave={() => book && void save(book.id).then((saved) => saved && onClose(fields.ratingHalf))}
     >
       {book ? (
         <>
-          <View style={{ gap: 4 }}>
-            <Title size={28}>{book.title}</Title>
-            {book.author ? <Line size={14}>{book.author}</Line> : null}
-          </View>
+          {finished ? null : (
+            <View style={{ gap: 4 }}>
+              <Title size={28}>{book.title}</Title>
+              {book.author ? <Line size={14}>{book.author}</Line> : null}
+            </View>
+          )}
           <View>
             <FieldLabel marginTop={0}>{DIARY_WORDS.rating}</FieldLabel>
             <HalfStarRow

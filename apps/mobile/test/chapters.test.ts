@@ -1,13 +1,6 @@
 import type * as W from "@foxing/types";
 import { describe, expect, it } from "vitest";
-import {
-  bodyChapters,
-  chapterAt,
-  chapterName,
-  chaptersRead,
-  minutesOf,
-  readingTime,
-} from "../lib/chapters";
+import { bodyChapters, chapterAt, chaptersRead, minutesOf, readingTime } from "../lib/chapters";
 
 const chapter = (title: string, minutes: number | null, isBody = true): W.BookChapter => ({
   id: title,
@@ -48,14 +41,8 @@ describe("a book's reading time", () => {
     expect(chapterAt(half, "other.xhtml", 0)).toBeNull();
   });
 
-  it("says a long book in hours and names a numbered chapter", () => {
+  it("says a long book in hours and a short one in minutes", () => {
     expect(readingTime(1)).toBe("1 minute");
     expect(readingTime(240)).toBe("about 4 hours");
-    expect(chapterName({ title: "IX" }, 9)).toBe("Chapter 9");
-    expect(chapterName({ title: "The Letter" }, 9)).toBe("The Letter");
-    for (const numeral of ["9", "9.", "XIV.", "xl", "XC", "C", "CII"])
-      expect(chapterName({ title: numeral }, 9)).toBe("Chapter 9");
-    for (const word of ["Civil", "Ill", "Vic", "Lil"])
-      expect(chapterName({ title: word }, 9)).toBe(word);
   });
 });

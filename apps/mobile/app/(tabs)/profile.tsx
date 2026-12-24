@@ -1,17 +1,18 @@
 import { Screen } from "@/components/ui/screen";
 import {
+  currentGoal,
   failedRequestMessage,
+  keys,
   useLibrary,
   useMe,
   useMyAnnotations,
   useGoals,
   useNotifications,
-  goalIsCurrent,
   usePeople,
   useStats,
 } from "@foxing/client";
 import { useState } from "react";
-import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { Alert, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { type Href, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { CARD } from "@/components/ui/card";
@@ -27,7 +28,8 @@ import { ReadingCard } from "@/components/profile/reading-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { TabHead } from "@/components/ui/tab-head";
 import { RecentHighlightsSection } from "@/components/profile/recent-highlights-section";
-import { Problem } from "@/components/ui/form-parts";
+import { Problem, useNow } from "@/components/ui/form-parts";
+import { PullScroll } from "@/components/ui/pull-scroll";
 import { StatTile } from "@/components/profile/stat-tile";
 import { SectionBlock } from "@/components/ui/section-label";
 
@@ -62,10 +64,7 @@ export default function ProfileScreen() {
   const missing = [statsQuery, following, followers].find((q) => q.isError && !q.data);
   const highlights = (useMyAnnotations(["highlight"]).data?.pages[0]?.notes ?? []).slice(0, 3);
   const unread = useNotifications().data?.unread ?? 0;
-  const [now] = useState(() => new Date());
-  const goal = useGoals().data?.find(
-    ({ goal: g }) => g.type === "books" && g.periodType === "year" && goalIsCurrent(g, now),
-  );
+  const goal = currentGoal(useGoals().data, "year", new Date(useNow()));
   const [editing, setEditing] = useState(false);
   const [plus, setPlus] = useState(false);
   const reading = useLibrary("reading").data?.pages[0].books[0];
@@ -111,7 +110,17 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+      <PullScroll
+        refresh={[
+          keys.me,
+          keys.stats,
+          keys.people,
+          keys.allMyAnnotations,
+          keys.goals,
+          keys.library,
+          keys.notifications,
+        ]}
+      >
         <TabHead>
           <Pressable
             onPress={() => router.push("/settings")}
@@ -141,7 +150,7 @@ export default function ProfileScreen() {
                 <StatTile
                   value={stats?.finishedThisYear}
                   label="books this year"
-                  onPress={() => router.push("/(tabs)/library")}
+                  onPress={() => router.push("/(tabs)/library?shelf=finished")}
                 />
                 <StatTile value={stats?.streak.currentStreak} label="day streak" />
                 <StatTile
@@ -157,7 +166,7 @@ export default function ProfileScreen() {
                   onPress={() => router.push("/goals")}
                   accessibilityRole="link"
                   accessibilityLabel={`Goal: ${goal.progress} of ${goal.goal.target} books`}
-                  className="rounded-lg p-5 mt-2 bg-bg-surface-light dark:bg-bg-surface-dark"
+                  className={`${CARD} p-5 mt-2`}
                   style={{ gap: 14 }}
                 >
                   <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
@@ -250,7 +259,7 @@ export default function ProfileScreen() {
             </>
           )}
         </View>
-      </ScrollView>
+      </PullScroll>
 
       {profile && editing ? (
         <EditProfileSheet profile={profile} onClose={() => setEditing(false)} />

@@ -1,3 +1,4 @@
+import { currentGoal } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 
@@ -5,12 +6,10 @@ import type * as W from "@foxing/types";
 export function recordLine(
   streak: W.Streak | undefined,
   goals: W.GoalWithProgress[] | undefined,
-  year: number,
+  now: Date,
 ): string | null {
   if (!streak || !goals) return null;
-  const goal = goals.find(
-    (g) => g.goal.type === "books" && g.goal.periodType === "year" && g.goal.year === year,
-  );
+  const goal = currentGoal(goals, "year", now);
   const parts = [
     streak.currentStreak > 0 ? `${count(streak.currentStreak, "day")} in a row` : null,
     goal

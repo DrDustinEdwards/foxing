@@ -2,7 +2,7 @@ import { useReadTogether, useStartTogether } from "@foxing/client/book-clubs";
 import { togetherWords } from "@foxing/client/talk-words";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { Line, Problem } from "@/components/ui/form-parts";
+import { Line, LinkLine, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 
@@ -20,13 +20,12 @@ export function ReadTogether({ bookId }: { bookId: string }) {
   return (
     <View className={`${CARD} mx-4 mt-3 p-4`} style={{ gap: 10 }}>
       {read && week.mine ? (
-        <Line size={14}>
-          You are reading this with others in{" "}
-          <Line size={14} tone="link" onPress={() => open(read.id)}>
+        <>
+          <Line size={14}>You are reading this with others.</Line>
+          <LinkLine size={14} onPress={() => open(read.id)}>
             {read.title}
-          </Line>
-          .
-        </Line>
+          </LinkLine>
+        </>
       ) : (
         <>
           <Line size={14}>{togetherWords(week)}</Line>

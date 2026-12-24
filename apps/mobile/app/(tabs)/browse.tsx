@@ -12,11 +12,13 @@ import {
   ClubBlock,
   TodaysPickHero,
 } from "@/components/discover/discover-sections";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { useJoinable, usePriceLine } from "@/lib/store";
+import { useJoinable } from "@/lib/store";
 import { useWritersIndex } from "@foxing/client/writers";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
 import { releaseRow } from "@/lib/club-words";
@@ -48,7 +50,6 @@ export default function Discover() {
   const discover = useDiscover();
   const recs = useRecommendations();
   const writers = useWritersIndex();
-  const priceLine = usePriceLine();
   const [kind, setKind] = useState<Kind>("all");
   const [adding, setAdding] = useState(false);
 
@@ -62,6 +63,8 @@ export default function Discover() {
     );
 
   const page = discover.data;
+  /** What the chosen filter shows waits on this. */
+  const asked = kind === "writers" ? writers : discover;
   const reads = useJoinable(page?.reads ?? []);
   const recommended = recs.data?.recommendations ?? [];
   const chapters = writers.data?.newest.slice(0, 3) ?? [];
@@ -99,10 +102,10 @@ export default function Discover() {
           </View>
         </View>
 
-        {discover.isPending ? (
+        {asked.isPending ? (
           <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
         ) : null}
-        {discover.isError && !page ? <ErrorState query={discover} /> : null}
+        {asked.isError && !asked.data ? <ErrorState query={asked} /> : null}
 
         {kind === "all" && page?.todaysPick ? (
           <TodaysPickHero
@@ -114,12 +117,7 @@ export default function Discover() {
         {(kind === "all" || kind === "clubs") && reads.length > 0 ? (
           <SectionBlock title="Clubs to join">
             {reads.slice(0, kind === "clubs" ? reads.length : 3).map((r) => (
-              <ClubBlock
-                key={r.id}
-                read={r}
-                price={priceLine(r.price)}
-                onPress={() => router.push(`/reads/${r.id}`)}
-              />
+              <ClubBlock key={r.id} read={r} onPress={() => router.push(`/reads/${r.id}`)} />
             ))}
           </SectionBlock>
         ) : null}
@@ -175,7 +173,7 @@ export default function Discover() {
               key={label}
               onPress={() => router.push(href)}
               accessibilityRole="button"
-              className="px-4 rounded-lg justify-center bg-bg-surface-light dark:bg-bg-surface-dark"
+              className={`${CARD} px-4 justify-center`}
               style={{ minHeight: 56, flexBasis: "45%", flexGrow: 1, paddingVertical: 8 }}
             >
               <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
@@ -200,17 +198,12 @@ export default function Discover() {
           >
             Not here? Bring your own ebook. It stays private to you.
           </Text>
-          <Pressable
-            onPress={() => setAdding(true)}
-            accessibilityRole="button"
+          <Button
+            tone="white"
+            label="Add"
             accessibilityLabel="Add a book"
-            className="rounded-lg px-5 justify-center bg-bg-surface-light dark:bg-bg-surface-dark"
-            style={{ minHeight: 48 }}
-          >
-            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
-              Add
-            </Text>
-          </Pressable>
+            onPress={() => setAdding(true)}
+          />
         </View>
       </PullScroll>
 
@@ -220,7 +213,7 @@ export default function Discover() {
           onBrowse={() => setAdding(false)}
           onUploaded={() => {
             setAdding(false);
-            router.push("/(tabs)/library");
+            router.push("/(tabs)/library?shelf=reading");
           }}
           onMatch={(slug) => {
             setAdding(false);

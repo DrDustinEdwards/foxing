@@ -1,9 +1,9 @@
 import { Screen } from "@/components/ui/screen";
-import { View, Text, Pressable, type ViewProps } from "react-native";
+import { View, Text, type ViewProps } from "react-native";
 import { Moon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { Radius } from "@/constants/shape";
+import { Button } from "@/components/ui/button";
 import { FromWriter } from "@/components/reader/from-writer";
 import type { useReaderChapter } from "@/components/reader/use-reader-chapter";
 import { readingTime } from "@/lib/chapters";
@@ -11,47 +11,6 @@ import type { MenuView } from "@/components/reader/menu-sheet";
 import { ProgressSlider } from "@/components/reader/progress-slider";
 import type { SleepTimerOption } from "@/components/reader/sleep-timer-sheet";
 import { formatRemaining } from "@/components/reader/reader-screen-helpers";
-/** One of the bar's few buttons, sharing its width evenly. */
-function BarButton({
-  label,
-  accessibilityLabel = label,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      className="items-center justify-center"
-      style={{
-        // As wide as its words need, then an even share of what is left.
-        flexGrow: 1,
-        flexShrink: 1,
-        minHeight: 44,
-        paddingHorizontal: 8,
-        borderRadius: Radius,
-        backgroundColor: colors.fill,
-      }}
-    >
-      <Text
-        numberOfLines={1}
-        style={{
-          fontFamily: Fonts.strong,
-          fontSize: 14,
-          color: colors.textPrimary,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function ReaderBottomBar({
   bookId,
   chromeBg,
@@ -134,7 +93,9 @@ export function ReaderBottomBar({
         <ProgressSlider value={progress} onSlidingComplete={onJump} />
         <View className="flex-row flex-wrap" style={{ gap: 8, marginTop: 8 }}>
           {clubName !== null ? (
-            <BarButton
+            <Button
+              quiet
+              grow
               label={presenceCount > 0 ? `${presenceCount} reading` : "Club"}
               accessibilityLabel={
                 presenceCount > 0
@@ -144,8 +105,10 @@ export function ReaderBottomBar({
               onPress={onOpenClub}
             />
           ) : null}
-          <BarButton label="Companion" onPress={() => onOpenMenu("companion")} />
-          <BarButton
+          <Button quiet grow label="Companion" onPress={() => onOpenMenu("companion")} />
+          <Button
+            quiet
+            grow
             label="More"
             accessibilityLabel="More actions"
             onPress={() => onOpenMenu("secondary")}
@@ -162,26 +125,17 @@ export function ReaderBottomBar({
                 flexBasis: 130,
                 fontFamily: Fonts.ui,
                 fontSize: 14,
-                color: chapter.failed ? colors.error : colors.textSecondary,
+                color: colors.textSecondary,
               }}
             >
-              {chapter.failed ??
-                (chapter.next
-                  ? `Next is chapter ${chapter.number + 1}.${chapter.next.minutes === null ? "" : `\nIt is ${readingTime(chapter.next.minutes)}.`}`
-                  : "This is the last chapter.")}
+              {chapter.next
+                ? `Next is chapter ${chapter.number + 1}.${chapter.next.minutes === null ? "" : `\nIt is ${readingTime(chapter.next.minutes)}.`}`
+                : "This is the last chapter."}
             </Text>
-            <Pressable
+            <Button
+              label={`Finish chapter ${chapter.number}`}
               onPress={() => void chapter.finish()}
-              disabled={chapter.finishing}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: chapter.finishing }}
-              className="rounded-lg justify-center px-5"
-              style={{ minHeight: 52, maxWidth: "100%", backgroundColor: colors.textPrimary }}
-            >
-              <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.bgSurface }}>
-                Finish chapter {chapter.number}
-              </Text>
-            </Pressable>
+            />
           </View>
         ) : null}
       </View>

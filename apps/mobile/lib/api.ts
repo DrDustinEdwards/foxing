@@ -81,6 +81,12 @@ export const api = createApiClient({
 });
 
 export const queryClient = createFoxingQueryClient();
+// A write is tried at once, even offline: it is refused with a word to the reader, or goes to the queue. Left to itself it would wait in
+// memory for a connection, saying nothing, and be lost with the app.
+queryClient.setDefaultOptions({
+  ...queryClient.getDefaultOptions(),
+  mutations: { ...queryClient.getDefaultOptions().mutations, networkMode: "always" },
+});
 
 onlineManager.setEventListener((setOnline) =>
   NetInfo.addEventListener((state) =>
@@ -154,8 +160,9 @@ async function sendQueue(): Promise<void> {
       keys.streak,
       keys.vocabulary,
       keys.diary,
-      // A book marked finished opens its forum's chapters.
-      keys.readPages,
+      // A chapter or a book finished opens its talk in every read of the book.
+      keys.reads,
+      keys.readerPages,
       keys.allAnnotations,
     ])
       void queryClient.invalidateQueries({ queryKey });

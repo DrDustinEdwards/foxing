@@ -1,4 +1,5 @@
-import { Text, type TextProps } from "react-native";
+import type { ReactNode } from "react";
+import { type StyleProp, Text, type TextProps, type TextStyle } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -30,5 +31,20 @@ export function Title({
     >
       {children}
     </Text>
+  );
+}
+
+/** The head of one part of a read's or a club's page. */
+export function SectionTitle({
+  style,
+  children,
+}: {
+  style?: StyleProp<TextStyle>;
+  children: ReactNode;
+}) {
+  return (
+    <Title size={32} style={[{ marginTop: 24, marginBottom: 10 }, style]}>
+      {children}
+    </Title>
   );
 }

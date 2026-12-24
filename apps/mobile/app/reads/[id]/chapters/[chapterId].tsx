@@ -13,12 +13,10 @@ import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Line, ShowMore, whenText } from "@/components/ui/form-parts";
 import { useToNewest } from "@/components/ui/pull-scroll";
-import { Title } from "@/components/ui/title";
+import { SectionTitle } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
-
-const HEADING = { marginTop: 24, marginBottom: 10 };
 
 /** A chapter of a read: the leader's intro and notes, the way into the text, and the group's notes and talk once it is read. */
 export default function ChapterScreen() {
@@ -94,9 +92,7 @@ export default function ChapterScreen() {
               <>
                 {page.intro ? (
                   <>
-                    <Title size={32} style={HEADING}>
-                      From the leader
-                    </Title>
+                    <SectionTitle>From the leader</SectionTitle>
                     <Text
                       style={{
                         fontFamily: Fonts.ui,
@@ -119,9 +115,7 @@ export default function ChapterScreen() {
                 )}
                 {page.leaderNotes && page.leaderNotes.length > 0 ? (
                   <>
-                    <Title size={32} style={HEADING}>
-                      The leader's notes
-                    </Title>
+                    <SectionTitle>The leader's notes</SectionTitle>
                     <NoteList notes={page.leaderNotes} place={place} />
                   </>
                 ) : null}
@@ -147,9 +141,7 @@ export default function ChapterScreen() {
                 ) : null}
                 {own.length > 0 ? (
                   <>
-                    <Title size={32} style={HEADING}>
-                      Your own notes
-                    </Title>
+                    <SectionTitle>Your own notes</SectionTitle>
                     <NoteList notes={own} place={{ ...place, canReply: false }} />
                   </>
                 ) : null}
@@ -181,18 +173,14 @@ function GroupTalk({
   const notes = [...first.notes, ...(more.data?.pages.flatMap((p) => p.notes) ?? [])];
   return (
     <>
-      <Title size={32} style={HEADING}>
-        The group's notes
-      </Title>
+      <SectionTitle>The group's notes</SectionTitle>
       {notes.length === 0 ? (
         <Line>Nobody has shared a note on this chapter yet.</Line>
       ) : (
         <NoteList notes={notes} place={place} />
       )}
       <ShowMore list={more} label="More notes" />
-      <Title size={32} style={HEADING}>
-        Talk about this chapter
-      </Title>
+      <SectionTitle>Talk about this chapter</SectionTitle>
       {posts}
     </>
   );

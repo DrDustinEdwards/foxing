@@ -7,7 +7,7 @@ import { CaretDown, CaretUp } from "phosphor-react-native";
 import { useState } from "react";
 import { SectionBlock } from "@/components/ui/section-label";
 import { Title } from "@/components/ui/title";
-import { count } from "@foxing/client/read-words";
+import { count, startsOn } from "@foxing/client/read-words";
 import { CARD } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 
@@ -38,21 +38,10 @@ export function ChipRow({
 }
 
 /** A read that takes readers, as a dark block: its cover, when it starts, and how many are in. */
-export function ClubBlock({
-  read,
-  price,
-  onPress,
-}: {
-  read: ReadCard;
-  price: string | null;
-  onPress: () => void;
-}) {
+export function ClubBlock({ read, onPress }: { read: ReadCard; onPress: () => void }) {
   const colors = useColors();
-  const starts =
-    read.state === "open" && read.opensOn
-      ? `Starts ${new Date(read.opensOn).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`
-      : "Reading now";
-  const action = price === "Free" ? "Join" : "See the club";
+  const starts = read.state === "open" && read.opensOn ? startsOn(read.opensOn) : "Reading now";
+  const action = read.price ? "See the club" : "Join";
   return (
     <Pressable
       accessibilityRole="button"
@@ -73,9 +62,9 @@ export function ClubBlock({
         </Text>
         <View
           className="self-start rounded-lg px-5 justify-center"
-          style={{ minHeight: 48, marginTop: 6, backgroundColor: "#FFFFFF" }}
+          style={{ minHeight: 48, marginTop: 6, backgroundColor: colors.whiteFill }}
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.blockDark }}>
+          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.inkFill }}>
             {action}
           </Text>
         </View>

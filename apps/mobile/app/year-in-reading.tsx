@@ -1,3 +1,4 @@
+import { useLeave } from "@/lib/use-leave";
 import { useNow } from "@/components/ui/form-parts";
 import { MONTH_NAMES, useRecap, useStreak } from "@foxing/client";
 import { WORDS_PER_MINUTE, WORDS_PER_PAGE, count } from "@foxing/client/read-words";
@@ -12,7 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import {
   X as XIcon,
   Share as ShareIcon,
@@ -34,7 +35,7 @@ const SLIDE_COUNT = 6;
 const C = Colors.dark;
 
 export default function YearInReadingScreen() {
-  const router = useRouter();
+  const leave = useLeave();
   const params = useLocalSearchParams<{ year?: string }>();
   const thisYear = new Date(useNow()).getFullYear();
   const asked = Number(params.year);
@@ -52,7 +53,7 @@ export default function YearInReadingScreen() {
 
   const close = (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+      onPress={leave}
       hitSlop={10}
       style={{ padding: 6 }}
       accessibilityRole="button"

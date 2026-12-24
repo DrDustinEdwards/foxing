@@ -2,9 +2,9 @@ import { useColors } from "@/constants/colors";
 import { Pressable, Text } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
 import { STATUS_SHELVES } from "@/components/library/library-types";
-import { SectionLabel } from "@/components/ui/section-label";
+import { confirmAct } from "@/components/ui/form-parts";
 
 export function BulkActionButton({
   Icon,
@@ -38,6 +38,7 @@ export function BulkActionButton({
           fontSize: 11,
           color: tint,
           marginTop: 2,
+          textAlign: "center",
         }}
       >
         {label}
@@ -48,40 +49,46 @@ export function BulkActionButton({
 
 export function BulkShelfPicker({
   visible,
+  shelves,
   onClose,
-  onPick,
+  onMove,
+  onAdd,
 }: {
   visible: boolean;
+  /** The reader's own shelves the books can go on, beside the one they are on now. */
+  shelves: W.Shelf[];
   onClose: () => void;
-  onPick: (status: W.ShelfStatus) => void | Promise<void>;
+  onMove: (status: W.ShelfStatus) => void;
+  onAdd: (shelfId: string) => void;
 }) {
-  const colors = useColors();
   return (
-    <SheetScaffold
+    <BottomSheetMenu
       visible={visible}
+      title="Move to shelf"
       onClose={onClose}
-      variant="bottom"
-      scroll={false}
-      header={
-        <SectionLabel style={{ paddingHorizontal: 20, marginBottom: 8 }}>
-          Move to shelf
-        </SectionLabel>
-      }
-    >
-      {STATUS_SHELVES.map((s) => (
-        <Pressable
-          key={s.status}
-          onPress={() => void onPick(s.status)}
-          accessibilityRole="button"
-          accessibilityLabel={`Move to ${s.label}`}
-          className="px-5 py-4"
-          style={{}}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
-            {s.label}
-          </Text>
-        </Pressable>
-      ))}
-    </SheetScaffold>
+      items={[
+        ...STATUS_SHELVES.map((s) => ({
+          id: s.status as string,
+          label: s.label,
+          onPress: () => onMove(s.status),
+        })),
+        ...shelves.map((s) => ({
+          id: s.id,
+          label: `Add to ${s.name}`,
+          onPress: () => onAdd(s.id),
+        })),
+      ]}
+    />
   );
 }
+
+/** Asks before a book goes off the shelves; `what` is "this book" or "3 books". */
+export const confirmTakeOff = (what: string, perform: () => void, also: string[] = []) =>
+  confirmAct({
+    title: `Take ${what} off your shelves?`,
+    body: ["The place reached goes too. Highlights and notes stay.", ...also],
+    action: "Take off",
+    cancelLabel: "Cancel",
+    destructive: true,
+    perform,
+  });

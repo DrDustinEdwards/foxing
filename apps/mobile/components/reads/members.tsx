@@ -12,10 +12,8 @@ import { Check, Choice, Line, Problem, ShowMore } from "@/components/ui/form-par
 import { SeatPayment } from "@/components/reads/pay";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Title } from "@/components/ui/title";
+import { SectionTitle, Title } from "@/components/ui/title";
 import { ErrorState } from "@/components/ui/error-state";
-
-const LABEL = { marginTop: 24, marginBottom: 10 };
 
 /** One person: the name opens their profile. */
 function Member({ person }: { person: ReadPerson }) {
@@ -54,9 +52,7 @@ export function Members({
   const { list, people } = useMembers(readId, first);
   return (
     <View>
-      <Title size={32} style={LABEL}>
-        {title}
-      </Title>
+      <SectionTitle>{title}</SectionTitle>
       {people.length > 0 ? null : list.isError ? (
         <ErrorState query={list} />
       ) : (
