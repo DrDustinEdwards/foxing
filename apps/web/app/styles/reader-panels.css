@@ -24,7 +24,7 @@
   height: 1.75rem;
   width: 1.75rem;
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
+  background: var(--ground);
   &:disabled {
     opacity: var(--opacity-faint);
   }
@@ -38,8 +38,6 @@
 .fx-reader-panels-label-4 {
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-widest);
   color: var(--dim);
 }
 .fx-reader-panels-stack {
@@ -94,7 +92,7 @@
   width: 0.75rem;
   flex: none;
   border-radius: var(--radius-full);
-  border: var(--line-w) solid var(--line);
+  background: var(--surface);
 }
 .fx-reader-panels-label-6 {
   flex-grow: 1;
@@ -138,7 +136,6 @@
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
   color: var(--dim);
-  box-shadow: var(--shadow-m);
 }
 .fx-reader-panels-card-2 {
   position: fixed;
@@ -157,7 +154,6 @@
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
   color: var(--crit);
-  box-shadow: var(--shadow-m);
   border-color: color-mix(in srgb, var(--crit) 25%, var(--surface));
 }
 .fx-reader-panels-btn-10 {
@@ -173,7 +169,6 @@
   gap: var(--space-3);
 }
 .fx-reader-panels-row-3 {
-  border-block-end: var(--line-w) solid var(--line);
   padding-inline: var(--space-4);
 }
 .fx-reader-panels-link-2 {
@@ -199,7 +194,6 @@
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-panels-row-4 {
-  border-block-end: var(--line-w) solid var(--line);
   padding: var(--space-2-5) var(--space-4);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);

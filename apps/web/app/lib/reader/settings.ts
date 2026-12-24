@@ -28,9 +28,9 @@ export const LINE_HEIGHT_RANGE = { min: 1.2, max: 2.2, step: 0.1 } as const;
 export const MARGIN_RANGE = { min: 16, max: 96, step: 8 } as const;
 
 export const READING_CANVAS: Record<ReaderTheme, { bg: string; text: string }> = {
-  light: { bg: "#FEFCF8", text: "#16100B" },
+  light: { bg: "#FFFFFF", text: "#1B1B1D" },
   sepia: { bg: "#F5EDDA", text: "#2A1E12" },
-  dark: { bg: "#1A1410", text: "#F5EDDE" },
+  dark: { bg: "#131314", text: "#F3F3F1" },
 };
 
 function clamp(n: number, min: number, max: number): number {

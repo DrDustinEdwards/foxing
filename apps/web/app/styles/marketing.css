@@ -31,8 +31,6 @@
   color: var(--accent);
 }
 .fx-pick {
-  --radius-l: var(--fx-radius-hero);
-  --card-shadow: var(--shadow-s);
   --pad-card: var(--space-6);
   gap: var(--space-6);
 }
@@ -54,7 +52,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-5);
-  border-block-end: var(--line-w) solid var(--line);
   padding-block-end: var(--space-6);
 }
 .fx-guide-link {
@@ -74,7 +71,7 @@
 .fx-guide-text-2,
 .fx-about-text,
 .fx-guide-row-2 {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
   color: var(--muted);

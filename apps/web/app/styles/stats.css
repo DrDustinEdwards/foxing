@@ -29,14 +29,11 @@
   }
 }
 .fx-home-card {
-  --radius-l: var(--fx-radius-hero);
   --pad-card: var(--space-7);
 }
 .fx-home-card-2 {
   gap: var(--space-6);
-  --radius-l: var(--fx-radius-hero);
   --pad-card: var(--space-6);
-  --card-shadow: var(--shadow-s);
   @media (min-width: 40rem) {
     grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
     align-items: center;
@@ -58,9 +55,7 @@
   color: var(--muted);
 }
 .fx-home-card-3 {
-  --radius-l: var(--fx-radius-hero);
   --pad-card: var(--space-6);
-  --card-shadow: var(--shadow-s);
 }
 .fx-home-title-3 {
   font-family: var(--display);
@@ -92,7 +87,6 @@
   right: var(--space-3);
   top: var(--space-3);
   border-radius: var(--radius-full);
-  border: var(--line-w) solid var(--line);
   background-color: color-mix(in srgb, var(--surface) 90%, transparent);
   padding: var(--space-1) var(--space-3);
 }
@@ -147,7 +141,7 @@
 }
 .fx-shelf-detail-text {
   max-width: 65ch;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 
@@ -164,7 +158,6 @@
 }
 .fx-stats-card {
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--surface);
   padding-inline: var(--space-5);
 }
@@ -197,5 +190,4 @@
 .fx-today-waiting {
   justify-content: space-between;
   align-items: center;
-  --card-shadow: var(--shadow-s);
 }

@@ -28,7 +28,6 @@
 }
 .fx-auth-shell-card {
   --pad-card: var(--space-6-5);
-  --card-shadow: var(--shadow-m);
 }
 .fx-auth-shell-label {
   color: var(--muted);
@@ -50,13 +49,10 @@
   background-color: var(--line);
 }
 .fx-auth-shell-label-3 {
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
   color: var(--dim);
 }
 .fx-auth-shell-text-2 {
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--sunken);
   padding: var(--space-3-5) var(--space-4);
 }
@@ -67,7 +63,6 @@
   background-color: var(--fx-charcoal);
   padding: var(--space-7);
   color: var(--fx-on-dark);
-  box-shadow: var(--shadow-m);
 }
 .fx-paywall-btn {
   position: absolute;
@@ -87,7 +82,7 @@
   }
 }
 .fx-paywall-text {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
   color: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
@@ -147,7 +142,6 @@
   justify-content: space-between;
   gap: var(--space-5);
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--ground);
   padding: var(--space-4);
 }

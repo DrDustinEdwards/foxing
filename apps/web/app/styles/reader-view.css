@@ -57,7 +57,6 @@
   }
 }
 .fx-reader-view-foot {
-  border-block-start: var(--line-w) solid var(--line);
   padding-inline: var(--space-5);
 }
 .fx-reader-view-row {
@@ -85,11 +84,11 @@
 
 .fx-reader-theme {
   flex: 1;
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-m);
   padding: var(--space-3) var(--space-4);
   font-size: var(--fs-body);
   text-transform: capitalize;
+  background: var(--surface);
 }
 .fx-reader-theme[aria-pressed="true"] {
   border-color: var(--line-strong);
@@ -98,9 +97,9 @@
 .fx-reader-cols {
   block-size: 1.75rem;
   inline-size: 2.5rem;
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-m);
   font-size: var(--fs-body);
+  background: var(--surface);
 }
 .fx-reader-cols[aria-pressed="true"] {
   border-color: var(--accent-line);
@@ -126,10 +125,10 @@
   position: fixed;
   z-index: var(--z-tabbar);
   inline-size: min(30rem, 92vw);
-  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-l);
   padding: var(--space-4);
   box-shadow: var(--shadow-l);
+  background: var(--surface);
 }
 .fx-reader-pop-narrow {
   inline-size: min(28rem, 90vw);
@@ -152,7 +151,7 @@
   padding: var(--space-2) var(--space-4);
 }
 .fx-reader-layer {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
 }
 .fx-reader-toggle:hover,

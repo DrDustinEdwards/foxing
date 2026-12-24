@@ -22,13 +22,6 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import type { Route } from "./+types/root";
-// Foxing's faces from its own origin (Fontsource, bundled under /assets/): no blocking Google Fonts stylesheet, no second
-// origin. vite.config.ts serves them with font-display: optional so text never moves once drawn.
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/source-serif-4/opsz.css";
-import "@fontsource-variable/dm-sans/wght.css";
-import "@fontsource/dm-mono/400.css";
-import "@fontsource/dm-mono/500.css";
 import stylesheet from "./app.css?url";
 import { cloudflareContext } from "./context";
 import { getNavUser } from "./lib/nav.server";
@@ -96,7 +89,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
         {/* The theme button repaints both once a reader chooses (capsomer theme-switch). */}
-        {themeColorTags(null, { light: "#faf6ee", dark: "#16100b" }).map((tag) => (
+        {themeColorTags(null, { light: "#e8e8e6", dark: "#131314" }).map((tag) => (
           <meta key={tag.media} {...tag} />
         ))}
         {/* Raw HTML: static no-flash theme script. */}
