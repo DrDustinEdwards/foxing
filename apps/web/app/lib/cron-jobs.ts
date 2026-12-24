@@ -9,7 +9,6 @@ export const CRON_TRIGGERS = {
     { name: "prune-404", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "prune-auth-events", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "prune-activity", everyMinutes: 1440, timeoutMs: 60_000 },
-    { name: "prune-sync-changes", everyMinutes: 1440, timeoutMs: 60_000 },
     // A withdrawn release's files go once no reader holds a seat in a read of it.
     { name: "sweep-withdrawn-releases", everyMinutes: 1440, timeoutMs: 60_000 },
   ],
