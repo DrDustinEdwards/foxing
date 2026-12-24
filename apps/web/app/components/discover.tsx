@@ -20,7 +20,7 @@ export type ShortBook = {
 
 const WAYS = [
   ["/books", "Everything"],
-  ["#books", "Free classics"],
+  ["#books", "Classics"],
   ["/clubs", "Clubs"],
   ["/writers", "Writers"],
 ] as const;
@@ -69,7 +69,7 @@ export function Discover({
                     {r.seatsTaken} {r.seatsTaken === 1 ? "reader" : "readers"}.
                   </p>
                   <Button to={readPath(r)} variant="secondary">
-                    {r.price ? "See the club" : "Join free"}
+                    {r.price ? "See the club" : "Join"}
                   </Button>
                 </div>
               </li>

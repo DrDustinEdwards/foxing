@@ -49,7 +49,6 @@ export const annotations = sqliteTable(
     index("annotations_club_book_idx").on(t.clubId, t.bookId),
     index("annotations_chapter_idx").on(t.chapterId, t.clubId),
     index("annotations_parent_idx").on(t.parentId),
-    index("annotations_updated_idx").on(t.updatedAt),
   ],
 );
 

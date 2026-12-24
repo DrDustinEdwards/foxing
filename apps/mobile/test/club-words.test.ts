@@ -66,7 +66,7 @@ describe("clubRow for a club the reader asked to join", () => {
 describe("readRow", () => {
   it("leaves the price out where it may not be shown", () => {
     expect(readRow(read(), null).line).toBe("Led by A reader · Reading now · 2 readers");
-    expect(readRow(read(), "Free").line).toBe("Led by A reader · Reading now · 2 readers · Free");
+    expect(readRow(read(), "Free").line).toBe("Led by A reader · Reading now · 2 readers");
     expect(readRow(read(), "Free").href).toBe("/reads/r1");
     const paid = read({ price: { cents: 500, currency: "usd", kind: "once" } });
     expect(readRow(paid, null).line).toBe("Led by A reader · Reading now · 2 readers");

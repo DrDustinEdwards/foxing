@@ -88,7 +88,7 @@ function SiteNav() {
         discover,
         link(CLUBS, CLUB_PATHS),
         link({ id: "writers", href: "/writers", label: "Writers" }, ["/writers"]),
-        link({ id: "plus", href: "/features", label: "Plus" }, ["/features"]),
+        link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 
   const extras: HeaderExtra[] = [
@@ -102,7 +102,7 @@ function SiteNav() {
     },
     user
       ? { id: "notifications", label: "Notifications", icon: BELL_ICON, href: "/notifications" }
-      : { id: "join", label: "Start reading free", kind: "button", href: "/signup" },
+      : { id: "join", label: "Start reading", kind: "button", href: "/signup" },
   ];
 
   return (
@@ -174,6 +174,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
           title="Using Foxing"
           links={[
             { to: "/features", label: "What Foxing does" },
+            { to: "/pricing", label: "Pricing" },
             { to: "/compare", label: "Compare apps" },
             { to: "/guide", label: "Web guide" },
             { to: "/app-guide", label: "App guide" },

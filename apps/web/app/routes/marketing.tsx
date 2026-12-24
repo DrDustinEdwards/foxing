@@ -1,6 +1,4 @@
 import { catalogRepo, views } from "@foxing/core";
-import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
-import { money } from "@foxing/client/read-words";
 import { redirect } from "react-router";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
@@ -51,9 +49,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           Just finish the foxing book.
         </h1>
         <div className="fx-home-lead">
-          <p>Free classics, your own ebooks, and a book club that reads at your speed.</p>
+          <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
           <div className="cap-cluster" data-gap="3">
-            <Button to="/signup">Start reading free</Button>
+            <Button to="/signup">Start reading</Button>
             <Button to="/import" variant="secondary">
               Bring your Goodreads list
             </Button>
@@ -112,7 +110,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
           <div className="cap-stack" data-gap="5" data-align="start">
             <h2 className="fx-head">Nobody finishes Middlemarch alone.</h2>
-            <p>Start a club with a few friends, or join one that is starting. Clubs are free.</p>
+            <p>Start a club with a few friends, or join one that is starting.</p>
             <Button to="/reads" variant="secondary">
               See what is starting
             </Button>
@@ -134,34 +132,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             height={488}
             loading="lazy"
           />
-        </div>
-      </section>
-
-      <section className="fx-band">
-        <div className="fx-wrap cap-stack" data-gap="6">
-          <h2 className="fx-head">Reading is free. All of it.</h2>
-          <div className="fx-home-split" data-align="start">
-            <div className="cap-stack" data-gap="4">
-              <h3 className="fx-head">$0</h3>
-              <ul>
-                <li>Every classic, and any ebook you own</li>
-                <li>Tracking, shelves, and your reading week</li>
-                <li>Notes, friends, and free book clubs</li>
-                <li>Your Goodreads or StoryGraph list, imported</li>
-              </ul>
-            </div>
-            <div className="cap-stack" data-gap="4" data-align="start">
-              <h3 className="fx-head">Plus, {money(PLUS_PRICING.monthlyCents, "usd")} a month</h3>
-              <p>
-                Or {money(PLUS_PRICING.annualCents, "usd")} a year, with {TRIAL_DAYS} days free. AI
-                that explains the hard sentence and who that cousin is again. It never writes for
-                you.
-              </p>
-              <Link to="/features" className="link">
-                Everything Foxing does
-              </Link>
-            </div>
-          </div>
         </div>
       </section>
 

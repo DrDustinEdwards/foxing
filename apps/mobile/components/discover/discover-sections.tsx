@@ -52,7 +52,7 @@ export function ClubBlock({
     read.state === "open" && read.opensOn
       ? `Starts ${new Date(read.opensOn).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`
       : "Reading now";
-  const action = price === "Free" ? "Join free" : "See the club";
+  const action = price === "Free" ? "Join" : "See the club";
   return (
     <Pressable
       accessibilityRole="button"
@@ -86,21 +86,16 @@ export function ClubBlock({
 
 export function TodaysPickHero({
   book,
-  free,
   onOpen,
 }: {
   book: Pick<BookRef, "title" | "author" | "coverUrl"> & {
     publicationYear: number | null;
     yearLabel: string | null;
   };
-  /** Foxing has its text. */
-  free: boolean;
   onOpen: () => void;
 }) {
   const colors = useColors();
-  const facts = [book.yearLabel ?? book.publicationYear, free ? "Free" : null]
-    .filter(Boolean)
-    .join(". ");
+  const facts = book.yearLabel ?? book.publicationYear;
   return (
     <SectionBlock title="Today's pick">
       <Pressable

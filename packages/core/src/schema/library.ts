@@ -88,7 +88,6 @@ export const userBooks = sqliteTable(
   (t) => [
     unique("user_books_user_book_uq").on(t.userId, t.bookId),
     index("user_books_book_idx").on(t.bookId),
-    index("user_books_updated_idx").on(t.updatedAt),
     index("user_books_created_idx").on(t.createdAt),
   ],
 );
@@ -152,7 +151,6 @@ export const diaryEntries = sqliteTable(
   },
   (t) => [
     index("diary_user_book_idx").on(t.userId, t.bookId),
-    index("diary_updated_idx").on(t.updatedAt),
     index("diary_book_visibility_idx").on(t.bookId, t.visibility, t.logDate),
     index("diary_club_idx").on(t.clubId),
   ],
