@@ -9,6 +9,7 @@ const chapter = (id: string, href: string | null, startProgression = 0): W.BookC
   fragment: null,
   startProgression,
   isBody: true,
+  minutes: 9,
   status: "ready",
   contentVersion: 1,
 });
