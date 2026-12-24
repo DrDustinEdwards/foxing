@@ -174,8 +174,8 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "24 chapters. About 6 hours. Free.": what there is to read, from the chapters, else from the word count. */
-function facts(chapters: number, minutes: number | null, words: number | null, free: boolean) {
+/** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. */
+function facts(chapters: number, minutes: number | null, words: number | null) {
   const total = minutes ?? (words ? Math.round(words / 250) : null);
   return [
     chapters > 1 ? plural(chapters, "chapter") : null,
@@ -184,7 +184,6 @@ function facts(chapters: number, minutes: number | null, words: number | null, f
         ? `About ${plural(total, "minute")}`
         : `About ${plural(Math.round(total / 60), "hour")}`
       : null,
-    free ? "Free" : null,
   ]
     .filter(Boolean)
     .map((part) => `${part}.`)
@@ -239,7 +238,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                       : year
                         ? `First published ${year}. `
                         : ""}
-                    {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount, readable)}
+                    {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount)}
                   </p>
                   {book.subjects.length > 0 ? (
                     <p className="cap-text fx-book-detail-genres" data-tone="muted">

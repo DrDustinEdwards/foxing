@@ -1,5 +1,4 @@
-import { money } from "@foxing/client/read-words";
-import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
+import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideFooter, GuideNav, Prose, Section } from "~/components/guide-page";
 import { Container, PageHeader } from "~/components/ui";
@@ -38,9 +37,10 @@ export default function Features() {
 
         <Section id={PLUS.id} heading="Foxing Plus: AI that helps, never replaces">
           <Prose>
-            {money(PLUS_PRICING.monthlyCents, "usd")} a month or{" "}
-            {money(PLUS_PRICING.annualCents, "usd")} a year, with {TRIAL_DAYS} days free. It knows
-            only what you have read.
+            It knows only what you have read.{" "}
+            <Link to="/pricing" className="link">
+              See pricing
+            </Link>
           </Prose>
           <FeatureList items={PLUS_FEATURES} />
         </Section>

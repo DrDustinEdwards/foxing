@@ -36,7 +36,7 @@ const LINKS: [label: string, href: Href][] = [
 
 const KINDS = [
   ["all", "Everything"],
-  ["classics", "Free classics"],
+  ["classics", "Classics"],
   ["clubs", "Clubs"],
   ["writers", "Writers"],
 ] as const;
@@ -107,10 +107,6 @@ export default function Discover() {
         {kind === "all" && page?.todaysPick ? (
           <TodaysPickHero
             book={page.todaysPick.book}
-            // The pick itself does not say; the shelves below do, when it is on one.
-            free={[...page.staffPicks, ...page.trending, ...page.newest, ...page.awardWinners].some(
-              (b) => b.readable && b.slug === page.todaysPick!.book.slug,
-            )}
             onOpen={() => openBook(page.todaysPick!.book.slug)}
           />
         ) : null}

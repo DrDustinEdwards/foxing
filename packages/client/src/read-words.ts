@@ -47,7 +47,7 @@ const STATE: Record<ReadCard["state"], string> = {
 export const startsOn = (day: string) =>
   `Starts ${new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`;
 
-/** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. */
+/** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. A read without a price says nothing of it. */
 export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
   const readers = count(read.seatsTaken, "reader");
   const state = read.state === "open" && read.opensOn ? startsOn(read.opensOn) : STATE[read.state];
@@ -55,7 +55,7 @@ export function readLine(read: ReadCard, price: string | null = priceWords(read.
     `Led by ${personName(read.leader)}`,
     state,
     readers,
-    ...(price ? [price] : []),
+    ...(price && read.price ? [price] : []),
     ...(read.adultsOnly ? ["For adults"] : []),
   ].join(" · ");
 }

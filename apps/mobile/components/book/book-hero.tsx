@@ -22,7 +22,6 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
   const facts = [
     chapters.length > 1 ? `${chapters.length} chapters` : null,
     minutes ? long.charAt(0).toUpperCase() + long.slice(1) : null,
-    book.readable ? "Free" : null,
   ].filter(Boolean);
   const subjects = (book.subjects ?? []).slice(0, 8);
   const byline = { fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary };

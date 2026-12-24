@@ -22,7 +22,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
   {
     id: "read",
     label: "Read",
-    heading: "Read the classics free",
+    heading: "Read the classics",
     items: [
       {
         text: `More than ${CLASSICS} public domain books, open to anyone, no account needed`,
@@ -32,7 +32,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Your own DRM-free ebooks, EPUB or Kindle, private to you", pages: [] },
-      { text: "Free definitions for any word you select", pages: [] },
+      { text: "Definitions for any word you select", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },
     ],
@@ -90,7 +90,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read with people",
     items: [
       {
-        text: "Free book clubs, public or by invitation, that read one book after another",
+        text: "Book clubs, public or by invitation, that read one book after another",
         pages: ["clubs", "clubs/new", "clubs/:slug", "join/:code"],
       },
       {
@@ -202,6 +202,7 @@ export const NOT_FEATURES = [
   "about",
   "features",
   "compare",
+  "pricing",
   "privacy",
   "terms",
   "accessibility",

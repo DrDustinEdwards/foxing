@@ -136,11 +136,6 @@ function FooterAction({
   );
 }
 
-function TierBadge({ tier }: { tier: "free" | "plus" }) {
-  const isPlus = tier === "plus";
-  return <span className={isPlus ? "badge" : "badge badge-quiet"}>{isPlus ? "Plus" : "Free"}</span>;
-}
-
 export function headerAccount(
   user: NavUser,
   signingOut: boolean,
@@ -207,7 +202,7 @@ function AccountPanel({
             <span className="cap-clamp" data-lines="1">
               {user.displayName}
             </span>
-            <TierBadge tier={user.subscriptionTier} />
+            {user.subscriptionTier === "plus" ? <span className="badge">Plus</span> : null}
           </p>
           <p
             className="cap-text cap-clamp"

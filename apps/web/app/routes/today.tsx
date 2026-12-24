@@ -182,7 +182,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           ) : (
             <section className="fx-block fx-tonight-empty">
               <h2 className="fx-head">Nothing open yet.</h2>
-              <p>Every classic is free to read, and your own ebooks open here too.</p>
+              <p>Every classic is here to read, and your own ebooks open here too.</p>
               <div className="cap-cluster" data-gap="4">
                 <Button to="/books">Browse the books</Button>
               </div>

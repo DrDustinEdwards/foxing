@@ -130,7 +130,7 @@ export function Join({
       ) : null}
       {what === "club" ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {price ? "" : "Joining is free. "}You get a seat in what the club is reading.
+          You get a seat in what the club is reading.
         </p>
       ) : null}
       <FormError error={asks.error ?? join.error ?? byCode.error ?? checkout.error} />

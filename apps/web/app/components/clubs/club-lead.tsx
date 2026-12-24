@@ -45,7 +45,7 @@ export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
       <Suspense fallback={null}>
         <BookCombobox
           label="Pick our next book"
-          help="Every member gets a seat. It is free, and everyone reads at their own speed."
+          help="Every member gets a seat, and everyone reads at their own speed."
           onPick={setBook}
         />
       </Suspense>
