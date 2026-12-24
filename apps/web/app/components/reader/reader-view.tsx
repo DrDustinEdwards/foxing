@@ -91,7 +91,12 @@ const never = () => () => {};
  */
 function useSiteTheme() {
   const found = useRef<"light" | "dark">(null);
-  useEffect(() => () => void delete document.documentElement.dataset.site, []);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.site;
+    },
+    [],
+  );
   // Null on the server and while hydrating, which do not know it.
   return useSyncExternalStore(
     never,
