@@ -100,7 +100,7 @@ export function YearView({
 function Bookend({ label, book }: { label: string; book: RecapBook }) {
   return (
     <div className="cap-card">
-      <p className="fx-caps-wide">{label}</p>
+      <p className="fx-small-dim">{label}</p>
       <Link to={bookHref(book.slug)} className="block fx-year-link">
         {book.title}
       </Link>

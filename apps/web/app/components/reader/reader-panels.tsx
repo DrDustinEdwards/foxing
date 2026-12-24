@@ -55,7 +55,7 @@ function LayerChip({
 }: {
   label: string;
   on: boolean;
-  count?: number;
+  count?: number | null;
   onClick: () => void;
 }) {
   return (
@@ -156,7 +156,7 @@ export function TypographyControls({
   return (
     <div className="cap-stack">
       <div className="cap-stack" data-gap="3">
-        <span className="fx-reader-panels-label-4">Theme</span>
+        <span className="fx-small-dim">Theme</span>
         <div className="cap-cluster" data-gap="3">
           {THEMES.map(([t, name]) => (
             <button
@@ -270,7 +270,7 @@ export function ContentsList({
       </nav>
       {bookmarks.length > 0 ? (
         <div className="cap-stack" data-gap="3">
-          <h3 className="fx-reader-panels-label-4">Bookmarks</h3>
+          <h3 className="fx-small-dim">Bookmarks</h3>
           <ul className="fx-reader-panels-stack">
             {bookmarks.map((b) => (
               <li key={b.id} className="cap-cluster" data-gap="3">
@@ -283,7 +283,7 @@ export function ContentsList({
                 </button>
                 <button
                   type="button"
-                  className="fx-reader-panels-btn-7"
+                  className="fx-text-btn"
                   onClick={() => onDelete(b.id)}
                   aria-label="Remove bookmark"
                 >
@@ -297,7 +297,7 @@ export function ContentsList({
 
       {marks.length > 0 ? (
         <div className="cap-stack" data-gap="3">
-          <h3 className="fx-reader-panels-label-4">Highlights & notes</h3>
+          <h3 className="fx-small-dim">Highlights & notes</h3>
           <ul className="cap-stack" data-gap="2">
             {marks.map((a) => (
               <li key={a.id}>
@@ -313,12 +313,12 @@ export function ContentsList({
                     }}
                     aria-hidden
                   />
-                  <span className="cap-stack fx-reader-panels-label-6" data-gap="1">
-                    {a.quote ? <span className="fx-reader-panels-label-7">{a.quote}</span> : null}
+                  <span className="cap-stack cap-grow" data-gap="1">
+                    {a.quote ? <span className="cap-clamp fx-ui">{a.quote}</span> : null}
                     {a.body ? (
                       <span className="items-start fx-reader-panels-label-8">
                         <span className="fx-reader-panels-label-9">Note</span>
-                        <span className="fx-reader-panels-label-10">{a.body}</span>
+                        <span className="cap-clamp">{a.body}</span>
                       </span>
                     ) : null}
                   </span>
@@ -381,15 +381,15 @@ export function WriteStatus({
   return (
     <>
       {saving ? (
-        <p className="fx-reader-panels-text" role="status">
+        <p className="fx-small-dim fx-reader-panels-text" role="status">
           Saving...
         </p>
       ) : null}
 
       {writeError ? (
-        <div className="py-2 fx-reader-panels-card-2" role="alert">
+        <div className="py-2 fx-small-dim fx-reader-panels-card-2" role="alert">
           <span>{writeError}</span>
-          <button type="button" className="fx-reader-panels-btn-10" onClick={onDismiss}>
+          <button type="button" className="fx-text-btn" onClick={onDismiss}>
             Dismiss
           </button>
         </div>
@@ -397,6 +397,12 @@ export function WriteStatus({
     </>
   );
 }
+
+const OTHER_LAYERS = [
+  ["read", "My read"],
+  ["friends", "Close friends"],
+  ["everyone", "Everyone"],
+] as const;
 
 export function ReaderTopBar({
   book,
@@ -424,69 +430,65 @@ export function ReaderTopBar({
   onToggleLayer: (key: keyof LayerState) => void;
   counts: ReturnType<typeof layerCounts>;
 }) {
+  // Signed out there are no friends to show the notes of.
+  const others = OTHER_LAYERS.filter(
+    ([key]) => counts[key] !== null && (key !== "friends" || signedIn),
+  );
   return (
-    <>
-      {/* Top bar */}
-      <header className="py-2 fx-reader-panels-row-3">
-        <Link
-          to={opensInReader(book.slug) ? "/library" : `/books/${book.slug}`}
-          className="fx-reader-panels-link-2"
-          aria-label={
-            opensInReader(book.slug) ? "Close, back to your library" : "Close, back to book page"
-          }
-        >
-          Close
-        </Link>
-        <div
-          className="cap-text cap-clamp fx-reader-panels-box-2"
-          data-align="center"
-          data-lines="1"
-        >
-          <span className="fx-reader-panels-title-3">{book.title}</span>
-          {chapter ? (
-            <span className="fx-reader-panels-label-11">
-              {" "}
-              {"·"} {chapter}
-            </span>
-          ) : null}
-        </div>
-        <ChromeButton onClick={() => onTogglePanel("toc")} pressed={panel === "toc"}>
-          Contents
-        </ChromeButton>
-        <ChromeButton
-          onClick={() => onTogglePanel("type")}
-          pressed={panel === "type"}
-          label="Aa, text settings"
-        >
-          Aa
-        </ChromeButton>
-        <ChromeButton onClick={onAsk} label="Ask about this book">
-          Ask
-        </ChromeButton>
-        <ChromeButton onClick={onBookmark} pressed={bookmarked}>
-          Bookmark
-        </ChromeButton>
+    <header className="py-2 fx-reader-panels-row-3">
+      <Link
+        to={opensInReader(book.slug) ? "/library" : `/books/${book.slug}`}
+        className="fx-reader-panels-link-2"
+        aria-label={
+          opensInReader(book.slug) ? "Close, back to your library" : "Close, back to book page"
+        }
+      >
+        Close
+      </Link>
+      <div className="cap-text cap-clamp fx-reader-panels-box-2" data-align="center" data-lines="1">
+        <span className="fx-reader-panels-title-3">{book.title}</span>
+        {chapter ? (
+          <span className="fx-reader-panels-label-11">
+            {" "}
+            {"·"} {chapter}
+          </span>
+        ) : null}
+      </div>
+      <ChromeButton onClick={() => onTogglePanel("toc")} pressed={panel === "toc"}>
+        Contents
+      </ChromeButton>
+      <ChromeButton
+        onClick={() => onTogglePanel("type")}
+        pressed={panel === "type"}
+        label="Aa, text settings"
+      >
+        Aa
+      </ChromeButton>
+      <ChromeButton onClick={onAsk} label="Ask about this book">
+        Ask
+      </ChromeButton>
+      <ChromeButton onClick={onBookmark} pressed={bookmarked}>
+        Bookmark
+      </ChromeButton>
 
-        {/* Social layer toggles: read your book with optional social layers overlaid. */}
+      {/* Social layer toggles: read your book with optional social layers overlaid. */}
+      {signedIn || others.length > 0 ? (
         <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
           <span className="fx-reader-panels-label-12">Layers</span>
           {signedIn ? (
             <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
           ) : null}
-          {(["read", "friends", "everyone"] as const).map((key) =>
-            // Signed out there are no friends to show the notes of.
-            counts[key] === null || (key === "friends" && !signedIn) ? null : (
-              <LayerChip
-                key={key}
-                label={{ read: "My read", friends: "Close friends", everyone: "Everyone" }[key]}
-                on={layers[key]}
-                count={counts[key]}
-                onClick={() => onToggleLayer(key)}
-              />
-            ),
-          )}
+          {others.map(([key, label]) => (
+            <LayerChip
+              key={key}
+              label={label}
+              on={layers[key]}
+              count={counts[key]}
+              onClick={() => onToggleLayer(key)}
+            />
+          ))}
         </div>
-      </header>
-    </>
+      ) : null}
+    </header>
   );
 }

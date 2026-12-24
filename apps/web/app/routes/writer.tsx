@@ -83,7 +83,7 @@ function Book({
           {book.chapters.map((c) => {
             const day = chapterDay(c, page);
             return (
-              <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
+              <li key={c.chapterId} className="fx-between fx-row fx-ui">
                 {c.isOpen ? (
                   <Link to={`/read/${book.book.slug}?chapter=${c.chapterId}`}>{c.title}</Link>
                 ) : (
@@ -92,7 +92,7 @@ function Book({
                   </span>
                 )}
                 {day ? (
-                  <span className="fx-caps-wide">
+                  <span className="fx-small-dim">
                     {day.own ? (
                       <Time at={day.at} format="date" />
                     ) : day.at ? (

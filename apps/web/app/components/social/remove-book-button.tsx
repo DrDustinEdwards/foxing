@@ -18,7 +18,7 @@ export function RemoveBookButton({
         type="button"
         onClick={() => fire({ listId, bookId })}
         disabled={pending}
-        className="fx-ui-small fx-remove-book-button-btn"
+        className="fx-text-btn"
       >
         Remove<span className="cap-sr-only"> {title}</span>
       </button>

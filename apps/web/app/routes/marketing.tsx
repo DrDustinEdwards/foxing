@@ -92,9 +92,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               Your friends write in the margins as they read. Each note stays shut until you reach
               its chapter, so the group chat is finally safe to open.
             </p>
-            <p className="fx-home-hint">
-              Go on, drag yourself to chapter 12 and see what Priya said.
-            </p>
+            <p className="cap-muted">Go on, drag yourself to chapter 12 and see what Priya said.</p>
           </div>
           <NoteDemo />
         </div>

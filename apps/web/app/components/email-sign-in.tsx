@@ -12,7 +12,7 @@ import "~/styles/account.css";
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="cap-field">
-      <span className="fx-field-label fx-auth-shell-label">{label}</span>
+      <span className="fx-field-label">{label}</span>
       <input className="cap-input fx-input-ground cap-full" {...props} />
     </label>
   );

@@ -1,20 +1,4 @@
-/* A thread's posts: reactions and a post's picture. Loaded with the posts, not by every page. */
-.fx-post-reaction {
-  background: var(--ground);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--dim);
-  &[aria-pressed="true"] {
-    border-color: var(--accent-text);
-    color: var(--accent-text);
-  }
-  &:disabled {
-    opacity: 0.6;
-  }
-}
+/* A post's picture. Loaded with the posts, not by every page. */
 .fx-post-photo {
   max-inline-size: min(100%, 32rem);
   block-size: auto;

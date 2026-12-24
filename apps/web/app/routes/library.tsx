@@ -150,7 +150,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         </div>
                       ) : null}
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <BookLink entry={e} className="fx-item-title fx-library-link-2">
+                        <BookLink entry={e} className="fx-item-title">
                           {e.title}
                         </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -335,7 +335,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
             No shelves yet.
           </p>
         ) : (
-          <ul className="fx-library-stack">
+          <ul className="cap-stack" data-gap="3">
             {shelves.map((s) => (
               <li key={s.id} className="fx-between fx-ui">
                 <Link to={`/shelves/${s.id}`} className="hover-accent">
@@ -344,7 +344,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
                 <RemoveButton
                   title={`Remove the shelf ${s.name}?`}
                   body="The books on it stay in your library."
-                  className="fx-library-btn"
+                  className="fx-text-btn"
                   disabled={remove.pending}
                   remove={() => remove.run({ id: s.id })}
                 />
@@ -354,7 +354,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
         )}
       </div>
       <div className="cap-stack" data-gap="3">
-        <div className="fx-library-row-2">
+        <div className="cap-cluster" data-gap="3">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}

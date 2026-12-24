@@ -383,7 +383,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
 
               {awards.length > 0 ? (
                 <div className="cap-card">
-                  <ul className="fx-book-detail-stack-2">
+                  <ul className="cap-stack" data-gap="3">
                     {awards.map((a) => (
                       <li
                         key={`${a.awardSlug}-${a.year}`}

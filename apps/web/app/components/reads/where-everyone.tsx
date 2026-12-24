@@ -1,13 +1,20 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { useRsvp } from "@foxing/client";
 import { useMembers } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { meetingAnswers, meetingPlace, splitMeetings } from "@foxing/client/talk-words";
+import {
+  meetingAnswers,
+  meetingPlace,
+  splitMeetings,
+  WAITLISTED_WORDS,
+} from "@foxing/client/talk-words";
 import type { ReadMeeting, ReadPageChapter } from "@foxing/types";
 import { Avatar } from "capsomer/react/avatar";
 import { useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import "capsomer/avatar.css";
 import { useState } from "react";
+import { barSteps } from "~/components/chapter-bars";
 import { CoverImage } from "~/components/cover-image";
 import { ButtonLink } from "capsomer/react/link";
 import { FormError } from "~/components/ui";
@@ -28,6 +35,7 @@ export function NextMeeting({
   const rsvp = useRsvp();
   const next = splitMeetings(meetings, now).upcoming.find((m) => !m.isCancelled);
   if (!next) return null;
+  const waitlisted = next.myRsvp === "waitlisted";
   const answer = meetingAnswers(next, owner).find((a) => a.status === "going");
   return (
     <section className="fx-block fx-ink fx-cover-row" aria-label="Next meeting">
@@ -40,6 +48,7 @@ export function NextMeeting({
           {next.title}
           {meetingPlace(next) ? `. ${meetingPlace(next)}` : ""}
         </p>
+        {waitlisted ? <p>{WAITLISTED_WORDS}</p> : null}
         {answer && !answer.mine ? (
           <button
             type="button"
@@ -51,7 +60,9 @@ export function NextMeeting({
             {answer.label === "Going" ? "I will be there" : answer.label}
           </button>
         ) : (
-          <ButtonLink to="#meetings">{answer ? "You are going" : "See the meeting"}</ButtonLink>
+          <ButtonLink to="#meetings">
+            {answer && !waitlisted ? "You are going" : "See the meeting"}
+          </ButtonLink>
         )}
         <FormError error={rsvp.error} />
       </div>
@@ -90,7 +101,7 @@ export function WhereEveryoneIs({
     const i = Math.min(p.progress.finished, bars.length - 1);
     at.set(i, [...(at.get(i) ?? []), p]);
   }
-  const longest = Math.max(1, ...bars.map((b) => b.minutes ?? 1));
+  const steps = barSteps(bars);
   const said = [...at]
     .flatMap(([i, ps]) => ps.map((p) => `${personName(p.profile)} on chapter ${i + 1}`))
     .join(", ");
@@ -112,12 +123,14 @@ export function WhereEveryoneIs({
                 .get(i)
                 ?.slice(0, 3)
                 .map((p) => (
-                  <Avatar key={p.userId} name={personName(p.profile)} size="sm" />
+                  <Avatar
+                    key={p.userId}
+                    name={personName(p.profile)}
+                    src={p.profile?.avatarUrl ?? undefined}
+                    size="sm"
+                  />
                 ))}
-              <i
-                data-state={chapters[i].finishedAt ? "read" : undefined}
-                data-h={Math.round(3 + 7 * ((b.minutes ?? longest / 2) / longest))}
-              />
+              <i data-state={chapters[i].finishedAt ? "read" : undefined} data-h={steps[i]} />
             </span>
           ))}
         </div>
@@ -128,8 +141,7 @@ export function WhereEveryoneIs({
         </p>
         {waiting > 0 ? (
           <p className="fx-block" data-tone="quiet">
-            {waiting} more {waiting === 1 ? "note is" : "notes are"} ahead of you. They open as you
-            read.
+            {plural(waiting, "more note is", "more notes are")} ahead of you. They open as you read.
           </p>
         ) : null}
         {open ? (

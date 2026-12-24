@@ -55,10 +55,10 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
       <Container className="cap-text cap-stack" data-align="center" data-gap="7">
         <div className="cap-stack" data-gap="4" data-align="center">
           <div className="cap-stack" data-gap="3" data-align="center">
-            <p className="fx-join-code-caps">You have been invited to</p>
+            <p className="fx-small-dim">You have been invited to</p>
             <h1 className="fx-title-1">{club.name}</h1>
           </div>
-          {club.description ? <p className="fx-join-code-text">{club.description}</p> : null}
+          {club.description ? <p className="cap-muted">{club.description}</p> : null}
           <p className="fx-ui-dim">{count(memberCount, isClub ? "member" : "reader")}</p>
         </div>
         <div className="cap-stack" data-gap="4" data-align="center">

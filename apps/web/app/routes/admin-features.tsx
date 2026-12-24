@@ -32,7 +32,7 @@ export default function AdminFeatures({ loaderData }: Route.ComponentProps) {
           <AdminCard key={g.title} title={g.title}>
             <ul className="divided">
               {g.items.map((item) => (
-                <li key={item} className="py-2 fx-admin-label">
+                <li key={item} className="py-2 fx-small-dim">
                   {item}
                 </li>
               ))}

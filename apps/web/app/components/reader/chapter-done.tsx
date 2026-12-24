@@ -3,7 +3,7 @@
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { useFinishChapter } from "@foxing/client";
 import { ButtonLink } from "capsomer/react/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ReaderChapterRow } from "./chapter-left";
 import { ChapterBars } from "~/components/chapter-bars";
 import { CoverImage } from "~/components/cover-image";
@@ -39,6 +39,7 @@ export function ChapterDone({
   const chapter = chapters[index];
   const finished = done === null ? null : chapters[done];
   const after = done === null ? null : chapters[done + 1];
+  const count = chapters.filter((c) => read.has(c.id)).length;
 
   return (
     <>
@@ -65,7 +66,7 @@ export function ChapterDone({
         </div>
       ) : null}
 
-      {finished && chapters.every((c) => read.has(c.id)) ? (
+      {finished && count === chapters.length ? (
         <BookDone
           chapters={chapters}
           slug={slug}
@@ -81,20 +82,13 @@ export function ChapterDone({
           </h2>
           <p>
             {finished.minutes ? `${plural(finished.minutes, "minute")}. ` : ""}
-            You have finished {plural(
-              chapters.filter((c) => read.has(c.id)).length,
-              "chapter",
-            )} of{" "}
-            {bookTitle}.
+            You have finished {count} of {plural(chapters.length, "chapter")} of {bookTitle}.
           </p>
           <ChapterBars
             chapters={chapters}
             read={read}
-            label={`${chapters.filter((c) => read.has(c.id)).length} of ${chapters.length} chapters read`}
+            label={`${count} of ${chapters.length} chapters read`}
           />
-          <p>
-            {chapters.filter((c) => read.has(c.id)).length} of {chapters.length} chapters
-          </p>
           <div className="fx-block fx-ink cap-stack" data-gap="4">
             {after ? (
               <>
@@ -108,8 +102,8 @@ export function ChapterDone({
                   className="cap-btn fx-wide"
                   data-variant="primary"
                   data-focus
-                  onClick={() => {
-                    setDone(null);
+                  onClick={(e) => {
+                    closeDialog(e);
                     if (after.href) onNext(after.href);
                   }}
                 >
@@ -126,6 +120,9 @@ export function ChapterDone({
     </>
   );
 }
+
+/** Closes the button's dialog, which hands focus back; taking an open dialog off the page would drop it. */
+const closeDialog = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest("dialog")?.close();
 
 /** A whole screen over the reader: a native modal, so focus stays in it, Escape closes it, and no page turns behind. */
 function FullDialog({
@@ -150,7 +147,7 @@ function FullDialog({
       onClose={onClose}
     >
       <div className="fx-wrap cap-stack" data-gap="6">
-        <button type="button" className="fx-chapter-done-close" onClick={onClose}>
+        <button type="button" className="fx-chapter-done-close" onClick={closeDialog}>
           Close
         </button>
         {children}
@@ -176,12 +173,18 @@ function BookDone({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  /** The book's address, to copy by hand where the browser would not. */
+  const [byHand, setByHand] = useState<string | null>(null);
   const minutes = chapters.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
   async function share() {
     const url = `${window.location.origin}/books/${slug}`;
     if (navigator.share) return navigator.share({ title, url }).catch(() => {});
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setByHand(url);
+    }
   }
   return (
     <FullDialog labelledBy="book-done" onClose={onClose}>
@@ -212,6 +215,7 @@ function BookDone({
       >
         {copied ? "Link copied" : "Share it"}
       </button>
+      {byHand ? <p role="alert">The link was not copied. It is {byHand}</p> : null}
       <ButtonLink to="/books" className="fx-wide">
         Pick the next one
       </ButtonLink>

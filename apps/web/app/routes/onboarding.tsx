@@ -41,7 +41,7 @@ function Frame({ step, children }: { step?: 1 | 2; children: React.ReactNode }) 
           <span>Foxing</span>
         </Link>
         <div className="cap-stack" data-gap="4">
-          {step ? <p className="fx-onboarding-caps">Step {step} of 2</p> : null}
+          {step ? <p className="group-label">Step {step} of 2</p> : null}
           <main className="cap-stack" data-gap="7">
             {children}
           </main>
@@ -127,7 +127,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
               <legend className="fx-field-label fx-onboarding-legend">
                 Favorite genres <span className="fx-onboarding-label-3">(optional)</span>
               </legend>
-              <div className="fx-onboarding-row">
+              <div className="cap-cluster" data-gap="3">
                 {genres.map((g) => {
                   const on = chosen.includes(g.subject);
                   return (
@@ -208,7 +208,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
           ))}
         </ul>
       ) : (
-        <p className="fx-onboarding-text">
+        <p className="cap-muted">
           <Link to="/books" className="link">
             Browse the library
           </Link>{" "}
@@ -217,11 +217,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
       )}
 
       <div>
-        <button
-          type="button"
-          onClick={() => void navigate("/today")}
-          className="fx-ui-muted fx-onboarding-btn-2"
-        >
+        <button type="button" onClick={() => void navigate("/today")} className="fx-text-btn">
           Skip for now
         </button>
       </div>

@@ -46,7 +46,7 @@ export function ToggleRow({
   );
   return (
     <div className="items-start fx-settings-card-card">
-      <div className="fx-settings-card-stack">
+      <div>
         <span
           className="cap-text"
           data-size="small"

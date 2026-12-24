@@ -46,6 +46,39 @@ test.describe("library writes (signed in)", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
+  test("the arrow keys choose a shelf without losing their place, and the last choice is the one saved", async ({
+    page,
+  }) => {
+    await page.goto(`/books/${slug}`, { waitUntil: "networkidle" });
+    const shelf = page.getByRole("group", { name: "Shelf" });
+    await shelf.getByText("Finished").click();
+    await shelf.getByText("Want to").click();
+    await expect(page.getByText("Saving...")).toHaveCount(0);
+
+    const sent: unknown[] = [];
+    await page.route(/\/api\/v1\/library\//, async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      sent.push(route.request().postDataJSON());
+      // Slow enough that the second choice is made while the first is being saved.
+      await new Promise((done) => setTimeout(done, 500));
+      await route.continue();
+    });
+    await shelf.getByRole("radio", { name: "Want to" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Saving...")).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    const finished = shelf.getByRole("radio", { name: "Finished" });
+    await expect(finished).toBeFocused();
+    await expect(page.getByText("Saving...")).toHaveCount(0);
+    await expect(finished).toBeChecked();
+    expect(sent.at(-1)).toEqual({ status: "finished" });
+
+    // The list's own name is no shelf, so it cannot be chosen.
+    const more = page.getByRole("combobox", { name: /reading status/i });
+    await more.selectOption({ label: "Paused" });
+    await expect(more.getByRole("option", { name: "More shelves" })).toBeDisabled();
+  });
+
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {
     await failApiWrite(page, /\/api\/v1\/library\//, "PUT");
 

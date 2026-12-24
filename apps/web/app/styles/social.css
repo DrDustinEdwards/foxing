@@ -1,47 +1,8 @@
-.fx-follow-button-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2-5);
-}
-.fx-club-new-text-2,
-.fx-club-schedule-card-4,
-.fx-paywall-text-3 {
-  padding-inline: var(--space-4);
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-}
-
-.fx-club-new-text-2 {
-  border-radius: var(--radius-m);
-  border-width: var(--line-w);
-  border-style: solid;
-}
-
-.fx-list-form-btn,
-.fx-diary-form-btn {
-  color: var(--muted);
-  &:hover {
-    color: var(--text);
-  }
-}
-
 .fx-remove-book-button-label,
 .fx-close-friend-toggle-label {
   display: inline-flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-.fx-remove-book-button-btn {
-  color: var(--dim);
-  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
-  transition-duration: var(--dur-quick);
-  &:disabled {
-    opacity: var(--opacity-half);
-  }
-  &:hover {
-    color: var(--crit);
-  }
 }
 .fx-commonplace-quote,
 .fx-highlights-quote {
@@ -55,63 +16,8 @@
   padding-inline-start: var(--space-4);
 }
 
-.fx-caps {
-  font-size: var(--fs-tiny);
-}
-
-.fx-diary-caps,
-.fx-diary-caps-2,
-.fx-u-profile-caps-3,
-.fx-admin-user-detail-caps-2 {
-  color: var(--dim);
-}
-
-.fx-diary-caps {
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-  background: var(--surface);
-}
-.fx-diary-caps-2 {
-  margin-inline-end: var(--space-3);
-}
-.fx-diary-caps-3,
-.fx-join-code-caps {
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-}
-.fx-diary-caps-3 {
-  color: var(--dim);
-}
-.fx-diary-card {
-  display: flex;
-  gap: var(--space-5);
-  --pad-card: var(--space-5);
-}
 .fx-diary-box {
   width: 4rem;
-}
-.fx-diary-box-2,
-.fx-lists-box {
-  flex-grow: 1;
-}
-.fx-clamp-3 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  font-family: var(--ui);
-}
-.fx-diary-text {
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--muted);
-}
-.fx-diary-link-2 {
-  align-self: flex-start;
-  &:hover {
-    color: var(--accent-text);
-    text-decoration-line: underline;
-  }
 }
 
 .fx-ui-muted,
@@ -122,19 +28,6 @@
   color: var(--muted);
 }
 
-.fx-feed-card,
-.fx-people-card,
-.fx-year-card-2 {
-  border-radius: var(--radius-l);
-  background-color: var(--surface);
-  padding-inline: var(--space-5);
-}
-.fx-feed-card-2,
-.fx-notifications-card {
-  display: flex;
-  gap: var(--space-4);
-  --pad-card: var(--space-5);
-}
 .fx-feed-box {
   min-width: 0;
   font-family: var(--ui);
@@ -183,8 +76,7 @@
   text-transform: capitalize;
 }
 
-.fx-list-detail-link,
-.fx-u-profile-stack-3 {
+.fx-list-detail-link {
   gap: var(--space-3);
 }
 
@@ -228,18 +120,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
-}
-.fx-lists-caps {
-  color: var(--dim);
-}
-.fx-lists-text,
-.fx-clubs-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.fx-lists-text {
-  overflow: hidden;
 }
 /* Gap, not margins: each cover's <picture> is display: contents (Capsomer's Picture). */
 .fx-lists-row-5 {

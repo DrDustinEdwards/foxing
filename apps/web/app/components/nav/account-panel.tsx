@@ -1,4 +1,5 @@
 // The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and those it lacks pass their own path.
+import { plural } from "@drdustinedwards/site-helpers/text";
 import type { HeaderAccount } from "capsomer/react/site-header";
 import {
   Icon,
@@ -57,7 +58,7 @@ function MenuLink({
       <span className="fx-acct-icon">
         <Icon d={icon} />
       </span>
-      <span className="cap-shrink fx-account-panel-label">
+      <span className="cap-shrink cap-grow">
         <span className="fx-acct-label">{label}</span>
         {sublabel ? <span className="fx-acct-sub">{sublabel}</span> : null}
       </span>
@@ -183,7 +184,7 @@ function AccountPanel({
   ];
   const vocab =
     user.vocabularyToMaster > 0
-      ? `${user.vocabularyToMaster} ${user.vocabularyToMaster === 1 ? "word" : "words"} to master`
+      ? `${plural(user.vocabularyToMaster, "word")} to master`
       : undefined;
 
   return (

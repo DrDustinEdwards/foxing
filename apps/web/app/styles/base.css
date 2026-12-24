@@ -4,12 +4,13 @@
    the main action alone, near-black for what is chosen, no hairlines and no shadows at rest. */
 :root {
   --fx-hover: color-mix(in srgb, var(--surface), var(--text) 7%);
-  /* The big fox numerals: the action fill reads as large text on both themes. */
-  --fx-numeral: var(--accent-text);
+  /* The fox field and the near-black block, the same in both themes. */
+  --fx-fox: #b04a1c;
+  --fx-fox-deep: #7d2f0c;
+  --fx-ink: #1b1b1d;
+  --fx-ink-raised: #3a3a3d;
+  --fx-ink-text: #f3f3f1;
   accent-color: var(--on);
-}
-:root[data-theme="light"] {
-  --fx-numeral: #9a3f16;
 }
 
 /* Element defaults, in Capsomer's base layer after its own, so every Capsomer component still
@@ -119,31 +120,35 @@
 /* The near-black block and the fox field turn Capsomer's color roles over, so controls and text
    inside them need no classes of their own. */
 .fx-ink {
-  --surface: #3a3a3d;
-  --ground: #3a3a3d;
-  --text: #f3f3f1;
+  --surface: var(--fx-ink-raised);
+  --ground: var(--fx-ink-raised);
+  --sunken: var(--fx-ink-raised);
+  --text: var(--fx-ink-text);
   --muted: #d5d5d2;
   --dim: #d5d5d2;
   --accent-text: #ffc7ad;
-  --fx-numeral: #ffc7ad;
-  background: #1b1b1d;
-  color: #f3f3f1;
+  --crit: #fe9e94;
+  background: var(--fx-ink);
+  color: var(--text);
 }
 :root[data-theme="dark"] .fx-ink {
-  background: #2a2a2c;
+  background: var(--raised);
 }
 .fx-fox {
   --surface: #ffffff;
+  --sunken: var(--fx-fox-deep);
   --text: #ffffff;
   --muted: #ffffff;
   --dim: #ffffff;
   --accent-text: #ffffff;
   --ring: #ffffff;
-  --primary: #1b1b1d;
-  --primary-hover: #38383b;
-  --primary-line: #1b1b1d;
+  --primary: var(--fx-ink);
+  --primary-hover: var(--fx-ink-raised);
+  --primary-line: var(--fx-ink);
   --primary-fg: #ffffff;
-  background: #b04a1c;
+  --on: var(--fx-ink);
+  --on-hover: var(--fx-ink-raised);
+  background: var(--fx-fox);
   color: #ffffff;
 }
 
@@ -161,7 +166,7 @@
     flex: 1;
     min-inline-size: 0;
 
-    & > :is(strong, small) {
+    & > :is(strong, small, span) {
       display: block;
     }
   }
@@ -214,9 +219,6 @@ a.fx-row:hover {
 .py-4 {
   padding-block: var(--space-5);
 }
-.py-6 {
-  padding-block: var(--space-6);
-}
 .ml-2 {
   margin-inline-start: var(--space-3);
 }
@@ -235,21 +237,26 @@ a.fx-row:hover {
   font-size: var(--fs-body);
   color: var(--muted);
 }
-.fx-grouped-results-caps,
-.fx-onboarding-caps,
 .group-label {
   font-size: var(--fs-small);
   font-weight: 700;
   color: var(--dim);
 }
+/* A see-through gray, which stands off a block and off the page's ground alike. */
+.badge,
+.fx-tag,
+.fx-avatar,
+.fx-week-dot {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
   font-size: var(--fs-small);
   font-weight: 700;
-  background: var(--accent-soft);
   color: var(--text);
   white-space: nowrap;
 }
@@ -260,11 +267,32 @@ a.fx-row:hover {
   background: var(--ok-soft);
   color: var(--ok);
 }
+.badge-crit {
+  background: var(--crit-soft);
+  color: var(--crit);
+}
 
-/* A decorative mark (a bullet, a plus, a feature glyph; aria-hidden) in the accent fill: not
-   text, so the fill color, not --accent-text. */
+/* A decorative mark (a bullet, a plus, a feature glyph; aria-hidden) in fox. */
 .fx-mark {
-  color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* A button that is only its words: a row's Edit or Remove, a form's Cancel. As tall as a finger needs. */
+.fx-text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+  font-family: var(--ui);
+  font-size: var(--fs-small);
+  color: var(--dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  &:hover {
+    color: var(--text);
+  }
+  &:disabled {
+    opacity: var(--opacity-half);
+  }
 }
 
 /* Links in running text and the quiet links of lists: semibold as well as the link color, so a link in a sentence is
@@ -355,22 +383,25 @@ textarea.cap-input {
   border-color: transparent;
   font-weight: 700;
 }
-.cap-chip:is(
-  [aria-pressed="true"],
-  [aria-selected="true"],
-  [aria-current]:not([aria-current="false"])
-),
-.cap-chip:has(> input:checked) {
-  border-color: var(--on);
-  background: var(--on);
-  color: var(--surface);
+/* In forced colors Capsomer's own highlight says it. */
+@media (forced-colors: none) {
+  .cap-chip:is(
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [aria-current]:not([aria-current="false"])
+  ),
+  .cap-chip:has(> input:checked) {
+    border-color: var(--on);
+    background: var(--on);
+    color: var(--surface);
+  }
 }
 /* The fill says it is chosen, so no tick. */
 .cap-chip:is([aria-pressed="true"], a[aria-current]:not([aria-current="false"]))::before,
 .cap-chip:has(> input:checked)::before {
   content: none;
 }
-:is(.cap-card, .fx-block, .fx-row, .fx-tonight)
+:is(.cap-card, .fx-block, .fx-row, .fx-tonight, .fx-reader-pop)
   .cap-chip:not(
     [aria-pressed="true"],
     [aria-current]:not([aria-current="false"]),

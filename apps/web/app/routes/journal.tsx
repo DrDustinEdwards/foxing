@@ -117,7 +117,11 @@ function LeadPost({ post, cover }: { post: Post; cover?: ImageAttributes }) {
             ) : null}
             <h2 className="fx-journal-title">{post.title}</h2>
           </div>
-          {post.excerpt ? <p className="fx-clamp-3 fx-journal-text-2">{post.excerpt}</p> : null}
+          {post.excerpt ? (
+            <p className="cap-clamp fx-journal-text-2" data-lines="3">
+              {post.excerpt}
+            </p>
+          ) : null}
           <PostMeta post={post} />
         </div>
       </div>
@@ -143,7 +147,11 @@ function PostCard({ post, cover }: { post: Post; cover?: ImageAttributes }) {
         ) : null}
         <div className="cap-stack" data-gap="5">
           <h3 className="fx-journal-title-2">{post.title}</h3>
-          {post.excerpt ? <p className="fx-clamp-3 fx-journal-text-3">{post.excerpt}</p> : null}
+          {post.excerpt ? (
+            <p className="cap-clamp cap-muted" data-lines="3">
+              {post.excerpt}
+            </p>
+          ) : null}
         </div>
         <PostMeta post={post} />
       </div>

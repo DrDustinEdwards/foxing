@@ -17,7 +17,7 @@ export function StatTiles({ tiles }: { tiles: Tile[] }) {
     <dl className="fx-stats-grid">
       {tiles.map(([label, value]) => (
         <div key={label} className="cap-card fx-flip">
-          <dt className="fx-caps fx-stats-caps">{label}</dt>
+          <dt className="fx-small-dim">{label}</dt>
           <dd className="cap-title" data-size="2">
             {value}
           </dd>

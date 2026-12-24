@@ -52,7 +52,7 @@ export function GroupedResults({
         <div className="cap-stack" data-gap="7">
           {authors.length > 0 ? (
             <section aria-labelledby="results-authors" className="cap-stack" data-gap="5">
-              <h2 id="results-authors" className="fx-grouped-results-caps">
+              <h2 id="results-authors" className="group-label">
                 Authors · {authors.length}
               </h2>
               <ul className="fx-grouped-results-grid">
@@ -62,7 +62,7 @@ export function GroupedResults({
                       <span className="cap-clamp fx-grouped-results-title" data-lines="1">
                         {a.name}
                       </span>
-                      <span className="cap-keep fx-mono-dim">
+                      <span className="cap-keep fx-small-dim">
                         {plural(a.bookCount, "book", undefined, { grouped: true })}
                       </span>
                     </Link>
@@ -74,7 +74,7 @@ export function GroupedResults({
 
           {books.length > 0 ? (
             <section aria-labelledby="results-books" className="cap-stack" data-gap="5">
-              <h2 id="results-books" className="fx-grouped-results-caps">
+              <h2 id="results-books" className="group-label">
                 Books · {formatCount(bookTotal)}
               </h2>
               <BookGrid>

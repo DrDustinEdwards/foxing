@@ -304,7 +304,7 @@ export function AppearanceSection() {
   return (
     <Card title="Appearance">
       <div className="cap-spread" data-gap="5" data-align="center">
-        <div className="fx-preference-sections-stack">
+        <div>
           <span
             className="cap-text"
             data-size="small"
@@ -331,7 +331,7 @@ export function CloseFriendsSection({ first }: { first: PeoplePage }) {
           No close friends yet.
         </p>
       ) : (
-        <ul className="fx-preference-sections-stack-2">
+        <ul className="cap-stack" data-gap="3">
           {friends.map((f) => (
             <li key={f.id} className="py-2 fx-between fx-row-card">
               <Link to={`/u/${f.username}`} className="fx-preference-sections-link-2">
@@ -340,7 +340,7 @@ export function CloseFriendsSection({ first }: { first: PeoplePage }) {
                   <span className="cap-clamp block fx-field-label" data-lines="1">
                     {personName(f)}
                   </span>
-                  <span className="cap-clamp block fx-mono-dim" data-lines="1">
+                  <span className="cap-clamp block fx-small-dim" data-lines="1">
                     @{f.username}
                   </span>
                 </span>

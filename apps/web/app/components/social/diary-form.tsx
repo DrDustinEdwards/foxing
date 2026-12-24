@@ -99,11 +99,7 @@ export function DiaryForm({
         >
           {pending ? "Saving..." : entry ? "Save changes" : "Save entry"}
         </button>
-        <button
-          type="button"
-          onClick={() => void navigate("/diary")}
-          className="fx-ui-muted fx-diary-form-btn"
-        >
+        <button type="button" onClick={() => void navigate("/diary")} className="fx-text-btn">
           Cancel
         </button>
       </div>

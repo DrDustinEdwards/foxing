@@ -12,12 +12,6 @@
   align-self: flex-start;
   &[data-mine="true"] {
     align-self: flex-end;
-    background: var(--accent-soft);
+    background: var(--sunken);
   }
-}
-.fx-message-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-4);
 }

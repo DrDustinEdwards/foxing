@@ -34,14 +34,14 @@ function Row({
 }) {
   const name = personName(p);
   return (
-    <li className="py-3 fx-between fx-people-card">
+    <li className="fx-between fx-row">
       <Link to={`/u/${p.username}`} className="fx-people-link">
         <Avatar src={p.avatarUrl} name={name} size="sm" />
         <span className="cap-shrink">
           <span className="cap-clamp block fx-field-label" data-lines="1">
             {name}
           </span>
-          <span className="cap-clamp block fx-mono-dim" data-lines="1">
+          <span className="cap-clamp block fx-small-dim" data-lines="1">
             @{p.username}
           </span>
         </span>

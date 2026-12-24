@@ -39,7 +39,7 @@ function Swatches({
       disabled={disabled}
       onClick={() => onPick(c)}
       className="fx-reader-swatch"
-      style={{ background: tintFor(c, "light") }}
+      style={{ color: tintFor(c, "light") }}
     />
   ));
 }
@@ -168,7 +168,7 @@ export function AttributionPopover({
 
       {other.body ? (
         gated && !revealed ? (
-          <button type="button" onClick={onReveal} className="cap-btn fx-reader-popovers-btn-2">
+          <button type="button" onClick={onReveal} className="cap-btn fx-full">
             <span className="fx-reader-popovers-label-4">Contains spoilers.</span> Tap to reveal.
           </button>
         ) : (
@@ -181,7 +181,8 @@ export function AttributionPopover({
           type="button"
           aria-pressed={other.likedByMe}
           onClick={onToggleLike}
-          className="fx-reader-popovers-btn-3"
+          className="cap-chip"
+          data-size="sm"
         >
           {other.likedByMe ? "Liked" : "Like"}
           {other.likeCount > 0 ? (
@@ -216,13 +217,13 @@ export function AttributionPopover({
 
       {/* A reply is to a read's group; a close friend's note has none. */}
       {!other.readId || !other.chapterId || !talk ? null : talk.includes(other.chapterId) ? (
-        <div className="fx-reader-popovers-stack-2">
+        <div className="cap-stack" data-gap="3">
           <textarea
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Reply to this passage"
             aria-label="Reply to this passage"
-            className="cap-input fx-reader-popovers-btn-2"
+            className="cap-input fx-full"
           />
           <div className="justify-end fx-reader-popovers-row-3">
             <button
@@ -404,9 +405,9 @@ export function EditPopover({
         onChange={(e) => setBody(e.target.value)}
         placeholder="Add a note"
         aria-label="Add a note"
-        className="cap-input fx-reader-popovers-btn-2"
+        className="cap-input fx-full"
       />
-      <div className="fx-reader-popovers-row-8">
+      <div className="fx-between">
         <button type="button" onClick={onDelete} className="fx-reader-popovers-btn-11">
           Delete
         </button>

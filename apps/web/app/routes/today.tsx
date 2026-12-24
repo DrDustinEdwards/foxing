@@ -241,7 +241,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
       </div>
       <div className="cap-stack" data-gap="5">
         <div className="cap-stack" data-gap="2">
-          <p className="fx-home-text-2">
+          <p className="cap-muted">
             <Link to={readPath(read)} className="hover-accent">
               {read.title}
             </Link>
@@ -249,9 +249,9 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
           <h3 className="fx-home-title-2" id={`read-${read.id}`}>
             {chapter ? chapter.title : read.book.title}
           </h3>
-          {leader ? <p className="fx-home-text-2">{leader}</p> : null}
+          {leader ? <p className="cap-muted">{leader}</p> : null}
           {continueWith ? (
-            <p className="fx-home-text-2">
+            <p className="cap-muted">
               {count(t.behind, "earlier chapter")} to read.{" "}
               <Link to={chapterPath(continueWith.chapterId)}>
                 Continue with {continueWith.title}
@@ -259,7 +259,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
             </p>
           ) : null}
           {/* The reader's own clock, so only once the page is live in their browser. */}
-          {opens ? <p className="fx-home-text-2">{opens}</p> : null}
+          {opens ? <p className="cap-muted">{opens}</p> : null}
         </div>
         <Meter
           label="Chapters finished"
@@ -275,7 +275,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
             </Button>
           ) : null}
           {t.streak !== null && t.streak > 1 ? (
-            <p className="fx-home-text-2">{t.streak} chapters in a row</p>
+            <p className="cap-muted">{t.streak} chapters in a row</p>
           ) : null}
         </div>
       </div>

@@ -36,7 +36,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="1">
-      <p className="fx-caps fx-admin-user-detail-caps">{label}</p>
+      <p className="fx-small-dim">{label}</p>
       <p className="fx-ui-text">{children}</p>
     </div>
   );
@@ -48,7 +48,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
       <p className="cap-title" data-size="3">
         {value}
       </p>
-      <p className="fx-caps fx-admin-user-detail-caps-2">{label}</p>
+      <p className="fx-small-dim">{label}</p>
     </div>
   );
 }

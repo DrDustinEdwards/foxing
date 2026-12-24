@@ -59,7 +59,7 @@ function ClubRow({ club }: { club: BookClubCard }) {
           <h3 className="cap-title" data-size="5">
             {club.name}
           </h3>
-          <p className="fx-prose-muted fx-clubs-text">
+          <p className="fx-prose-muted cap-clamp">
             {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
           </p>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
