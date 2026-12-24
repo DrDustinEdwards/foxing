@@ -27,12 +27,15 @@
     --header-links-gap: var(--space-3);
   }
 }
-@media (min-width: 72rem) {
+/* The box takes the room between the centered links and the other controls, which grows by half of what the screen does;
+   under 75rem there is too little, and search stays a button. */
+@media (min-width: 75rem) {
   .cap-site-header .cap-site-header-extras > .fx-search-open {
     display: flex;
     justify-content: flex-start;
     gap: var(--space-3);
-    inline-size: 20rem;
+    inline-size: min(20rem, calc(50vw - 26rem));
+    white-space: nowrap;
     block-size: 3rem;
     border: 0;
     border-radius: var(--radius-m);
@@ -40,7 +43,7 @@
     padding-inline: var(--space-5);
     color: var(--dim);
     &::after {
-      content: "Books, clubs, and writers";
+      content: "Search Foxing";
       font-weight: 400;
     }
     & > .cap-site-header-tip {

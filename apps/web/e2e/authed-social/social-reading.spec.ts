@@ -148,7 +148,7 @@ async function isMarked(passage: Passage): Promise<boolean> {
 // page of the same chapter (same device profile, default settings) and can find A's passage there.
 async function openReader(browser: Browser, storageState: string, chapter: string): Promise<Page> {
   // Tall enough that a mark's window leaves another whole paragraph of the page uncovered.
-  const ctx = await browser.newContext({ storageState, viewport: { width: 1280, height: 1000 } });
+  const ctx = await browser.newContext({ storageState, viewport: { width: 1280, height: 1200 } });
   const page = await ctx.newPage();
   await page.goto(`/read/${SLUG}`);
   // "Opening book…" is the reader's status until the engine is ready.

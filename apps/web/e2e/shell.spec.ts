@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSeriousViolations } from "./helpers";
+import { expectNoSeriousViolations, expectHeaderClear } from "./helpers";
 
 // The anonymous app shell on Capsomer's site header. The signed-in side is
 // e2e/authed/shell.spec.ts. The header's own behavior (panels, the phone sheet,
@@ -89,5 +89,9 @@ test.describe("app shell", () => {
     await header.getByRole("button", { name: /^books$/i }).click();
     await expect(header.getByRole("group", { name: /^books$/i })).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+
+  test("the header's links and controls never cover each other on a laptop", async ({ page }) => {
+    await expectHeaderClear(page, "/books");
   });
 });
