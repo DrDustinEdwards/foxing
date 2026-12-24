@@ -76,7 +76,7 @@ export type BrowseParams = {
   subject?: string;
   era?: string;
   length?: string;
-  sort?: "title" | "year-desc" | "year-asc";
+  sort?: "awards" | "title" | "year-desc" | "year-asc";
   page?: number;
   pageSize?: number;
 };
@@ -122,7 +122,15 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
       ? [sql`${books.publicationYear} DESC NULLS LAST`, asc(books.title), asc(books.id)]
       : params.sort === "year-asc"
         ? [sql`${books.publicationYear} ASC NULLS LAST`, asc(books.title), asc(books.id)]
-        : [asc(sql`${books.title} COLLATE NOCASE`), asc(books.id)];
+        : [
+            ...(params.sort === "awards"
+              ? [
+                  sql`EXISTS (SELECT 1 FROM ${bookAwards} WHERE ${bookAwards.bookId} = ${books.id}) DESC`,
+                ]
+              : []),
+            asc(sql`${books.title} COLLATE NOCASE`),
+            asc(books.id),
+          ];
 
   const [{ count }] = await db
     .select({ count: sql<number>`COUNT(*)` })

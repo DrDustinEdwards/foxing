@@ -16,7 +16,7 @@ export function chapterAt(chapters: readonly ReaderChapterRow[], href: string | 
   return hits.length === 1 ? hits[0] : -1;
 }
 
-/** "5 minutes left in this chapter", over a bar of how far into it the page is. */
+/** "5 minutes left in this chapter". The bar under it is the book's own. */
 export function ChapterLeft({
   minutes,
   progression,
@@ -28,7 +28,6 @@ export function ChapterLeft({
   const left = Math.max(1, Math.ceil(minutes * (1 - progression)));
   return (
     <div className="fx-chapter-left">
-      <progress className="fx-progress" max={1} value={progression} aria-hidden />
       <span>{plural(left, "minute")} left in this chapter</span>
     </div>
   );

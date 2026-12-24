@@ -19,7 +19,7 @@ type Filters = {
   subject?: string;
   era?: string;
   length?: string;
-  sort: "title" | "year-desc" | "year-asc";
+  sort: "awards" | "title" | "year-desc" | "year-asc";
   page: number;
 };
 
@@ -30,7 +30,7 @@ function parseFilters(url: URL): Filters {
     subject: catalogRepo.toGenres([p.get("subject") ?? ""])[0],
     era: catalogRepo.resolveEra(p.get("era"))?.slug,
     length: catalogRepo.resolveLength(p.get("length"))?.slug,
-    sort: sort === "year-desc" || sort === "year-asc" ? sort : "title",
+    sort: sort === "title" || sort === "year-desc" || sort === "year-asc" ? sort : "awards",
     page: parsePage(p.get("page")),
   };
 }
@@ -40,7 +40,7 @@ function query(filters: Filters, override: Partial<Record<string, string | null>
     subject: filters.subject,
     era: filters.era,
     length: filters.length,
-    sort: filters.sort === "title" ? undefined : filters.sort,
+    sort: filters.sort === "awards" ? undefined : filters.sort,
     page: filters.page > 1 ? String(filters.page) : undefined,
   };
   for (const [k, v] of Object.entries(override)) base[k] = v ?? undefined;
@@ -116,7 +116,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     ? `${catalogRepo.genreLabel(filters.subject)} books`
     : "Browse the library";
   // Only a genre and its pages are indexed; era, length and sort are kept from crawlers in robots.txt (ROBOTS_DISALLOW).
-  const canonicalPath = query({ subject: filters.subject, sort: "title", page: filters.page }, {});
+  const canonicalPath = query({ subject: filters.subject, sort: "awards", page: filters.page }, {});
   return [
     ...buildMeta({
       title: label,
@@ -140,7 +140,12 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   ];
 }
 
-const SORT_LABELS = { title: "A to Z", "year-desc": "Newest", "year-asc": "Oldest" };
+const SORT_LABELS = {
+  awards: "Award winners first",
+  title: "A to Z",
+  "year-desc": "Newest",
+  "year-asc": "Oldest",
+};
 
 function FacetLink({
   active,
@@ -176,7 +181,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
     filters.subject ? catalogRepo.genreLabel(filters.subject) : undefined,
     catalogRepo.resolveEra(filters.era)?.label,
     catalogRepo.resolveLength(filters.length)?.label,
-    filters.sort === "title" ? undefined : SORT_LABELS[filters.sort],
+    filters.sort === "awards" ? undefined : SORT_LABELS[filters.sort],
   ];
 
   return (
@@ -240,12 +245,12 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                 <div className="fx-ruled fx-books-row">
                   <div className="cap-cluster" data-gap="3">
                     <span className="group-label">Sort</span>
-                    {(["title", "year-desc", "year-asc"] as const).map((value) => (
+                    {(["awards", "title", "year-desc", "year-asc"] as const).map((value) => (
                       <FacetLink
                         key={value}
                         active={filters.sort === value}
                         to={query(filters, {
-                          sort: value === "title" ? null : value,
+                          sort: value === "awards" ? null : value,
                           page: null,
                         })}
                       >

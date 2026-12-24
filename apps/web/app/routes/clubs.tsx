@@ -81,7 +81,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             Book clubs
           </h1>
           <div className="cap-cluster" data-gap="3">
-            <ButtonLink to="/reads">Reads</ButtonLink>
+            <ButtonLink to="/reads">Find a read</ButtonLink>
             <ButtonLink to="/clubs/new" variant="primary">
               Start a club
             </ButtonLink>

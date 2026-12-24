@@ -97,6 +97,6 @@ export interface CatalogQuery {
   subject?: string;
   era?: string;
   length?: string;
-  sort?: "title" | "year-desc" | "year-asc";
+  sort?: "awards" | "title" | "year-desc" | "year-asc";
   page?: number;
 }

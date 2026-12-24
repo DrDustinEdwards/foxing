@@ -51,6 +51,11 @@
     border-radius: 0;
     padding-inline: 0;
   }
+  /* The fox field stands in a frame of page, so the two dark bands do not run into one wall. */
+  &.fx-fox {
+    margin: var(--space-6) var(--space-4);
+    border-radius: var(--radius-l);
+  }
   & .fx-head[data-size="poster"],
   & h2.fx-head,
   & h3.fx-head {
@@ -213,4 +218,9 @@
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+}
+
+/* The page's lead holds the sign-up button, so the header's twin of it steps aside. */
+body:has(.fx-home-lead) .cap-site-header a[href="/signup"] {
+  display: none;
 }

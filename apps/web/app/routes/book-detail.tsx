@@ -228,9 +228,9 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     ) : (
                       book.author
                     )}
-                    {year ? `, ${year}` : ""}
                   </p>
                   <p className="fx-book-detail-text">
+                    {year ? `First published ${year}. ` : ""}
                     {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount, readable)}
                   </p>
                   {book.subjects.length > 0 ? (

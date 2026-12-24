@@ -7,3 +7,8 @@
     min-width: 0;
   }
 }
+
+/* A search of a few words does not need the width of a desktop. */
+.fx-find-row {
+  max-inline-size: 36rem;
+}
