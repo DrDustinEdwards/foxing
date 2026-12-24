@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Books, Compass, Sun, UserCircle, UsersThree } from "phosphor-react-native";
+import { BookOpen, Books, Chat, MagnifyingGlass, User } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -10,13 +10,16 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brandText,
-        tabBarInactiveTintColor: colors.textTertiary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        sceneStyle: { backgroundColor: colors.bgBase },
         tabBarLabelStyle: {
-          fontFamily: Fonts.ui,
+          fontFamily: Fonts.uiMedium,
+          fontSize: 12,
         },
         tabBarStyle: {
           backgroundColor: colors.bgSurface,
-          borderTopColor: colors.borderSubtle,
+          borderTopWidth: 0,
+          elevation: 0,
         },
       }}
     >
@@ -25,7 +28,7 @@ export default function TabsLayout() {
         options={{
           title: "Today",
           tabBarAccessibilityLabel: "Today tab",
-          tabBarIcon: ({ color, size }) => <Sun color={color as string} size={size} />,
+          tabBarIcon: ({ color, size }) => <BookOpen color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -33,7 +36,7 @@ export default function TabsLayout() {
         options={{
           title: "Discover",
           tabBarAccessibilityLabel: "Discover tab",
-          tabBarIcon: ({ color, size }) => <Compass color={color as string} size={size} />,
+          tabBarIcon: ({ color, size }) => <MagnifyingGlass color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -49,7 +52,7 @@ export default function TabsLayout() {
         options={{
           title: "Clubs",
           tabBarAccessibilityLabel: "Clubs tab",
-          tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
+          tabBarIcon: ({ color, size }) => <Chat color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -57,7 +60,7 @@ export default function TabsLayout() {
         options={{
           title: "Me",
           tabBarAccessibilityLabel: "Me tab",
-          tabBarIcon: ({ color, size }) => <UserCircle color={color as string} size={size} />,
+          tabBarIcon: ({ color, size }) => <User color={color as string} size={size} />,
         }}
       />
     </Tabs>

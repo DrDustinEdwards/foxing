@@ -51,7 +51,7 @@ export function PassageCommentComposer({
           onChangeText={onChangeBody}
           accessibilityLabel={label}
           placeholder={`${label}…`}
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           multiline
           style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
         />

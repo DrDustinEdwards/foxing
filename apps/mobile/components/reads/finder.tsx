@@ -34,7 +34,7 @@ export function Finder({
         }}
         onSubmitEditing={() => onFind({ q, genre: found.genre })}
         placeholder={label}
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         accessibilityLabel={label}
         maxLength={120}
         autoCorrect={false}

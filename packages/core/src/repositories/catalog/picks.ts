@@ -74,6 +74,7 @@ export async function getClubBySlug(db: Db, slug: string): Promise<PickClubPage 
         author: books.author,
         coverUrl: books.coverUrl,
         publicationYear: books.publicationYear,
+        yearLabel: books.yearLabel,
       },
     })
     .from(picks)

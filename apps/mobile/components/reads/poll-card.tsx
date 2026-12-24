@@ -50,10 +50,10 @@ function PollOptionRow({
         accessibilityState={{ checked: on, disabled }}
         disabled={disabled}
         onPress={onPress}
-        className="flex-1 rounded-lg border px-3 py-2"
+        className="flex-1 rounded-lg px-3 py-2"
         style={{
-          borderColor: on ? colors.brandUi : colors.borderSubtle,
-          backgroundColor: on ? colors.brandSubtle : colors.bgBase,
+          borderColor: on ? colors.textPrimary : "transparent",
+          backgroundColor: on ? colors.bgSunken : colors.bgBase,
         }}
       >
         <View className="flex-row items-center" style={{ gap: 8 }}>
@@ -69,7 +69,7 @@ function PollOptionRow({
         </View>
         {shows ? (
           <View
-            className="mt-2 rounded-full overflow-hidden"
+            className="mt-2 rounded-lg overflow-hidden"
             style={{ height: 4, backgroundColor: colors.bgSunken }}
           >
             <View style={{ height: 4, width: `${share}%`, backgroundColor: colors.brandUi }} />

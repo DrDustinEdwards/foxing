@@ -1,5 +1,5 @@
 import { useColors } from "@/constants/colors";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
 import { Fonts } from "@/constants/fonts";
 
 const compact = new Intl.NumberFormat(undefined, {
@@ -24,12 +24,13 @@ export function StatTile({
       accessibilityRole={onPress ? "button" : undefined}
       disabled={!onPress}
       onPress={onPress}
-      style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 4 }}
+      className="rounded-lg p-4 bg-bg-surface-light dark:bg-bg-surface-dark"
+      style={{ flex: 1, gap: 2 }}
     >
       <Text
         style={{
-          fontFamily: Fonts.displayBold,
-          fontSize: 20,
+          fontFamily: Fonts.title,
+          fontSize: 48,
           color: colors.textPrimary,
         }}
       >
@@ -38,18 +39,12 @@ export function StatTile({
       <Text
         style={{
           fontFamily: Fonts.ui,
-          fontSize: 11,
-          color: colors.textTertiary,
-          marginTop: 2,
+          fontSize: 14,
+          color: colors.textSecondary,
         }}
       >
         {label}
       </Text>
     </Pressable>
   );
-}
-
-export function Divider() {
-  const colors = useColors();
-  return <View style={{ width: 1, backgroundColor: colors.borderSubtle, marginVertical: 4 }} />;
 }

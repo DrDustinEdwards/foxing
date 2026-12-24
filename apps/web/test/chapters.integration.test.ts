@@ -127,7 +127,7 @@ describe("a book's chapters", () => {
     });
     // 100 words of text is about a minute or less; 400 words over two files is about two.
     expect(list.chapters[2].minutes).toBe(1);
-    expect(list.chapters[3].minutes).toBeGreaterThanOrEqual(1);
+    expect(list.chapters[3].minutes).toBe(2);
     expect((await callApi(api, `/books/${bookId}/chapters`, { user: "ch-other" })).status).toBe(
       404,
     );

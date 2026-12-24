@@ -83,7 +83,7 @@ function Row({ b, onRemove }: { b: ListBook; onRemove?: () => void }) {
           accessibilityRole="button"
           accessibilityLabel={`Take ${title} off the list`}
         >
-          <Trash color={colors.textTertiary} size={16} />
+          <Trash color={colors.textSecondary} size={16} />
         </Pressable>
       ) : null}
     </View>

@@ -111,7 +111,7 @@ export default function OnboardingScreen() {
         >
           <CaretLeft color={colors.textPrimary} size={20} />
         </Pressable>
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
+        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textSecondary }}>
           {idx + 1} of {STEPS.length}
         </Text>
         <View style={{ width: 36 }} />
@@ -124,7 +124,7 @@ export default function OnboardingScreen() {
               flex: 1,
               height: 3,
               borderRadius: 2,
-              backgroundColor: i <= idx ? colors.brandUi : colors.borderSubtle,
+              backgroundColor: i <= idx ? colors.brandUi : colors.bgSunken,
             }}
           />
         ))}
@@ -165,7 +165,7 @@ export default function OnboardingScreen() {
       </KeyboardAwareScrollView>
 
       <View
-        className="flex-row items-center px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark"
+        className="flex-row items-center px-4 py-3"
         style={{ gap: 12, justifyContent: step === "profile" ? "flex-end" : "space-between" }}
       >
         {step === "profile" ? null : (

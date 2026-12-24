@@ -125,9 +125,9 @@ export default function SearchScreen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setQuery(r)}
-                  className="flex-row items-center flex-1 px-3 py-3 rounded-xl bg-bg-surface-light dark:bg-bg-surface-dark"
+                  className="flex-row items-center flex-1 px-3 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
                 >
-                  <MagnifyingGlass color={colors.textTertiary} size={12} />
+                  <MagnifyingGlass color={colors.textSecondary} size={12} />
                   <Line tone="strong" numberOfLines={1} style={{ flex: 1, marginLeft: 8 }}>
                     {r}
                   </Line>
@@ -139,7 +139,7 @@ export default function SearchScreen() {
                   hitSlop={6}
                   className="p-3"
                 >
-                  <XIcon color={colors.textTertiary} size={14} />
+                  <XIcon color={colors.textSecondary} size={14} />
                 </Pressable>
               </View>
             ))}

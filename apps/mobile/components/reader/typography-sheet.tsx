@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import {
@@ -52,7 +52,7 @@ export function TypographySheet({
       header={
         <>
           <SheetCloseBar onClose={onClose}>Reading</SheetCloseBar>
-          <UnderlineTabs tabs={TABS} active={tab} onChange={setTab} />
+          <SegmentTabs tabs={TABS} active={tab} onChange={setTab} />
         </>
       }
     >

@@ -15,7 +15,7 @@ export default function BookOfTheMonth() {
   return (
     <PickScreen title="Book of the Month" query={botm}>
       {entries.length === 0 ? (
-        <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textTertiary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
           {botm.isError ? "Could not load the pick." : "No pick yet."}
         </Text>
       ) : null}

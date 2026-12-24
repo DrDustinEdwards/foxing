@@ -75,7 +75,7 @@ export function GoalCard({
             keyboardType="number-pad"
             maxLength={3}
             placeholder={period === "year" ? "12" : "4"}
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             accessibilityLabel={`Books to read ${when}`}
             accessibilityHint={`Up to ${max}`}
             style={[inputStyle(colors), { width: 72, fontSize: 20, textAlign: "center" }]}

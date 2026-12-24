@@ -19,16 +19,16 @@ export function VisibilityToggle({
       accessibilityState={{ checked: isPublic }}
       accessibilityLabel={publicLabel}
       onPress={onToggle}
-      className="flex-row items-center gap-3 p-3 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark"
+      className="flex-row items-center gap-3 p-3 rounded-lg"
     >
       {isPublic ? (
         <Eye color={colors.info} size={18} />
       ) : (
-        <EyeSlash color={colors.textTertiary} size={18} />
+        <EyeSlash color={colors.textSecondary} size={18} />
       )}
       <Text
         style={{
-          fontFamily: Fonts.body,
+          fontFamily: Fonts.ui,
           fontSize: 14,
           color: colors.textPrimary,
         }}

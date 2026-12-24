@@ -11,6 +11,7 @@ const book = {
   coverUrl: books.coverUrl,
   description: books.description,
   publicationYear: books.publicationYear,
+  yearLabel: books.yearLabel,
 };
 
 /** The published picks, newest first. One published ahead of its month waits for it. */

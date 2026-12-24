@@ -228,10 +228,7 @@ function Composer({
 
   return (
     <KeyboardStickyView>
-      <View
-        className="border-t p-3 bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-        style={{ gap: 8 }}
-      >
+      <View className="p-3 bg-bg-surface-light dark:bg-bg-surface-dark" style={{ gap: 8 }}>
         {label ? (
           <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
             <Line style={{ flex: 1 }}>{label}</Line>
@@ -254,7 +251,7 @@ function Composer({
             value={body}
             onChangeText={setBody}
             placeholder="Share your thoughts. @username tells that reader."
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label ?? "Add a reply"}
             multiline
             maxLength={20_000}
@@ -277,7 +274,7 @@ function Composer({
             onPress={() => void send()}
             disabled={!content || pending}
             accessibilityLabel={edited ? "Save" : "Send"}
-            className="w-10 h-10 rounded-full items-center justify-center"
+            className="w-10 h-10 rounded-lg items-center justify-center"
             style={{ backgroundColor: content ? colors.brandUi : colors.bgDisabled }}
           >
             {pending ? (

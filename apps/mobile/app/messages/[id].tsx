@@ -33,7 +33,7 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
   const them = page.conversation.with;
   return (
     <View
-      className="p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+      className="p-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
       style={{ gap: 4, width: "88%", alignSelf: m.mine ? "flex-end" : "flex-start" }}
     >
       <Line tone="strong" size={15}>

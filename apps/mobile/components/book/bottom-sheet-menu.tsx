@@ -30,7 +30,7 @@ export function BottomSheetMenu({
       scroll={false}
       title={title}
     >
-      {items.map((item, i) => (
+      {items.map((item) => (
         <Pressable
           accessibilityRole="button"
           key={item.id}
@@ -38,8 +38,6 @@ export function BottomSheetMenu({
           className="flex-row items-center px-5"
           style={{
             minHeight: 56,
-            borderTopWidth: i === 0 ? 0 : 1,
-            borderTopColor: colors.borderSubtle,
           }}
         >
           {item.Icon ? (
@@ -48,7 +46,7 @@ export function BottomSheetMenu({
                 width: 32,
                 height: 32,
                 borderRadius: 10,
-                backgroundColor: colors.brandSubtle,
+                backgroundColor: colors.bgSunken,
                 alignItems: "center",
                 justifyContent: "center",
                 marginRight: 12,

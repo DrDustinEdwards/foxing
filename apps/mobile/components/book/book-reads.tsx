@@ -36,9 +36,9 @@ export function BookReads({ reads: all }: { reads: W.ReadCard[] }) {
               </Text>
               <Text
                 style={{
-                  fontFamily: Fonts.mono,
+                  fontFamily: Fonts.ui,
                   fontSize: 11,
-                  color: colors.textTertiary,
+                  color: colors.textSecondary,
                   marginTop: 2,
                 }}
               >

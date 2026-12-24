@@ -49,7 +49,7 @@ function Chapter({
       accessibilityState={{ disabled: !chapter.isOpen }}
       disabled={!chapter.isOpen}
       onPress={() => router.push(`/reader/${book.book.id}?chapter=${chapter.chapterId}`)}
-      className="flex-row items-center justify-between border-b border-border-subtle-light dark:border-border-subtle-dark"
+      className="flex-row items-center justify-between"
       style={{ gap: 12, paddingVertical: 10 }}
     >
       <Line tone={chapter.isOpen ? "strong" : "dim"} size={15} style={{ flex: 1 }}>
@@ -108,7 +108,7 @@ function Page({ page }: { page: WriterPage }) {
       <View style={{ gap: 12 }}>
         <Text
           accessibilityRole="header"
-          style={{ fontFamily: Fonts.displayBold, fontSize: 24, color: colors.textPrimary }}
+          style={{ fontFamily: Fonts.heavy, fontSize: 24, color: colors.textPrimary }}
         >
           {name}
         </Text>

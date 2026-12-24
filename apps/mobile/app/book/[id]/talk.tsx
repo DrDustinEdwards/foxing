@@ -17,7 +17,7 @@ import { Fonts } from "@/constants/fonts";
 import { chapterLine, forumChapterPath, isChapterClosed } from "@/lib/forum-words";
 
 const ROW =
-  "flex-row items-center p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+  "flex-row items-center p-3 mb-2 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark ";
 
 /** A book's talk page: open to every reader, with a chapter's talk closed until the reader has got that far. `?chapter=` opens a chapter's thread. */
 export default function BookTalkScreen() {
@@ -41,7 +41,7 @@ function ChapterDoor({ bookId, chapterId }: { bookId: string; chapterId: string 
           <Text
             accessibilityRole="alert"
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 14,
               color: colors.textSecondary,
               textAlign: "center",
@@ -134,12 +134,12 @@ function ChapterRow({ chapter: c, onOpen }: { chapter: W.ForumChapter; onOpen: (
           {c.title}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
+          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
         >
           {line}
         </Text>
       </View>
-      {c.open ? <CaretRight color={colors.textTertiary} size={14} /> : null}
+      {c.open ? <CaretRight color={colors.textSecondary} size={14} /> : null}
     </Pressable>
   );
 }

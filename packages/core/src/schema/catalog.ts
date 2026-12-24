@@ -35,6 +35,8 @@ export const books = sqliteTable(
     pacing: text("pacing"),
     wordCount: integer("word_count"),
     publicationYear: integer("publication_year"),
+    /** Shown instead of the year: an approximate date or a span. */
+    yearLabel: text("year_label"),
     publisher: text("publisher"),
     seriesName: text("series_name"),
     seriesOrder: real("series_order"),

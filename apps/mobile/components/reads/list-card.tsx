@@ -10,17 +10,17 @@ import { CARD } from "@/components/ui/card";
 export function ListCard({ row }: { row: ListRow }) {
   const colors = useColors();
   const router = useRouter();
-  const small = { fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary };
+  const small = { fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary };
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push(row.href)}
       className={`${CARD} flex-row p-3 mb-2`}
     >
-      <CoverBox uri={row.coverUrl} width={56} height={80} />
+      <CoverBox uri={row.coverUrl} width={70} height={105} />
       <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
         <Text
-          style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}
+          style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}
           numberOfLines={2}
         >
           {row.title}
@@ -31,10 +31,7 @@ export function ListCard({ row }: { row: ListRow }) {
           </Text>
         ) : null}
         {row.about ? (
-          <Text
-            style={[small, { fontSize: 13, color: colors.textSecondary, marginTop: 6 }]}
-            numberOfLines={3}
-          >
+          <Text style={[small, { marginTop: 6 }]} numberOfLines={3}>
             {row.about}
           </Text>
         ) : null}

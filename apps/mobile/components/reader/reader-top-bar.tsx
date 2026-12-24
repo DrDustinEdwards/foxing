@@ -1,6 +1,9 @@
 import { Screen } from "@/components/ui/screen";
+import { readingTime } from "@/lib/chapters";
 import { View, Text, Pressable, type ViewProps } from "react-native";
-import { CaretLeft, TextAa, BookmarkSimple } from "phosphor-react-native";
+import { BookmarkSimple } from "phosphor-react-native";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import type { useReaderChapter } from "@/components/reader/use-reader-chapter";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -11,6 +14,7 @@ interface ReaderTopBarProps {
   isTablet: boolean;
   bookTitle: string;
   chapterTitle: string;
+  chapter: ReturnType<typeof useReaderChapter>;
   isCurrentBookmarked: boolean;
   onBack: () => void;
   onOpenGoTo: () => void;
@@ -24,6 +28,7 @@ export function ReaderTopBar({
   isTablet,
   bookTitle,
   chapterTitle,
+  chapter,
   isCurrentBookmarked,
   onBack,
   onOpenGoTo,
@@ -37,25 +42,25 @@ export function ReaderTopBar({
         {...touches}
         style={{
           backgroundColor: chromeBg,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.borderSubtle,
           paddingHorizontal: isTablet ? 24 : 12,
           paddingTop: isTablet ? 10 : 6,
           paddingBottom: isTablet ? 8 : 6,
         }}
       >
-        <View className="flex-row items-center">
+        <View className="flex-row items-center" style={{ gap: 8 }}>
           <Pressable
             onPress={onBack}
             hitSlop={8}
-            className="px-2 py-2"
+            className="px-2 justify-center"
+            style={{ minHeight: 44 }}
             accessibilityRole="button"
-            accessibilityLabel="Back to library"
+            accessibilityLabel="Close the book"
           >
-            <CaretLeft color={colors.brandUi} size={22} />
+            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+              Close
+            </Text>
           </Pressable>
-          {/* Title + chapter is the Go To affordance: tapping it opens the
-              table of contents / location sheet. */}
+          {/* The title is the Go To affordance: it opens the contents and location sheet. */}
           <Pressable
             onPress={onOpenGoTo}
             hitSlop={6}
@@ -65,23 +70,14 @@ export function ReaderTopBar({
           >
             <Text
               numberOfLines={1}
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize: 15,
-                color: colors.textPrimary,
-              }}
+              style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
             >
-              {bookTitle}
+              {chapter ? `${bookTitle}, chapter ${chapter.number}` : bookTitle}
             </Text>
-            {chapterTitle ? (
+            {!chapter && chapterTitle ? (
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 11,
-                  color: colors.textTertiary,
-                  marginTop: 1,
-                }}
+                style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
               >
                 {chapterTitle}
               </Text>
@@ -89,27 +85,39 @@ export function ReaderTopBar({
           </Pressable>
           <Pressable
             onPress={onBookmarkTap}
-            className="px-2 py-2"
-            hitSlop={6}
+            className="items-center justify-center"
+            style={{ width: 44, height: 44 }}
             accessibilityRole="button"
             accessibilityLabel={isCurrentBookmarked ? "Remove bookmark" : "Add bookmark"}
           >
             <BookmarkSimple
-              color={colors.brandUi}
+              color={colors.textPrimary}
               size={22}
               weight={isCurrentBookmarked ? "fill" : "regular"}
             />
           </Pressable>
           <Pressable
             onPress={onOpenSettings}
-            className="px-2 py-2"
-            hitSlop={6}
+            className="items-center justify-center rounded-lg"
+            style={{ width: 44, height: 44, backgroundColor: colors.fill }}
             accessibilityRole="button"
             accessibilityLabel="Reading typography and layout"
           >
-            <TextAa color={colors.brandUi} size={22} />
+            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+              Aa
+            </Text>
           </Pressable>
         </View>
+        {chapter ? (
+          <View className="px-2 pt-1" style={{ gap: 4 }}>
+            <ProgressBar ratio={chapter.through} />
+            {chapter.minutesLeft !== null ? (
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
+                {readingTime(chapter.minutesLeft)} left in this chapter
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Screen>
   );

@@ -36,7 +36,7 @@ export function PostPhoto({ postId, by }: { postId: string; by: string }) {
       onLoad={({ nativeEvent: { source } }) => setShape(source.width / source.height)}
       onError={() => setFailed(true)}
       resizeMode="contain"
-      className="mt-2 w-full rounded-xl"
+      className="mt-2 w-full rounded-lg"
       style={{ aspectRatio: shape, maxHeight: 420 }}
     />
   );

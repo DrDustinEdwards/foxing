@@ -47,7 +47,7 @@ export default function Diary() {
               })
             }
           >
-            <Trash color={colors.textTertiary} size={18} />
+            <Trash color={colors.textSecondary} size={18} />
           </Pressable>
         </View>
       ))}

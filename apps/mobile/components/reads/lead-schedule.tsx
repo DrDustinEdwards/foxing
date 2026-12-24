@@ -65,7 +65,7 @@ function IntroEditor({
         }}
         accessibilityLabel={`Intro to ${title}`}
         placeholder="What to look for in this chapter. Readers see it when the chapter opens."
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         style={[inputStyle(colors), { height: 130, textAlignVertical: "top" }]}
       />
       <View className="flex-row items-center" style={{ gap: 12 }}>
@@ -135,11 +135,7 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
       {book.isPending ? <Line tone="dim">Loading the book's chapters…</Line> : null}
       {rows.map(({ id, title, was, opened, on, at, fact, introOpen }) => {
         return (
-          <View
-            key={id}
-            className="border-b border-border-subtle-light dark:border-border-subtle-dark"
-            style={{ gap: 6, paddingBottom: 10 }}
-          >
+          <View key={id} className="" style={{ gap: 6, paddingBottom: 10 }}>
             <Check
               label={title}
               on={on}

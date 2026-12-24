@@ -24,7 +24,7 @@ function Row({ c }: { c: ConversationItem }) {
       accessibilityRole="link"
       accessibilityLabel={`${name}${news}. ${state}${relativeTime(c.lastMessageAt)}`}
       onPress={() => router.push(`/messages/${c.id}`)}
-      className="p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+      className="p-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
       style={{ gap: 2 }}
     >
       <Line tone="strong" size={15}>

@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { confirmAct, inputStyle, Line } from "@/components/ui/form-parts";
 import { Pill } from "@/components/ui/pill";
 import { SectionBlock } from "@/components/ui/section-label";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import type { TocItem } from "@/components/reader/reader-types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -30,7 +30,7 @@ const TABS = [
   { key: "places", label: "My places", Icon: MapPin },
 ] as const;
 
-const ROW = "px-3 py-3 border-b border-border-subtle-light dark:border-border-subtle-dark";
+const ROW = "px-3 py-3 mb-1 rounded-lg ";
 
 /** Mount it only while it is open: the contents, the history, and the percentage are read once. */
 export function GoToSheet({
@@ -80,7 +80,7 @@ export function GoToSheet({
       header={
         <>
           <SheetCloseBar onClose={onClose}>Go to</SheetCloseBar>
-          <UnderlineTabs tabs={TABS} active={tab} onChange={setTab} className="px-2 mb-2" />
+          <SegmentTabs tabs={TABS} active={tab} onChange={setTab} className="px-2 mb-2" />
         </>
       }
     >
@@ -118,7 +118,7 @@ export function GoToSheet({
               maxLength={3}
               style={[
                 inputStyle(colors),
-                { flex: 1, fontFamily: Fonts.mono, fontSize: 18, textAlign: "center" },
+                { flex: 1, fontFamily: Fonts.ui, fontSize: 18, textAlign: "center" },
               ]}
             />
             <Line tone="dim">%</Line>
@@ -177,7 +177,7 @@ export function GoToSheet({
                     accessibilityLabel={`Delete ${b.name ?? "bookmark"}`}
                     style={{ padding: 12 }}
                   >
-                    <Trash color={colors.textTertiary} size={16} />
+                    <Trash color={colors.textSecondary} size={16} />
                   </Pressable>
                 </View>
               ))

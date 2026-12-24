@@ -4,6 +4,7 @@ import { View, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Avatar } from "@/components/ui/avatar";
+import { Title } from "@/components/ui/title";
 
 /** Who a profile is; `children` are what the viewer can do about it. */
 export function ProfileHeader({
@@ -17,34 +18,23 @@ export function ProfileHeader({
 }) {
   const colors = useColors();
   return (
-    <View className="items-center mt-2 mb-6">
-      <Avatar profile={profile} size={80} />
-      <Text
-        accessibilityRole="header"
-        style={{
-          fontFamily: Fonts.displayBold,
-          fontSize: 22,
-          color: colors.textPrimary,
-          marginTop: 14,
-        }}
-      >
-        {profile.displayName ?? profile.username}
-      </Text>
-      <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary, marginTop: 2 }}
-      >
-        @{profile.username}
-      </Text>
+    <View style={{ marginTop: 12, marginBottom: 20, gap: 12 }}>
+      <View className="flex-row items-center" style={{ gap: 16 }}>
+        <Avatar profile={profile} size={88} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Title size={44}>{profile.displayName ?? profile.username}</Title>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
+            @{profile.username}
+          </Text>
+        </View>
+      </View>
       {profile.bio ? (
         <Text
           style={{
-            fontFamily: Fonts.body,
-            fontSize: 14,
+            fontFamily: Fonts.ui,
+            fontSize: 16,
             color: colors.textSecondary,
-            marginTop: 10,
-            textAlign: "center",
-            lineHeight: 20,
-            paddingHorizontal: 16,
+            lineHeight: 23,
           }}
         >
           {profile.bio}

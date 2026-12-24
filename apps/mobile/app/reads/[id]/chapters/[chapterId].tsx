@@ -65,7 +65,7 @@ export default function ChapterScreen() {
           <>
             <Text
               accessibilityRole="header"
-              style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}
+              style={{ fontFamily: Fonts.heavy, fontSize: 22, color: colors.textPrimary }}
             >
               {chapter.title}
             </Text>
@@ -94,7 +94,7 @@ export default function ChapterScreen() {
                     <SectionLabel style={HEADING}>From the leader</SectionLabel>
                     <Text
                       style={{
-                        fontFamily: Fonts.body,
+                        fontFamily: Fonts.ui,
                         fontSize: 15,
                         lineHeight: 22,
                         color: colors.textPrimary,

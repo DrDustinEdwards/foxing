@@ -5,13 +5,7 @@ import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  ShareNetwork,
-  CaretRight,
-  CaretDown,
-  BookmarkSimple,
-  CheckCircle,
-} from "phosphor-react-native";
+import { CaretRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { queueWrite } from "@/lib/api";
@@ -21,13 +15,10 @@ import { FinishReviewSheet } from "@/components/book/finish-review-sheet";
 import { PrimaryCta } from "@/components/book/primary-cta";
 import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
 import { PauseNoteSheet } from "@/components/book/pause-note-sheet";
-import {
-  ExpandableText,
-  SecondaryButton,
-  SectionHeading,
-} from "@/components/book/book-detail-parts";
+import { ExpandableText, SectionHeading } from "@/components/book/book-detail-parts";
 import { BookHero } from "@/components/book/book-hero";
-import { BookIdentity } from "@/components/book/book-identity";
+import { BookLength } from "@/components/book/book-length";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { BookCommunity } from "@/components/book/book-community";
 import { BookSocialSections } from "@/components/book/book-social-sections";
 import { ReadTogether } from "@/components/book/read-together";
@@ -35,7 +26,6 @@ import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
 import { Button } from "@/components/ui/button";
-import { CARD } from "@/components/ui/card";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { confirmAct } from "@/components/ui/form-parts";
 import { bookTalkPath } from "@/lib/forum-words";
@@ -59,8 +49,6 @@ export default function BookDetail() {
   // Celebration flow runs after the sheet closes so two routes do not stack.
   const [finishReviewOpen, setFinishReviewOpen] = useState(false);
   const finishCelebrationRef = useRef<((ratingHalf: number | null) => void) | null>(null);
-
-  const [showDescription, setShowDescription] = useState(false);
 
   function setStatus(status: W.ShelfStatus) {
     if (!book) return;
@@ -120,17 +108,11 @@ export default function BookDetail() {
 
   const description = page.ai.description ?? book.description;
   return (
-    <Screen edges={[]}>
+    <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
-        <BookHero
-          book={book}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
-          onShare={() => setShareMenuOpen(true)}
-        />
+        <BookHero book={book} onShare={() => setShareMenuOpen(true)} />
 
-        <View style={{ marginTop: 48, paddingHorizontal: 20 }}>
-          <BookIdentity book={book} />
-
+        <View style={{ marginTop: 8, paddingHorizontal: 16 }}>
           {/* Primary CTA */}
           {myBook.isPending ? null : (
             <PrimaryCta
@@ -144,24 +126,15 @@ export default function BookDetail() {
             />
           )}
 
-          {/* Secondary row */}
-          <View className="flex-row items-center justify-around mt-3 mb-2">
-            <SecondaryButton
-              Icon={BookmarkSimple}
-              label="Want"
-              onPress={() => setStatus("want")}
-              active={userBook?.status === "want"}
-            />
-            <SecondaryButton
-              Icon={CheckCircle}
-              label="Finished"
-              onPress={() => setStatus("finished")}
-              active={userBook?.status === "finished"}
-            />
-            <SecondaryButton
-              Icon={ShareNetwork}
-              label="Share"
-              onPress={() => setShareMenuOpen(true)}
+          <View className="mt-2">
+            <SegmentTabs<W.ShelfStatus | "none">
+              tabs={[
+                { key: "want", label: SHELF_LABELS.want },
+                { key: "reading", label: SHELF_LABELS.reading },
+                { key: "finished", label: SHELF_LABELS.finished },
+              ]}
+              active={userBook?.status ?? "none"}
+              onChange={(key) => key !== "none" && setStatus(key)}
             />
           </View>
           <View className="flex-row justify-center mt-3">
@@ -172,6 +145,8 @@ export default function BookDetail() {
             />
           </View>
         </View>
+
+        <BookLength bookId={book.id} description={description} />
 
         <ReadTogether bookId={book.id} />
         <BookCommunity book={book} page={page} />
@@ -186,10 +161,10 @@ export default function BookDetail() {
               onPress={() => router.push(`/reader/${book.id}`)}
               accessibilityRole="button"
               accessibilityLabel="Read this book in Foxing"
-              className="px-4 py-3 rounded-xl items-center"
-              style={{ backgroundColor: colors.brandUi }}
+              className="px-4 py-3 rounded-lg items-center"
+              style={{ backgroundColor: colors.fill }}
             >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 14 }}>
+              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 Read free in Foxing
               </Text>
             </Pressable>
@@ -200,44 +175,13 @@ export default function BookDetail() {
               onPress={() => void Linking.openURL(b.url)}
               accessibilityRole="link"
               accessibilityLabel={b.sponsored ? `${b.label} (affiliate link)` : b.label}
-              className="px-4 py-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark items-center"
+              className="px-4 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark items-center"
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 {b.label}
               </Text>
             </Pressable>
           ))}
-        </View>
-
-        {/* About this book, collapsed by default. */}
-        <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
-          <Pressable
-            onPress={() => setShowDescription((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={showDescription ? "Hide about this book" : "Show about this book"}
-            accessibilityState={{ expanded: showDescription }}
-            className={`${CARD} flex-row items-center justify-between px-4 py-3`}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
-              About this book
-            </Text>
-            {showDescription ? (
-              <CaretDown color={colors.textTertiary} size={14} />
-            ) : (
-              <CaretRight color={colors.textTertiary} size={14} />
-            )}
-          </Pressable>
-          {showDescription ? (
-            <View style={{ marginTop: 8 }}>
-              {description ? (
-                <ExpandableText text={description} />
-              ) : (
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
-                  No description yet.
-                </Text>
-              )}
-            </View>
-          ) : null}
         </View>
 
         {page.ai.authorBio ? (
@@ -289,7 +233,7 @@ export default function BookDetail() {
         ) : null}
 
         <BookRow
-          title="Readers also liked"
+          title="More like this"
           books={page.related}
           onOpen={(slug) => router.push(`/book/${slug}`)}
         />

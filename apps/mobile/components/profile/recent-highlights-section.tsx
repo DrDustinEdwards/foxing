@@ -23,7 +23,7 @@ export function RecentHighlightsSection({
         <View key={h.id} className={`${CARD} mb-2 p-3`}>
           <Text
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 14,
               color: colors.textPrimary,
               lineHeight: 21,
@@ -37,7 +37,7 @@ export function RecentHighlightsSection({
               style={{
                 fontFamily: Fonts.ui,
                 fontSize: 11,
-                color: colors.textTertiary,
+                color: colors.textSecondary,
                 marginTop: 6,
               }}
               numberOfLines={1}

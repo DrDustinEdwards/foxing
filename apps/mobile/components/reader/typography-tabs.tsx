@@ -59,10 +59,10 @@ export function FontTab({ prefs, onChange }: TabProps) {
               accessibilityState={{ selected: active }}
               key={size}
               onPress={() => onChange({ fontSize: size })}
-              className="flex-1 rounded-xl py-3 items-center border"
+              className="flex-1 rounded-lg py-3 items-center"
               style={{
                 backgroundColor: active ? colors.brandUi : colors.bgSurface,
-                borderColor: active ? colors.brandUi : colors.borderSubtle,
+                borderColor: active ? colors.textPrimary : "transparent",
               }}
             >
               <Text
@@ -78,12 +78,9 @@ export function FontTab({ prefs, onChange }: TabProps) {
           );
         })}
       </View>
-      <View
-        className="mt-3 rounded-2xl p-4 border"
-        style={{ backgroundColor: page.background, borderColor: colors.borderSubtle }}
-      >
+      <View className="mt-3 rounded-lg p-4" style={{ backgroundColor: page.background }}>
         <Text
-          style={{ fontFamily: Fonts.body, fontSize: px, lineHeight: px * 1.7, color: page.text }}
+          style={{ fontFamily: Fonts.ui, fontSize: px, lineHeight: px * 1.7, color: page.text }}
         >
           The fox knew of foxing too: pages mottled with brown spots, the way time itself reads a
           beloved book.
@@ -106,17 +103,17 @@ export function CanvasTab({ prefs, onChange }: TabProps) {
               <Pressable
                 key={canvas}
                 onPress={() => onChange({ canvasTheme: canvas })}
-                className="flex-1 rounded-2xl py-5 items-center justify-center"
+                className="flex-1 rounded-lg py-5 items-center justify-center"
                 style={{
                   backgroundColor: background,
                   borderWidth: 2,
-                  borderColor: active ? colors.brandUi : colors.borderSubtle,
+                  borderColor: active ? colors.textPrimary : "transparent",
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
               >
-                <Text style={{ fontFamily: Fonts.body, fontSize: 16, color: text }}>Aa</Text>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: text }}>Aa</Text>
                 <View className="flex-row items-center mt-1 gap-1">
                   {active ? <CheckCircle color={text} size={12} /> : null}
                   <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: text }}>{label}</Text>
@@ -190,7 +187,7 @@ export function ThemesTab({
               })
             }
           >
-            <Trash color={colors.textTertiary} size={16} />
+            <Trash color={colors.textSecondary} size={16} />
           </Pressable>
         )}
       </View>

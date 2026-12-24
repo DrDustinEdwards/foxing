@@ -50,7 +50,7 @@ export function ThreadsSection({
           onChangeText={(text) => text.trim() || setAsked("")}
           maxLength={120}
           placeholder="Search the discussions"
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           accessibilityLabel="Search the discussions"
           returnKeyType="search"
           autoCorrect={false}

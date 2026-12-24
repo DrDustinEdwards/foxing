@@ -16,7 +16,7 @@ import { ProfileHeader } from "@/components/profile/profile-header";
 import { ReadingCard } from "@/components/profile/reading-card";
 import { FollowButton } from "@/components/profile/follow-button";
 import { ReportButton } from "@/components/safety/report-button";
-import { Divider, StatTile } from "@/components/profile/stat-tile";
+import { StatTile } from "@/components/profile/stat-tile";
 import { SectionBlock } from "@/components/ui/section-label";
 import { personName } from "@foxing/client/read-words";
 import { BookRow } from "@/components/book/book-row";
@@ -53,7 +53,7 @@ export default function ProfileScreen() {
             style={{
               fontFamily: Fonts.ui,
               fontSize: 14,
-              color: colors.textTertiary,
+              color: colors.textSecondary,
               textAlign: "center",
               paddingVertical: 48,
             }}
@@ -64,8 +64,8 @@ export default function ProfileScreen() {
           <View className="items-center py-8">
             <ProfileHeader profile={page.profile} />
             <View className="flex-row items-center" style={{ gap: 6 }}>
-              <Lock color={colors.textTertiary} size={14} />
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
+              <Lock color={colors.textSecondary} size={14} />
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
                 This profile is private.
               </Text>
             </View>
@@ -131,24 +131,17 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
         )}
       </ProfileHeader>
 
-      <View className={`${CARD} flex-row mb-6`} style={{ paddingVertical: 14 }}>
-        {page.booksRead === null ? null : (
-          <>
-            <StatTile value={page.booksRead} label="Books" />
-            <Divider />
-          </>
-        )}
-        <StatTile value={page.highlightCount} label="Highlights" />
-        <Divider />
+      <View className="flex-row mb-6" style={{ gap: 6 }}>
+        {page.booksRead === null ? null : <StatTile value={page.booksRead} label="books" />}
+        <StatTile value={page.highlightCount} label="highlights" />
         <StatTile
           value={page.followingCount}
-          label="Following"
+          label="following"
           onPress={page.isOwner ? () => router.push("/follows?tab=following") : undefined}
         />
-        <Divider />
         <StatTile
           value={page.followerCount}
-          label="Followers"
+          label="followers"
           onPress={page.isOwner ? () => router.push("/follows?tab=followers") : undefined}
         />
       </View>
@@ -175,7 +168,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
             >
               <Text
                 style={{
-                  fontFamily: Fonts.bodyItalic,
+                  fontFamily: Fonts.bookItalic,
                   fontSize: 13,
                   color: colors.textPrimary,
                   lineHeight: 19,
@@ -189,7 +182,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                   style={{
                     fontFamily: Fonts.ui,
                     fontSize: 11,
-                    color: colors.textTertiary,
+                    color: colors.textSecondary,
                     marginTop: 6,
                   }}
                   numberOfLines={1}
@@ -222,7 +215,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                   style={{
                     fontFamily: Fonts.ui,
                     fontSize: 12,
-                    color: colors.textTertiary,
+                    color: colors.textSecondary,
                     marginTop: 2,
                   }}
                   numberOfLines={2}

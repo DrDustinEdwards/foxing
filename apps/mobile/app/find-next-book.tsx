@@ -4,6 +4,7 @@ import {
   useRefreshRecommendations,
   useSetBookStatus,
 } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { SHELF_LABELS } from "@foxing/types";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export default function FindNextBookScreen() {
           <>
             <Text
               style={{
-                fontFamily: Fonts.body,
+                fontFamily: Fonts.ui,
                 fontSize: 14,
                 color: colors.textSecondary,
                 marginBottom: 14,
@@ -66,10 +67,7 @@ export default function FindNextBookScreen() {
                 : "Picks drawn from what you read and love, with a reason for each."}
             </Text>
             {!data.isPlus ? (
-              <View
-                className="p-3 mb-4 rounded-2xl border"
-                style={{ borderColor: colors.borderBrand, backgroundColor: colors.bgSelected }}
-              >
+              <View className="p-3 mb-4 rounded-lg" style={{ backgroundColor: colors.fill }}>
                 <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandText }}>
                   Plus tunes these to you with AI-personalized reasons.
                 </Text>
@@ -77,14 +75,14 @@ export default function FindNextBookScreen() {
             ) : null}
             <Problem error={refresh.error ?? setBookStatus.error} />
             {data.recommendations.length === 0 ? (
-              <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textTertiary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
                 No recommendations yet.
               </Text>
             ) : (
               data.recommendations.map((r) => (
                 <View
                   key={r.bookId}
-                  className="p-3 mb-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+                  className="p-3 mb-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
                 >
                   <Text
                     style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}
@@ -95,16 +93,16 @@ export default function FindNextBookScreen() {
                     style={{
                       fontFamily: Fonts.ui,
                       fontSize: 12,
-                      color: colors.textTertiary,
+                      color: colors.textSecondary,
                       marginTop: 2,
                     }}
                   >
                     {r.author}
-                    {r.publicationYear ? ` · ${r.publicationYear}` : ""}
+                    {bookDate(r) ? ` · ${bookDate(r)}` : ""}
                   </Text>
                   <Text
                     style={{
-                      fontFamily: Fonts.bodyItalic,
+                      fontFamily: Fonts.bookItalic,
                       fontSize: 13,
                       color: colors.textSecondary,
                       marginTop: 8,

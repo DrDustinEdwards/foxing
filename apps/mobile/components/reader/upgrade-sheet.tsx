@@ -27,7 +27,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
             width: 48,
             height: 48,
             borderRadius: 24,
-            backgroundColor: colors.brandSubtle,
+            backgroundColor: colors.bgSunken,
             alignItems: "center",
             justifyContent: "center",
             marginBottom: 14,
@@ -37,7 +37,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
         </View>
         <Text
           style={{
-            fontFamily: Fonts.display,
+            fontFamily: Fonts.strong,
             fontSize: 20,
             color: colors.textPrimary,
             textAlign: "center",
@@ -48,7 +48,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
         </Text>
         <Text
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 15,
             lineHeight: 22,
             color: colors.textSecondary,
@@ -66,7 +66,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
           accessibilityLabel="Not now"
           style={{ paddingVertical: 8 }}
         >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textTertiary }}>
+          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
             Not now
           </Text>
         </Pressable>

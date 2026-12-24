@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, Platform, Pressable, Share, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
+import { BookDone } from "@/components/quote/book-done";
 import { CardPreview } from "@/components/quote/card-preview";
 import { TemplatePicker } from "@/components/quote/template-picker";
 import { type CardType, TEMPLATES, type TemplateId } from "@/components/quote/types";
@@ -45,6 +46,7 @@ export default function QuoteCardScreen() {
   const [passage, setPassage] = useState((params.passageText ?? "").slice(0, 500));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const shot = useRef<ViewShotRef | null>(null);
 
   const bookTitle = params.bookTitle || "Unknown title";
@@ -95,6 +97,17 @@ export default function QuoteCardScreen() {
       await MediaLibrary.saveToLibraryAsync(uri);
       setNotice("Saved to Photos.");
     });
+
+  if (cardType === "finished" && !sharing && params.bookId)
+    return (
+      <BookDone
+        bookId={params.bookId}
+        title={bookTitle}
+        coverUrl={params.coverUrl || null}
+        days={count(params.daysToRead)}
+        onShare={() => setSharing(true)}
+      />
+    );
 
   return (
     <Screen>
@@ -147,13 +160,13 @@ export default function QuoteCardScreen() {
         </View>
       </KeyboardAwareScrollView>
 
-      <View className="flex-row items-center gap-2 px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
+      <View className="flex-row items-center gap-2 px-4 py-3">
         <Pressable
           accessibilityRole="button"
           onPress={() => void save()}
           disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full border"
-          style={{ borderColor: colors.borderInteractive, opacity: busy ? 0.7 : 1 }}
+          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
+          style={{ backgroundColor: colors.fill, opacity: busy ? 0.7 : 1 }}
         >
           <DownloadSimple color={colors.textPrimary} size={16} />
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 13 }}>
@@ -164,7 +177,7 @@ export default function QuoteCardScreen() {
           accessibilityRole="button"
           onPress={() => void share()}
           disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full"
+          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
           style={{ backgroundColor: colors.brandUi }}
         >
           <ShareIcon color={colors.textOnBrand} size={16} />

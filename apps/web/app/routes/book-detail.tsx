@@ -1,6 +1,7 @@
 import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
-import { useMyBook, useShelves, yearText } from "@foxing/client";
+import { useMyBook, useShelves } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { catalogRepo, views } from "@foxing/core";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
@@ -109,6 +110,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         description: descriptionHtml ? htmlToText(descriptionHtml) : null,
         coverUrl: book.coverUrl,
         publicationYear: book.publicationYear,
+        yearLabel: book.yearLabel,
         language: book.language,
         wordCount: book.wordCount,
         subjects: book.subjects,
@@ -250,7 +252,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 </div>
 
                 <div className="fx-book-detail-row">
-                  {book.publicationYear ? <Chip>{yearText(book.publicationYear)}</Chip> : null}
+                  {bookDate(book) ? <Chip>{bookDate(book)}</Chip> : null}
                   {time ? <Chip>{time}</Chip> : null}
                   {book.publisher ? <Chip>{book.publisher}</Chip> : null}
                 </div>

@@ -4,6 +4,7 @@ import { readLine } from "@foxing/client/read-words";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";
+import { Title } from "@/components/ui/title";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -36,14 +37,12 @@ export default function JoinRead() {
     >
       {read ? (
         <>
-          <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
-            {read.title}
-          </Text>
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
+          <Title>{read.title}</Title>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
             {club ? memberCount(read.seatsTaken) : readLine(read, linePrice(read.price))}
           </Text>
           {read.about ? (
-            <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
               {read.about}
             </Text>
           ) : null}

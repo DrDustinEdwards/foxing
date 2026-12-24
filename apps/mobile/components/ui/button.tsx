@@ -1,8 +1,9 @@
 import { ActivityIndicator, Pressable, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 
-/** A pill button: filled for the one thing to do next, `quiet` for the rest. */
+/** Fox for the one thing to do next; `quiet` for the rest. */
 export function Button({
   label,
   quiet,
@@ -29,8 +30,8 @@ export function Button({
   onPress: () => void;
 }) {
   const colors = useColors();
-  const fill = destructive ? colors.error : colors.brandUi;
-  const ink = quiet ? colors.textPrimary : colors.textOnBrand;
+  const fill = quiet ? colors.fill : destructive ? colors.error : colors.brandUi;
+  const ink = quiet ? (destructive ? colors.error : colors.textPrimary) : colors.textOnBrand;
   return (
     <Pressable
       onPress={onPress}
@@ -39,18 +40,19 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled || !!busy, busy, expanded }}
       hitSlop={4}
-      className={`px-4 rounded-full border items-center ${wide ? "py-4" : "py-2"}`}
+      className="px-4 items-center justify-center"
       style={{
+        minHeight: wide ? 56 : 44,
+        borderRadius: Radius,
         alignSelf: wide ? "stretch" : "flex-start",
         opacity: disabled ? 0.6 : 1,
-        backgroundColor: quiet ? "transparent" : fill,
-        borderColor: quiet ? colors.borderInteractive : fill,
+        backgroundColor: fill,
       }}
     >
       {busy ? (
         <ActivityIndicator color={ink} />
       ) : (
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: wide ? 16 : 14, color: ink }}>
+        <Text style={{ fontFamily: Fonts.strong, fontSize: wide ? 17 : 15, color: ink }}>
           {label}
         </Text>
       )}

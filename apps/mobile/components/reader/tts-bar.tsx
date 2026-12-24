@@ -124,7 +124,7 @@ export function TtsBar({
       className="absolute bottom-0 left-0 right-0"
     >
       <View
-        className="mx-3 mb-2 rounded-2xl border bg-bg-elevated-light dark:bg-bg-elevated-dark border-border-subtle-light dark:border-border-subtle-dark"
+        className="mx-3 mb-2 rounded-lg bg-bg-base-light dark:bg-bg-base-dark"
         style={{
           padding: 12,
           gap: 10,
@@ -151,7 +151,7 @@ export function TtsBar({
         ) : (
           <Text
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 13,
               color: colors.textPrimary,
               lineHeight: 19,

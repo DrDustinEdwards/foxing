@@ -41,17 +41,19 @@ export function ToggleRow({
 }) {
   const colors = useColors();
   return (
-    <View
-      className="flex-row items-center px-3 py-3 border-t"
-      style={{ borderTopColor: colors.borderSubtle }}
-    >
+    <View className="flex-row items-center px-3 py-3">
       <View style={{ flex: 1, paddingRight: 12 }}>
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
           {label}
         </Text>
         {sub ? (
           <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 2 }}
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 11,
+              color: colors.textSecondary,
+              marginTop: 2,
+            }}
           >
             {sub}
           </Text>
@@ -62,7 +64,7 @@ export function ToggleRow({
         accessibilityHint={sub}
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
+        trackColor={{ false: colors.bgDisabled, true: colors.textPrimary }}
       />
     </View>
   );
@@ -81,12 +83,12 @@ export function SegmentedRow<T extends string>({
 }) {
   const colors = useColors();
   return (
-    <View className="px-3 py-3 border-t" style={{ borderTopColor: colors.borderSubtle }}>
+    <View className="px-3 py-3">
       <Text
         style={{
           fontFamily: Fonts.uiMedium,
           fontSize: 12,
-          color: colors.textTertiary,
+          color: colors.textSecondary,
           marginBottom: 6,
         }}
       >
@@ -121,10 +123,7 @@ export function TimeRow({
 }) {
   const colors = useColors();
   return (
-    <View
-      className="flex-row items-center px-3 py-3 border-t"
-      style={{ borderTopColor: colors.borderSubtle }}
-    >
+    <View className="flex-row items-center px-3 py-3">
       <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {label}
       </Text>
@@ -155,8 +154,7 @@ export function LinkRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="flex-row items-center px-3 py-3 border-t"
-      style={{ borderTopColor: colors.borderSubtle }}
+      className="flex-row items-center px-3 py-3"
     >
       {Icon ? (
         <View style={{ marginRight: 10 }}>
@@ -166,7 +164,7 @@ export function LinkRow({
       <Text style={{ flex: 1, fontFamily: Fonts.uiMedium, fontSize: 14, color: tint }}>
         {label}
       </Text>
-      <CaretRight color={colors.textTertiary} size={14} />
+      <CaretRight color={colors.textSecondary} size={14} />
     </Pressable>
   );
 }

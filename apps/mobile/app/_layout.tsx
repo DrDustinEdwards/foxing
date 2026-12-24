@@ -10,13 +10,14 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import { IconContext } from "phosphor-react-native";
-import { Fraunces_600SemiBold, Fraunces_700Bold } from "@expo-google-fonts/fraunces";
 import {
-  SourceSerif4_400Regular,
-  SourceSerif4_400Regular_Italic,
-} from "@expo-google-fonts/source-serif-4";
-import { DMSans_400Regular, DMSans_500Medium } from "@expo-google-fonts/dm-sans";
-import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
+  Archivo_400Regular,
+  Archivo_600SemiBold,
+  Archivo_700Bold,
+  Archivo_800ExtraBold,
+  Archivo_900Black,
+} from "@expo-google-fonts/archivo";
+import { Literata_400Regular, Literata_400Regular_Italic } from "@expo-google-fonts/literata";
 import { FoxingDataProvider, useMe, useSavedTimezone, useStreak } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
@@ -60,14 +61,14 @@ function RootLayout() {
   useSavedTimezone(me.data?.profile?.timezone);
 
   const [fontsLoaded, fontsError] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-    SourceSerif4_400Regular,
-    SourceSerif4_400Regular_Italic,
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMMono_400Regular,
-    DMMono_500Medium,
+    ArchivoCondensed_800ExtraBold: require("../assets/fonts/ArchivoCondensed-ExtraBold.ttf"),
+    Archivo_400Regular,
+    Archivo_600SemiBold,
+    Archivo_700Bold,
+    Archivo_800ExtraBold,
+    Archivo_900Black,
+    Literata_400Regular,
+    Literata_400Regular_Italic,
   });
 
   useEffect(() => {

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Line } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
 import { highlightSwatch, useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import {
   PrivacySelector,
   visibilityToPrivacy,
@@ -149,7 +150,7 @@ export function FloatingPill({
           style={{
             width: 1,
             height: 22,
-            backgroundColor: colors.borderSubtle,
+            backgroundColor: colors.bgSunken,
             marginHorizontal: 2,
           }}
         />
@@ -175,8 +176,6 @@ function Swatch({ color, size }: { color: HighlightColor; size: number }) {
         height: size,
         borderRadius: size / 2,
         backgroundColor: highlightSwatch(colors, color),
-        borderWidth: 1,
-        borderColor: colors.borderSubtle,
       }}
     />
   );
@@ -196,14 +195,13 @@ function Card({ label, wide, children }: { label: string; wide?: boolean; childr
       <View
         accessibilityViewIsModal
         accessibilityLabel={label}
-        className={wide ? "border" : "flex-row items-center border"}
+        className={wide ? undefined : "flex-row items-center"}
         style={{
           marginBottom: 56,
           maxWidth: "100%",
           width: wide ? 340 : undefined,
           backgroundColor: colors.bgSurface,
-          borderColor: colors.borderSubtle,
-          borderRadius: wide ? 20 : 999,
+          borderRadius: Radius,
           padding: wide ? 14 : 4,
           shadowColor: colors.shadowMd,
           shadowOpacity: 1,

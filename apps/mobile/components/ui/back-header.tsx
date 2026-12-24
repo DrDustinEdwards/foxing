@@ -33,7 +33,7 @@ export function BackHeader({
           numberOfLines={1}
           style={{
             flex: 1,
-            fontFamily: Fonts.display,
+            fontFamily: Fonts.heavy,
             fontSize: 18,
             color: colors.textPrimary,
             marginLeft: 4,

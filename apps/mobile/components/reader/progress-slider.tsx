@@ -81,7 +81,7 @@ export function ProgressSlider({
         style={{
           height: 4,
           borderRadius: 2,
-          backgroundColor: colors.borderSubtle,
+          backgroundColor: colors.bgSunken,
           overflow: "visible",
         }}
       >
@@ -118,9 +118,7 @@ export function ProgressSlider({
             position: "absolute",
             top: -22,
             left: Math.max(0, Math.min(width - 40, width * filled - 20)),
-            backgroundColor: colors.bgElevated,
-            borderColor: colors.borderSubtle,
-            borderWidth: 1,
+            backgroundColor: colors.bgBase,
             borderRadius: 6,
             paddingHorizontal: 6,
             paddingVertical: 2,
@@ -128,7 +126,7 @@ export function ProgressSlider({
         >
           <Text
             style={{
-              fontFamily: Fonts.mono,
+              fontFamily: Fonts.ui,
               fontSize: 10,
               color: colors.textPrimary,
             }}

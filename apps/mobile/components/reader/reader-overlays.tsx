@@ -29,7 +29,7 @@ export function ReaderToast({ message, onHide }: { message: string | null; onHid
       <View accessibilityLiveRegion="polite">
         {message ? (
           <View
-            className="mx-6 mb-6 px-4 py-3 rounded-xl"
+            className="mx-6 mb-6 px-4 py-3 rounded-lg"
             style={{ backgroundColor: colors.tooltipBg, alignItems: "center" }}
           >
             <Text

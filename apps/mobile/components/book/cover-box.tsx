@@ -9,12 +9,13 @@ import {
 import { BookOpen } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { CoverRadius } from "@/constants/shape";
 
 export function CoverBox({
   uri,
   width,
   height,
-  radius = 6,
+  radius = CoverRadius,
   iconSize = 20,
   title,
   imageLabel,
@@ -57,9 +58,9 @@ export function CoverBox({
       ) : title ? (
         <Text
           style={{
-            fontFamily: Fonts.display,
+            fontFamily: Fonts.strong,
             fontSize: 14,
-            color: colors.textTertiary,
+            color: colors.textSecondary,
             textAlign: "center",
             padding: 8,
           }}
@@ -68,7 +69,7 @@ export function CoverBox({
           {title}
         </Text>
       ) : (
-        <BookOpen color={colors.textTertiary} size={iconSize} />
+        <BookOpen color={colors.textSecondary} size={iconSize} />
       )}
     </View>
   );
