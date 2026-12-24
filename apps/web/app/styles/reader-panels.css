@@ -170,6 +170,9 @@
     gap: var(--space-1);
 
     & > :is(a, button) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-block-size: 2.75rem;
       min-inline-size: 2.75rem;
     }
