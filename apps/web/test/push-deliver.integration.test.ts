@@ -261,6 +261,12 @@ describe("email copies (core -> local D1, stub mailer)", () => {
 
   it("tells the admins of a report, never what was written, and a child safety one at once", async () => {
     await seedReader({ tokens: ["live"] });
+    // A live test account: what the check holds of its writing is told to no one, unless a child is at risk.
+    await seedUser("t1");
+    await db()
+      .update(schema.user)
+      .set({ email: "e2e-plus@foxing.app" })
+      .where(eq(schema.user.id, "t1"));
     const at = Date.now();
     const report = {
       reporterId: "u1",
@@ -272,7 +278,8 @@ describe("email copies (core -> local D1, stub mailer)", () => {
       .insert(schema.reports)
       .values([
         { ...report, id: "r1", targetType: "club_post", reason: "spam" },
-        { ...report, id: "r2", targetType: "annotation", reason: "child_safety" },
+        { ...report, id: "r2", targetType: "annotation", reason: "child_safety", reporterId: "t1" },
+        { ...report, id: "r0", targetType: "club_post", reason: "spam", reporterId: "t1" },
       ]);
     const write = (now = at) => reportNotices.writeReportNotices(db(), ["u1@example.com"], now);
     expect(await write()).toBe(2);
@@ -316,24 +323,6 @@ describe("email copies (core -> local D1, stub mailer)", () => {
       });
     expect(plan("report_urgent")).toMatchObject({ action: "send", push: true, email: true });
     expect(plan("report_received").action).toBe("wait");
-  });
-
-  it("tells no one of what a live test account wrote, unless a child is at risk", async () => {
-    await seedReader({ tokens: ["live"] });
-    await seedUser("t1");
-    await db()
-      .update(schema.user)
-      .set({ email: "e2e-plus@foxing.app" })
-      .where(eq(schema.user.id, "t1"));
-    const report = { reporterId: "t1", targetId: "p1", createdAt: new Date() };
-    await db()
-      .insert(schema.reports)
-      .values([
-        { ...report, id: "r1", targetType: "club_post", reason: "spam" },
-        { ...report, id: "r2", targetType: "annotation", reason: "child_safety" },
-      ]);
-    expect(await reportNotices.writeReportNotices(db(), ["u1@example.com"], Date.now())).toBe(1);
-    expect((await row())?.dedupeKey).toBe("report:r2");
   });
 
   it("sends no email to a reader with a phone unless they ask for copies", async () => {
