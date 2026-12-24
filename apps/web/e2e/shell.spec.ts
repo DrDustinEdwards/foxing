@@ -5,12 +5,26 @@ import { expectNoSeriousViolations } from "./helpers";
 // e2e/authed/shell.spec.ts. The header's own behavior (panels, the phone sheet,
 // Escape) is Capsomer's and tested there; these lock what Foxing puts in it.
 test.describe("app shell", () => {
-  test('"/" stays the marketing page for anonymous visitors', async ({ page }) => {
-    await page.goto("/");
+  test('"/" stays the marketing page for anonymous visitors, and its example club works', async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/$/);
     await expect(
       page.getByRole("heading", { level: 1, name: /just finish the foxing book/i }),
     ).toBeVisible();
+
+    // Its example club opens a note as the slider reaches the note's chapter.
+    const slider = page.getByRole("slider", { name: "Drag to read ahead." });
+    const last = page.getByText("I gasped on the train.");
+    await expect(page.getByText("3 more notes are ahead of you.")).toBeVisible();
+    await expect(last).toBeHidden();
+    await slider.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "12 of 24 chapters read");
+    await expect(last).toBeVisible();
+    await expect(page.getByText("Every note is open.")).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 
   test("a chart's toolbar shows its inline icons and responds to hover", async ({ page }) => {

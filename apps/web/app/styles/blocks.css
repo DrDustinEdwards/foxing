@@ -62,7 +62,9 @@
   gap: var(--space-1);
   min-inline-size: 0;
 
+  /* As tall as its chapter, giving way only to a face above it. */
   & > i {
+    flex: 0 1 auto;
     inline-size: 100%;
   }
   & > .cap-avatar {

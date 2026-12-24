@@ -1,11 +1,10 @@
 import { catalogRepo, views } from "@foxing/core";
 import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
 import { money } from "@foxing/client/read-words";
-import { Avatar } from "capsomer/react/avatar";
-import "capsomer/avatar.css";
 import { redirect } from "react-router";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
+import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
 import { Button } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
@@ -40,28 +39,6 @@ export function meta({ location }: Route.MetaArgs) {
     jsonLd(foxingOrganizationLd()),
   ];
 }
-
-// An example club, drawn to show what a note does; no reader on Foxing is in it.
-const BARS = [5, 4, 5, 4, 6, 6, 6, 6, 5, 6, 5, 8, 5, 5, 5, 5, 6, 7, 5, 6, 10, 9, 9, 4];
-const READERS: Record<number, string> = {
-  5: "Jo",
-  7: "Nora",
-  10: "Maya",
-  13: "Priya",
-};
-const NOTES = [
-  ["Jo", "chapter 1", "Sir Walter reads his own entry in the Baronetage for fun. I know this man."],
-  [
-    "Maya",
-    "chapter 4",
-    "Eight years ago she was nineteen and they talked her out of him. I am already furious.",
-  ],
-  [
-    "Priya",
-    "chapter 7",
-    "He says she is so altered he would not have known her. And Mary tells her.",
-  ],
-] as const;
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { pick, books, posts } = loaderData;
@@ -109,44 +86,16 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </section>
 
       <section className="fx-band" data-tone="surface">
-        <div className="fx-wrap fx-home-split">
+        <div className="fx-wrap fx-home-split" data-align="start">
           <div className="cap-stack" data-gap="5">
             <h2 className="fx-head">Nobody spoils chapter 12.</h2>
             <p>
               Your friends write in the margins as they read. Each note stays shut until you reach
               its chapter, so the group chat is finally safe to open.
             </p>
+            <p className="fx-home-hint">Go on, drag yourself ahead and see what Priya said.</p>
           </div>
-          <figure className="cap-stack fx-block fx-home-demo" data-gap="4">
-            <figcaption className="fx-small-dim">An example club, at chapter 8.</figcaption>
-            <div
-              className="fx-bars"
-              data-people
-              role="img"
-              aria-label="8 of 24 chapters read, with three friends further along or behind"
-            >
-              {BARS.map((h, i) => (
-                <span key={i}>
-                  {READERS[i] ? <Avatar name={READERS[i]} size="sm" /> : null}
-                  <i data-h={h} data-state={i < 8 ? "read" : undefined} />
-                </span>
-              ))}
-            </div>
-            {NOTES.map(([who, where, said]) => (
-              <div key={who} className="fx-row">
-                <Avatar name={who} />
-                <span className="fx-row-main">
-                  <small>
-                    {who}, {where}
-                  </small>
-                  <span>{said}</span>
-                </span>
-              </div>
-            ))}
-            <p>
-              <strong>3 more notes are ahead of you. They open as you read.</strong>
-            </p>
-          </figure>
+          <NoteDemo />
         </div>
       </section>
 
