@@ -13,18 +13,10 @@ import { ChapterBars } from "~/components/chapter-bars";
 import { Button, Container, TagPill } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { coverAttributes } from "~/lib/images";
-import {
-  affiliateConfig,
-  catalogPageHeaders,
-  loaderBase,
-} from "~/lib/loader.server";
+import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
-import {
-  excerpt,
-  htmlToText,
-  plural,
-} from "@drdustinedwards/site-helpers/text";
+import { excerpt, htmlToText, plural } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
@@ -80,10 +72,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const user = await sessionUserFromRequest(request, env);
   const userId = user?.id ?? null;
   const [myBook, shelves] = userId
-    ? await Promise.all([
-        views.myBook(db, userId, book.id),
-        views.shelves(db, userId),
-      ])
+    ? await Promise.all([views.myBook(db, userId, book.id), views.shelves(db, userId)])
     : [undefined, []];
 
   // The chapters and their minutes; a book with no text to count has none, and its page says its length in words.
@@ -91,26 +80,18 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     .getBookById(db, book.id, userId)
     .then((row) => (row ? bodyBars(db, env.MEDIA, userId, row) : []))
     .catch((error) => {
-      logEvent(
-        "book_chapters_failed",
-        { bookId: book.id, error },
-        { level: "error" },
-      );
+      logEvent("book_chapters_failed", { bookId: book.id, error }, { level: "error" });
       return [];
     });
-  const read =
-    userId && chapters.length
-      ? await finishedChapterIds(db, userId, book.id)
-      : [];
+  const read = userId && chapters.length ? await finishedChapterIds(db, userId, book.id) : [];
 
   // The catalog's own description first, the generated one only where it was filler or empty.
-  const [descriptionHtml, authorBio, readingOrder, similarBooks] =
-    await Promise.all([
-      textHtml(book.description ?? page.ai.description),
-      textHtml(page.ai.authorBio),
-      textHtml(page.ai.readingOrder),
-      textHtml(page.ai.similarBooks),
-    ]);
+  const [descriptionHtml, authorBio, readingOrder, similarBooks] = await Promise.all([
+    textHtml(book.description ?? page.ai.description),
+    textHtml(page.ai.authorBio),
+    textHtml(page.ai.readingOrder),
+    textHtml(page.ai.similarBooks),
+  ]);
 
   const link = coverLink(book.coverUrl);
   return data(
@@ -139,10 +120,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         { id: "author", title: `About ${book.author}`, html: authorBio },
         { id: "reading-order", title: "Reading order", html: readingOrder },
         { id: "similar", title: "If you like this", html: similarBooks },
-      ].filter(
-        (n): n is { id: string; title: string; html: string } =>
-          n.html !== null,
-      ),
+      ].filter((n): n is { id: string; title: string; html: string } => n.html !== null),
       book: {
         slug: book.slug,
         title: book.title,
@@ -193,12 +171,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 }
 
 /** "24 chapters. About 6 hours. Free.": what there is to read, from the chapters, else from the word count. */
-function facts(
-  chapters: number,
-  minutes: number | null,
-  words: number | null,
-  free: boolean,
-) {
+function facts(chapters: number, minutes: number | null, words: number | null, free: boolean) {
   const total = minutes ?? (words ? Math.round(words / 250) : null);
   return [
     chapters > 1 ? plural(chapters, "chapter") : null,
@@ -215,8 +188,7 @@ function facts(
 }
 
 export default function BookDetail({ loaderData }: Route.ComponentProps) {
-  const { book, awards, related, buys, readable, descriptionHtml, notes } =
-    loaderData;
+  const { book, awards, related, buys, readable, descriptionHtml, notes } = loaderData;
   const { signedIn, bookId, loginHref, reads, chapters } = loaderData;
   const mine = useMyBook(bookId, loaderData.myBook, signedIn).data;
   const shelves = useShelves(loaderData.shelves).data;
@@ -255,23 +227,14 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     {year ? `, ${year}` : ""}
                   </p>
                   <p className="fx-book-detail-text">
-                    {facts(
-                      chapters.length,
-                      minutesFrom(chapters, 0),
-                      book.wordCount,
-                      readable,
-                    )}
+                    {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount, readable)}
                   </p>
                 </div>
               </div>
 
               <div className="fx-book-detail-stack" data-no-prefetch>
                 {readable ? (
-                  <Button
-                    to={`/read/${book.slug}`}
-                    variant="primary"
-                    className="fx-wide"
-                  >
+                  <Button to={`/read/${book.slug}`} variant="primary" className="fx-wide">
                     Start reading
                   </Button>
                 ) : null}
@@ -305,9 +268,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     key={b.retailer}
                     href={b.url}
                     variant={b.retailer === "bookshop" ? "secondary" : "quiet"}
-                    className={
-                      b.retailer === "bookshop" ? undefined : "fx-btn-ghost"
-                    }
+                    className={b.retailer === "bookshop" ? undefined : "fx-btn-ghost"}
                     away
                     newTab
                     sponsored={b.sponsored}
@@ -329,13 +290,8 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                         label={`${plural(chapters.length, "chapter")}, from ${Math.min(...times)} to ${plural(Math.max(...times), "minute")} long`}
                       />
                       <p className="fx-bars-ends">
-                        <span>
-                          Shortest chapter,{" "}
-                          {plural(Math.min(...times), "minute")}
-                        </span>
-                        <span>
-                          Longest, {plural(Math.max(...times), "minute")}
-                        </span>
+                        <span>Shortest chapter, {plural(Math.min(...times), "minute")}</span>
+                        <span>Longest, {plural(Math.max(...times), "minute")}</span>
                       </p>
                     </div>
                   ) : null}
@@ -347,9 +303,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     />
                   ) : null}
                   {book.publisher ? (
-                    <p className="fx-small-dim">
-                      Published by {book.publisher}
-                    </p>
+                    <p className="fx-small-dim">Published by {book.publisher}</p>
                   ) : null}
                 </div>
               ) : null}
@@ -412,10 +366,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   {notes.map((n) => (
                     <details key={n.id}>
                       <summary className="fx-summary">{n.title}</summary>
-                      <div
-                        className="article-prose"
-                        dangerouslySetInnerHTML={markup(n.html)}
-                      />
+                      <div className="article-prose" dangerouslySetInnerHTML={markup(n.html)} />
                     </details>
                   ))}
                 </div>
@@ -424,10 +375,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               {book.subjects.length > 0 ? (
                 <div className="cap-cluster" data-gap="3">
                   {book.subjects.map((s) => (
-                    <TagPill
-                      key={s}
-                      to={`/books?subject=${encodeURIComponent(s)}`}
-                    >
+                    <TagPill key={s} to={`/books?subject=${encodeURIComponent(s)}`}>
                       {catalogRepo.genreLabel(s)}
                     </TagPill>
                   ))}

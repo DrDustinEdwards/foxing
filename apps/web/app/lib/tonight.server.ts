@@ -9,7 +9,5 @@ export async function bodyBars(
   book: Parameters<typeof bookChapterList>[3],
 ): Promise<Bar[]> {
   const list = await bookChapterList(db, bucket, viewerId, book);
-  return list.chapters
-    .filter((c) => c.isBody)
-    .map((c) => ({ id: c.id, minutes: c.minutes }));
+  return list.chapters.filter((c) => c.isBody).map((c) => ({ id: c.id, minutes: c.minutes }));
 }

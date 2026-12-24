@@ -40,12 +40,7 @@ export function Discover({
         <SearchBox />
         <nav aria-label="What to look for" className="cap-cluster" data-gap="3">
           {WAYS.map(([href, label]) => (
-            <a
-              key={label}
-              href={href}
-              className="cap-chip"
-              aria-current={label === "Everything"}
-            >
+            <a key={label} href={href} className="cap-chip" aria-current={label === "Everything"}>
               {label}
             </a>
           ))}
@@ -71,8 +66,7 @@ export function Discover({
                   <p>
                     {r.opensOn ? (
                       <>
-                        Starts <Time at={Date.parse(r.opensOn)} format="date" />
-                        .{" "}
+                        Starts <Time at={Date.parse(r.opensOn)} format="date" />.{" "}
                       </>
                     ) : null}
                     {r.seatsTaken} {r.seatsTaken === 1 ? "reader" : "readers"}.
@@ -119,11 +113,7 @@ export function Discover({
           </h2>
           <div className="fx-rows">
             {releases.map((r) => (
-              <Link
-                key={r.book.id}
-                to={`/writers/${r.writer.username}`}
-                className="fx-row"
-              >
+              <Link key={r.book.id} to={`/writers/${r.writer.username}`} className="fx-row">
                 <CoverImage
                   src={r.book.coverUrl}
                   alt=""

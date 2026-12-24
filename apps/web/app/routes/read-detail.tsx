@@ -2,11 +2,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { useMutedUntil } from "@foxing/client/book-clubs";
 import { useReadLive, useReadPage } from "@foxing/client";
 import { catalogRepo, type Db, views } from "@foxing/core";
-import type {
-  ReadPageChapter,
-  ReadPublicPage,
-  ReadSeatPage,
-} from "@foxing/types";
+import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
@@ -22,10 +18,7 @@ import { Ratings } from "~/components/reads/ratings";
 import { Muted } from "~/components/reads/posts";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
-import {
-  NextMeeting,
-  WhereEveryoneIs,
-} from "~/components/reads/where-everyone";
+import { NextMeeting, WhereEveryoneIs } from "~/components/reads/where-everyone";
 import { bodyBars } from "~/lib/tonight.server";
 import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
@@ -41,10 +34,7 @@ import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   // A link-only read opens to a person without a seat only with its code.
-  const { env, db, reader, userId, url, code } = await openPage(
-    context,
-    request,
-  );
+  const { env, db, reader, userId, url, code } = await openPage(context, request);
   const page = await views.readPage(db, params.slug, userId, {
     code,
     billing: pageBilling(env, db),
@@ -73,12 +63,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     page,
     code,
     adult: !!reader.profile.adultConfirmedAt,
-    minutes: await chapterMinutes(
-      db,
-      env.MEDIA,
-      reader.user.id,
-      page.read.book?.id,
-    ),
+    minutes: await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id),
     signIn: null,
     viewerId: reader.user.id,
   };
@@ -95,9 +80,7 @@ async function chapterMinutes(
   try {
     const book = await catalogRepo.getBookById(db, bookId, viewerId);
     const bars = book ? await bodyBars(db, bucket, viewerId, book) : [];
-    return Object.fromEntries(
-      bars.flatMap((b) => (b.minutes ? [[b.id, b.minutes]] : [])),
-    );
+    return Object.fromEntries(bars.flatMap((b) => (b.minutes ? [[b.id, b.minutes]] : [])));
   } catch (error) {
     logEvent("read_minutes_failed", { bookId, error }, { level: "error" });
     return {};
@@ -111,12 +94,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 type PublicProps = { page: ReadPublicPage; code?: string; adult: boolean };
 
-function PublicRead({
-  page,
-  code,
-  adult,
-  signIn,
-}: PublicProps & { signIn: string | null }) {
+function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: string | null }) {
   return (
     <>
       {signIn ? (
@@ -146,10 +124,7 @@ function PublicRead({
         </h2>
         <ol className="cap-stack" data-gap="2">
           {page.chapters.map((c) => (
-            <li
-              key={c.chapterId}
-              className="fx-between fx-club-schedule-card-4"
-            >
+            <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
               <span className="cap-text">{c.title}</span>
               {c.opensAt ? (
                 <span className="fx-caps-wide">
@@ -186,9 +161,7 @@ function ChapterRow({
   return (
     <li className="fx-between fx-club-schedule-card-4">
       {chapter.isOpen ? (
-        <Link to={`/reads/${slug}/chapters/${chapter.chapterId}`}>
-          {chapter.title}
-        </Link>
+        <Link to={`/reads/${slug}/chapters/${chapter.chapterId}`}>{chapter.title}</Link>
       ) : (
         <span className="cap-text" data-tone="dim">
           {chapter.title}
@@ -224,16 +197,12 @@ function SeatRead({
       <Muted until={mutedUntil} />
       <p className="cap-text" data-size="small" data-face="ui">
         {read.book ? (
-          <Link to={`/read/${read.book.slug}?read=${read.id}`}>
-            Open the book
-          </Link>
+          <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>
         ) : null}
         {read.book ? (
           <>
             {" · "}
-            <Link to={`/reads/${slug}/keepsake`}>
-              Our copy, with everyone's notes
-            </Link>
+            <Link to={`/reads/${slug}/keepsake`}>Our copy, with everyone's notes</Link>
           </>
         ) : null}
         {leads ? (
@@ -261,45 +230,24 @@ function SeatRead({
 
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">
-          <WhereEveryoneIs
-            readId={read.id}
-            slug={slug}
-            chapters={chapters}
-            minutes={minutes}
-          />
+          <WhereEveryoneIs readId={read.id} slug={slug} chapters={chapters} minutes={minutes} />
           <section className="cap-stack" data-gap="4">
             <div className="cap-spread" data-gap="4" data-align="center">
               <h2 className="cap-title" data-size="3">
                 Chapters
               </h2>
               {page.streak ? (
-                <span className="fx-caps-wide">
-                  {page.streak} in a row on time
-                </span>
+                <span className="fx-caps-wide">{page.streak} in a row on time</span>
               ) : null}
             </div>
             {chapters.length === 0 ? (
-              <p
-                className="cap-text"
-                data-size="small"
-                data-tone="dim"
-                data-face="ui"
-              >
+              <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                 No chapters are set yet.
               </p>
             ) : (
-              <ol
-                className="cap-stack"
-                data-gap="2"
-                data-testid="read-chapters"
-              >
+              <ol className="cap-stack" data-gap="2" data-testid="read-chapters">
                 {chapters.map((c) => (
-                  <ChapterRow
-                    key={c.chapterId}
-                    slug={slug}
-                    chapter={c}
-                    seats={read.seatsTaken}
-                  />
+                  <ChapterRow key={c.chapterId} slug={slug} chapter={c} seats={read.seatsTaken} />
                 ))}
               </ol>
             )}
@@ -343,10 +291,7 @@ function SeatRead({
   );
 }
 
-export default function ReadDetail({
-  loaderData,
-  params,
-}: Route.ComponentProps) {
+export default function ReadDetail({ loaderData, params }: Route.ComponentProps) {
   const page = useReadPage(params.slug, loaderData.page, loaderData.code).data;
   const { read } = page;
 
@@ -376,36 +321,21 @@ export default function ReadDetail({
           {read.club ? (
             <p className="cap-text" data-size="small" data-face="ui">
               A read of the book club{" "}
-              <Link to={`/clubs/${read.club.slug ?? read.club.id}`}>
-                {read.club.name}
-              </Link>
+              <Link to={`/clubs/${read.club.slug ?? read.club.id}`}>{read.club.name}</Link>
             </p>
           ) : null}
-          {read.about ? (
-            <p className="fx-club-detail-text">{read.about}</p>
-          ) : null}
-          <p
-            className="cap-text"
-            data-size="small"
-            data-tone="dim"
-            data-face="ui"
-          >
+          {read.about ? <p className="fx-club-detail-text">{read.about}</p> : null}
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {readLine(read)}
           </p>
           {read.leader ? (
             <p className="cap-text" data-size="small" data-face="ui">
-              <Link to={`/u/${read.leader.username}`}>
-                About {personName(read.leader)}
-              </Link>
+              <Link to={`/u/${read.leader.username}`}>About {personName(read.leader)}</Link>
             </p>
           ) : null}
         </div>
         {page.view === "seat" ? (
-          <SeatRead
-            page={page}
-            viewerId={loaderData.viewerId}
-            minutes={loaderData.minutes}
-          />
+          <SeatRead page={page} viewerId={loaderData.viewerId} minutes={loaderData.minutes} />
         ) : (
           <PublicRead {...loaderData} page={page} />
         )}

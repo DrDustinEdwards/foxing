@@ -87,7 +87,9 @@ export function ForYouLists<Card extends { id: string }>({
     <>
       {forYou.shelf.length > 0 ? (
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-head" data-size="block">{what} reading a book on your shelf</h2>
+          <h2 className="fx-head" data-size="block">
+            {what} reading a book on your shelf
+          </h2>
           <div className="fx-clubs-grid">
             {forYou.shelf.map((card) => (
               <div key={card.id}>{row(card)}</div>
@@ -97,7 +99,9 @@ export function ForYouLists<Card extends { id: string }>({
       ) : null}
       {forYou.friends.length > 0 ? (
         <section className="cap-stack" data-gap="5">
-          <h2 className="fx-head" data-size="block">{what} with people you follow</h2>
+          <h2 className="fx-head" data-size="block">
+            {what} with people you follow
+          </h2>
           <div className="fx-clubs-grid">
             {forYou.friends.map((card) => (
               <div key={card.id} className="cap-stack" data-gap="2">

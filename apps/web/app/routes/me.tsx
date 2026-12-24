@@ -9,11 +9,7 @@ import "capsomer/meter.css";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
-import {
-  COLLECTION_LINKS,
-  READING_LINKS,
-  VOCABULARY_LINK,
-} from "~/lib/record-links";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import type { Route } from "./+types/me";
 import "~/styles/stats.css";
 import { noindexPageMeta } from "~/lib/seo";
@@ -31,9 +27,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       bio: profile.bio,
-      favoriteGenres: (profile.favoriteGenres ?? []).map(
-        catalogRepo.genreLabel,
-      ),
+      favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
     },
     joined: formatDate(profile.createdAt, { style: "monthYear" }),
     year: stats.year,
@@ -66,8 +60,7 @@ const ROWS = [
 ];
 
 export default function Me({ loaderData }: Route.ComponentProps) {
-  const { profile, joined, year, finished, target, streak, highlights, plus } =
-    loaderData;
+  const { profile, joined, year, finished, target, streak, highlights, plus } = loaderData;
   const name = personName(profile);
   const tiles = [
     { label: "books this year", value: finished },
@@ -95,19 +88,13 @@ export default function Me({ loaderData }: Route.ComponentProps) {
         {profile.bio ? <p>{profile.bio}</p> : null}
 
         <div className="cap-cluster" data-gap="3">
-          <ButtonLink to={`/u/${profile.username}`}>
-            Your profile page
-          </ButtonLink>
+          <ButtonLink to={`/u/${profile.username}`}>Your profile page</ButtonLink>
           <ButtonLink to="/diary/new">Log a book</ButtonLink>
         </div>
 
         <dl className="fx-me-tiles">
           {tiles.map((tile) => (
-            <div
-              key={tile.label}
-              className="fx-block cap-stack fx-flip"
-              data-gap="1"
-            >
+            <div key={tile.label} className="fx-block cap-stack fx-flip" data-gap="1">
               <dt className="fx-small-dim">{tile.label}</dt>
               <dd className="fx-numeral">{tile.value}</dd>
             </div>
@@ -166,8 +153,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
             <p>
               <strong>Foxing Plus</strong>
               <br />
-              {money(PLUS_PRICING.monthlyCents, "usd")} a month. AI helps you
-              through a book.
+              {money(PLUS_PRICING.monthlyCents, "usd")} a month. AI helps you through a book.
             </p>
             <ButtonLink to="/features">See Plus</ButtonLink>
           </div>

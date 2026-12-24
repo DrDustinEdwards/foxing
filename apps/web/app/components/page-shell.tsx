@@ -1,13 +1,6 @@
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
-import {
-  Icon,
-  iconBell,
-  iconBook,
-  iconLibrary,
-  iconSearch,
-  iconUser,
-} from "capsomer/react/icons";
+import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
 import {
   type HeaderExtra,
   type HeaderSection,

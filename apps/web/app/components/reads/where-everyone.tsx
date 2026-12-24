@@ -1,11 +1,7 @@
 import { useRsvp } from "@foxing/client";
 import { useMembers } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import {
-  meetingAnswers,
-  meetingPlace,
-  splitMeetings,
-} from "@foxing/client/talk-words";
+import { meetingAnswers, meetingPlace, splitMeetings } from "@foxing/client/talk-words";
 import type { ReadMeeting, ReadPageChapter } from "@foxing/types";
 import { Avatar } from "capsomer/react/avatar";
 import { useNow } from "capsomer/react/hooks";
@@ -30,22 +26,12 @@ export function NextMeeting({
   const [opened] = useState(() => Date.now());
   const now = useNow(60_000, opened);
   const rsvp = useRsvp();
-  const next = splitMeetings(meetings, now).upcoming.find(
-    (m) => !m.isCancelled,
-  );
+  const next = splitMeetings(meetings, now).upcoming.find((m) => !m.isCancelled);
   if (!next) return null;
   const answer = meetingAnswers(next, owner).find((a) => a.status === "going");
   return (
-    <section
-      className="fx-block fx-ink fx-next-meeting"
-      aria-label="Next meeting"
-    >
-      <CoverImage
-        src={coverUrl}
-        alt=""
-        fallbackLabel={next.title}
-        sizes="120px"
-      />
+    <section className="fx-block fx-ink fx-next-meeting" aria-label="Next meeting">
+      <CoverImage src={coverUrl} alt="" fallbackLabel={next.title} sizes="120px" />
       <div className="cap-stack" data-gap="3">
         <h2 className="fx-head" data-size="block">
           <Time at={next.meetingDate} format="exact" />
@@ -60,16 +46,12 @@ export function NextMeeting({
             className="cap-btn"
             data-variant="primary"
             disabled={rsvp.pending}
-            onClick={() =>
-              void rsvp.run({ meetingId: next.id, status: "going" })
-            }
+            onClick={() => void rsvp.run({ meetingId: next.id, status: "going" })}
           >
             {answer.label === "Going" ? "I will be there" : answer.label}
           </button>
         ) : (
-          <ButtonLink to="#meetings">
-            {answer ? "You are going" : "See the meeting"}
-          </ButtonLink>
+          <ButtonLink to="#meetings">{answer ? "You are going" : "See the meeting"}</ButtonLink>
         )}
         <FormError error={rsvp.error} />
       </div>
@@ -110,9 +92,7 @@ export function WhereEveryoneIs({
   }
   const longest = Math.max(1, ...bars.map((b) => b.minutes ?? 1));
   const said = [...at]
-    .flatMap(([i, ps]) =>
-      ps.map((p) => `${personName(p.profile)} on chapter ${i + 1}`),
-    )
+    .flatMap(([i, ps]) => ps.map((p) => `${personName(p.profile)} on chapter ${i + 1}`))
     .join(", ");
   return (
     <section className="cap-stack" data-gap="4">
@@ -132,17 +112,11 @@ export function WhereEveryoneIs({
                 .get(i)
                 ?.slice(0, 3)
                 .map((p) => (
-                  <Avatar
-                    key={p.userId}
-                    name={personName(p.profile)}
-                    size="sm"
-                  />
+                  <Avatar key={p.userId} name={personName(p.profile)} size="sm" />
                 ))}
               <i
                 data-state={chapters[i].finishedAt ? "read" : undefined}
-                data-h={Math.round(
-                  3 + 7 * ((b.minutes ?? longest / 2) / longest),
-                )}
+                data-h={Math.round(3 + 7 * ((b.minutes ?? longest / 2) / longest))}
               />
             </span>
           ))}
@@ -154,8 +128,8 @@ export function WhereEveryoneIs({
         </p>
         {waiting > 0 ? (
           <p className="fx-block" data-tone="quiet">
-            {waiting} more {waiting === 1 ? "note is" : "notes are"} ahead of
-            you. They open as you read.
+            {waiting} more {waiting === 1 ? "note is" : "notes are"} ahead of you. They open as you
+            read.
           </p>
         ) : null}
         {open ? (

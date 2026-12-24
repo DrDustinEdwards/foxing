@@ -12,13 +12,7 @@ import {
 } from "@foxing/client";
 import { views } from "@foxing/core";
 import { SHELF_LABELS } from "@foxing/types";
-import type {
-  GoalWithProgress,
-  LibraryEntry,
-  Shelf,
-  ShelfStatus,
-  Streak,
-} from "@foxing/types";
+import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Tabs, TabsList, TabsTrigger } from "capsomer/react/tabs";
@@ -36,13 +30,7 @@ import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
 import "~/styles/stats.css";
 
-const STATUS_TABS: ShelfStatus[] = [
-  "reading",
-  "want",
-  "finished",
-  "paused",
-  "abandoned",
-];
+const STATUS_TABS: ShelfStatus[] = ["reading", "want", "finished", "paused", "abandoned"];
 
 const EMPTY_COPY: Record<ShelfStatus, string> = {
   reading: "Nothing in progress.",
@@ -118,9 +106,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
             >
               {!library.data ? (
                 <p className="fx-small-dim" role="status">
-                  {library.isError
-                    ? "Your books did not load. Reload the page."
-                    : "Loading..."}
+                  {library.isError ? "Your books did not load. Reload the page." : "Loading..."}
                 </p>
               ) : shown.length === 0 ? (
                 <EmptyState title={EMPTY_COPY[tab]}>
@@ -163,27 +149,15 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         </div>
                       ) : null}
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <BookLink
-                          entry={e}
-                          className="fx-item-title fx-library-link-2"
-                        >
+                        <BookLink entry={e} className="fx-item-title fx-library-link-2">
                           {e.title}
                         </BookLink>
-                        <p
-                          className="cap-text"
-                          data-size="small"
-                          data-tone="dim"
-                          data-face="ui"
-                        >
-                          {waiting(e)
-                            ? (e.fileProblem ?? "Adding...")
-                            : e.author}
+                        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+                          {waiting(e) ? (e.fileProblem ?? "Adding...") : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
-                        {e.fileStatus !== null ? (
-                          <RemoveUpload book={e} />
-                        ) : null}
+                        {e.fileStatus !== null ? <RemoveUpload book={e} /> : null}
                         {waiting(e) ? null : (
                           <BookStatusControl
                             book={{
@@ -210,10 +184,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               <h2 className="fx-head" data-size="block">
                 Bring your list with you.
               </h2>
-              <p>
-                Goodreads and StoryGraph exports come in with your shelves,
-                dates, and ratings.
-              </p>
+              <p>Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.</p>
               <ButtonLink to="/import">Import a list</ButtonLink>
             </section>
           </div>
@@ -232,8 +203,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
 }
 
 /** An upload still being unpacked, or one that could not be. */
-const waiting = (e: LibraryEntry) =>
-  e.fileStatus !== null && e.fileStatus !== "ready";
+const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
 
 /** A book's cover or title; a link once there is something to open. */
 function BookLink({
@@ -265,8 +235,7 @@ function UploadBook() {
         {upload.pending ? "Uploading..." : "Add your own book"}
       </FileButton>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays
-        private to you.
+        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
       </p>
       <FormError error={upload.error} />
     </div>
@@ -305,12 +274,7 @@ function StreakCard({ streak: s }: { streak: Streak }) {
           { k: "Finished", v: s.totalBooksFinished },
         ].map((x) => (
           <div key={x.k}>
-            <dt
-              className="cap-text"
-              data-size="tiny"
-              data-tone="dim"
-              data-face="ui"
-            >
+            <dt className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
               {x.k}
             </dt>
             <dd className="cap-title" data-size="3">
@@ -366,12 +330,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
           Shelves
         </h2>
         {shelves.length === 0 ? (
-          <p
-            className="cap-text"
-            data-size="small"
-            data-tone="dim"
-            data-face="ui"
-          >
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             No shelves yet.
           </p>
         ) : (

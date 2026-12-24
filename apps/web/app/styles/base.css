@@ -21,8 +21,7 @@
   }
   body {
     min-block-size: 100dvh;
-    font: var(--weight-regular) var(--title-6) / var(--leading-relaxed)
-      var(--ui);
+    font: var(--weight-regular) var(--title-6) / var(--leading-relaxed) var(--ui);
   }
   :where(h1, h2, h3, h4) {
     font-family: var(--display);
@@ -351,26 +350,18 @@ textarea.cap-input {
   border-color: transparent;
   font-weight: 700;
 }
-.cap-chip:is(
-  [aria-pressed="true"],
-  [aria-selected="true"],
-  [aria-current="page"]
-),
+.cap-chip:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]),
 .cap-chip:has(> input:checked) {
   border-color: var(--on);
   background: var(--on);
   color: var(--surface);
 }
 /* The fill says it is chosen, so no tick. */
-.cap-chip:is(
-    [aria-pressed="true"],
-    a[aria-current]:not([aria-current="false"])
-  )::before,
+.cap-chip:is([aria-pressed="true"], a[aria-current]:not([aria-current="false"]))::before,
 .cap-chip:has(> input:checked)::before {
   content: none;
 }
-:is(.cap-card, .fx-block, .fx-row, .fx-tonight)
-  .cap-chip:not([aria-pressed="true"]) {
+:is(.cap-card, .fx-block, .fx-row, .fx-tonight) .cap-chip:not([aria-pressed="true"]) {
   background: var(--ground);
 }
 
@@ -426,6 +417,28 @@ textarea.cap-input {
   }
 }
 
+/* Bars with the readers over the chapter each has reached. */
+.fx-bars[data-people] > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+
+  & > i {
+    inline-size: 100%;
+  }
+  & > .cap-avatar {
+    flex: none;
+  }
+}
+.fx-bars[data-people] {
+  align-items: stretch;
+  block-size: 8rem;
+}
+
 /* The way back up one level, in place of a trail on pages that have one parent. */
 .fx-back {
   justify-self: start;
@@ -441,4 +454,16 @@ textarea.cap-input {
   justify-content: space-between;
   font-size: var(--fs-detail);
   color: var(--muted);
+}
+
+/* On the fox field a second action is a white button with ink words. */
+.fx-fox .cap-btn[data-variant="secondary"],
+.fx-fox .cap-btn:not([data-variant]) {
+  --text: #1b1b1d;
+  background: #ffffff;
+  border-color: transparent;
+  color: #1b1b1d;
+}
+.fx-row-main > span {
+  display: block;
 }

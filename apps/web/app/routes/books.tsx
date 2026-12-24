@@ -35,10 +35,7 @@ function parseFilters(url: URL): Filters {
   };
 }
 
-function query(
-  filters: Filters,
-  override: Partial<Record<string, string | null>>,
-): string {
+function query(filters: Filters, override: Partial<Record<string, string | null>>): string {
   const base: Record<string, string | undefined> = {
     subject: filters.subject,
     era: filters.era,
@@ -58,8 +55,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const filters = parseFilters(new URL(request.url));
   const { genres, ...result } = await views.browse(db, filters);
   // Discover's own rows sit above the whole catalog, not above a filtered or later page of it.
-  const first =
-    !filters.subject && !filters.era && !filters.length && filters.page === 1;
+  const first = !filters.subject && !filters.era && !filters.length && filters.page === 1;
   return {
     filters,
     result,
@@ -84,23 +80,17 @@ async function discoverRows(db: Db) {
 
 /** Three short books, a different three each day, with the hours each takes. */
 async function shortBooks(db: Db): Promise<ShortBook[]> {
-  const list = (page: number) =>
-    catalogRepo.listBooks(db, { length: "short", page, pageSize: 3 });
+  const list = (page: number) => catalogRepo.listBooks(db, { length: "short", page, pageSize: 3 });
   const { pageCount } = await list(1);
   const day = Math.floor(Date.now() / 86_400_000);
   const { books } = await list((day % Math.max(1, pageCount)) + 1);
-  const rows = await Promise.all(
-    books.map((b) => catalogRepo.getBookById(db, b.id, null)),
-  );
+  const rows = await Promise.all(books.map((b) => catalogRepo.getBookById(db, b.id, null)));
   return rows.flatMap((b) =>
-    b?.wordCount
-      ? [{ ...b, hours: Math.max(1, Math.round(b.wordCount / (250 * 60))) }]
-      : [],
+    b?.wordCount ? [{ ...b, hours: Math.max(1, Math.round(b.wordCount / (250 * 60))) }] : [],
   );
 }
 
-export const headers = () =>
-  publicPageHeaders({ freshSeconds: 1800, staleSeconds: 86400 });
+export const headers = () => publicPageHeaders({ freshSeconds: 1800, staleSeconds: 86400 });
 
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Books | Foxing" }];
@@ -109,10 +99,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     ? `${catalogRepo.genreLabel(filters.subject)} books`
     : "Browse the library";
   // Only a genre and its pages are indexed; era, length and sort are kept from crawlers in robots.txt (ROBOTS_DISALLOW).
-  const canonicalPath = query(
-    { subject: filters.subject, sort: "title", page: filters.page },
-    {},
-  );
+  const canonicalPath = query({ subject: filters.subject, sort: "title", page: filters.page }, {});
   return [
     ...buildMeta({
       title: label,
@@ -146,23 +133,13 @@ function FacetLink({
   children: React.ReactNode;
 }) {
   return (
-    <Link
-      to={to}
-      aria-current={active ? "true" : undefined}
-      className="cap-chip"
-    >
+    <Link to={to} aria-current={active ? "true" : undefined} className="cap-chip">
       {children}
     </Link>
   );
 }
 
-function FacetGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function FacetGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="3">
       <p className="group-label">{label}</p>
@@ -213,8 +190,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                       key={g.subject}
                       active={filters.subject === g.subject}
                       to={query(filters, {
-                        subject:
-                          filters.subject === g.subject ? null : g.subject,
+                        subject: filters.subject === g.subject ? null : g.subject,
                         page: null,
                       })}
                     >
@@ -273,12 +249,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                     ))}
                   </div>
                   {anyFilterSet ? (
-                    <Link
-                      to="/books"
-                      className="cap-text link"
-                      data-size="small"
-                      data-face="ui"
-                    >
+                    <Link to="/books" className="cap-text link" data-size="small" data-face="ui">
                       Clear filters
                     </Link>
                   ) : null}
@@ -298,9 +269,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                 <Pager
                   page={result.page}
                   pageCount={result.pageCount}
-                  hrefFor={(page) =>
-                    query(filters, { page: page > 1 ? String(page) : null })
-                  }
+                  hrefFor={(page) => query(filters, { page: page > 1 ? String(page) : null })}
                 />
               </div>
             )}

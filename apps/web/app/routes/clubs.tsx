@@ -51,16 +51,9 @@ function ClubRow({ club }: { club: BookClubCard }) {
           {club.name}
         </h3>
         <p className="fx-prose-muted fx-clubs-text">
-          {now?.book
-            ? `Reading ${now.book.title} by ${now.book.author}`
-            : "Between books"}
+          {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
         </p>
-        <p
-          className="cap-text"
-          data-size="small"
-          data-tone="dim"
-          data-face="ui"
-        >
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           Run by {personName(club.leader)} · {count(club.memberCount, "member")}
         </p>
       </div>
@@ -106,11 +99,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           </section>
         ) : null}
 
-        <ForYouLists
-          forYou={forYou}
-          what="Clubs"
-          row={(club) => <ClubRow club={club} />}
-        />
+        <ForYouLists forYou={forYou} what="Clubs" row={(club) => <ClubRow club={club} />} />
 
         <section className="cap-stack" data-gap="5">
           <h2 className="fx-head" data-size="block">
@@ -118,13 +107,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           </h2>
           <Finder path="/clubs" label="Search book clubs" found={found} />
           {listed.length === 0 ? (
-            <p
-              className="cap-text"
-              data-size="small"
-              data-tone="dim"
-              data-face="ui"
-              role="status"
-            >
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
               {narrowed
                 ? "No club matches. Try other words or another genre."
                 : "No clubs are listed yet."}
@@ -145,15 +128,9 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             </h2>
             <ul className="cap-stack" data-gap="3">
               {closed.map((club) => (
-                <li
-                  key={club.id}
-                  className="cap-cluster"
-                  data-gap="4"
-                  data-align="center"
-                >
+                <li key={club.id} className="cap-cluster" data-gap="4" data-align="center">
                   <span className="cap-text" data-face="ui">
-                    {club.name} · can come back until{" "}
-                    <Time at={club.restoreBy} format="date" />
+                    {club.name} · can come back until <Time at={club.restoreBy} format="date" />
                   </span>
                   <button
                     type="button"

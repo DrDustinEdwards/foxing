@@ -1,12 +1,7 @@
 import { useMyReads } from "@foxing/client";
 import { views } from "@foxing/core";
 import { ButtonLink } from "capsomer/react/link";
-import {
-  address,
-  Finder,
-  ForYouLists,
-  foundFrom,
-} from "~/components/clubs/finder";
+import { address, Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { PageShell } from "~/components/page-shell";
 import { ReadRow } from "~/components/reads/read-row";
 import { Container, EmptyState } from "~/components/ui";
@@ -33,9 +28,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     mine,
     found,
     listed: listed.reads.filter((r) => !held.has(r.id)),
-    more:
-      listed.nextCursor &&
-      address("/reads", { ...found, cursor: listed.nextCursor }),
+    more: listed.nextCursor && address("/reads", { ...found, cursor: listed.nextCursor }),
     forYou,
     signedIn: !!userId,
   };
@@ -79,29 +72,15 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
           </section>
         ) : null}
 
-        <ForYouLists
-          forYou={forYou}
-          what="Reads"
-          row={(read) => <ReadRow read={read} />}
-        />
+        <ForYouLists forYou={forYou} what="Reads" row={(read) => <ReadRow read={read} />} />
 
         <section className="cap-stack" data-gap="5">
           <h2 className="fx-head" data-size="block">
             Open to join
           </h2>
-          <Finder
-            path="/reads"
-            label="Search reads and their books"
-            found={found}
-          />
+          <Finder path="/reads" label="Search reads and their books" found={found} />
           {listed.length === 0 ? (
-            <p
-              className="cap-text"
-              data-size="small"
-              data-tone="dim"
-              data-face="ui"
-              role="status"
-            >
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
               {narrowed
                 ? "No read matches. Try other words or another genre."
                 : "No other reads are open to join."}

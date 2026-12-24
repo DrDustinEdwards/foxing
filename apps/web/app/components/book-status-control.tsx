@@ -51,9 +51,7 @@ export function BookStatusControl({
     value,
     label,
   }));
-  const shown = segmented
-    ? options.filter((o) => !EVERYDAY.has(o.value))
-    : options;
+  const shown = segmented ? options.filter((o) => !EVERYDAY.has(o.value)) : options;
 
   return (
     <div className="cap-stack fx-book-status-control-box" data-gap="3">
@@ -76,16 +74,10 @@ export function BookStatusControl({
       <label className="cap-field">
         <span className="cap-sr-only">Reading status</span>
         <NativeSelect
-          value={
-            shown.some((o) => o.value === status) ? (status as string) : ""
-          }
+          value={shown.some((o) => o.value === status) ? (status as string) : ""}
           disabled={setStatus.pending}
           onChange={(e) =>
-            void apply(
-              e.target.value === "remove"
-                ? null
-                : (e.target.value as ShelfStatus),
-            )
+            void apply(e.target.value === "remove" ? null : (e.target.value as ShelfStatus))
           }
           options={[
             ...(segmented
@@ -94,9 +86,7 @@ export function BookStatusControl({
                 ? []
                 : [{ value: "", label: "Add to library" }]),
             ...shown,
-            ...(status
-              ? [{ value: "remove", label: "Remove from library" }]
-              : []),
+            ...(status ? [{ value: "remove", label: "Remove from library" }] : []),
           ]}
         />
       </label>
