@@ -196,6 +196,13 @@
 .fx-chapter-done {
   position: fixed;
   inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  padding-inline: 0;
   z-index: var(--z-dialog, 50);
   overflow-y: auto;
   padding-block: var(--space-6);

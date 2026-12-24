@@ -1,5 +1,6 @@
 import { personName } from "@foxing/client/read-words";
 import { bookDate } from "@foxing/client/book-date";
+import { startsOn } from "@foxing/client/read-words";
 import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
@@ -65,11 +66,7 @@ export function Discover({
                 <div className="cap-stack" data-gap="3">
                   <h3 className="fx-head">{r.title}</h3>
                   <p>
-                    {r.opensOn ? (
-                      <>
-                        Starts <Time at={Date.parse(r.opensOn)} format="date" />.{" "}
-                      </>
-                    ) : null}
+                    {r.opensOn ? `${startsOn(r.opensOn)}. ` : ""}
                     {r.seatsTaken} {r.seatsTaken === 1 ? "reader" : "readers"}.
                   </p>
                   <Button to={readPath(r)} variant="secondary">

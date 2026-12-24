@@ -72,7 +72,11 @@ async function discoverRows(db: Db) {
     shortBooks(db),
   ]);
   return {
-    reads: reads.reads.slice(0, 2),
+    // Only reads still to start, the soonest first. The day is UTC's, as the start day is stored.
+    reads: reads.reads
+      .filter((r) => r.opensOn && r.opensOn >= new Date().toISOString().slice(0, 10))
+      .sort((a, b) => a.opensOn!.localeCompare(b.opensOn!))
+      .slice(0, 2),
     releases: writers.newest.slice(0, 3),
     short,
   };
@@ -86,7 +90,20 @@ async function shortBooks(db: Db): Promise<ShortBook[]> {
   const { books } = await list((day % Math.max(1, pageCount)) + 1);
   const rows = await Promise.all(books.map((b) => catalogRepo.getBookById(db, b.id, null)));
   return rows.flatMap((b) =>
-    b?.wordCount ? [{ ...b, hours: Math.max(1, Math.round(b.wordCount / (250 * 60))) }] : [],
+    // Named one by one: this is public page data, and a book's row holds more than the page shows.
+    b?.wordCount
+      ? [
+          {
+            slug: b.slug,
+            title: b.title,
+            author: b.author,
+            coverUrl: b.coverUrl,
+            publicationYear: b.publicationYear,
+            yearLabel: b.yearLabel,
+            hours: Math.max(1, Math.round(b.wordCount / (250 * 60))),
+          },
+        ]
+      : [],
   );
 }
 

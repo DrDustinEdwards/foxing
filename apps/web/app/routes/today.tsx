@@ -412,7 +412,14 @@ function TonightCard({ tonight }: { tonight: TonightData }) {
           <div className="cap-stack" data-gap="3">
             <ChapterBars
               chapters={chapters}
-              read={new Set(chapters.slice(0, read).map((c) => c.id))}
+              // The finished chapters themselves; by count only for a place saved before chapters were marked.
+              read={
+                new Set(
+                  tonight.finished.length > 0
+                    ? tonight.finished
+                    : chapters.slice(0, read).map((c) => c.id),
+                )
+              }
               current={Array.from({ length: Math.min(count, left) }, (_, i) => index + i)}
               label={`${read} of ${chapters.length} chapters read`}
             />
