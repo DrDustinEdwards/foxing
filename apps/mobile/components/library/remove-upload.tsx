@@ -1,5 +1,4 @@
-import { useDeleteUpload } from "@foxing/client";
-import { UPLOAD_REMOVE } from "@foxing/client/uploads";
+import { UPLOAD_REMOVE, useDeleteUpload } from "@foxing/client/uploads";
 import * as Sentry from "@sentry/react-native";
 import { View } from "react-native";
 import { Button } from "@/components/ui/button";

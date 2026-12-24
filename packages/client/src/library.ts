@@ -7,7 +7,6 @@ import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
 import { useWrite, whilePreparing } from "./query";
-import { sendUpload } from "./uploads";
 
 /** One status of the reader's library, a page at a time; `first` is the page the server already sent, latest first. */
 export function useLibrary(
@@ -330,22 +329,5 @@ export function useMarkNotificationsRead() {
       ];
     },
     invalidates: () => [keys.notifications],
-  });
-}
-
-/** The reader's own DRM-free EPUB or Kindle file, sent raw: it becomes a private book in the library, ready once unpacked. */
-export function useUploadBook(waitMs?: number) {
-  const api = useApi();
-  return useWrite<Blob, W.UploadItem>({
-    write: (file) => sendUpload(api, file, waitMs),
-    invalidates: () => [keys.library],
-  });
-}
-
-export function useDeleteUpload() {
-  const api = useApi();
-  return useWrite<{ bookId: string }>({
-    write: ({ bookId }) => api.delete(path`/uploads/${bookId}`),
-    invalidates: () => [keys.library],
   });
 }

@@ -8,10 +8,10 @@ const write = vi.hoisted(() => (kind: string) => () => ({
   error: null,
   run: async (input: object) => (sent.push({ kind, ...input }), answer),
 }));
-vi.mock("../src/social", () => ({
-  useCreateDiaryEntry: write("create"),
-  useUpdateDiaryEntry: write("update"),
-}));
+vi.mock("../src/social", () => ({ DIARY_TOUCHES: [], useCreateDiaryEntry: write("create") }));
+// The update is the form's own write; its input carries the entry's id.
+vi.mock("../src/query", () => ({ useWrite: write("update") }));
+vi.mock("../src/provider", () => ({ useApi: () => ({}) }));
 
 import { halvesFrom, useDiaryForm } from "../src/diary-form";
 import { renderHook } from "./render-hook";

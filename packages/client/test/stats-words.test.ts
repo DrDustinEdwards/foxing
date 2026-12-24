@@ -1,5 +1,6 @@
+import type { ReadingStats } from "@foxing/types";
 import { expect, test } from "vitest";
-import { genresWords, goalWords, monthsWords, streakTiles } from "../src/stats-words";
+import { genresWords, goalWords, monthsWords, statsTiles } from "../src/stats-words";
 
 test("counts one day, one book, and thousands as they are written", () => {
   const streak = {
@@ -11,7 +12,9 @@ test("counts one day, one book, and thousands as they are written", () => {
     totalWordsLookedUp: 0,
     lastReadDate: null,
   };
-  expect(streakTiles(streak).map(([, value]) => value)).toEqual(["1 day", "1,204 days", "3", "0"]);
+  expect(
+    statsTiles({ streak, year: 2026, finishedThisYear: 2 } as ReadingStats).map(([, v]) => v),
+  ).toEqual(["1 day", "1,204 days", "3", "2", "0", "0", "0"]);
   expect(goalWords({ target: 1, periodType: "week" }, 0).spoken).toBe(
     "0 of 1 book finished this week",
   );

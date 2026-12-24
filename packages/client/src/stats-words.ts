@@ -1,31 +1,23 @@
-// A reader's stats in words, the same on the phone and the web.
-import type { ReadingStats, Streak } from "@foxing/types";
+// A reader's stats in words for the phone, as the website says them. The website keeps its own: sharing them puts its stats demo over
+// the page-weight budget.
+import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
+import type { ReadingStats } from "@foxing/types";
 import { MONTH_NAMES } from "./months";
 
 type StatTile = [label: string, value: string];
 
-/** en-US on every device, so the server and the browser write the same text. */
-const grouped = (n: number) => n.toLocaleString("en-US");
-const counted = (n: number, one: string) => `${grouped(n)} ${n === 1 ? one : `${one}s`}`;
+const counted = (n: number, one: string) => plural(n, one, undefined, { grouped: true });
 
-const finishing = (streak: Streak): StatTile[] => [
-  ["current streak", counted(streak.currentStreak, "day")],
-  ["longest streak", counted(streak.longestStreak, "day")],
-  ["books finished, all time", grouped(streak.totalBooksFinished)],
-];
-const highlights = (streak: Streak): StatTile => ["highlights", grouped(streak.totalHighlights)];
-
-export const streakTiles = (streak: Streak): StatTile[] => [
-  ...finishing(streak),
-  highlights(streak),
-];
+const tile = (label: string, value: number): StatTile => [label, formatCount(value)];
 
 export const statsTiles = ({ streak, year, finishedThisYear }: ReadingStats): StatTile[] => [
-  ...finishing(streak),
-  [`finished in ${year}`, grouped(finishedThisYear)],
-  ["pages read", grouped(streak.totalPagesRead)],
-  highlights(streak),
-  ["words looked up", grouped(streak.totalWordsLookedUp)],
+  ["current streak", counted(streak.currentStreak, "day")],
+  ["longest streak", counted(streak.longestStreak, "day")],
+  tile("books finished, all time", streak.totalBooksFinished),
+  tile(`finished in ${year}`, finishedThisYear),
+  tile("pages read", streak.totalPagesRead),
+  tile("highlights", streak.totalHighlights),
+  tile("words looked up", streak.totalWordsLookedUp),
 ];
 
 /** The chart of books finished each month: its title, and what it shows for a reader who cannot see it. */
@@ -52,8 +44,8 @@ export function goalWords(goal: { target: number; periodType: string }, progress
   const of = counted(goal.target, "book");
   return {
     label: `${of} this ${goal.periodType}`,
-    display: `${grouped(progress)} / ${grouped(goal.target)}`,
-    spoken: `${grouped(progress)} of ${of} finished this ${goal.periodType}`,
+    display: `${formatCount(progress)} / ${formatCount(goal.target)}`,
+    spoken: `${formatCount(progress)} of ${of} finished this ${goal.periodType}`,
   };
 }
 

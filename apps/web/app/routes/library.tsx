@@ -2,13 +2,11 @@ import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import {
   goalIsCurrent,
   useCreateShelf,
-  useDeleteUpload,
   useDeleteShelf,
   useGoals,
   useLibrary,
   useShelves,
   useStreak,
-  useUploadBook,
 } from "@foxing/client";
 import {
   UPLOAD_FORMATS,
@@ -17,6 +15,8 @@ import {
   UPLOAD_REMOVE,
   uploadWaiting,
   uploadWords,
+  useDeleteUpload,
+  useUploadBook,
 } from "@foxing/client/uploads";
 import { views } from "@foxing/core";
 import { SHELF_LABELS } from "@foxing/types";

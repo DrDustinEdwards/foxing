@@ -1,7 +1,6 @@
 // The reader's charts, drawn by Enarratio into Capsomer's ChartFrame. A bar chart takes `fit` (the height the server drew at the frame's width) so the redraw does not push the page down on a phone.
 import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
-import { MONTH_ABBR } from "@foxing/client";
-import { genresWords, monthsWords } from "@foxing/client/stats-words";
+import { MONTH_ABBR, MONTH_NAMES } from "@foxing/client";
 import { listText } from "capsomer/behavior/hooks";
 import { formatDate } from "capsomer/behavior/time";
 import { heatStrip } from "enarratio";
@@ -13,7 +12,9 @@ import "capsomer/enarratio.css";
 const SOURCE = "Your Foxing library";
 
 export function monthsChart(monthly: number[], year: number) {
-  const words = monthsWords(monthly, year);
+  const total = monthly.reduce((a, b) => a + b, 0);
+  const top = monthly.indexOf(Math.max(...monthly));
+  const alt = `${plural(total, "book", undefined, { grouped: true })} finished in ${year}, the most in ${MONTH_NAMES[top]} (${monthly[top]}).`;
   const data = monthly.map((books, i) => ({ month: MONTH_ABBR[i], books }));
   return (width: number, fit: ChartFit = {}) =>
     barChart({
@@ -26,7 +27,8 @@ export function monthsChart(monthly: number[], year: number) {
       height: 220,
       ...fit,
       id: `months-${year}`,
-      ...words,
+      title: `Books finished per month, ${year}`,
+      alt,
       xLabel: "Month",
       yLabel: "Finished",
       yUnit: "books",
@@ -36,7 +38,8 @@ export function monthsChart(monthly: number[], year: number) {
 }
 
 export function genresChart(genres: Array<{ name: string; value: number }>, year: number) {
-  const words = genresWords(genres, year);
+  const [top] = genres;
+  const alt = `${top.name} led ${year} with ${plural(top.value, "book", undefined, { grouped: true })}, of the ${genres.length} most-read genres.`;
   const data = genres.map((g) => ({ genre: g.name, books: g.value }));
   return (width: number, fit: ChartFit = {}) =>
     barChart({
@@ -50,11 +53,13 @@ export function genresChart(genres: Array<{ name: string; value: number }>, year
       height: 60 + genres.length * 36,
       ...fit,
       id: `genres-${year}`,
-      ...words,
+      title: `Top genres, ${year}`,
+      alt,
       xLabel: "Genre",
       yLabel: "Finished",
       yUnit: "books",
       formatValue: formatCount,
+      notes: "A book counts once for each of its subjects.",
       source: SOURCE,
     });
 }

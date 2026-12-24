@@ -1,12 +1,15 @@
 // A reader's own book file: what may be sent, the words around it, and the sending, for the web and the phone. Foxing never opens a file
-// with DRM; the server refuses one when it unpacks it, and says so on the book.
+// with DRM; the server refuses one when it unpacks it, and says so on the book. Its own entry, outside the barrel.
 import {
   type LibraryEntry,
   UPLOAD_MAX_BYTES,
   UPLOAD_TOO_BIG,
   type UploadItem,
 } from "@foxing/types";
-import { type ApiClient, ApiError } from "./http";
+import { type ApiClient, ApiError, path } from "./http";
+import { keys } from "./keys";
+import { useApi } from "./provider";
+import { useWrite } from "./query";
 
 export const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
 export const UPLOAD_LABEL = "Add your own book";
@@ -56,4 +59,21 @@ export async function sendUpload(api: ApiClient, file: Blob, waitMs?: number): P
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The reader's own DRM-free EPUB or Kindle file, sent raw: it becomes a private book in the library, ready once unpacked. */
+export function useUploadBook(waitMs?: number) {
+  const api = useApi();
+  return useWrite<Blob, UploadItem>({
+    write: (file) => sendUpload(api, file, waitMs),
+    invalidates: () => [keys.library],
+  });
+}
+
+export function useDeleteUpload() {
+  const api = useApi();
+  return useWrite<{ bookId: string }>({
+    write: ({ bookId }) => api.delete(path`/uploads/${bookId}`),
+    invalidates: () => [keys.library],
+  });
 }

@@ -326,26 +326,13 @@ interface DiaryInput {
   logDate?: number;
 }
 
-const DIARY_TOUCHES = [keys.diary, keys.profiles, keys.feed, keys.goals, keys.streak];
+export const DIARY_TOUCHES = [keys.diary, keys.profiles, keys.feed, keys.goals, keys.streak];
 
 export function useCreateDiaryEntry() {
   const api = useApi();
   return useWrite<DiaryInput, { entry: { id: string } }>({
     write: (input) => api.post("/diary", { ...input }),
     invalidates: ({ bookId }) => [...DIARY_TOUCHES, keys.myBook(bookId)],
-  });
-}
-
-export function useUpdateDiaryEntry() {
-  const api = useApi();
-  return useWrite<Partial<DiaryInput> & { id: string }>({
-    write: ({ id, bookId: _bookId, ...input }) => api.patch(path`/diary/${id}`, input),
-    optimistic: ({ id, bookId: _bookId, logDate: _logDate, ...input }) => [
-      patch<W.DiaryEntry[]>(keys.diary, (d) =>
-        d.map((e) => (e.id === id ? { ...e, ...input } : e)),
-      ),
-    ],
-    invalidates: () => DIARY_TOUCHES,
   });
 }
 
