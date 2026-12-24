@@ -221,6 +221,8 @@
 }
 
 /* The page's lead holds the sign-up button, so the header's twin of it steps aside. */
-body:has(.fx-home-lead) .cap-site-header a[href="/signup"] {
-  display: none;
+@media (min-width: 64rem) {
+  body:has(.fx-home-lead) .cap-site-header a[href="/signup"] {
+    display: none;
+  }
 }

@@ -172,6 +172,8 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   ];
 }
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** "24 chapters. About 6 hours. Free.": what there is to read, from the chapters, else from the word count. */
 function facts(chapters: number, minutes: number | null, words: number | null, free: boolean) {
   const total = minutes ?? (words ? Math.round(words / 250) : null);
@@ -230,7 +232,12 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     )}
                   </p>
                   <p className="fx-book-detail-text">
-                    {year ? `First published ${year}. ` : ""}
+                    {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
+                    {book.yearLabel
+                      ? `${capitalize(book.yearLabel)}. `
+                      : year
+                        ? `First published ${year}. `
+                        : ""}
                     {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount, readable)}
                   </p>
                   {book.subjects.length > 0 ? (

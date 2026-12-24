@@ -125,7 +125,7 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
         : [
             ...(params.sort === "awards"
               ? [
-                  sql`EXISTS (SELECT 1 FROM ${bookAwards} WHERE ${bookAwards.bookId} = ${books.id}) DESC`,
+                  sql`EXISTS (SELECT 1 FROM ${bookAwards} WHERE ${bookAwards.bookId} = ${books.id} AND ${bookAwards.scope} = 'work') DESC`,
                 ]
               : []),
             asc(sql`${books.title} COLLATE NOCASE`),
