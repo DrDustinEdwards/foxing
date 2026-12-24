@@ -57,6 +57,16 @@
   font-family: var(--ui);
   color: var(--text);
 }
+/* A club beside the cover of what it reads. */
+.fx-club-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  & > .cover-img {
+    flex: none;
+    inline-size: 4rem;
+  }
+}
 .fx-clubs-text {
   overflow: hidden;
 }

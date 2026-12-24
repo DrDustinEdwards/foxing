@@ -11,7 +11,8 @@
     flex: 1;
     min-inline-size: 1px;
     border-radius: 2px;
-    background: var(--sunken);
+    /* A see-through gray, which stands off a card in the dark as much as in the light. */
+    background: #8887;
   }
   & i[data-state="read"] {
     background: var(--text);

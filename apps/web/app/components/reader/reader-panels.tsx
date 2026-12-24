@@ -396,7 +396,9 @@ export function ReaderTopBar({
   layers,
   onToggleLayer,
   counts,
+  signedIn,
 }: {
+  signedIn: boolean;
   book: { slug: string; title: string };
   chapter: string;
   panel: string | null;
@@ -456,9 +458,12 @@ export function ReaderTopBar({
       {/* Social layer toggles: read your book with optional social layers overlaid. */}
       <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
         <span className="fx-reader-panels-label-12">Layers</span>
-        <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
+        {signedIn ? (
+          <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
+        ) : null}
         {(["read", "friends", "everyone"] as const).map((key) =>
-          counts[key] === null ? null : (
+          // Signed out there are no friends to show the notes of.
+          counts[key] === null || (key === "friends" && !signedIn) ? null : (
             <LayerChip
               key={key}
               label={{ read: "My read", friends: "Close friends", everyone: "Everyone" }[key]}

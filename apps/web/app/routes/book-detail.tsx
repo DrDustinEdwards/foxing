@@ -358,7 +358,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               <div className="fx-block fx-aside" data-tone="quiet">
                 <p>Talk about this book.</p>
                 <Button to={`/books/${book.slug}/talk`} variant="secondary">
-                  Open
+                  Join the talk
                 </Button>
               </div>
 

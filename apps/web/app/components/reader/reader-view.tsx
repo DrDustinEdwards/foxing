@@ -277,6 +277,7 @@ export function ReaderView(props: ReaderViewProps) {
         layers={layers}
         onToggleLayer={toggleLayer}
         counts={layerCounts(others, popular, !!read)}
+        signedIn={signedIn}
       />
 
       {/* Reading area */}

@@ -11,10 +11,9 @@
 }
 .fx-home-lead {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-6);
-  align-items: end;
-  justify-content: space-between;
+  align-items: flex-start;
 
   & > p {
     max-inline-size: 38rem;

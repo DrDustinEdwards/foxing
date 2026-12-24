@@ -1,3 +1,4 @@
+import { CoverImage } from "~/components/cover-image";
 import { useMyBookClubs, useRestoreBookClub } from "@foxing/client/book-clubs";
 import { count, personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
@@ -46,16 +47,21 @@ function ClubRow({ club }: { club: BookClubCard }) {
   const [now] = club.reading;
   return (
     <Link to={`/clubs/${club.slug ?? club.id}`}>
-      <div className="cap-card cap-stack" data-gap="2">
-        <h3 className="cap-title" data-size="5">
-          {club.name}
-        </h3>
-        <p className="fx-prose-muted fx-clubs-text">
-          {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
-        </p>
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Run by {personName(club.leader)} · {count(club.memberCount, "member")}
-        </p>
+      <div className="cap-card fx-club-row">
+        {now?.book ? (
+          <CoverImage src={now.book.coverUrl} alt="" fallbackLabel={now.book.title} sizes="64px" />
+        ) : null}
+        <div className="cap-stack" data-gap="2">
+          <h3 className="cap-title" data-size="5">
+            {club.name}
+          </h3>
+          <p className="fx-prose-muted fx-clubs-text">
+            {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
+          </p>
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            Run by {personName(club.leader)} · {count(club.memberCount, "member")}
+          </p>
+        </div>
       </div>
     </Link>
   );
