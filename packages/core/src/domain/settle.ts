@@ -58,11 +58,11 @@ export function moneyBackStmts(
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
-  // Refunded in full, what was bought once ends (a class's seats are the leader's to close). A gift of a month or year is one
+  // Refunded in full, what was bought once ends. A gift of a month or year is one
   // payment, with no subscription to end it.
   if (!subscribed(order)) {
     stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["paid", "disputed"]));
-    if (order.priceKind !== "group") stmts.push(...boughtRepo.endStmts(db, order));
+    stmts.push(...boughtRepo.endStmts(db, order));
   }
   return stmts;
 }

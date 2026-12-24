@@ -77,15 +77,14 @@ function Kept({
   return (
     <AdminCard title="Kept from the nightly clean-up">
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        An answered report is erased a year after its answer, and a school's billing contact five
-        years after its last payment. Keep one here while police, a court, or an audit needs it. An
-        answered report's id is in the audit log.
+        An answered report is erased a year after its answer. Keep one here while police, a court,
+        or an audit needs it. An answered report's id is in the audit log.
       </p>
       <ul className="divided">
         {rows.map((r) => (
           <AdminRow
             key={r.id}
-            title={r.id === "payers" ? "School billing contacts" : `Report ${r.id}`}
+            title={`Report ${r.id}`}
             meta={`Kept since ${adminTime(r.createdAt)}`}
             actions={
               <AdminButton pending={pending} onClick={() => void keep(r.id, false)}>
@@ -108,11 +107,6 @@ function Kept({
         <AdminButton type="submit" pending={pending} disabled={!id.trim()}>
           Keep this report
         </AdminButton>
-        {rows.some((r) => r.id === "payers") ? null : (
-          <AdminButton pending={pending} onClick={() => void keep("payers", true)}>
-            Keep school billing contacts
-          </AdminButton>
-        )}
       </form>
       <FormError error={error} />
     </AdminCard>

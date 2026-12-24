@@ -68,15 +68,12 @@ export function usePlusProducts(): { monthly: string; yearly: string } | null {
     : null;
 }
 
-export const isPaid = (price: ReadPrice | null): price is ReadPrice =>
-  !!price && price.kind !== "group";
-
 /** What this app sells a seat at, in cents: more than the website, since the store keeps a part. Null for what it does not sell. */
 export const appCents = (price: ReadPrice | null) =>
-  storeSells && isPaid(price) ? storePriceCents(price.cents) : null;
+  storeSells && price ? storePriceCents(price.cents) : null;
 
 /** A time paid for in an app ends by itself, so it is "for a month" and never "a month". */
-export const PAID_TIME = { once: "", monthly: " for a month", yearly: " for a year", group: "" };
+export const PAID_TIME = { once: "", monthly: " for a month", yearly: " for a year" };
 
 /** The app's price before the store has been asked. Outside the US the store charges its own money, near this: its button says how much. */
 export const appMoney = (cents: number, country: string | null) =>
@@ -88,7 +85,7 @@ export function priceLine(
   link: boolean,
   country: string | null = null,
 ): string | null {
-  if (!isPaid(price)) return "Free";
+  if (!price) return "Free";
   const cents = appCents(price);
   if (cents !== null) return appMoney(cents, country) + PAID_TIME[price.kind];
   return link ? priceWords(price) : null;

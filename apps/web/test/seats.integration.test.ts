@@ -48,7 +48,6 @@ describe("a seat", () => {
     const orderId = await startSeat(f, "r1", "reader", { ownCopy: true, shareEmail: true });
     expect(f.asked.sessions[0]).toMatchObject({
       line: { name: "Seat in Read r1", amountCents: 1000, currency: "usd", interval: null },
-      quantity: 1,
       trialDays: null,
       idempotencyKey: `checkout:${orderId}`,
       refunds: expect.stringContaining("7 days after you pay"),

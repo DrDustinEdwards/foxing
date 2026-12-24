@@ -9,6 +9,7 @@ export function SegmentTabs<T extends string>({
   active,
   onChange,
   onCard,
+  track,
   className = "",
 }: {
   tabs: readonly { key: T; label: string; Icon?: Icon }[];
@@ -16,11 +17,17 @@ export function SegmentTabs<T extends string>({
   onChange: (key: T) => void;
   /** On a white card, where an unpicked tab needs its own shade to be seen. */
   onCard?: boolean;
+  /** The tabs sit in one white bar, and only the one picked is filled. */
+  track?: boolean;
   className?: string;
 }) {
   const colors = useColors();
   return (
-    <View accessibilityRole="tablist" className={`flex-row ${className}`} style={{ gap: 6 }}>
+    <View
+      accessibilityRole="tablist"
+      className={`flex-row ${track ? "rounded-lg p-1" : ""} ${className}`}
+      style={track ? { backgroundColor: colors.bgSurface } : { gap: 6 }}
+    >
       {tabs.map(({ key, label, Icon }) => {
         const selected = active === key;
         const color = selected ? colors.bgSurface : colors.textPrimary;
@@ -37,9 +44,11 @@ export function SegmentTabs<T extends string>({
               paddingVertical: 6,
               backgroundColor: selected
                 ? colors.textPrimary
-                : onCard
-                  ? colors.fill
-                  : colors.bgSurface,
+                : track
+                  ? "transparent"
+                  : onCard
+                    ? colors.fill
+                    : colors.bgSurface,
             }}
           >
             {Icon ? <Icon color={color} size={16} /> : null}

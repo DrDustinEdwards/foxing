@@ -184,7 +184,7 @@ export function GiveSection({
   memberApproval: boolean;
 }) {
   const underAge = useUnderAge();
-  const sells = !!price && price.kind !== "group";
+  const sells = !!price;
   const gift = useGiftCheckout(readId);
   const gifts = useGifts(readId, sells);
 

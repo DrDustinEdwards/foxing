@@ -139,7 +139,7 @@ export async function isClubMember(db: Db, read: Pick<Row, "clubId">, userId: st
   return isActiveMember((await clubsRepo.getMembership(db, read.clubId, userId))?.status);
 }
 
-const isPaid = (read: Row) => !!read.priceCents && read.priceKind !== "group";
+const isPaid = (read: Row) => !!read.priceCents;
 
 /** Seats people in a club's read: at once when it is free, invited when a seat has a price. Whoever has a seat, or was removed, stays as they are. */
 async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Promise<void> {

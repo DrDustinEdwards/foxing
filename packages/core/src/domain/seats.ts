@@ -41,12 +41,6 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
   };
 }
 
-/** A class: one payer bought its seats, and readers join free with the code until those are used. */
-const isClass = (read: Read) => read.priceKind === "group";
-
-/** How many seats a read has, null for no limit. The leader's own seat is not one a class's payer bought. */
-const seatsIn = (read: Read) => (isClass(read) ? read.seatsPaid + 1 : read.maxMembers);
-
 /**
  * Joins a read, or accepts an invitation to it. A free seat is active at once, or waits for the leader or for room. A priced seat
  * is held unpaid for half an hour and goes on to checkout. A link-only read is joined by its code or an invitation, never by its id.
@@ -93,18 +87,17 @@ export async function joinRead(
   const asked = answersTo(read, input, existing);
 
   const taken = await clubsRepo.countActiveMembers(db, readId);
-  if (isClass(read) && taken >= read.seatsPaid + 1) throw domainErrors.readFull();
   let status = membership.resolveJoinStatus(
     {
       memberApproval: read.memberApproval,
       maxMembers: read.maxMembers,
-      paid: !!read.priceCents && !isClass(read),
+      paid: !!read.priceCents,
       invited,
     },
     await takenWithLine(db, read, taken, now),
   );
   // They wait in line first, and get the seat only while there is one: two people can ask for the last at the same moment.
-  const seats = status === "active" || status === "pending_payment" ? seatsIn(read) : null;
+  const seats = status === "active" || status === "pending_payment" ? read.maxMembers : null;
   const line = status === "requested" ? status : "waitlisted";
   await clubsRepo.upsertMembership(db, readId, actor.userId, {
     status: line,
@@ -130,14 +123,7 @@ export async function joinRead(
   );
   if (!seat) {
     status = "waitlisted";
-    seat = await clubsRepo.setMemberStatus(
-      db,
-      readId,
-      actor.userId,
-      isClass(read) ? "left" : status,
-      answered,
-    );
-    if (isClass(read)) throw domainErrors.readFull();
+    seat = await clubsRepo.setMemberStatus(db, readId, actor.userId, status, answered);
   }
 
   if (status === "active") {
@@ -351,7 +337,7 @@ async function giveSeat(
   now: Date,
   freed = false,
 ): Promise<Seat | null> {
-  const status = membership.approvedStatus(!!read.priceCents && !isClass(read));
+  const status = membership.approvedStatus(!!read.priceCents);
   const seat = await clubsRepo.setMemberStatus(
     db,
     read.id,
@@ -363,7 +349,7 @@ async function giveSeat(
         status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
     },
     ["requested", "waitlisted"],
-    seatsIn(read),
+    read.maxMembers,
   );
   if (!seat) return null;
   if (status === "active") await memberJoined(db, read, userId, now);

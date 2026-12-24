@@ -9,7 +9,7 @@ import { Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Title } from "@/components/ui/title";
-import { appCents, appMoney, isPaid, PAID_TIME, storeSells, useStoreCountry } from "@/lib/store";
+import { appCents, appMoney, PAID_TIME, storeSells, useStoreCountry } from "@/lib/store";
 import { ErrorState } from "@/components/ui/error-state";
 import { shareText } from "@/lib/share-file";
 import { webPage } from "@/lib/web-url";
@@ -55,7 +55,7 @@ export function GiveSection({
   /** The leader approves each member, so a seat is not given but asked for. */
   memberApproval: boolean;
 }) {
-  const bought = useGifts(readId, isPaid(price));
+  const bought = useGifts(readId, !!price);
   const gifts = bought.data ?? [];
   const cents = memberApproval ? null : appCents(price);
   if (!storeSells && gifts.length === 0 && !bought.error) return null;

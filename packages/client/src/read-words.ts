@@ -29,7 +29,7 @@ export const money = (cents: number, currency: string) =>
   );
 
 export function priceWords(price: ReadPrice | null): string {
-  if (!price || price.kind === "group") return "Free";
+  if (!price) return "Free";
   const amount = money(price.cents, price.currency);
   if (price.kind === "yearly") return `${amount} a year`;
   return price.kind === "monthly" ? `${amount} a month` : amount;
