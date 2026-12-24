@@ -33,7 +33,7 @@
     "@readium/shared": "2.10.0",
     "@tanstack/react-query": "5.108.4",
     "better-auth": "1.7.31",
-    "capsomer": "github:DrDustinEdwards/capsomer#v2.1.0",
+    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.0",
     "enarratio": "0.18.0",
     "hastscript": "9.0.3",
     "hono": "4.13.26",
