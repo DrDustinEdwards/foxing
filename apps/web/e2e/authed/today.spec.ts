@@ -15,7 +15,7 @@ test.describe("today (signed in)", () => {
   test("Clubs leads to the reads and to starting one", async ({ page }) => {
     await page.goto("/today", { waitUntil: "networkidle" });
     await page.getByRole("banner").getByRole("link", { name: "Clubs", exact: true }).click();
-    await page.getByRole("main").getByRole("link", { name: "Reads", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "Find a read", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Reads" })).toBeVisible();
     await page.getByRole("link", { name: /^start a read$/i }).click();
     await expect(page.getByRole("heading", { level: 1, name: /start a read/i })).toBeVisible();

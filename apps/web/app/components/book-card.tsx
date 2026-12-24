@@ -47,8 +47,8 @@ export function BookCard({
           {book.author}
           {date ? (
             <span className="cap-text" data-tone="dim">
-              {" "}
-              &middot; {date}
+              {/* Held to the author, so no line starts with the dot. */}
+              &nbsp;&middot; {date}
             </span>
           ) : null}
         </p>

@@ -44,6 +44,8 @@ export function toEpubPreferences(s: ReaderSettings): IEpubPreferences {
   return {
     scroll: s.scroll,
     columnCount: s.scroll ? 1 : s.columns,
+    // Ragged right with split words reads choppy, whatever the book's own style sheet asks for.
+    hyphens: false,
     fontSize: clamp(s.fontSize, FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max),
     lineHeight: clamp(s.lineHeight, LINE_HEIGHT_RANGE.min, LINE_HEIGHT_RANGE.max),
     pageGutter: clamp(s.margin, MARGIN_RANGE.min, MARGIN_RANGE.max),
@@ -56,7 +58,7 @@ export function toEpubPreferences(s: ReaderSettings): IEpubPreferences {
 
 /** Minimal, guaranteed-safe preferences for the initial navigator construction. */
 export function initialEpubPreferences(s: ReaderSettings): IEpubPreferences {
-  return { scroll: s.scroll, columnCount: s.scroll ? 1 : s.columns };
+  return { scroll: s.scroll, columnCount: s.scroll ? 1 : s.columns, hyphens: false };
 }
 
 function storedObject(raw: string | null): Record<string, unknown> {

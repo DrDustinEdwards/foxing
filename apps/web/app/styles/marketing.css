@@ -11,10 +11,9 @@
 }
 .fx-home-lead {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-6);
-  align-items: end;
-  justify-content: space-between;
+  align-items: flex-start;
 
   & > p {
     max-inline-size: 38rem;
@@ -51,6 +50,11 @@
   &.fx-ink {
     border-radius: 0;
     padding-inline: 0;
+  }
+  /* The fox field stands in a frame of page, so the two dark bands do not run into one wall. */
+  &.fx-fox {
+    margin: var(--space-6) var(--space-4);
+    border-radius: var(--radius-l);
   }
   & .fx-head[data-size="poster"],
   & h2.fx-head,
@@ -213,5 +217,12 @@
   & a:hover {
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+}
+
+/* The page's lead holds the sign-up button, so the header's twin of it steps aside. */
+@media (min-width: 64rem) {
+  body:has(.fx-home-lead) .cap-site-header a[href="/signup"] {
+    display: none;
   }
 }

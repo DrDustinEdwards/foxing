@@ -98,7 +98,7 @@ export async function home(db: Db, now = Date.now()) {
   return { pick, books, total };
 }
 
-const BROWSE_SORTS = new Set(["title", "year-desc", "year-asc"]);
+const BROWSE_SORTS = new Set(["awards", "title", "year-desc", "year-asc"]);
 
 export interface CatalogQuery {
   subject?: string | null;

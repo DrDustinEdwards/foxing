@@ -1,5 +1,4 @@
 import { personName } from "@foxing/client/read-words";
-import { bookDate } from "@foxing/client/book-date";
 import { startsOn } from "@foxing/client/read-words";
 import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
@@ -90,10 +89,11 @@ export function Discover({
                 <Link to={bookHref(b.slug)} className="cap-stack" data-gap="2">
                   <CoverImage
                     src={b.coverUrl}
-                    alt={`${b.title} by ${b.author}${bookDate(b) ? `, ${bookDate(b)}` : ""}`}
+                    alt=""
                     fallbackLabel={b.title}
                     sizes="(min-width: 64rem) 200px, 30vw"
                   />
+                  <strong>{b.title}</strong>
                   <span className="fx-small-dim">
                     {b.hours} {b.hours === 1 ? "hour" : "hours"}
                   </span>
