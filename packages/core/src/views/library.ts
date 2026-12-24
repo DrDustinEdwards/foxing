@@ -70,6 +70,8 @@ export async function shelfDetail(
       progressPct: b.progressPct ?? 0,
       updatedAt: ms(b.updatedAt) ?? 0,
       readable: b.readable,
+      fileStatus: b.fileStatus as W.FileStatus | null,
+      fileProblem: b.fileProblem,
     })),
   };
 }

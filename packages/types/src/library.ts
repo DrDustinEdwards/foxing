@@ -38,7 +38,8 @@ export interface Shelf {
 export interface ShelfDetail {
   shelf: Shelf;
   /** `updatedAt` is 0 for a book that is on the shelf but not in the library. */
-  books: (BookRef & Pick<LibraryEntry, "progressPct" | "updatedAt" | "readable">)[];
+  books: (BookRef &
+    Pick<LibraryEntry, "progressPct" | "updatedAt" | "readable" | "fileStatus" | "fileProblem">)[];
 }
 
 export interface Goal {

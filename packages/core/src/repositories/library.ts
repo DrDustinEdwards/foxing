@@ -13,7 +13,7 @@ import {
 } from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
-import { visibleTo } from "./catalog/books";
+import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
 
 const bookRef = {
   title: books.title,
@@ -165,10 +165,12 @@ export async function upsertStatus(
   return { row, before: existing?.status ?? null };
 }
 
+/** An upload stays: off the shelf its file would be out of reach, so only removing the upload takes it away. */
 export async function removeFromLibrary(db: Db, userId: string, bookId: string): Promise<boolean> {
+  const notUpload = visibleTo(userBooks.bookId, null);
   const rows = await db
     .delete(userBooks)
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)))
+    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId), notUpload))
     .returning({ id: userBooks.id });
   return rows.length > 0;
 }
@@ -195,8 +197,7 @@ export async function listLibrary(
       updatedAt: userBooks.updatedAt,
       finishedAt: userBooks.finishedAt,
       readable: isNotNull(books.epubUrl).mapWith(Boolean) as SQL<boolean>,
-      fileStatus: books.fileStatus,
-      fileProblem: books.fileProblem,
+      ...UPLOAD_COLUMNS,
       ...bookRef,
     })
     .from(userBooks)
@@ -475,6 +476,7 @@ export async function listShelfBooks(db: Db, userId: string, shelfId: string) {
       progressPct: userBooks.progressPct,
       updatedAt: userBooks.updatedAt,
       readable: isNotNull(books.epubUrl).mapWith(Boolean) as SQL<boolean>,
+      ...UPLOAD_COLUMNS,
       ...bookRef,
     })
     .from(customShelfBooks)

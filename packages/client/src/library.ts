@@ -66,7 +66,8 @@ export function useMyBook<S extends W.MyBookState | undefined = undefined>(
 interface SetStatusVars {
   bookId: string;
   status: W.ShelfStatus | null;
-  book?: W.BookRef & Partial<Pick<W.LibraryEntry, "readable" | "progressPct">>;
+  book?: W.BookRef &
+    Partial<Pick<W.LibraryEntry, "readable" | "progressPct" | "fileStatus" | "fileProblem">>;
 }
 
 const SHELVES = Object.keys(SHELF_LABELS) as W.ShelfStatus[];
@@ -98,8 +99,8 @@ export function useSetBookStatus() {
               updatedAt: Date.now(),
               finishedAt: status === "finished" ? Date.now() : null,
               readable: book.readable ?? false,
-              fileStatus: null,
-              fileProblem: null,
+              fileStatus: book.fileStatus ?? null,
+              fileProblem: book.fileProblem ?? null,
             },
             ...others,
           ];

@@ -18,6 +18,14 @@ export const visibleTo = (bookId: Column | SQL, viewerId: string | null): SQL =>
   sql`NOT EXISTS (SELECT 1 FROM books up WHERE up.id = ${bookId} AND up.source_type = 'upload'
     AND coalesce(up.added_by = ${viewerId}, 0) = 0)`;
 
+/** How a reader's own upload stands. Null for any other book: a release's chapter import uses the same columns. */
+const ofUpload = (column: Column) =>
+  sql<string | null>`CASE WHEN ${books.sourceType} = 'upload' THEN ${column} END`;
+export const UPLOAD_COLUMNS = {
+  fileStatus: ofUpload(books.fileStatus),
+  fileProblem: ofUpload(books.fileProblem),
+};
+
 /** What every listing of a book shows. */
 const LISTED_COLUMNS = {
   id: books.id,
