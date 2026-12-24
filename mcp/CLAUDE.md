@@ -9,7 +9,7 @@ wrapper over `/api/v1/admin`. Own package.json and npm lockfile (no workspace de
 
 ## Security floor
 
-Each guard has a test marked PLANT; a guard is trusted only after its plant was seen red. The door (`src/index.ts`) is site-runtime's `adminMcpWorker`, and its guards' PLANT tests live there (`test/admin-mcp.test.mjs`).
+Each guard has a test marked PLANT; a guard is trusted only after its plant was seen red. The door (`src/index.ts`) is site-runtime's `adminMcpWorker`, and its guards' PLANT tests live in the site-runtime repository (`test/admin-mcp.test.mjs` there).
 
 ## Commands (in mcp/)
 
