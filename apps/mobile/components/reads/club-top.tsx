@@ -1,5 +1,6 @@
 // The top of a read for its seats: the next meeting, and how far along each reader is.
 import { useBookChapters, useReadPeople, useRsvp } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { splitMeetings } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";
@@ -97,7 +98,7 @@ export function WhereEveryoneIs({
       ? [{ at: Math.min(p.progress.finished, bars.length - 1), profile: p.profile }]
       : [],
   );
-  const words = `You have read ${read} of ${chapters.length} chapters.`;
+  const words = `You have read ${read} of ${count(chapters.length, "chapter")}.`;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
       <Title size={32}>Where everyone is</Title>

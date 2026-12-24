@@ -181,7 +181,7 @@ export default function Library() {
   const action = (label: string, accessibilityLabel: string, onPress: () => void) => (
     <Pressable
       onPress={onPress}
-      hitSlop={10}
+      hitSlop={14}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >

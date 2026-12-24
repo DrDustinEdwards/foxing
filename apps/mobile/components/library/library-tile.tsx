@@ -44,7 +44,7 @@ export function LibraryTile({
         accessibilityRole={editMode ? "checkbox" : "button"}
         accessibilityState={editMode ? { checked: selected } : undefined}
         accessibilityLabel={[
-          `${row.title} by ${row.author}`,
+          row.author ? `${row.title} by ${row.author}` : row.title,
           shelf,
           row.status === "reading" && `${percent}% read`,
           downloaded && "Downloaded",

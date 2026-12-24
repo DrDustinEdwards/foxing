@@ -49,14 +49,16 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           height={210}
         />
         <View style={{ flex: 1, gap: 6 }}>
-          <Title size={36}>{book.title}</Title>
+          {/* A long title in the narrow column beside the cover: smaller, and never taller than the screen. */}
+          <Title size={book.title.length > 40 ? 26 : 36} numberOfLines={7}>
+            {book.title}
+          </Title>
           <Text
             accessibilityRole={book.authorSlug ? "link" : undefined}
             onPress={book.authorSlug ? () => router.push(`/author/${book.authorSlug}`) : undefined}
             style={byline}
           >
-            {book.author}
-            {book.publicationYear ? `, ${book.publicationYear}` : ""}
+            {[book.author, book.publicationYear].filter(Boolean).join(", ")}
           </Text>
           {book.seriesName ? (
             <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>

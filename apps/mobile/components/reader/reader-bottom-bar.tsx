@@ -69,7 +69,7 @@ export function ReaderBottomBar({
           {clubName !== null ? (
             <Pressable
               onPress={onOpenClub}
-              hitSlop={6}
+              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={`${clubName} club panel`}
               style={{
@@ -158,10 +158,13 @@ export function ReaderBottomBar({
           ) : null}
           <Pressable
             onPress={() => onOpenMenu("companion")}
-            hitSlop={8}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Companion"
             style={{
+              // With a club and a sleep timer beside it on a small phone, the word gives way before More is pushed off.
+              flexShrink: 1,
+              minWidth: 36,
               flexDirection: "row",
               alignItems: "center",
               paddingHorizontal: 10,
@@ -173,7 +176,9 @@ export function ReaderBottomBar({
           >
             <Sparkle color={colors.textPrimary} size={16} />
             <Text
+              numberOfLines={1}
               style={{
+                flexShrink: 1,
                 fontFamily: Fonts.uiMedium,
                 fontSize: 12,
                 color: colors.textPrimary,
@@ -194,11 +199,14 @@ export function ReaderBottomBar({
           </Pressable>
         </View>
         {chapter ? (
-          <View className="flex-row items-center" style={{ gap: 12, marginTop: 12 }}>
+          <View className="flex-row flex-wrap items-center" style={{ gap: 12, marginTop: 12 }}>
             <Text
               accessibilityLiveRegion="polite"
               style={{
-                flex: 1,
+                // Under large type the button goes below the line instead of squeezing it to a word a row.
+                flexGrow: 1,
+                flexShrink: 1,
+                flexBasis: 90,
                 fontFamily: Fonts.ui,
                 fontSize: 14,
                 color: chapter.failed ? colors.error : colors.textSecondary,
@@ -215,7 +223,7 @@ export function ReaderBottomBar({
               accessibilityRole="button"
               accessibilityState={{ disabled: chapter.finishing }}
               className="rounded-lg justify-center px-5"
-              style={{ minHeight: 52, backgroundColor: colors.textPrimary }}
+              style={{ minHeight: 52, maxWidth: "100%", backgroundColor: colors.textPrimary }}
             >
               <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.bgSurface }}>
                 Finish chapter {chapter.number}
