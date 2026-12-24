@@ -26,6 +26,8 @@ import { Problem, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { SectionLabel } from "@/components/ui/section-label";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { notificationRoute } from "@/lib/notification-route";
@@ -97,15 +99,27 @@ export default function NotificationsScreen() {
 
   return (
     <Screen>
-      <BackHeader title="Notifications">
+      <BackHeader>
+        <View style={{ flex: 1 }} />
         {pages?.[0]?.unread ? (
           <Pressable onPress={() => markRead.fire()} hitSlop={8} accessibilityRole="button">
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
+            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
               Mark all read
             </Text>
           </Pressable>
         ) : null}
       </BackHeader>
+      <View className="px-4 pb-3" style={{ gap: 12 }}>
+        <Title size={56}>For you.</Title>
+        <SegmentTabs
+          tabs={[
+            { key: "notifications", label: "Notifications" },
+            { key: "messages", label: "Messages" },
+          ]}
+          active="notifications"
+          onChange={(key) => key === "messages" && router.replace("/messages")}
+        />
+      </View>
 
       {query.isPending ? (
         <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
@@ -150,50 +164,46 @@ function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
         .filter(Boolean)
         .join(". ")}
       onPress={onPress}
-      className="flex-row items-start mb-2 p-3 rounded-lg"
-      style={{
-        backgroundColor: colors.bgSurface,
-      }}
+      className="flex-row items-start mb-2 p-4 rounded-lg"
+      style={{ backgroundColor: colors.bgSurface, gap: 12 }}
     >
       <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.bgSunken,
-          marginRight: 12,
-        }}
+        className="items-center justify-center"
+        style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.fill }}
       >
-        <Kind color={colors.textPrimary} size={18} />
+        <Kind color={colors.textPrimary} size={22} />
       </View>
-      <View style={{ flex: 1 }}>
-        <Text
-          style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
-          numberOfLines={2}
-        >
-          {n.title}
-        </Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View className="flex-row items-start" style={{ gap: 8 }}>
+          <Text
+            style={{ flex: 1, fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}
+            numberOfLines={2}
+          >
+            {n.title}
+          </Text>
+          <Text
+            style={{
+              fontFamily: n.isRead ? Fonts.ui : Fonts.strong,
+              fontSize: 14,
+              color: n.isRead ? colors.textSecondary : colors.brandText,
+            }}
+          >
+            {when}
+          </Text>
+        </View>
         {n.body ? (
           <Text
             style={{
               fontFamily: Fonts.ui,
-              fontSize: 13,
-              color: colors.textSecondary,
-              marginTop: 2,
-              lineHeight: 18,
+              fontSize: 16,
+              lineHeight: 22,
+              color: n.isRead ? colors.textSecondary : colors.textPrimary,
             }}
-            numberOfLines={2}
+            numberOfLines={3}
           >
             {n.body}
           </Text>
         ) : null}
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
-        >
-          {when}
-        </Text>
       </View>
     </Pressable>
   );
