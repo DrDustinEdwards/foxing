@@ -12,6 +12,7 @@ import { Container, FormError } from "~/components/ui";
 import { formFields } from "~/lib/read-form";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/read-new";
 
 /** `?club=<slug>` is a book club picking its next book: only the people who run the club may. */
@@ -49,7 +50,7 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
       ...rest,
     });
     if (!made) return;
-    const path = `/reads/${made.read.slug ?? made.read.id}`;
+    const path = readPath(made.read);
     // A read at everyone's own pace is published at once; a dated one waits on its schedule.
     void navigate(made.read.publishedAt ? path : `${path}/lead`);
   }
@@ -64,7 +65,7 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
     setProblem(wrong);
     if (wrong) return;
     const made = await create.run(newReadFrom(typed, zone));
-    if (made) void navigate(`/reads/${made.read.slug ?? made.read.id}/lead`);
+    if (made) void navigate(`${readPath(made.read)}/lead`);
   }
 
   return (

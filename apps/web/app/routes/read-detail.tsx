@@ -63,7 +63,11 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     page,
     code,
     adult: !!reader.profile.adultConfirmedAt,
-    minutes: await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id),
+    // Only the seat's page draws the bars.
+    minutes:
+      page.view === "seat"
+        ? await chapterMinutes(db, env.MEDIA, reader.user.id, page.read.book?.id)
+        : {},
     signIn: null,
     viewerId: reader.user.id,
   };

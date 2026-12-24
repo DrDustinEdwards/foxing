@@ -9,6 +9,7 @@ import { BackHead } from "~/components/reads/back-head";
 import { Container, FormError } from "~/components/ui";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/read-thread";
 import "~/styles/clubs.css";
 
@@ -22,8 +23,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return { page, viewerId, leads: await leads(page.read.id) };
 }
 
-const homeOf = (read: ReadRef) =>
-  read.bookSlug ? `/books/${read.bookSlug}/talk` : `/reads/${read.slug ?? read.id}`;
+const homeOf = (read: ReadRef) => (read.bookSlug ? `/books/${read.bookSlug}/talk` : readPath(read));
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return noindexPageMeta(`${loaderData?.page.thread.title ?? "Thread"} | Foxing`);

@@ -6,6 +6,7 @@ import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/write";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -64,7 +65,7 @@ export default function Write({ loaderData }: Route.ComponentProps) {
                 {r.reads.length > 0 ? (
                   <p className="cap-cluster" data-gap="3">
                     {r.reads.map((read) => (
-                      <Link key={read.id} to={`/reads/${read.slug ?? read.id}`} className="link">
+                      <Link key={read.id} to={readPath(read)} className="link">
                         {read.title}
                       </Link>
                     ))}

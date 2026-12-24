@@ -9,6 +9,7 @@ import { Container, EmptyState } from "~/components/ui";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { personName } from "@foxing/client/read-words";
+import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/read-keepsake";
 import "~/styles/clubs.css";
 
@@ -34,7 +35,7 @@ function Note({ note }: { note: ReadNote }) {
 }
 
 export default function ReadKeepsake({ loaderData: page }: Route.ComponentProps) {
-  const home = `/reads/${page.read.slug ?? page.read.id}`;
+  const home = readPath(page.read);
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
