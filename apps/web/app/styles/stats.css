@@ -79,17 +79,24 @@
   background-color: color-mix(in srgb, var(--surface) 90%, transparent);
   padding: var(--space-1) var(--space-3);
 }
-.fx-library-label-3 {
-  position: absolute;
-  bottom: 0;
-  height: 0.25rem;
-  background-color: var(--sunken);
-  left: 0;
-  right: 0;
-}
-.fx-library-label-4 {
-  height: 100%;
-  background-color: var(--accent);
+.fx-progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--sunken);
+  overflow: hidden;
+
+  &::-webkit-progress-bar {
+    background: var(--sunken);
+  }
+  &::-webkit-progress-value {
+    background: var(--primary);
+  }
+  &::-moz-progress-bar {
+    background: var(--primary);
+  }
 }
 .fx-library-box {
   padding-inline: var(--space-1);
@@ -268,4 +275,29 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
+}
+
+/* The shelf tabs as blocks on the ground, the chosen one ink. */
+#library-panel {
+  padding-block-start: var(--space-2);
+}
+[aria-label="Reading status"] [role="tab"] {
+  background: var(--surface);
+  font-weight: var(--weight-semibold);
+
+  &[aria-selected="true"] {
+    border-color: transparent;
+    background: var(--text);
+    color: var(--ground);
+  }
+}
+[aria-label="Reading status"][role="tablist"] {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[aria-label="Reading status"] [role="tab"][aria-selected="true"] .cap-tab-count {
+  background: none;
+  color: inherit;
 }

@@ -1,37 +1,42 @@
-.fx-me-stack {
+.fx-me-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-5-5);
-  @media (min-width: 40rem) {
-    flex-direction: row;
-    align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+.fx-me-settings {
+  margin-inline-start: auto;
+  align-self: flex-start;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.fx-me-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+
+  & dd {
+    margin: 0;
   }
 }
-.fx-me-title,
-.fx-u-profile-title,
-.fx-me-text-2 {
+.fx-me-plus {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.fx-u-profile-title {
   max-width: 42rem;
   font-family: var(--ui);
   font-size: var(--fs-h3);
   line-height: var(--line-box-7);
   color: var(--muted);
 }
-.fx-me-card {
-  --pad-card: var(--space-6);
-}
-.fx-me-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-5);
-}
-.fx-me-caps,
 .fx-stats-caps,
 .fx-admin-user-detail-caps,
 .fx-admin-caps {
   color: var(--dim);
-}
-.fx-me-box {
-  padding-block-start: var(--space-5);
 }
 
 .fx-login-text-2,
