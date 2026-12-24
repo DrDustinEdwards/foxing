@@ -81,6 +81,25 @@
   background: var(--ground);
   margin: 0;
 }
+/* The example club's four readers, each their own color, as the bars' avatars. */
+.fx-home-demo .fx-bars > span {
+  & .cap-avatar-fallback {
+    background: var(--reader, var(--sunken));
+    color: #1b1b1d;
+  }
+  &:nth-child(6) {
+    --reader: #9fd0cc;
+  }
+  &:nth-child(8) {
+    --reader: #f89c6c;
+  }
+  &:nth-child(11) {
+    --reader: #c9b8e8;
+  }
+  &:nth-child(14) {
+    --reader: #e3b440;
+  }
+}
 .fx-home-after {
   padding-block: var(--space-8);
 }

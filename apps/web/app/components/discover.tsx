@@ -133,7 +133,7 @@ export function Discover({
         </section>
       ) : null}
 
-      <div className="fx-block fx-discover-own" data-tone="quiet">
+      <div className="fx-block fx-aside" data-tone="quiet">
         <p>Not here? Bring your own ebook. It stays private to you.</p>
         <Button to="/library" variant="secondary">
           Add

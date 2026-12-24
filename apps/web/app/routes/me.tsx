@@ -96,7 +96,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           {tiles.map((tile) => (
             <div key={tile.label} className="fx-block cap-stack fx-flip" data-gap="1">
               <dt className="fx-small-dim">{tile.label}</dt>
-              <dd className="fx-numeral">{tile.value}</dd>
+              <dd className="fx-head fx-numeral">{tile.value}</dd>
             </div>
           ))}
         </dl>
@@ -149,7 +149,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
         ) : null}
 
         {plus ? null : (
-          <div className="fx-block fx-me-plus" data-tone="quiet">
+          <div className="fx-block fx-aside" data-tone="quiet">
             <p>
               <strong>Foxing Plus</strong>
               <br />

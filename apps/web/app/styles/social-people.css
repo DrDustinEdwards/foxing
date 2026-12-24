@@ -20,12 +20,6 @@
     margin: 0;
   }
 }
-.fx-me-plus {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-}
 .fx-u-profile-title {
   max-width: 42rem;
 }

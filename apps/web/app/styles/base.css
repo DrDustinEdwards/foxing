@@ -352,7 +352,11 @@ textarea.cap-input {
   border-color: transparent;
   font-weight: 700;
 }
-.cap-chip:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]),
+.cap-chip:is(
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  [aria-current]:not([aria-current="false"])
+),
 .cap-chip:has(> input:checked) {
   border-color: var(--on);
   background: var(--on);
@@ -363,6 +367,25 @@ textarea.cap-input {
 .cap-chip:has(> input:checked)::before {
   content: none;
 }
-:is(.cap-card, .fx-block, .fx-row, .fx-tonight) .cap-chip:not([aria-pressed="true"]) {
+:is(.cap-card, .fx-block, .fx-row, .fx-tonight)
+  .cap-chip:not(
+    [aria-pressed="true"],
+    [aria-current]:not([aria-current="false"]),
+    :has(> input:checked)
+  ) {
   background: var(--ground);
+}
+
+/* No shadows at rest, and a section's own heading in the headline's voice. */
+.cap-btn:where(:not([data-variant]), [data-variant="default"]):not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  box-shadow: none;
+}
+section > h2.cap-title[data-size="4"],
+section > .cap-spread > h2.cap-title[data-size="4"] {
+  font-weight: 800;
+  font-stretch: var(--title-stretch);
+  text-transform: var(--title-case);
 }

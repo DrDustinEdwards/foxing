@@ -117,7 +117,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               its chapter, so the group chat is finally safe to open.
             </p>
           </div>
-          <figure className="cap-stack fx-block fx-home-demo" data-tone="quiet" data-gap="4">
+          <figure className="cap-stack fx-block fx-home-demo" data-gap="4">
             <figcaption className="fx-small-dim">An example club, at chapter 8.</figcaption>
             <div
               className="fx-bars"

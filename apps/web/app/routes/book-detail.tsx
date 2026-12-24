@@ -263,19 +263,6 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     <ReadTogether bookId={bookId} />
                   </Suspense>
                 ) : null}
-                {buys.map((b) => (
-                  <ButtonLink
-                    key={b.retailer}
-                    href={b.url}
-                    variant={b.retailer === "bookshop" ? "secondary" : "quiet"}
-                    className={b.retailer === "bookshop" ? undefined : "fx-btn-ghost"}
-                    away
-                    newTab
-                    sponsored={b.sponsored}
-                  >
-                    {b.retailer === "library" ? b.label : `Buy at ${b.label}`}
-                  </ButtonLink>
-                ))}
               </div>
             </div>
 
@@ -332,7 +319,25 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 </section>
               ) : null}
 
-              <div className="fx-block fx-book-detail-talk" data-tone="quiet">
+              {buys.length > 0 ? (
+                <div className="cap-cluster" data-gap="3" data-no-prefetch>
+                  {buys.map((b) => (
+                    <ButtonLink
+                      key={b.retailer}
+                      href={b.url}
+                      variant={b.retailer === "bookshop" ? "secondary" : "quiet"}
+                      className={b.retailer === "bookshop" ? undefined : "fx-btn-ghost"}
+                      away
+                      newTab
+                      sponsored={b.sponsored}
+                    >
+                      {b.retailer === "library" ? b.label : `Buy at ${b.label}`}
+                    </ButtonLink>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="fx-block fx-aside" data-tone="quiet">
                 <p>Talk about this book.</p>
                 <Button to={`/books/${book.slug}/talk`} variant="secondary">
                   Open

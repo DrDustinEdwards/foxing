@@ -350,13 +350,6 @@ a:hover > .fx-book > :is(h2, h3) {
   gap: var(--space-3);
 }
 
-.fx-book-detail-talk {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  font-weight: var(--weight-semibold);
-}
 /* Three shelves as three buttons on the ground, the chosen one ink. */
 .fx-seg .cap-seg-options[data-fill] {
   gap: var(--space-2);

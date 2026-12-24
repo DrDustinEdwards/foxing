@@ -86,7 +86,7 @@ export function ChapterDone({
               Close
             </button>
             <h2 className="fx-head" data-size="poster" id="chapter-done">
-              {finished.title}, done.
+              {finished.title.replace(/ (?=\S+$)/, "\u00a0")}, done.
             </h2>
             <p>
               {finished.minutes ? `${plural(finished.minutes, "minute")}. ` : ""}

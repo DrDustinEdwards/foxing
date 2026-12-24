@@ -78,9 +78,9 @@ async function discoverRows(db: Db) {
   };
 }
 
-/** Three short books, a different three each day, with the hours each takes. */
+/** Short books (three on a phone, six on a wide screen), a different set each day, with the hours each takes. */
 async function shortBooks(db: Db): Promise<ShortBook[]> {
-  const list = (page: number) => catalogRepo.listBooks(db, { length: "short", page, pageSize: 3 });
+  const list = (page: number) => catalogRepo.listBooks(db, { length: "short", page, pageSize: 6 });
   const { pageCount } = await list(1);
   const day = Math.floor(Date.now() / 86_400_000);
   const { books } = await list((day % Math.max(1, pageCount)) + 1);

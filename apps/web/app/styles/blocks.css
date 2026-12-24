@@ -140,3 +140,12 @@
     justify-self: start;
   }
 }
+
+/* A quiet block that is one row: words, then the one thing to tap. */
+.fx-block.fx-aside {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--weight-semibold);
+}
