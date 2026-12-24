@@ -20,6 +20,7 @@ export function BookStatusControl({
   signedIn,
   loginHref,
   segmented,
+  upload,
 }: {
   book: BookRef;
   currentStatus: ShelfStatus | null;
@@ -27,6 +28,8 @@ export function BookStatusControl({
   loginHref: string;
   /** The book page draws the three everyday shelves as one control, and keeps the rest in the list under it. */
   segmented?: boolean;
+  /** A reader's own upload only leaves by removing the upload, so the shelves offer no way out of the library. */
+  upload?: boolean;
 }) {
   const setStatus = useSetBookStatus();
   const [status, setLocal] = useState<ShelfStatus | null>(currentStatus);
@@ -93,7 +96,7 @@ export function BookStatusControl({
                 ? []
                 : [{ value: "", label: "Add to library", disabled: true }]),
             ...shown,
-            ...(status ? [{ value: "remove", label: "Remove from library" }] : []),
+            ...(status && !upload ? [{ value: "remove", label: "Remove from library" }] : []),
           ]}
         />
       </label>

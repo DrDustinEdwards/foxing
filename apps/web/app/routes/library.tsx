@@ -171,6 +171,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                             currentStatus={e.status}
                             signedIn
                             loginHref={SIGN_IN_PATH}
+                            upload={e.fileStatus !== null}
                           />
                         )}
                       </div>
