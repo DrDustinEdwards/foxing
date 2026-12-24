@@ -1,7 +1,6 @@
 import { catalogRepo, views } from "@foxing/core";
-import { PLUS_PRICING } from "@foxing/core/billing/config";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { money, personName } from "@foxing/client/read-words";
+import { personName } from "@foxing/client/read-words";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
@@ -153,7 +152,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
             <p>
               <strong>Foxing Plus</strong>
               <br />
-              {money(PLUS_PRICING.monthlyCents, "usd")} a month. AI helps you through a book.
+              AI helps you through a book.
             </p>
             <ButtonLink to="/features">See Plus</ButtonLink>
           </div>

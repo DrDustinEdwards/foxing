@@ -41,7 +41,7 @@ test.describe("app shell", () => {
     await expect.poll(background).not.toBe(rest);
   });
 
-  test("anonymous header shows Sign in and Start reading free, not the account button", async ({
+  test("anonymous header shows Sign in and Start reading, not the account button", async ({
     page,
   }) => {
     // Not the home page, whose own lead holds the button.

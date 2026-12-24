@@ -34,6 +34,7 @@ const HUBS = [
     title: "Compare",
     description: "Foxing and other reading apps, side by side.",
   },
+  { path: "/pricing", title: "Pricing", description: "What Foxing costs, on one page." },
   { path: "/about", title: "About", description: "What Foxing is and who makes it." },
 ];
 

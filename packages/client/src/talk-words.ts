@@ -284,7 +284,7 @@ export function togetherWords({ started, read }: ReadTogether): string {
     started === 0
       ? "Readers are going through this book together this week."
       : `${started === 1 ? "1 other reader" : `${started} other readers`} started this book this week.`;
-  return `${who} ${read ? "You get a seat beside them, free, at your own speed." : "Open a free read they can join, at your own speed. You lead it."}`;
+  return `${who} ${read ? "You get a seat beside them, at your own speed." : "Open a read they can join, at your own speed. You lead it."}`;
 }
 
 /** "Edith and 2 others you follow are in it". */
