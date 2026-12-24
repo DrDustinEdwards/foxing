@@ -68,16 +68,9 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-spread" data-gap="4" data-align="end">
-          <h1 className="fx-head" data-size="poster">
-            Your shelf.
-          </h1>
-          <div className="cap-cluster" data-gap="3">
-            <ButtonLink to="/diary" className="cap-keep">
-              Diary
-            </ButtonLink>
-          </div>
-        </div>
+        <h1 className="fx-head" data-size="poster">
+          Your shelf.
+        </h1>
         <UploadBook />
 
         <div className="fx-library-grid">
@@ -227,13 +220,16 @@ function UploadBook() {
   const upload = useUploadBook();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
-      <FileButton
-        accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
-        pending={upload.pending}
-        onFile={(file) => upload.fire(file)}
-      >
-        {upload.pending ? "Uploading..." : "Add your own book"}
-      </FileButton>
+      <div className="cap-cluster" data-gap="3">
+        <FileButton
+          accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
+          pending={upload.pending}
+          onFile={(file) => upload.fire(file)}
+        >
+          {upload.pending ? "Uploading..." : "Add your own book"}
+        </FileButton>
+        <ButtonLink to="/diary">Diary</ButtonLink>
+      </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
       </p>
