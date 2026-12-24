@@ -243,3 +243,9 @@
 .cap-cmd {
   font-family: var(--ui);
 }
+
+/* In a phone's menu the sign-up button stays whole above the sign-in row. */
+.cap-site-header-sheet-cta {
+  position: sticky;
+  bottom: 0;
+}

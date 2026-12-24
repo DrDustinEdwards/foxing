@@ -67,6 +67,11 @@
     inline-size: 4rem;
   }
 }
+.fx-club-go {
+  margin-inline-start: auto;
+  font-size: var(--fs-h3);
+  color: var(--dim);
+}
 .fx-clubs-text {
   overflow: hidden;
 }

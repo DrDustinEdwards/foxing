@@ -48,9 +48,13 @@ function ClubRow({ club }: { club: BookClubCard }) {
   return (
     <Link to={`/clubs/${club.slug ?? club.id}`}>
       <div className="cap-card fx-club-row">
-        {now?.book ? (
-          <CoverImage src={now.book.coverUrl} alt="" fallbackLabel={now.book.title} sizes="64px" />
-        ) : null}
+        {/* A club between books holds the same place, with its own name on it, so the rows line up. */}
+        <CoverImage
+          src={now?.book?.coverUrl ?? null}
+          alt=""
+          fallbackLabel={now?.book?.title ?? club.name}
+          sizes="64px"
+        />
         <div className="cap-stack" data-gap="2">
           <h3 className="cap-title" data-size="5">
             {club.name}
@@ -62,6 +66,9 @@ function ClubRow({ club }: { club: BookClubCard }) {
             Run by {personName(club.leader)} · {count(club.memberCount, "member")}
           </p>
         </div>
+        <span className="fx-club-go" aria-hidden="true">
+          &rsaquo;
+        </span>
       </div>
     </Link>
   );

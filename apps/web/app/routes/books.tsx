@@ -271,7 +271,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
               <EmptyState title="No books match those filters" />
             ) : (
               <div className="cap-stack" data-gap="8">
-                <BookGrid>
+                <BookGrid six>
                   {result.books.map((b, i) => (
                     <BookCard key={b.slug} book={b} position={i} />
                   ))}
