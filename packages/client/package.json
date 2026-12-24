@@ -13,6 +13,7 @@
     "./writers": "./src/writers.ts",
     "./code-picture": "./src/code-picture.ts",
     "./club-form": "./src/club-form.ts",
+    "./diary-form": "./src/diary-form.ts",
     "./held-words": "./src/held-words.ts",
     "./stats-words": "./src/stats-words.ts",
     "./store-order": "./src/store-order.ts",
