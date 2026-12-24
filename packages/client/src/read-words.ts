@@ -17,6 +17,10 @@ export const WORDS_PER_PAGE = 250;
 /** A usual reader's pace, for a reading time where theirs is not known. */
 export const WORDS_PER_MINUTE = 250;
 
+/** "11 minutes", "about 4 hours": past an hour and a half a count of minutes says little. */
+export const readingTime = (minutes: number) =>
+  minutes < 90 ? count(minutes, "minute") : `about ${Math.round(minutes / 60)} hours`;
+
 /** "1 book", "2 books". */
 export const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;

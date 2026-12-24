@@ -2,18 +2,14 @@
 import type * as W from "@foxing/types";
 import { normalizeHref } from "./chapter-start";
 
+export { readingTime } from "@foxing/client/read-words";
+
 /** The chapters a reader reads, in order: front and back matter are not counted. */
 export const bodyChapters = (data: W.BookChapters | undefined): W.BookChapter[] =>
   data?.chapters.filter((c) => c.isBody) ?? [];
 
 export const minutesOf = (chapters: W.BookChapter[]): number =>
   chapters.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
-
-/** "11 minutes", "about 4 hours": past an hour and a half a count of minutes says little. */
-export function readingTime(minutes: number): string {
-  if (minutes < 90) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  return `about ${Math.round(minutes / 60)} hours`;
-}
 
 /**
  * How many chapters are behind a reader whose shelf says `percent` of the book: every chapter that ends at or before that place,

@@ -22,7 +22,7 @@ import type { GoalWithProgress, ProfileBook, ReadingStats, Streak, TodayRead } f
 import { useState } from "react";
 import { ChapterBars } from "~/components/chapter-bars";
 import { cloudflareContext } from "~/context";
-import { chapterPlace, minutesFrom, timeLeft } from "~/lib/tonight";
+import { chapterPlace, minutesFrom, seatPlace, timeLeft } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
 import { requireProfile } from "~/lib/profile.server";
 import { suggestedBooks } from "~/lib/recommendations.server";
@@ -54,11 +54,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, db, user, profile } = await requireProfile(context, request);
   const page = views.today(db, user.id, Date.now());
   // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
-  const [today, alone, streak, goals, shelved, suggested, feed, stats, wanted] = await Promise.all([
+  const [today, alone, goals, shelved, suggested, feed, stats, wanted] = await Promise.all([
     page,
     // One more than the reads they are in, so the newest that is in none of them is among these.
     page.then((t) => libraryRepo.listCurrentlyReading(db, user.id, user.id, t.reads.length + 1)),
-    views.streak(db, user.id, Date.now(), profile),
     views.goals(db, user.id),
     libraryRepo.libraryStatuses(db, user.id),
     suggestedBooks(env, user.id),
@@ -91,7 +90,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     firstName,
     greeting: timeOfDay(tzHour ?? new Date().getUTCHours()),
     timezone: tzHour === null ? null : profile.timezone,
-    streak,
+    streak: stats.streak,
     // This year's books goal, the one a reader sets first.
     goal:
       goals.find(
@@ -126,7 +125,6 @@ async function tonightFor(
       bodyBars(db, env.MEDIA, userId, book),
       finishedChapterIds(db, userId, id),
     ]);
-    const next = inRead ? (inRead.continueWith ?? inRead.chapter) : null;
     const read = new Set(finished);
     return {
       book: {
@@ -139,8 +137,8 @@ async function tonightFor(
       chapters,
       finished: chapters.filter((c) => read.has(c.id)).map((c) => c.id),
       // In a read, the chapter is the read's own and opens on its page; alone, the reader opens where they were.
-      nextId: next?.chapterId ?? null,
-      readPath: inRead ? readPath(inRead.read) : null,
+      ...(inRead ? seatPlace(inRead) : { nextId: null, caughtUp: false, lastOpenId: null }),
+      seat: inRead,
     };
   } catch (error) {
     logEvent("today_row_failed", { row: "tonight", error }, { level: "error" });
@@ -178,7 +176,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
 
         <div className="fx-home-grid">
           {tonight ? (
-            <TonightCard tonight={tonight} />
+            <TonightCard tonight={tonight} live={now !== 0} />
           ) : (
             <section className="fx-block fx-tonight-empty">
               <h2 className="fx-head">Nothing open yet.</h2>
@@ -347,26 +345,42 @@ function Tonight({ tonight, when }: { tonight: TonightData; when: string }) {
   const { index } = placeIn(tonight);
   return (
     <h1 className="fx-head" data-size="poster">
-      {tonight.chapters.length > 0
+      {tonight.chapters.length > 0 && !tonight.caughtUp
         ? `${when}, chapter ${index + 1}.`
         : `${when}, ${tonight.book.title}.`}
     </h1>
   );
 }
 
-/** Tonight's chapter: how long it is, how many to take, one button, and where it sits in the book. */
-function TonightCard({ tonight }: { tonight: TonightData }) {
-  const { book, chapters } = tonight;
+/**
+ * Tonight's chapter: how long it is, how many to take, one button, and where it sits in the book. A reader who has finished
+ * every open chapter of a read gets the talk and the day the next one opens instead.
+ */
+function TonightCard({ tonight, live }: { tonight: TonightData; live: boolean }) {
+  const { book, chapters, caughtUp, seat } = tonight;
   const { index, read } = placeIn(tonight);
   const [count, setCount] = useState(1);
-  const left = chapters.length - index;
-  const minutes = minutesFrom(chapters, index, count);
-  const rest = minutesFrom(chapters, read);
-  const href = tonight.readPath
+  const lastOpen = tonight.lastOpenId
+    ? chapters.findIndex((c) => c.id === tonight.lastOpenId)
+    : chapters.length - 1;
+  const left = caughtUp ? 0 : lastOpen + 1 - index;
+  const minutes = caughtUp ? null : minutesFrom(chapters, index, count);
+  // The finished chapters themselves; by count only for a place saved before chapters were marked.
+  const done = new Set(
+    tonight.finished.length > 0 ? tonight.finished : chapters.slice(0, read).map((c) => c.id),
+  );
+  const rest = minutesFrom(
+    chapters.filter((c) => !done.has(c.id)),
+    0,
+  );
+  const home = seat && readPath(seat.read);
+  const href = home
     ? tonight.nextId
-      ? `${tonight.readPath}/chapters/${tonight.nextId}`
-      : tonight.readPath
+      ? `${home}/chapters/${tonight.nextId}`
+      : home
     : `/read/${book.slug}`;
+  // The reader's own clock, so only once the page is live in their browser.
+  const opens = live && caughtUp && seat ? opensLine(seat) : null;
   return (
     <section className="fx-tonight" aria-labelledby="today-book">
       <Link to={bookHref(book.slug)} className="fx-tonight-art">
@@ -406,20 +420,20 @@ function TonightCard({ tonight }: { tonight: TonightData }) {
           </div>
         ) : null}
         <ButtonLink to={href} variant="primary" className="fx-wide">
-          {chapters.length > 0 ? `Read chapter ${index + 1}` : "Keep reading"}
+          {caughtUp
+            ? tonight.nextId
+              ? "Join the talk"
+              : "See the read"
+            : chapters.length > 0
+              ? `Read chapter ${index + 1}`
+              : "Keep reading"}
         </ButtonLink>
+        {opens ? <p>{opens}</p> : null}
         {chapters.length > 0 ? (
           <div className="cap-stack" data-gap="3">
             <ChapterBars
               chapters={chapters}
-              // The finished chapters themselves; by count only for a place saved before chapters were marked.
-              read={
-                new Set(
-                  tonight.finished.length > 0
-                    ? tonight.finished
-                    : chapters.slice(0, read).map((c) => c.id),
-                )
-              }
+              read={done}
               current={Array.from({ length: Math.min(count, left) }, (_, i) => index + i)}
               label={`${read} of ${chapters.length} chapters read`}
             />
