@@ -63,7 +63,7 @@ export function ClubBlock({
     >
       <CoverBox uri={read.coverUrl ?? read.book?.coverUrl} width={124} radius={0} />
       <View style={{ flex: 1, padding: 16, gap: 6, justifyContent: "center" }}>
-        <Title size={32} color={colors.textOnDark} accessibilityRole="text">
+        <Title size={32} color={colors.textOnDark} accessibilityRole="text" numberOfLines={4}>
           {read.title}
         </Title>
         <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
@@ -97,7 +97,7 @@ export function TodaysPickHero({
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Today's pick: ${book.title} by ${book.author}`}
+        accessibilityLabel={`Today's pick: ${[book.title, book.author].filter(Boolean).join(" by ")}`}
         className={`${CARD} mx-4 flex-row`}
         style={{ padding: 14, gap: 14 }}
       >

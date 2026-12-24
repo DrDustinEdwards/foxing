@@ -137,21 +137,27 @@ export default function Library() {
   const selectedDownloads = Array.from(selectedBookIds).filter((id) => downloaded.has(id));
 
   const bulkDelete = useCallback(() => {
-    const n = selectedBookIds.size;
-    if (n === 0) return;
+    if (selectedBookIds.size === 0) return;
+    // A book the reader added has a file with it, which only "Remove upload" deletes: taken off here, it would be out of reach.
+    const uploads = books.filter((b) => selectedBookIds.has(b.bookId) && b.fileStatus).length;
+    const n = selectedBookIds.size - uploads;
+    const kept = "Books you added stay. Use Remove upload under each one.";
+    if (n === 0) return Alert.alert("Nothing to remove here", kept);
     Alert.alert(
       `Remove ${count(n, "book")}?`,
-      "They'll be removed from your library. You can re-add them anytime.",
+      ["They'll be removed from your library. You can re-add them anytime.", uploads ? kept : ""]
+        .join(" ")
+        .trim(),
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Remove",
           style: "destructive",
-          onPress: () => bulk((row) => setStatus(row, null)),
+          onPress: () => bulk((row) => row.fileStatus || setStatus(row, null)),
         },
       ],
     );
-  }, [bulk, selectedBookIds, setStatus]);
+  }, [books, bulk, selectedBookIds, setStatus]);
 
   const onLongPressShelf = useCallback(
     (shelf: W.Shelf) => {
@@ -181,7 +187,7 @@ export default function Library() {
   const action = (label: string, accessibilityLabel: string, onPress: () => void) => (
     <Pressable
       onPress={onPress}
-      hitSlop={10}
+      hitSlop={14}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
@@ -387,6 +393,10 @@ export default function Library() {
           onBrowse={() => {
             setAddOpen(false);
             router.push("/browse");
+          }}
+          onUploaded={() => {
+            setAddOpen(false);
+            selectShelf({ kind: "status", status: "reading", label: "Reading" });
           }}
           onMatch={(slug) => {
             setAddOpen(false);

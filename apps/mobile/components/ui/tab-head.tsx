@@ -9,8 +9,14 @@ export function TabHead({ headline, children }: { headline: string; children?: R
   const colors = useColors();
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16, gap: 10 }}>
-      <View className="flex-row items-center justify-between" style={{ minHeight: 44, gap: 12 }}>
-        <Text style={{ fontFamily: Fonts.wordmark, fontSize: 28, color: colors.textPrimary }}>
+      <View
+        className="flex-row flex-wrap items-center justify-between"
+        style={{ minHeight: 44, columnGap: 12 }}
+      >
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ fontFamily: Fonts.wordmark, fontSize: 28, color: colors.textPrimary }}
+        >
           Foxing
         </Text>
         <View className="flex-row items-center" style={{ gap: 14 }}>

@@ -131,3 +131,11 @@ export function useJournal() {
   const api = useApi();
   return useQuery({ queryKey: keys.journal, queryFn: () => api.get<W.JournalCard[]>("/journal") });
 }
+
+export function useJournalPost(slug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.journalPost(slug),
+    queryFn: () => api.get<W.JournalPost>(path`/journal/${slug}`),
+  });
+}

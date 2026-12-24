@@ -46,7 +46,11 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
               >
                 {read ? (
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    maxFontSizeMultiplier={1}
                     style={{
+                      paddingHorizontal: 2,
                       fontFamily: Fonts.heavy,
                       fontSize: 14,
                       color: today ? colors.textOnBrand : colors.bgSurface,

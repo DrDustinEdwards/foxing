@@ -223,6 +223,20 @@ export interface JournalCard {
   readingTimeMinutes: number | null;
 }
 
+/** A Journal post to read: its body as the website's own HTML, out of Prelum's allowlist. */
+export interface JournalPost {
+  slug: string;
+  title: string;
+  author: string | null;
+  /** Null when Carrel hides the date. */
+  publishedAt: number | null;
+  readingTimeMinutes: number | null;
+  cover: { src: string; alt: string; width: number | null; height: number | null } | null;
+  /** The series it belongs to and that series' live parts in order, this one among them. */
+  series: { name: string; parts: { slug: string; title: string }[] } | null;
+  html: string;
+}
+
 /** A notice from Foxing: a banner on every page, or at the top of the home page or the Journal. */
 export interface Announcement {
   id: string;

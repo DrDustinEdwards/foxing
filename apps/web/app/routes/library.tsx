@@ -2,14 +2,22 @@ import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import {
   goalIsCurrent,
   useCreateShelf,
-  useDeleteUpload,
   useDeleteShelf,
   useGoals,
   useLibrary,
   useShelves,
   useStreak,
-  useUploadBook,
 } from "@foxing/client";
+import {
+  UPLOAD_FORMATS,
+  UPLOAD_HINT,
+  UPLOAD_LABEL,
+  UPLOAD_REMOVE,
+  uploadWaiting,
+  uploadWords,
+  useDeleteUpload,
+  useUploadBook,
+} from "@foxing/client/uploads";
 import { views } from "@foxing/core";
 import { SHELF_LABELS } from "@foxing/types";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
@@ -159,12 +167,12 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                           {e.title}
                         </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                          {waiting(e) ? (e.fileProblem ?? "Adding...") : e.author}
+                          {uploadWaiting(e) ? uploadWords(e) : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
                         {e.fileStatus !== null ? <RemoveUpload book={e} /> : null}
-                        {waiting(e) ? null : (
+                        {uploadWaiting(e) ? null : (
                           <BookStatusControl
                             book={{
                               id: e.bookId,
@@ -200,9 +208,6 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** An upload still being unpacked, or one that could not be. */
-const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
-
 /** A book's cover or title; a link once there is something to open. */
 function BookLink({
   entry,
@@ -213,7 +218,7 @@ function BookLink({
   className: string;
   children: ReactNode;
 }) {
-  if (waiting(entry)) return <div className={className}>{children}</div>;
+  if (uploadWaiting(entry)) return <div className={className}>{children}</div>;
   return (
     <Link to={bookHref(entry.slug)} className={className}>
       {children}
@@ -221,19 +226,19 @@ function BookLink({
   );
 }
 
+const ACCEPT = [...UPLOAD_FORMATS, "application/epub+zip", "application/x-mobipocket-ebook"].join(
+  ",",
+);
+
 function UploadBook() {
   const upload = useUploadBook();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
-      <FileButton
-        accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
-        pending={upload.pending}
-        onFile={(file) => upload.fire(file)}
-      >
-        {upload.pending ? "Uploading..." : "Add your own book"}
+      <FileButton accept={ACCEPT} pending={upload.pending} onFile={(file) => upload.fire(file)}>
+        {upload.pending ? "Uploading..." : UPLOAD_LABEL}
       </FileButton>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
+        {UPLOAD_HINT}
       </p>
       <FormError error={upload.error} />
     </div>
@@ -245,14 +250,14 @@ function RemoveUpload({ book }: { book: LibraryEntry }) {
   return (
     <>
       <RemoveButton
-        title={`Remove ${book.title}?`}
-        body="The file you uploaded is deleted, with your notes and your place in it. This cannot be undone."
+        title={UPLOAD_REMOVE.title(book.title)}
+        body={UPLOAD_REMOVE.body}
         className="cap-btn"
         data-variant="quiet"
         disabled={remove.pending}
         remove={() => remove.run({ bookId: book.bookId })}
       >
-        Remove upload
+        {UPLOAD_REMOVE.label}
       </RemoveButton>
       <FormError error={remove.error} />
     </>
