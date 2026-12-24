@@ -388,6 +388,10 @@ export default function Library() {
             setAddOpen(false);
             router.push("/browse");
           }}
+          onUploaded={() => {
+            setAddOpen(false);
+            selectShelf({ kind: "status", status: "reading", label: "Reading" });
+          }}
           onMatch={(slug) => {
             setAddOpen(false);
             router.push(`/book/${slug}`);

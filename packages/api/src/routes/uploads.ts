@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { addUpload, removeUpload, unpackUpload, UPLOAD_MAX_BYTES } from "@foxing/core";
+import { addUpload, removeUpload, unpackUpload } from "@foxing/core";
+import { UPLOAD_MAX_BYTES, UPLOAD_TOO_BIG } from "@foxing/types";
 import { AppError, errors } from "../error";
 import { requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
@@ -16,7 +17,7 @@ uploadRoutes.post("/uploads", rateLimit("write"), async (c) => {
   const size = Number(c.req.header("Content-Length"));
   if (!c.req.raw.body || !size)
     throw new AppError(411, "length_required", "Send the file with its Content-Length.");
-  if (size > UPLOAD_MAX_BYTES) throw errors.tooLarge("That file is over 40 MB.");
+  if (size > UPLOAD_MAX_BYTES) throw errors.tooLarge(UPLOAD_TOO_BIG);
   const db = c.get("db");
   const book = await addUpload(db, bucket, session.id, { size, body: c.req.raw.body });
   // Started here so most books are ready in seconds; the upload sweep finishes any this run does not (core sweepUploads).

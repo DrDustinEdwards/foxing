@@ -28,6 +28,7 @@
     "./read-form": "./src/read-form.ts",
     "./sharing": "./src/sharing.ts",
     "./shelf-file": "./src/shelf-file.ts",
+    "./uploads": "./src/uploads.ts",
     "./talk-forms": "./src/talk-forms.ts",
     "./talk-words": "./src/talk-words.ts",
     "./video-rooms": "./src/video-rooms.ts",
