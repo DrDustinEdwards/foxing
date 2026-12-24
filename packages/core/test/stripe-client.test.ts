@@ -98,6 +98,7 @@ describe("the Stripe client", () => {
     existingCustomerId: null,
     successUrl: "https://foxing.app/ok",
     cancelUrl: "https://foxing.app/back",
+    refunds: "You can get your money back for 7 days.",
     idempotencyKey: "checkout:o_1",
     expiresAt: 1_900_000_000,
   };
@@ -131,6 +132,8 @@ describe("the Stripe client", () => {
       customer_email: "reader@example.com",
       client_reference_id: "user_1",
       expires_at: "1900000000",
+      "custom_text[submit][message]":
+        "By paying you agree to the terms at foxing.app/terms. You can get your money back for 7 days.",
     });
     expect(fields.has("line_items[0][price_data][recurring][interval]")).toBe(false);
   });

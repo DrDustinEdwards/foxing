@@ -23,6 +23,7 @@
     "./read-words": "./src/read-words.ts",
     "./reading-tally": "./src/reading-tally.ts",
     "./read-form": "./src/read-form.ts",
+    "./sharing": "./src/sharing.ts",
     "./shelf-file": "./src/shelf-file.ts",
     "./talk-forms": "./src/talk-forms.ts",
     "./talk-words": "./src/talk-words.ts",

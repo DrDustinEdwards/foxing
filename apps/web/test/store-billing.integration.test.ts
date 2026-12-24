@@ -14,6 +14,7 @@ import {
   type Fake,
   adult,
   call,
+  datedChapters,
   fakeStripe,
   orderOf,
   paid,
@@ -278,6 +279,39 @@ describe("a seat bought in a phone app", () => {
     expect(notices).toMatchObject([{ title: "You can ask for your money back" }]);
     await sweep(f, after(2));
     expect(f.asked.transfers).toHaveLength(0);
+  });
+
+  it("stays when its leader finishes the read owing only a share, until the store gives it back", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { selfPaced: true });
+    await datedChapters("r1", 4, 0);
+    await adult("ann");
+    const { orderId, productId, ref } = await buyInApp(f, "r1", "ann");
+    await db()
+      .insert(schema.readThroughs)
+      .values({ id: "rt", userId: "ann", bookId: "book_r1", startedAt: new Date(1) });
+    await db()
+      .insert(schema.readerChapters)
+      .values(
+        [0, 1, 2].map((i) => ({
+          readThroughId: "rt",
+          userId: "ann",
+          bookId: "book_r1",
+          chapterId: `r1_ch${i}`,
+          finishedAt: new Date(Date.now() + DAY),
+          source: "done",
+        })),
+      );
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect((await orderOf(orderId)).status).toBe("paid");
+    expect((await seatOf("r1", "ann")).status).toBe("active");
+    const told = await db()
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.dedupeKey, `ask_store:${orderId}`));
+    expect(told).toHaveLength(1);
+    await report("ann", productId, refunded(ref));
+    expect((await seatOf("r1", "ann")).status).toBe("ended");
   });
 });
 

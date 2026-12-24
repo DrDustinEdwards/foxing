@@ -14,6 +14,8 @@ export function saveSession(address: string, session: string) {
     // The accounts are onboarded, so a real sign-in leaves /login for a page with the account button.
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByRole("button", { name: /your account/i })).toBeVisible();
+    // The one-time step before a first shared post or note (components/share-consent.tsx), so no spec depends on having met it.
+    expect((await page.request.post("/api/v1/me/share-consent")).ok()).toBe(true);
     await page.context().storageState({ path: `e2e/.auth/${session}.json` });
   });
 }

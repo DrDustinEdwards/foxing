@@ -1,12 +1,14 @@
 // Tells Foxing's admins that something waits on /admin/reports: a member's report, or a piece the check held. Run by the
 // five-minute job, so every way a report is made is covered without each one saying so.
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { insertChunks, type Db } from "../db";
-import type { ReportTarget } from "../enums";
+import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import { notifications, reportCopies, reports, user } from "../schema";
+import { unanswered } from "../repositories/report-copies";
 import { DAY_MS } from "../time";
 
-// Far enough back that a report made while the job was failing is still told; each is told once, by its key.
+// Far enough back that a report made while the job was failing is still told. Each is told once, by its key, but a child safety
+// report is told again every day until an admin answers it: Foxing never erases one unanswered.
 const RECENT_MS = 7 * DAY_MS;
 
 const KINDS: Record<ReportTarget, string> = {
@@ -26,17 +28,34 @@ const KINDS: Record<ReportTarget, string> = {
 export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: number) {
   if (adminEmails.length === 0) return 0;
   const since = nowMs - RECENT_MS;
-  const inCopy = (key: string) => sql<string>`json_extract(${reportCopies.record}, ${`$.${key}`})`;
+  // Each is named: D1 answers a batch by column name, and two unnamed ones would come back as one.
+  const inCopy = (key: string) =>
+    sql<string>`json_extract(${reportCopies.record}, ${`$.${key}`})`.as(key);
   const [asked, copied] = await db.batch([
     db
-      .select({ id: reports.id, targetType: reports.targetType, reason: reports.reason })
+      .select({
+        id: reports.id,
+        targetType: reports.targetType,
+        reason: reports.reason,
+        at: reports.createdAt,
+      })
       .from(reports)
-      .where(and(eq(reports.status, "open"), gt(reports.createdAt, new Date(since)))),
+      .where(
+        and(
+          eq(reports.status, "open"),
+          or(gt(reports.createdAt, new Date(since)), eq(reports.reason, CHILD_SAFETY)),
+        ),
+      ),
     // One whose account was deleted first waits as a copy, under the same id.
     db
-      .select({ id: reportCopies.id, targetType: inCopy("targetType"), reason: inCopy("reason") })
+      .select({
+        id: reportCopies.id,
+        targetType: inCopy("targetType"),
+        reason: inCopy("reason"),
+        at: inCopy("reportedAt"),
+      })
       .from(reportCopies)
-      .where(and(isNull(reportCopies.sentAt), sql`${inCopy("reportedAt")} > ${since}`)),
+      .where(unanswered),
   ]);
   const open = [...asked, ...copied];
   if (open.length === 0) return 0;
@@ -45,15 +64,20 @@ export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: n
     .from(user)
     .where(inArray(sql`lower(${user.email})`, adminEmails));
   const notices = open.flatMap((report) => {
-    const urgent = report.reason === "child_safety";
+    const urgent = report.reason === CHILD_SAFETY;
+    const day = Math.floor((nowMs - Number(report.at)) / DAY_MS);
     const kind = KINDS[report.targetType as ReportTarget] ?? "something a member shared";
     return admins.map((admin) => ({
       userId: admin.id,
       type: urgent ? "report_urgent" : "report_received",
-      title: urgent ? "Urgent: a child may be at risk" : "A report came in",
+      title: urgent
+        ? day > 0
+          ? "Still waiting: a child may be at risk"
+          : "Urgent: a child may be at risk"
+        : "A report came in",
       body: `About ${kind}. Open the reports page to see it.`,
       data: { page: "admin/reports" },
-      dedupeKey: `report:${report.id}`,
+      dedupeKey: `report:${report.id}${urgent && day > 0 ? `:${day}` : ""}`,
     }));
   });
   let written = 0;

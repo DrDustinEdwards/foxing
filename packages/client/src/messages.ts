@@ -222,7 +222,7 @@ export const STATE_WORDS: Record<W.ConversationState, string> = {
  */
 export const MESSAGES_OFF_WORDS = [
   "A message is between you and one other reader who is 18 or older and shares a club or a read with you. Your first message to someone is a request they can accept or decline. Words only.",
-  "When you turn messages on, you agree that Foxing's automated check reads each message you send before it is delivered. The check uses an AI model from Anthropic, and it holds a doubtful message for a person at Foxing to look at. Nobody at Foxing reads a message unless the check holds it or the reader it was sent to reports it. Messages are not end-to-end encrypted.",
+  "When you turn messages on, you agree that Foxing's automated check reads each message you send before it is delivered. The check uses an AI model from Anthropic, and it holds a doubtful message for a person at Foxing to look at. Nobody at Foxing reads a message unless the check holds it or the reader it was sent to reports it. A report also shows up to five messages before it. Messages are not end-to-end encrypted.",
 ];
 
 /** With nobody to write to. */

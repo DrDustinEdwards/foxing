@@ -39,6 +39,9 @@ export const profiles = sqliteTable(
     stripeCustomerId: text("stripe_customer_id"),
     // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
     aiConsentAt: ts("ai_consent_at"),
+    // When the reader agreed that an AI model reads what they share before other readers see it; null until they do, and nothing of
+    // theirs is shared before (domain/screen.ts).
+    shareConsentAt: ts("share_consent_at"),
     subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
     subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
     visibility: json<VisibilityPrefs>("visibility"),

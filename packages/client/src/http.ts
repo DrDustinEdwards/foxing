@@ -17,12 +17,27 @@ export class ApiError extends Error {
 
 export const OFFLINE_MESSAGE = "Could not reach the server. Check your connection and try again.";
 
+/** Shows SHARE_CONSENT (sharing.ts) and answers whether the reader agreed. */
+export type AskToShare = (privately: boolean) => Promise<boolean>;
+
+const SAVED_FOR_ONESELF = /^\/(annotations|diary)(\/[^/]+)?$/;
+
+/** The same write kept for its writer alone, or null when it is something only others read: a post, or an answer to a note. */
+function privateWrite(path: string, body: unknown): Record<string, unknown> | null {
+  if (!SAVED_FOR_ONESELF.test(path) || !body || typeof body !== "object" || "parentId" in body)
+    return null;
+  const { readId: _, ...rest } = body as Record<string, unknown>;
+  return { ...rest, visibility: "private" };
+}
+
 interface ApiClientOptions {
   baseUrl?: string;
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
   fetch?: typeof fetch;
   credentials?: RequestCredentials;
   openSocket?: (url: string) => WebSocket;
+  /** Asks the reader's one-time yes before their first shared writing. Without it the refusal is shown like any other. */
+  askToShare?: AskToShare;
 }
 
 // A Blob (an uploaded EPUB, a picture) is sent as it is, under its own type; anything else is JSON.
@@ -82,6 +97,32 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     return data as T;
   }
 
+  // Two writes refused at once ask once.
+  let asking: Promise<boolean> | null = null;
+
+  /** A write; the first one that shares something asks its writer first, then is sent again as they answered. */
+  async function write<T>(method: string, path: string, body?: Body): Promise<T> {
+    try {
+      return await request<T>(method, path, body);
+    } catch (err) {
+      if (!(err instanceof ApiError && err.code === "share_consent" && opts.askToShare)) throw err;
+      const alone = privateWrite(path, body);
+      asking ??= opts.askToShare(!!alone).finally(() => {
+        asking = null;
+      });
+      if (await asking) {
+        await request("POST", "/me/share-consent", {});
+        return request<T>(method, path, body);
+      }
+      if (alone) return request<T>(method, path, alone);
+      throw new ApiError(
+        err.status,
+        err.code,
+        "You have not agreed to the check, so nothing was shared.",
+      );
+    }
+  }
+
   async function stream(
     path: string,
     body: Body,
@@ -99,9 +140,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
 
   return {
     get: <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal),
-    post: <T>(path: string, body: Body = {}) => request<T>("POST", path, body),
-    put: <T>(path: string, body?: Body) => request<T>("PUT", path, body),
-    patch: <T>(path: string, body: Body) => request<T>("PATCH", path, body),
+    post: <T>(path: string, body: Body = {}) => write<T>("POST", path, body),
+    put: <T>(path: string, body?: Body) => write<T>("PUT", path, body),
+    patch: <T>(path: string, body: Body) => write<T>("PATCH", path, body),
     delete: <T>(path: string, body?: Body) => request<T>("DELETE", path, body),
     /** An answer that is a file (a CSV, a book), not JSON. */
     file: async (method: "GET" | "POST", path: string): Promise<Response> => {

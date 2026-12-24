@@ -7,16 +7,18 @@ import type {
   ReadSeatPage,
   SeatStatus,
   ReadReport,
+  RefundsDue,
 } from "@foxing/types";
 import { useState } from "react";
 import { REFUND_FEE } from "./read-form";
-import { personName } from "./read-words";
+import { money, personName } from "./read-words";
 import { REPORTED, reportReason } from "./social";
 import { useBookChapters, useCreateListing } from "./chapters";
 import { useSetSeesMoney } from "./club-money";
 import { useLeaderPayouts } from "./orders";
 import {
   useApproveSeat,
+  useAskRefunds,
   useBanSeat,
   useDeclineSeat,
   useHandOverRead,
@@ -168,7 +170,8 @@ export function useLeadPeople<At = void>({
   isLeader: boolean;
   viewerId: string | null;
   now: number;
-  ask: (act: "remove" | "handOver", person: ReadPerson, at: At) => void;
+  /** `due` is what removing them gives back; null when that is not known. */
+  ask: (act: "remove" | "handOver", person: ReadPerson, at: At, due: RefundsDue | null) => void;
 }) {
   const readId = page.read.id;
   const [status, setStatus] = useState<SeatStatus>(
@@ -184,6 +187,7 @@ export function useLeadPeople<At = void>({
   const role = useSetSeatRole();
   const handOver = useHandOverRead();
   const seesMoney = useSetSeesMoney(readId);
+  const refunds = useAskRefunds();
   const writes = [approve, decline, ban, unban, mute, role, handOver, seesMoney];
   /** One act at a time: an earlier act's error does not stay beside a later one that worked. */
   const fresh = (act: (at: At) => void) => (at: At) => {
@@ -228,7 +232,7 @@ export function useLeadPeople<At = void>({
             },
             {
               label: club ? "Hand over the club" : "Hand over the read",
-              run: fresh((at) => ask("handOver", p, at)),
+              run: fresh((at) => ask("handOver", p, at, null)),
             },
           ]
         : []),
@@ -238,7 +242,13 @@ export function useLeadPeople<At = void>({
             label: "Mute for a week",
             run: fresh(() => mute.fire({ ...seat, minutes: 7 * 24 * 60 })),
           },
-      { label: "Remove", run: fresh((at) => ask("remove", p, at)) },
+      {
+        label: "Remove",
+        run: fresh(
+          (at) =>
+            void refunds(readId, "removed", p.userId).then((due) => ask("remove", p, at, due)),
+        ),
+      },
     ];
   }
 
@@ -369,31 +379,69 @@ export const PAYOUT_WORDS: Record<string, string> = {
 
 export type ReadEnding = "finish" | "cancel" | "delete";
 
-/** The ways a leader ends a read, as each is asked before it is done. */
-export const READ_ENDINGS: Record<ReadEnding, { title: string; body: string[]; action: string }> = {
-  finish: {
-    title: "Finish this read?",
-    body: [
-      "No more chapters open and nobody new can join, unless it is self-paced.",
-      "Its readers keep the book, their notes, and the talk.",
-    ],
-    action: "Finish the read",
-  },
-  cancel: {
-    title: "Cancel this read?",
-    body: [
-      "The readers are told. In a paid read every seat ends now, and its readers are refunded for the chapters that had not opened.",
-      "In a free read its readers keep what had opened, to read and not to write in.",
-      "This cannot be undone.",
-    ],
-    action: "Cancel the read",
-  },
-  delete: {
-    title: "Delete this draft?",
-    body: ["The draft and its schedule are deleted. This cannot be undone."],
-    action: "Delete the draft",
-  },
+export const ENDING_LABELS: Record<ReadEnding, string> = {
+  finish: "Finish the read",
+  cancel: "Cancel the read",
+  delete: "Delete the draft",
 };
+
+/** What goes back to `who`, as the server just counted it; nothing is said where nobody paid. */
+function refundLines(due: RefundsDue | null, who: "They" | "Its readers"): string[] {
+  if (!due) return ["Anyone who paid is refunded what Foxing's terms say they are owed."];
+  if (due.cents === null) return [];
+  const { cents, inApp } = due;
+  return [
+    ...(cents > 0
+      ? [`${who} get back ${money(cents, "usd")}${who === "They" ? "" : " in all"}.`]
+      : inApp
+        ? []
+        : ["No refund is owed."]),
+    ...(inApp ? ["A seat bought in the app is refunded by its store, which its buyer asks."] : []),
+  ];
+}
+
+/** A way of ending the read, as it is asked before it is done. */
+export function endingWords(kind: ReadEnding, read: ReadInfo, due: RefundsDue | null) {
+  const back = refundLines(due, "Its readers");
+  const words: Record<ReadEnding, { title: string; body: string[] }> = {
+    finish: {
+      title: "Finish this read?",
+      body: [
+        read.selfPaced
+          ? "People can still join it and read on their own."
+          : "No more chapters open and nobody new can join.",
+        "Its readers keep the book, their notes, and the talk.",
+        ...back,
+        ...(due?.cents || due?.inApp
+          ? ["That is for seats paid for in the last 30 days. A seat refunded in full ends."]
+          : []),
+      ],
+    },
+    cancel: {
+      title: "Cancel this read?",
+      body: [
+        read.price
+          ? "The readers are told, and every seat ends now."
+          : "The readers are told. They keep what had opened, to read and not to write in.",
+        ...back,
+        "This cannot be undone.",
+      ],
+    },
+    delete: {
+      title: "Delete this draft?",
+      body: ["The draft and its schedule are deleted. This cannot be undone."],
+    },
+  };
+  return { ...words[kind], action: ENDING_LABELS[kind] };
+}
+
+/** Removing someone from a read or a club, as it is asked before it is done. */
+export const removeWords = (club: boolean, due: RefundsDue | null) => [
+  club
+    ? "They lose the club's talk and their seat in what it is reading at once, and cannot join again unless you lift the ban."
+    : "They lose the book, the notes, and the talk at once, and cannot join again unless you lift the ban.",
+  ...refundLines(due, "They"),
+];
 
 /** Finish and cancel end a published read; a draft is deleted. */
 export const readEndings = (read: ReadInfo): ReadEnding[] =>

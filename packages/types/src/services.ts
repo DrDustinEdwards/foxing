@@ -414,3 +414,11 @@ export interface AccountRead {
   /** What its readers are given back if it is canceled. */
   refundCents: number;
 }
+
+/** What ending a read, or removing one reader from it, would give back now. */
+export interface RefundsDue {
+  /** What Foxing refunds; null when nobody there has a paid order. */
+  cents: number | null;
+  /** Someone bought theirs in a phone app and is owed: only the app's store can refund it. */
+  inApp: boolean;
+}

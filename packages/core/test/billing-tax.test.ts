@@ -45,6 +45,7 @@ describe("what Stripe is asked for", () => {
         existingCustomerId,
         successUrl: "https://foxing.app/ok",
         cancelUrl: "https://foxing.app/back",
+        refunds: "You can get your money back for 7 days.",
         idempotencyKey: "checkout:o_1",
         expiresAt: 1_900_000_000,
       });

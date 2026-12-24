@@ -31,7 +31,7 @@ import {
   type ordersDomain,
   releasesDomain,
   renderMemoRepo,
-  reportCopiesRepo,
+  keptRecordsRepo,
   socialRepo,
   bookClubsDomain,
   postPhotos,
@@ -96,6 +96,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
     runSteps({
       activity: () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
       "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
+      "old records": () => keptRecordsRepo.sweepRecords(createDb(env.DB)),
     }),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
@@ -104,7 +105,6 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "upload-sweep": (env) =>
     runSteps({
       uploads: () => sweepUploads(createDb(env.DB), env.MEDIA),
-      "report copies": () => reportCopiesRepo.sweepCopies(createDb(env.DB)),
       "post photos": () => postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA),
     }),
   "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),

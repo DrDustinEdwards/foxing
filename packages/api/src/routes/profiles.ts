@@ -84,6 +84,12 @@ profileRoutes.patch("/me/username", rateLimit("write"), async (c) => {
   return c.json({ profile: profile && (await mine(c, profile)) });
 });
 
+/** The reader's one-time yes to an AI model reading what they share before others see it (core domain/screen.ts). */
+profileRoutes.post("/me/share-consent", rateLimit("write"), async (c) => {
+  await profilesRepo.recordShareConsent(c.get("db"), requireSession(c).id);
+  return c.json({ ok: true });
+});
+
 profileRoutes.patch("/me/visibility", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.get("profile")) throw errors.notFound("Onboard before editing your settings.");
