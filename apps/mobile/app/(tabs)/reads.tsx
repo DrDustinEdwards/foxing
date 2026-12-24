@@ -21,12 +21,12 @@ import {
   TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Plus } from "phosphor-react-native";
 import { ClubSheet } from "@/components/clubs/club-sheet";
 import { Finder, type Found } from "@/components/reads/finder";
 import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
+import { TabHead } from "@/components/ui/tab-head";
 import { clubPath, clubRow, type ListRow, readRow } from "@/lib/club-words";
 import { storeSells, useJoinable, usePriceLine, useSeatLink } from "@/lib/store";
 import { useColors } from "@/constants/colors";
@@ -131,17 +131,7 @@ export default function ReadsScreen() {
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
-        <Text
-          accessibilityRole="header"
-          style={{
-            fontFamily: Fonts.heavy,
-            fontSize: 22,
-            color: colors.textPrimary,
-          }}
-        >
-          Clubs
-        </Text>
+      <TabHead headline="Read it together.">
         <Pressable
           accessibilityRole="button"
           onPress={() =>
@@ -152,15 +142,13 @@ export default function ReadsScreen() {
             ])
           }
           accessibilityLabel="Start a book club or a read"
-          className="flex-row items-center gap-1 px-3 py-2 rounded-lg"
-          style={{ backgroundColor: colors.brandUi }}
+          hitSlop={10}
         >
-          <Plus color={colors.textOnBrand} size={14} weight="bold" />
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textOnBrand }}>
+          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
             New
           </Text>
         </Pressable>
-      </View>
+      </TabHead>
 
       <SegmentTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={openTab} />
 

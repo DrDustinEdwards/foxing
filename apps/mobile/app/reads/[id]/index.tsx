@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Ratings } from "@/components/reads/ratings";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
+import { NextMeeting, WhereEveryoneIs } from "@/components/reads/club-top";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { isNotFound } from "@/components/ui/error-state";
@@ -25,7 +27,7 @@ import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/book-path";
 
 const ROW =
-  "flex-row items-center justify-between p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark ";
+  "flex-row items-center justify-between p-4 mb-2 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark";
 
 /** A read: to a person without a seat, what it is and how to join; to its seats, the chapters and the talk. */
 export default function ReadScreen() {
@@ -49,13 +51,16 @@ export default function ReadScreen() {
     <ReadFrame
       query={missing && club.isPending ? { ...writer.query, isPending: true } : writer.query}
       notFound="We couldn't find that read."
-      title={(page) => page.read.title}
+      title={() => ""}
       refresh={[keys.readPages]}
     >
       {(page) => {
         const { read } = page;
         return (
           <>
+            <Title size={48} style={{ marginBottom: 8 }}>
+              {read.title}
+            </Title>
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
               <Text
@@ -238,9 +243,14 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         </Text>
       ) : null}
 
+      <NextMeeting meetings={page.meetings} coverUrl={read.coverUrl} />
+      {read.book ? (
+        <WhereEveryoneIs readId={read.id} bookId={read.book.id} chapters={chapters} />
+      ) : null}
+
       <View
         className="flex-row items-center justify-between"
-        style={{ marginTop: 20, marginBottom: 10 }}
+        style={{ marginTop: 24, marginBottom: 10 }}
       >
         <SectionLabel>Chapters</SectionLabel>
         {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}

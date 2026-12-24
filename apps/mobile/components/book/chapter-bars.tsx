@@ -17,7 +17,7 @@ export function ChapterBars({
   people = [],
   label,
 }: {
-  chapters: W.BookChapter[];
+  chapters: Pick<W.BookChapter, "id" | "minutes">[];
   read: number;
   picked?: number;
   onFox?: boolean;
