@@ -1,6 +1,6 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
-import { yearText } from "@foxing/client";
+import { bookDate } from "@foxing/client";
 import { useEffect, useState } from "react";
 import { Link } from "capsomer/react/link";
 import { Form, useFetcher } from "react-router";
@@ -114,7 +114,7 @@ function RecCard({ rec }: { rec: Recommendation }) {
           </Link>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {rec.author}
-            {rec.publicationYear ? <span> &middot; {yearText(rec.publicationYear)}</span> : null}
+            {bookDate(rec) ? <span> &middot; {bookDate(rec)}</span> : null}
           </p>
         </div>
         <p className="fx-ui-small fx-find-next-book-text" data-testid="rec-reason">

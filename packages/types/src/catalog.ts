@@ -61,6 +61,7 @@ export interface DiscoverPage {
       coverUrl: string | null;
       description: string | null;
       publicationYear: number | null;
+      yearLabel: string | null;
     };
     note: string | null;
   } | null;
@@ -147,6 +148,7 @@ export interface Recommendation {
   author: string;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   reason: string;
 }
 
@@ -162,6 +164,7 @@ interface PickBook {
   author: string;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
 }
 
 export interface BotmEntry {

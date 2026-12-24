@@ -53,6 +53,7 @@ export interface BookCard {
   authorSlug: string | null;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   readable: boolean;
 }
 

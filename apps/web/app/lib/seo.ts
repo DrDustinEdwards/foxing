@@ -154,6 +154,7 @@ export function bookLd(book: {
   description: string | null;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   isbn13: string | null;
   language: string | null;
   publisher: string | null;
@@ -173,7 +174,9 @@ export function bookLd(book: {
           ...(book.coverUrl.startsWith(`${COVER_ORIGIN}/`) ? COVER_SIZE : {}),
         })
       : undefined,
-    datePublished: book.publicationYear ? String(book.publicationYear) : undefined,
+    // A labeled date is approximate or a span, which is no publication date to claim.
+    datePublished:
+      book.publicationYear && !book.yearLabel ? String(book.publicationYear) : undefined,
     isbn: book.isbn13,
     inLanguage: book.language,
     publisher: book.publisher ? { "@type": "Organization", name: book.publisher } : undefined,

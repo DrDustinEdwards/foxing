@@ -26,6 +26,7 @@ export const CARD_COLUMNS = {
   authorSlug: books.authorSlug,
   coverUrl: books.coverUrl,
   publicationYear: books.publicationYear,
+  yearLabel: books.yearLabel,
   epubUrl: books.epubUrl,
 } as const;
 
@@ -37,6 +38,7 @@ export type BookCard = {
   authorSlug: string | null;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   readable: boolean;
 };
 
@@ -48,6 +50,7 @@ export function toCard(row: {
   authorSlug: string | null;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   epubUrl: string | null;
 }): BookCard {
   return {
@@ -58,6 +61,7 @@ export function toCard(row: {
     authorSlug: row.authorSlug,
     coverUrl: row.coverUrl,
     publicationYear: row.publicationYear,
+    yearLabel: row.yearLabel,
     readable: !!row.epubUrl,
   };
 }
@@ -207,7 +211,7 @@ export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<Bo
     if (want <= 0) return;
     const rows = await db.all<RelatedRow>(sql`
       SELECT b.id, b.slug, b.title, b.author, b.author_slug AS authorSlug, b.cover_url AS coverUrl,
-             b.publication_year AS publicationYear, b.epub_url AS epubUrl
+             b.publication_year AS publicationYear, b.year_label AS yearLabel, b.epub_url AS epubUrl
       FROM book_subjects bs
       JOIN books b ON b.id = bs.book_id
       WHERE bs.subject = ${subject}
@@ -282,7 +286,7 @@ export async function listTrending(db: Db, sinceMs: number, limit = 10): Promise
 export async function listStarterBooks(db: Db, limit = 6): Promise<BookCard[]> {
   const rows = await db.all<RelatedRow>(sql`
     SELECT b.id, b.slug, b.title, b.author, b.author_slug AS authorSlug, b.cover_url AS coverUrl,
-           b.publication_year AS publicationYear, b.epub_url AS epubUrl
+           b.publication_year AS publicationYear, b.year_label AS yearLabel, b.epub_url AS epubUrl
     FROM books b
     JOIN book_awards ba ON ba.book_id = b.id
     WHERE b.source_type = 'catalog' AND b.cover_url IS NOT NULL
@@ -329,6 +333,7 @@ export interface RecCandidate {
   authorSlug: string | null;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   subjects: string[] | null;
   weightedRating: number | null;
   ratingCount: number;
@@ -343,6 +348,7 @@ const REC_COLUMNS = {
   authorSlug: books.authorSlug,
   coverUrl: books.coverUrl,
   publicationYear: books.publicationYear,
+  yearLabel: books.yearLabel,
   subjects: books.subjects,
   weightedRating: books.weightedRating,
   ratingCount: books.ratingCount,

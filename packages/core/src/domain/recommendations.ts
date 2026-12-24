@@ -22,6 +22,7 @@ export interface Recommendation {
   author: string;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   reason: string;
 }
 
@@ -150,6 +151,7 @@ function toRec(r: RankedRec): Recommendation {
     author: r.candidate.author,
     coverUrl: r.candidate.coverUrl,
     publicationYear: r.candidate.publicationYear,
+    yearLabel: r.candidate.yearLabel,
     reason: r.reason,
   };
 }

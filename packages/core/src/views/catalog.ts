@@ -252,6 +252,7 @@ async function factsOf(
       authorSlug: byAuthor.length ? book.authorSlug : null,
       coverUrl: book.coverUrl,
       publicationYear: book.publicationYear,
+      yearLabel: book.yearLabel,
       readable: catalogRepo.isReadable(book),
       // Template filler ("A thoughtful and enduring work by ...") describes nothing, so the page shows none.
       description: isTemplateDescription(book.description) ? null : book.description,

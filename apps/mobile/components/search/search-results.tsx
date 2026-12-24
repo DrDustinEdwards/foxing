@@ -1,3 +1,4 @@
+import { bookDate } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";
@@ -49,7 +50,7 @@ export function BookResult({
             numberOfLines={1}
           >
             {hit.author}
-            {hit.publicationYear ? ` · ${hit.publicationYear}` : ""}
+            {bookDate(hit) ? ` · ${bookDate(hit)}` : ""}
           </Text>
         </View>
       </Pressable>
