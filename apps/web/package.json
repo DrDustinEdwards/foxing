@@ -21,7 +21,7 @@
     "@better-auth/passkey": "1.7.31",
     "@cloudflare/realtimekit-react": "2.2.0",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.1.0",
-    "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v1.0.2",
+    "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v1.0.3",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.1.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.0",
     "@fontsource-variable/dm-sans": "5.3.0",
