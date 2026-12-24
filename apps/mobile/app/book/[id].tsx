@@ -129,6 +129,7 @@ export default function BookDetail() {
 
           <View className="mt-2">
             <SegmentTabs<W.ShelfStatus | "none">
+              track
               tabs={[
                 { key: "want", label: SHELF_LABELS.want },
                 { key: "reading", label: SHELF_LABELS.reading },

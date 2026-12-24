@@ -11,18 +11,11 @@ import {
   useStats,
 } from "@foxing/client";
 import { useState } from "react";
-import {
-  Alert,
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
-} from "react-native";
+import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { type Href, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { CARD } from "@/components/ui/card";
+import { CardRow, CardRows } from "@/components/ui/card-rows";
 import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -85,50 +78,34 @@ export default function ProfileScreen() {
   };
 
   const rows = (items: [string, Href, (number | string)?][]) => (
-    <View className={`${CARD} overflow-hidden`}>
+    <CardRows>
       {items.map(([label, href, value], i) => (
-        <Pressable
+        <CardRow
           key={label}
+          first={i === 0}
           onPress={() => router.push(href)}
           accessibilityRole="link"
-          className="px-4"
         >
-          {/* The divider starts where the words do. */}
-          <View
-            className="flex-row items-center"
-            style={{
-              minHeight: 56,
-              gap: 12,
-              borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
-              borderTopColor: colors.bgSunken,
-            }}
+          <Text
+            style={{ flex: 1, fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}
           >
+            {label}
+          </Text>
+          {value !== undefined ? (
             <Text
               style={{
-                flex: 1,
-                fontFamily: Fonts.strong,
-                fontSize: 17,
-                color: colors.textPrimary,
+                fontFamily: Fonts.ui,
+                fontSize: 15,
+                color: colors.textSecondary,
               }}
             >
-              {label}
+              {value}
             </Text>
-            {value !== undefined ? (
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 15,
-                  color: colors.textSecondary,
-                }}
-              >
-                {value}
-              </Text>
-            ) : null}
-            <CaretRight color={colors.textSecondary} size={14} />
-          </View>
-        </Pressable>
+          ) : null}
+          <CaretRight color={colors.textSecondary} size={14} />
+        </CardRow>
       ))}
-    </View>
+    </CardRows>
   );
 
   return (
@@ -247,10 +224,7 @@ export default function ProfileScreen() {
             ) : null}
 
             {profile.subscriptionTier === "free" ? (
-              <View
-                className="flex-row items-center rounded-lg p-4 mt-6"
-                style={{ backgroundColor: colors.bgSunken, gap: 12 }}
-              >
+              <View className={`${CARD} flex-row items-center p-4 mt-6`} style={{ gap: 12 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text
                     style={{
@@ -275,15 +249,17 @@ export default function ProfileScreen() {
               </View>
             ) : null}
 
-            <View className="mt-4">
-              <Button
-                wide
-                quiet
-                label="Sign out"
-                accessibilityLabel="Sign out of Foxing"
-                onPress={() => void signOut()}
-              />
-            </View>
+            <Pressable
+              onPress={() => void signOut()}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out of Foxing"
+              className="self-center justify-center px-4 mt-4"
+              style={{ minHeight: 44 }}
+            >
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
+                Sign out
+              </Text>
+            </Pressable>
           </>
         )}
       </ScrollView>

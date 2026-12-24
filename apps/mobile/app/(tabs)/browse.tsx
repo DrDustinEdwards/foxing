@@ -107,6 +107,10 @@ export default function Discover() {
         {kind === "all" && page?.todaysPick ? (
           <TodaysPickHero
             book={page.todaysPick.book}
+            // The pick itself does not say; the shelves below do, when it is on one.
+            free={[...page.staffPicks, ...page.trending, ...page.newest, ...page.awardWinners].some(
+              (b) => b.readable && b.slug === page.todaysPick!.book.slug,
+            )}
             onOpen={() => openBook(page.todaysPick!.book.slug)}
           />
         ) : null}
@@ -170,21 +174,19 @@ export default function Discover() {
         ) : null}
 
         <View className="mx-4 mt-6 flex-row flex-wrap" style={{ gap: 6 }}>
-          {[["What are you in the mood for?", "/find-next-book"] as const, ...LINKS].map(
-            ([label, href]) => (
-              <Pressable
-                key={label}
-                onPress={() => router.push(href)}
-                accessibilityRole="button"
-                className="px-4 rounded-lg justify-center bg-bg-surface-light dark:bg-bg-surface-dark"
-                style={{ minHeight: 56, flexBasis: "45%", flexGrow: 1, paddingVertical: 8 }}
-              >
-                <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
-                  {label}
-                </Text>
-              </Pressable>
-            ),
-          )}
+          {[["By mood", "/find-next-book"] as const, ...LINKS].map(([label, href]) => (
+            <Pressable
+              key={label}
+              onPress={() => router.push(href)}
+              accessibilityRole="button"
+              className="px-4 rounded-lg justify-center bg-bg-surface-light dark:bg-bg-surface-dark"
+              style={{ minHeight: 56, flexBasis: "45%", flexGrow: 1, paddingVertical: 8 }}
+            >
+              <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+                {label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         <View

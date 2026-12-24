@@ -24,7 +24,7 @@ export function StatTile({
       accessibilityRole={onPress ? "button" : undefined}
       disabled={!onPress}
       onPress={onPress}
-      className="rounded-lg p-4 bg-bg-surface-light dark:bg-bg-surface-dark"
+      className="rounded-lg px-3 py-4 bg-bg-surface-light dark:bg-bg-surface-dark"
       style={{ flex: 1, gap: 2 }}
     >
       <Text
@@ -39,7 +39,7 @@ export function StatTile({
       <Text
         style={{
           fontFamily: Fonts.ui,
-          fontSize: 14,
+          fontSize: 13,
           color: colors.textSecondary,
         }}
       >
