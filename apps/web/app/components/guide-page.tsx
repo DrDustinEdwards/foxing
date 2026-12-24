@@ -52,7 +52,6 @@ export function FeatureList({ items }: { items: string[] }) {
 export function GuideFooter() {
   return (
     <p className="fx-ui-muted">
-      Free to join.{" "}
       <Link to="/signup" className="link">
         Create an account
       </Link>{" "}

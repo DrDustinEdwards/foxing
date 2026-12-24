@@ -37,6 +37,27 @@ describe("reading goal edit", () => {
     expect(row?.target).toBe(24);
   });
 
+  it("keeps one goal to a period: setting it again retargets it", async () => {
+    const set = async (body: Record<string, unknown>) => {
+      const res = await call("/goals", "reader", { method: "POST", body });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { goal: { id: string } }).goal.id;
+    };
+    const year = await set({ type: "books", target: 12, periodType: "year", year: 2026 });
+    // A month sent with a yearly goal is not part of its period.
+    expect(await set({ type: "books", target: 20, periodType: "year", year: 2026, month: 3 })).toBe(
+      year,
+    );
+    const march = { type: "books", periodType: "month", year: 2026, month: 3 };
+    const month = await set({ ...march, target: 2 });
+    expect(await set({ ...march, target: 3 })).toBe(month);
+    const rows = await db().select().from(schema.readingGoals);
+    expect(rows.map((r) => [r.periodType, r.month, r.target]).sort()).toEqual([
+      ["month", 3, 3],
+      ["year", null, 20],
+    ]);
+  });
+
   it("will not retarget a goal owned by someone else", async () => {
     await seedUser("other");
     const created = await call("/goals", "other", {

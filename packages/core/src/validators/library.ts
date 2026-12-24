@@ -42,11 +42,9 @@ export const createGoalInput = z
   });
 export type CreateGoalInput = z.infer<typeof createGoalInput>;
 
-// Editing a goal changes only its target (its period is intrinsic; to move the period
-// you delete and recreate). Type is optional and changes nothing: only books are counted.
+// Editing a goal changes only its target: its type and period are what it is, so to move one you delete and recreate.
 export const updateGoalInput = z.object({
   target: z.number().int().positive(),
-  type: goalType.optional(),
 });
 export type UpdateGoalInput = z.infer<typeof updateGoalInput>;
 

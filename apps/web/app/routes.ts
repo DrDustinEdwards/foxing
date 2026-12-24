@@ -51,6 +51,7 @@ export default [
     route("about", "routes/about.tsx"),
     route("features", "routes/features.tsx"),
     route("compare", "routes/compare.tsx"),
+    route("pricing", "routes/pricing.tsx"),
 
     route("*", "routes/not-found.tsx"),
   ]),

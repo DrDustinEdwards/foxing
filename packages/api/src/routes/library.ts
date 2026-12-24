@@ -120,7 +120,7 @@ libraryRoutes.get("/goals", async (c) => {
 libraryRoutes.post("/goals", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, createGoalInput);
-  const goal = await goalsRepo.createGoal(c.get("db"), session.id, input);
+  const goal = await goalsRepo.setGoal(c.get("db"), session.id, input);
   return c.json({ goal }, 201);
 });
 

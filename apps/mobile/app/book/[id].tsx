@@ -175,7 +175,7 @@ export default function BookDetail() {
               style={{ minHeight: 44, backgroundColor: colors.fill }}
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
-                Read free in Foxing
+                Read in Foxing
               </Text>
             </Pressable>
           ) : null}

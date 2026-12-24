@@ -12,8 +12,6 @@ import {
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 
-// The live table also has rendered_texts (migration 0038), which nothing reads: storing book texts gave no CPU saving on
-// live traffic and added a write to each first render. Dropping it needs a `-- contract:` migration a person applies.
 export const books = sqliteTable(
   "books",
   {

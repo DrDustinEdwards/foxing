@@ -48,3 +48,6 @@ apps/web/e2e/.auth/
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Written by every build (site-runtime-headers) from the site registry, so never committed.
+apps/web/public/_headers
