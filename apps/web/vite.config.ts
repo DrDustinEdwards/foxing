@@ -41,12 +41,12 @@ export default defineConfig(({ command }) => ({
     }),
   },
   // Order matters: nativeBuiltins first (it swaps a polyfill for the platform function before anything resolves it),
-  // fontDisplayOptional before a stylesheet is read, then cloudflare (runs server code in workerd), then reactRouter.
+  // then cloudflare (runs server code in workerd), then reactRouter.
   // siteScript builds /site.js and the islands it starts (app/site.ts, app/islands/*.ts): the only script a public page
   // runs. A page that hydrates (`handle = { hydrate: true }`, or a signed-in reader; root.tsx) gets React instead.
   plugins: [
     nativeBuiltins(),
-        cloudflare({ viteEnvironment: { name: "ssr" } }),
+    cloudflare({ viteEnvironment: { name: "ssr" } }),
     reactRouter(),
     siteScript({ toolbar: false }),
   ],
