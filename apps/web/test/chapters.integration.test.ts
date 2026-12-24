@@ -223,6 +223,9 @@ describe("Done with this chapter", () => {
     expect(one.chapters.map((c) => c.chapterId)).toEqual([four]);
     expect(one.finished).toEqual([four]);
     expect(await finishedChapterIds(db(), "ch-jumper", jumpBookId)).toEqual(new Set([four]));
+    // The book's own list says it too, for the screens that draw the chapters.
+    const list = await callApi(api, `/books/${jumpBookId}/chapters`, { user: "ch-jumper" });
+    expect(await list.json()).toMatchObject({ finished: [four] });
     await done("ch-jumper", four, { includeEarlier: true }, jumpBookId);
     expect(await finishedChapterIds(db(), "ch-jumper", jumpBookId)).toEqual(
       new Set(Object.values(jumpIds)),

@@ -1,7 +1,13 @@
 import { useRsvp } from "@foxing/client";
 import { useMembers } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { meetingAnswers, meetingPlace, splitMeetings } from "@foxing/client/talk-words";
+import {
+  aheadWords,
+  meetingAnswers,
+  meetingPlace,
+  splitMeetings,
+  whereEveryone,
+} from "@foxing/client/talk-words";
 import type { ReadMeeting, ReadPageChapter } from "@foxing/types";
 import { Avatar } from "capsomer/react/avatar";
 import { useNow } from "capsomer/react/hooks";
@@ -81,31 +87,17 @@ export function WhereEveryoneIs({
     minutes: minutes[c.chapterId] ?? null,
   }));
   if (bars.length < 2) return null;
-  const done = chapters.filter((c) => c.finishedAt).length;
   const open = chapters.find((c) => c.isOpen && !c.finishedAt);
-  const waiting = chapters.reduce((sum, c) => sum + c.waiting, 0);
-  const at = new Map<number, typeof people>();
-  for (const p of people) {
-    if (!p.progress || p.progress.stopped) continue;
-    const i = Math.min(p.progress.finished, bars.length - 1);
-    at.set(i, [...(at.get(i) ?? []), p]);
-  }
+  const ahead = aheadWords(chapters);
+  const { at, own, said } = whereEveryone(people, chapters);
   const longest = Math.max(1, ...bars.map((b) => b.minutes ?? 1));
-  const said = [...at]
-    .flatMap(([i, ps]) => ps.map((p) => `${personName(p.profile)} on chapter ${i + 1}`))
-    .join(", ");
   return (
     <section className="cap-stack" data-gap="4">
       <h2 className="fx-head" data-size="block">
         Where everyone is
       </h2>
       <div className="cap-stack fx-block" data-gap="4">
-        <div
-          className="fx-bars"
-          data-people
-          role="img"
-          aria-label={`You have read ${done} of ${bars.length} chapters${said ? `. ${said}` : ""}`}
-        >
+        <div className="fx-bars" data-people role="img" aria-label={said}>
           {bars.map((b, i) => (
             <span key={b.id}>
               {at
@@ -122,14 +114,11 @@ export function WhereEveryoneIs({
           ))}
         </div>
         <p>
-          <strong>
-            You have read {done} of {bars.length} chapters.
-          </strong>
+          <strong>{own}</strong>
         </p>
-        {waiting > 0 ? (
+        {ahead ? (
           <p className="fx-block" data-tone="quiet">
-            {waiting} more {waiting === 1 ? "note is" : "notes are"} ahead of you. They open as you
-            read.
+            {ahead}
           </p>
         ) : null}
         {open ? (

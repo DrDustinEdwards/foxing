@@ -196,12 +196,38 @@ export function threaded(posts: ReadPostItem[]) {
     .map((post) => ({ post, replies: runs.get(post.id) ?? [] }));
 }
 
-/** What the group has done in a chapter: "2 of 4 finished · 3 comments waiting". Empty of one not open yet with nothing in it. */
+/** What the group has done in a chapter: "2 of 4 finished · 3 notes and posts waiting". Empty of one not open yet with nothing in it. */
 export const chapterLine = (c: ReadPageChapter, seats: number) =>
   line(
     c.isOpen && `${c.finishedCount} of ${seats} finished`,
-    c.waiting > 0 && `${count(c.waiting, "comment")} waiting`,
+    c.waiting > 0 && `${count(c.waiting, "note or post", "notes and posts")} waiting`,
   );
+
+/** How much of a read's talk is still shut to the viewer; null when none of it is. */
+export function aheadWords(chapters: ReadPageChapter[]): string | null {
+  const n = chapters.reduce((sum, c) => sum + c.waiting, 0);
+  if (n === 0) return null;
+  return `${count(n, "more note or post is", "more notes and posts are")} ahead of you. ${n === 1 ? "It opens" : "They open"} as you read.`;
+}
+
+/**
+ * The readers who share their place, by the chapter each has reached (its place in the list), and the same in words for a person who
+ * cannot see them. `own` is the viewer's part of it.
+ */
+export function whereEveryone(people: ReadPerson[], chapters: ReadPageChapter[]) {
+  const at = new Map<number, ReadPerson[]>();
+  for (const p of people) {
+    if (!p.progress || p.progress.stopped) continue;
+    const i = Math.min(p.progress.finished, chapters.length - 1);
+    at.set(i, [...(at.get(i) ?? []), p]);
+  }
+  const done = chapters.filter((c) => c.finishedAt).length;
+  const own = `You have read ${done} of ${count(chapters.length, "chapter")}.`;
+  const others = [...at]
+    .flatMap(([i, here]) => here.map((p) => `${personName(p.profile)} on chapter ${i + 1}`))
+    .join(", ");
+  return { at, own, said: others ? `${own} ${others}.` : own };
+}
 
 // People, ratings, and the club's shelf
 
