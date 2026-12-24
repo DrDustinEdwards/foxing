@@ -160,10 +160,16 @@ function Mark({ on, round }: { on: boolean; round?: boolean }) {
         alignItems: "center",
         justifyContent: "center",
         borderColor: on ? colors.textPrimary : colors.textSecondary,
-        backgroundColor: on ? colors.textPrimary : "transparent",
+        backgroundColor: on && !round ? colors.textPrimary : "transparent",
       }}
     >
-      {on ? <CheckIcon color={colors.bgSurface} size={14} weight="bold" /> : null}
+      {!on ? null : round ? (
+        <View
+          style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.textPrimary }}
+        />
+      ) : (
+        <CheckIcon color={colors.bgSurface} size={14} weight="bold" />
+      )}
     </View>
   );
 }
