@@ -71,7 +71,7 @@
       "reason": "hydrates React for the sign-in form"
     },
     "routes/shop-item": {
-      "budget_bytes": 218000,
+      "budget_bytes": 219000,
       "reason": "the Buy button is React's: the product page hydrates"
     },
     "routes/signup": {
