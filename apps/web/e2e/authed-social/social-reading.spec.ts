@@ -245,7 +245,7 @@ test.describe("social reading: three-reader gate", () => {
     await tapOpen(bPassage, attribution);
 
     // Reply via the visible composer in the popover.
-    const replyText = `I noticed that too. Read ${Date.now().toString(36)}.`;
+    const replyText = `I noticed that too. Read ${new Date().toUTCString()}.`;
     await attribution.getByPlaceholder(/reply to this passage/i).fill(replyText);
     // The popover shows the reply before the server answers, so what is checked is the server's answer.
     const saved = b.waitForResponse(
