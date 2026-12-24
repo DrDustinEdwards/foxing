@@ -8,11 +8,14 @@ export function SegmentTabs<T extends string>({
   tabs,
   active,
   onChange,
+  onCard,
   className = "",
 }: {
   tabs: readonly { key: T; label: string; Icon?: Icon }[];
   active: T;
   onChange: (key: T) => void;
+  /** On a white card, where an unpicked tab needs its own shade to be seen. */
+  onCard?: boolean;
   className?: string;
 }) {
   const colors = useColors();
@@ -30,7 +33,11 @@ export function SegmentTabs<T extends string>({
             className="flex-1 flex-row items-center justify-center gap-1 rounded-lg"
             style={{
               minHeight: 46,
-              backgroundColor: selected ? colors.textPrimary : colors.bgSurface,
+              backgroundColor: selected
+                ? colors.textPrimary
+                : onCard
+                  ? colors.fill
+                  : colors.bgSurface,
             }}
           >
             {Icon ? <Icon color={color} size={16} /> : null}

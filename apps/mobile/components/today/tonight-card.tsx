@@ -83,19 +83,24 @@ export function TonightCard({
             </Title>
           ) : null}
         </View>
-        {lines.map((line) => (
-          <Text
-            key={line}
-            style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
-          >
-            {line}
-          </Text>
-        ))}
-        {chosen && "percent" in at && chapters.length - read > 1 ? (
+        {lines.length > 0 ? (
+          <View style={{ gap: 4 }}>
+            {lines.map((line) => (
+              <Text
+                key={line}
+                style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {chosen && chapters.length - read > 1 ? (
           <SegmentTabs
             tabs={PICKS.slice(0, chapters.length - read)}
             active={pick}
             onChange={setPick}
+            onCard
           />
         ) : null}
         <Button

@@ -107,7 +107,7 @@ export function ReaderBottomBar({
                 style={{
                   fontFamily: Fonts.uiMedium,
                   fontSize: 11,
-                  color: colors.brandText,
+                  color: colors.textPrimary,
                 }}
               >
                 {presenceCount > 0 ? `${presenceCount} reading` : "Club"}
@@ -130,7 +130,7 @@ export function ReaderBottomBar({
             style={{
               fontFamily: Fonts.uiMedium,
               fontSize: 12,
-              color: colors.brandText,
+              color: colors.textPrimary,
               marginRight: 8,
             }}
           >
@@ -150,8 +150,8 @@ export function ReaderBottomBar({
                 backgroundColor: colors.fill,
               }}
             >
-              <Moon color={colors.brandText} size={12} weight="fill" />
-              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
+              <Moon color={colors.textPrimary} size={12} weight="fill" />
+              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textPrimary }}>
                 {sleepLeft}
               </Text>
             </View>
@@ -171,12 +171,12 @@ export function ReaderBottomBar({
               backgroundColor: colors.fill,
             }}
           >
-            <Sparkle color={colors.brandText} size={16} />
+            <Sparkle color={colors.textPrimary} size={16} />
             <Text
               style={{
                 fontFamily: Fonts.uiMedium,
                 fontSize: 12,
-                color: colors.brandText,
+                color: colors.textPrimary,
                 marginLeft: 4,
               }}
             >
@@ -190,7 +190,7 @@ export function ReaderBottomBar({
             accessibilityLabel="More actions"
             style={{ paddingHorizontal: 6, paddingVertical: 4 }}
           >
-            <CaretUp color={colors.brandUi} size={20} weight="regular" />
+            <CaretUp color={colors.textPrimary} size={20} weight="regular" />
           </Pressable>
         </View>
         {chapter ? (

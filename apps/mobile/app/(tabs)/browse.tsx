@@ -163,7 +163,7 @@ export default function Discover() {
           </>
         ) : null}
 
-        <View className="mx-4 mt-6" style={{ gap: 6 }}>
+        <View className="mx-4 mt-6 flex-row flex-wrap" style={{ gap: 6 }}>
           {[["What are you in the mood for?", "/find-next-book"] as const, ...LINKS].map(
             ([label, href]) => (
               <Pressable
@@ -171,7 +171,7 @@ export default function Discover() {
                 onPress={() => router.push(href)}
                 accessibilityRole="button"
                 className="px-4 rounded-lg justify-center bg-bg-surface-light dark:bg-bg-surface-dark"
-                style={{ minHeight: 56 }}
+                style={{ minHeight: 56, flexBasis: "45%", flexGrow: 1, paddingVertical: 8 }}
               >
                 <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
                   {label}
