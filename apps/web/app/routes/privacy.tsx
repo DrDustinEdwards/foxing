@@ -52,7 +52,7 @@ const policy = privacyPolicy({
         "A club holds its members, threads, posts, polls and votes, meetings, and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
         "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
         "A read's leader sees your email address only if you tick the box that shares it with them. Untick it and they stop seeing it.",
-        "When you report a post, note, or person, Foxing keeps the report: what you reported, the reason and any note you add. Foxing reads it to decide what to do. Unless it is about a child's safety, the leaders of the club or read can see what was reported too, but not who reported it. When you block someone, Foxing keeps that so it can hide what they write from you.",
+        "When you report a post, note, or person, Foxing keeps the report: what you reported, the reason, and any note you add. Foxing reads it to decide what to do. Unless it is about a child's safety, the leaders of the club or read can see what was reported too, but not who reported it. When you block someone, Foxing keeps that so it can hide what they write from you.",
         "One-to-one messages are for adults who turn them on. Foxing stores them so both readers can see them. A person at Foxing reads a message only if the check described under AI features holds it or the reader who got it reports it. A report also shows up to five messages before it. Deleting either account deletes the conversation for both.",
         "A post can carry one picture. Foxing removes the location and camera details stored in it, and shows it only to people who may read the post.",
       ],
@@ -61,7 +61,7 @@ const policy = privacyPolicy({
       id: "plus",
       title: "Foxing Plus and payments",
       blocks: [
-        "Payments for Plus are handled by Stripe. You pay on Stripe's own page, so Foxing never sees or stores your card number. Foxing sends Stripe your email address, and keeps your Stripe customer and subscription identifiers, the plan and the payment events Stripe reports.",
+        "Payments for Plus are handled by Stripe. You pay on Stripe's own page, so Foxing never sees or stores your card number. Foxing sends Stripe your email address, and keeps your Stripe customer and subscription identifiers, the plan, and the payment events Stripe reports.",
       ],
     },
     {

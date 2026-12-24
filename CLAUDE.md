@@ -10,4 +10,4 @@ Foxing, a reading app and web platform, foxing.app: `apps/mobile` (Expo), `apps/
 
 ## Commands
 
-- Install at the root; `npm run type-check` and `npm run lint` there.
+- Install at the root; `npm run type-check`, `npm run lint`, `npm test` and `npm run format:check` there (`mcp/CLAUDE.md` for `mcp/`).

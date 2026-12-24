@@ -2,6 +2,7 @@
 import type { Locator } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   integer,
   primaryKey,
   real,
@@ -9,6 +10,7 @@ import {
   text,
   index,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import type { NotificationPrefs } from "../domain/push";
@@ -184,6 +186,19 @@ export const readingStreaks = sqliteTable("reading_streaks", {
   updatedAt: updatedAt(),
 });
 
+/** What makes two goals the same one. A reader holds one goal of a type for a period; a year has no month or week, hence ifnull. */
+export const goalPeriodKey = (
+  t: Record<"userId" | "type" | "periodType" | "year" | "month" | "week", AnySQLiteColumn>,
+) =>
+  [
+    t.userId,
+    t.type,
+    t.periodType,
+    t.year,
+    sql`ifnull(${t.month}, 0)`,
+    sql`ifnull(${t.week}, 0)`,
+  ] as const;
+
 export const readingGoals = sqliteTable(
   "reading_goals",
   {
@@ -197,7 +212,10 @@ export const readingGoals = sqliteTable(
     week: integer("week"),
     createdAt: createdAt(),
   },
-  (t) => [index("goals_user_idx").on(t.userId)],
+  (t) => [
+    index("goals_user_idx").on(t.userId),
+    uniqueIndex("reading_goals_period_uq").on(...goalPeriodKey(t)),
+  ],
 );
 
 export const vocabulary = sqliteTable(
