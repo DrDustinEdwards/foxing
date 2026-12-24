@@ -17,5 +17,5 @@ export function recordLine(
       ? `${goal.progress.toLocaleString()} of ${count(goal.goal.target, "book")} this year`
       : null,
   ].filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(" · ") : "Set a reading goal";
+  return parts.length > 0 ? parts.join(". ") : "Set a reading goal";
 }

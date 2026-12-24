@@ -106,6 +106,8 @@ export default function BookDetail() {
     return <ErrorScreen query={pageQuery} notFound="We couldn't find that book." />;
 
   const description = page.ai.description ?? book.description;
+  // A book in progress is opened by the top button, so Where to read does not offer it again.
+  const offerRead = book.readable && userBook?.status !== "reading";
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
@@ -161,11 +163,9 @@ export default function BookDetail() {
         <BookCommunity book={book} page={page} />
 
         {/* Where to Read, high up so read/library/buy options come before the AI cards. */}
-        {book.readable || page.buys.length > 0 ? (
-          <SectionHeading>Where to read</SectionHeading>
-        ) : null}
+        {offerRead || page.buys.length > 0 ? <SectionHeading>Where to read</SectionHeading> : null}
         <View style={{ paddingHorizontal: 20, gap: 8 }}>
-          {book.readable ? (
+          {offerRead ? (
             <Pressable
               onPress={() => router.push(`/reader/${book.id}`)}
               accessibilityRole="button"

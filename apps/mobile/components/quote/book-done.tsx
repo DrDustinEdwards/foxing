@@ -2,7 +2,7 @@
 import { useBookChapters } from "@foxing/client";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Image, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
@@ -25,7 +25,6 @@ export function BookDone({
 }) {
   const colors = useColors();
   const router = useRouter();
-  const scheme = useColorScheme();
   const chapters = bodyChapters(useBookChapters(bookId).data);
   const hours = Math.round(minutesOf(chapters) / 60);
   const stats = [
@@ -44,9 +43,9 @@ export function BookDone({
     </Pressable>
   );
   return (
-    <Screen style={{ backgroundColor: colors.brandUi }}>
+    <Screen style={{ backgroundColor: colors.field }}>
       {/* The status bar's words sit on the fox field. */}
-      <StatusBar style={scheme === "dark" ? "dark" : "light"} />
+      <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
@@ -55,11 +54,17 @@ export function BookDone({
           className="self-start justify-center"
           style={{ minHeight: 44 }}
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textOnBrand }}>
+          <Text
+            style={{
+              fontFamily: Fonts.strong,
+              fontSize: 16,
+              color: colors.textOnField,
+            }}
+          >
             Close
           </Text>
         </Pressable>
-        <Title size={64} color={colors.textOnBrand}>
+        <Title size={64} color={colors.textOnField}>
           You finished the foxing book.
         </Title>
         {coverUrl ? (
@@ -76,7 +81,7 @@ export function BookDone({
             }}
           />
         ) : (
-          <Title size={32} color={colors.textOnBrand}>
+          <Title size={32} color={colors.textOnField}>
             {title}
           </Title>
         )}
@@ -84,10 +89,16 @@ export function BookDone({
           <View className="flex-row">
             {stats.map(([value, label]) => (
               <View key={label} accessible style={{ flex: 1 }}>
-                <Title size={56} color={colors.textOnBrand} accessibilityRole="text">
+                <Title size={56} color={colors.textOnField} accessibilityRole="text">
                   {value}
                 </Title>
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnBrand }}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.ui,
+                    fontSize: 16,
+                    color: colors.textOnField,
+                  }}
+                >
                   {label}
                 </Text>
               </View>

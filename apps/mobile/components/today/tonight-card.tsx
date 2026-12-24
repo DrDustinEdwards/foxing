@@ -1,8 +1,9 @@
 import { useBookChapters } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
+import { CoverBox } from "@/components/book/cover-box";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { SegmentTabs } from "@/components/ui/segment-tabs";
@@ -59,41 +60,44 @@ export function TonightCard({
   return (
     <View
       className="bg-bg-surface-light dark:bg-bg-surface-dark"
-      style={{ marginHorizontal: 12, borderRadius: Radius, overflow: "hidden" }}
+      style={{ marginHorizontal: 12, borderRadius: Radius }}
     >
-      {book.coverUrl ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={book.title} onPress={onBook}>
-          <Image source={{ uri: book.coverUrl }} style={{ width: "100%", height: 280 }} />
-        </Pressable>
-      ) : null}
       <View style={{ padding: 18, gap: 16 }}>
-        {/* The minutes go under a title they leave no room for. */}
-        <View className="flex-row flex-wrap items-end justify-between" style={{ gap: 12 }}>
-          <Pressable
-            style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minHeight: 44 }}
-            accessibilityRole="link"
-            onPress={onBook}
-          >
-            <Text
-              numberOfLines={4}
-              style={{ fontFamily: Fonts.strong, fontSize: 22, color: colors.textPrimary }}
+        {/* The title is printed on the cover, so the cover is never cropped; beside the words, it leaves the button high. */}
+        <View className="flex-row" style={{ gap: 16 }}>
+          {book.coverUrl ? (
+            <Pressable
+              style={{ width: "42%" }}
+              accessibilityRole="link"
+              accessibilityLabel={book.title}
+              onPress={onBook}
             >
-              {book.title}
-            </Text>
-            {book.author ? (
-              <Text
-                numberOfLines={2}
-                style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}
-              >
-                {book.author}
-              </Text>
-            ) : null}
-          </Pressable>
-          {chosen && minutes > 0 ? (
-            <Title size={56} color={colors.brandText} accessibilityRole="text">
-              {minutes} min
-            </Title>
+              <CoverBox uri={book.coverUrl} width="100%" />
+            </Pressable>
           ) : null}
+          <View style={{ flex: 1, gap: 12 }}>
+            <Pressable style={{ minHeight: 44 }} accessibilityRole="link" onPress={onBook}>
+              <Text
+                numberOfLines={4}
+                style={{ fontFamily: Fonts.strong, fontSize: 22, color: colors.textPrimary }}
+              >
+                {book.title}
+              </Text>
+              {book.author ? (
+                <Text
+                  numberOfLines={2}
+                  style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}
+                >
+                  {book.author}
+                </Text>
+              ) : null}
+            </Pressable>
+            {chosen && minutes > 0 ? (
+              <Title size={56} color={colors.brandText} accessibilityRole="text">
+                {minutes} min
+              </Title>
+            ) : null}
+          </View>
         </View>
         {lines.length > 0 ? (
           <View style={{ gap: 4 }}>

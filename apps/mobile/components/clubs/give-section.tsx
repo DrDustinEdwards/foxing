@@ -8,7 +8,7 @@ import { Line } from "@/components/ui/form-parts";
 import { Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { appCents, appMoney, PAID_TIME, storeSells, useStoreCountry } from "@/lib/store";
 import { ErrorState } from "@/components/ui/error-state";
 import { shareText } from "@/lib/share-file";
@@ -61,7 +61,7 @@ export function GiveSection({
   if (!storeSells && gifts.length === 0 && !bought.error) return null;
   return (
     <View style={{ gap: 10, marginTop: 24 }}>
-      <SectionLabel>Give</SectionLabel>
+      <Title size={32}>Give</Title>
       {cents !== null && price ? (
         <Pay
           path={`/reads/${readId}/gift`}

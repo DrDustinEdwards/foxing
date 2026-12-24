@@ -25,7 +25,7 @@ import { ClubSheet } from "@/components/clubs/club-sheet";
 import { Finder, type Found } from "@/components/reads/finder";
 import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
 import { TabHead } from "@/components/ui/tab-head";
 import { clubPath, clubRow, type ListRow, readRow } from "@/lib/club-words";
 import { storeSells, useJoinable, usePriceLine, useSeatLink } from "@/lib/store";
@@ -195,7 +195,7 @@ export default function ReadsScreen() {
           renderItem={({ item }) => <ListCard row={item} />}
           renderSectionHeader={({ section }) => (
             <View style={{ marginTop: 8, marginBottom: 10, gap: 10 }}>
-              <SectionLabel>{section.title}</SectionLabel>
+              <Title size={32}>{section.title}</Title>
               {section.key === "join" ? (
                 <Finder key={tab} label={words.search} found={found} onFind={setFound} />
               ) : null}
@@ -225,7 +225,7 @@ export default function ReadsScreen() {
           ListFooterComponent={
             closed.length > 0 ? (
               <View style={{ gap: 10, marginTop: 8 }}>
-                <SectionLabel>Closed by you</SectionLabel>
+                <Title size={32}>Closed by you</Title>
                 {closed.map((club) => (
                   <View key={club.id} style={{ gap: 6 }}>
                     <Line size={14}>

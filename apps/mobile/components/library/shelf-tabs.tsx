@@ -24,7 +24,7 @@ export function ShelfTabs({
       horizontal
       style={{ flexGrow: 0 }}
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 12, gap: 6, paddingBottom: 4 }}
+      contentContainerStyle={{ paddingHorizontal: 12, gap: 4, paddingBottom: 4 }}
     >
       {STATUS_SHELVES.map((s) => {
         const active = activeShelf.kind === "status" && activeShelf.status === s.status;
@@ -32,6 +32,7 @@ export function ShelfTabs({
         return (
           <Pill
             key={s.status}
+            snug
             label={n > 0 ? `${s.label} ${n}` : s.label}
             active={active}
             onPress={() => onSelectShelf({ kind: "status", status: s.status, label: s.label })}
@@ -43,6 +44,7 @@ export function ShelfTabs({
         return (
           <Pill
             key={s.id}
+            snug
             label={s.name}
             active={active}
             onPress={() => onSelectShelf({ kind: "custom", shelfId: s.id, label: s.name })}
@@ -50,7 +52,7 @@ export function ShelfTabs({
           />
         );
       })}
-      <Pill label="New shelf" onPress={onNewShelf} />
+      <Pill snug label="New shelf" onPress={onNewShelf} />
     </ScrollView>
   );
 }

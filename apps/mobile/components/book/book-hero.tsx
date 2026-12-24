@@ -40,7 +40,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           <ShareNetwork color={colors.textPrimary} size={22} />
         </Pressable>
       </BackHeader>
-      <View className="flex-row px-4" style={{ gap: 16, alignItems: "flex-end" }}>
+      <View className="flex-row px-4" style={{ gap: 16, alignItems: "flex-start" }}>
         <CoverBox
           uri={book.coverUrl}
           title={book.title}
@@ -82,7 +82,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           {subjects.map((s) => (
             <View key={s} className="px-3 py-2 rounded-lg" style={{ backgroundColor: colors.fill }}>
               <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textPrimary }}>
-                {GENRES.find((g) => g.slug === s)?.label ?? s}
+                {GENRES.find((g) => g.slug === s)?.label ?? s.charAt(0).toUpperCase() + s.slice(1)}
               </Text>
             </View>
           ))}

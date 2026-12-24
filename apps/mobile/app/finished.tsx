@@ -11,7 +11,7 @@ import {
 import { count, personName } from "@foxing/client/read-words";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -77,15 +77,7 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
         />
       ) : null}
       {shut > 0 ? (
-        <Text
-          className="p-4 rounded-lg"
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 16,
-            color: colors.textPrimary,
-            backgroundColor: colors.bgSunken,
-          }}
-        >
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
           {count(shut, "more note or post", "more notes and posts")} further on. Still shut.
         </Text>
       ) : null}
@@ -96,7 +88,10 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
 export default function Finished() {
   const colors = useColors();
   const router = useRouter();
-  const { id, chapter: chapterId } = useLocalSearchParams<{ id: string; chapter: string }>();
+  const { id, chapter: chapterId } = useLocalSearchParams<{
+    id: string;
+    chapter: string;
+  }>();
   const readerPage = useReaderPage(id ?? "");
   const book = readerPage.data?.book;
   const read = readerPage.data?.shareableClubs[0];
@@ -104,7 +99,6 @@ export default function Finished() {
   const setBookStatus = useSetBookStatus();
   // The cover, for the shelf and the finished screen.
   const full = useBookPage(book?.slug ?? "").data?.book;
-  const scheme = useColorScheme();
   const pull = usePull([keys.reads]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
@@ -133,10 +127,10 @@ export default function Finished() {
   return (
     <Screen bare edges={["bottom"]} className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
       {/* The status bar's words sit on the fox field. */}
-      <StatusBar style={scheme === "dark" ? "dark" : "light"} />
+      <StatusBar style="light" />
       <ScrollView refreshControl={pull} contentContainerStyle={{ paddingBottom: 24 }}>
         {/* The fox field reaches behind the status bar. */}
-        <Screen bare edges={["top"]} style={{ backgroundColor: colors.brandUi }}>
+        <Screen bare edges={["top"]} style={{ backgroundColor: colors.field }}>
           <View className="px-5 pb-6" style={{ gap: 16 }}>
             <Pressable
               onPress={close}
@@ -145,11 +139,17 @@ export default function Finished() {
               className="self-start justify-center"
               style={{ minHeight: 44 }}
             >
-              <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textOnBrand }}>
+              <Text
+                style={{
+                  fontFamily: Fonts.strong,
+                  fontSize: 16,
+                  color: colors.textOnField,
+                }}
+              >
                 Close
               </Text>
             </Pressable>
-            <Title size={72} color={colors.textOnBrand}>
+            <Title size={72} color={colors.textOnField}>
               {`Chapter ${number}, done.`}
             </Title>
             <Text
@@ -157,7 +157,7 @@ export default function Finished() {
                 fontFamily: Fonts.ui,
                 fontSize: 18,
                 lineHeight: 26,
-                color: colors.textOnBrand,
+                color: colors.textOnField,
               }}
             >
               {chapter.minutes === null
@@ -213,16 +213,7 @@ export default function Finished() {
                 }
               />
             ) : null}
-            <Pressable
-              onPress={close}
-              accessibilityRole="button"
-              className="rounded-lg items-center justify-center"
-              style={{ minHeight: 56, backgroundColor: "rgba(243,243,241,0.14)" }}
-            >
-              <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textOnDark }}>
-                {next ? "That is enough for now" : "Done"}
-              </Text>
-            </Pressable>
+            <Button onDark wide label={next ? "That is enough for now" : "Done"} onPress={close} />
           </View>
         </View>
       </ScrollView>

@@ -14,7 +14,7 @@ import { count, fromLeader, opensLine } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";
-import { BookOpen } from "phosphor-react-native";
+import { BookOpen, CaretRight } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
@@ -102,13 +102,17 @@ export default function Today() {
           key={w.id}
           onPress={() => router.push(`/reads/${w.id}`)}
           accessibilityRole="link"
-          className={`${CARD} mx-3 mb-3 p-4`}
+          className={`${CARD} flex-row items-center mx-3 mb-3 p-4`}
+          style={{ gap: 12 }}
         >
-          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+          <Text
+            style={{ flex: 1, fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}
+          >
             {w.seat.status === "invited"
               ? `You are invited to ${w.title}.`
               : `Your place in ${w.title} is held until you pay.`}
           </Text>
+          <CaretRight color={colors.textSecondary} size={16} />
         </Pressable>
       ))}
 
