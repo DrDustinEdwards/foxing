@@ -21,6 +21,7 @@ import { useReadingProgress } from "@/components/reader/use-reading-progress";
 import { useReaderBookmarks } from "@/components/reader/use-reader-bookmarks";
 import { useReaderPrefs } from "@/components/reader/use-reader-prefs";
 import { useReaderChrome } from "@/components/reader/use-reader-chrome";
+import { useReaderChapter } from "@/components/reader/use-reader-chapter";
 import { useReaderPill } from "@/components/reader/use-reader-pill";
 import { useReaderLayerSync } from "@/components/reader/use-reader-layer-sync";
 import { useColors } from "@/constants/colors";
@@ -197,6 +198,8 @@ export default function Reader() {
     }
   }
 
+  const chapterNow = useReaderChapter(id ?? "", book?.id ?? "", place, currentSpot);
+
   if (readerPage.isPending || !prefsLoaded || (book && initialSpot === undefined))
     return <ReaderPending />;
 
@@ -253,6 +256,7 @@ export default function Reader() {
             isTablet={isTablet}
             bookTitle={book.title}
             chapterTitle={place.title}
+            chapter={chapterNow}
             isCurrentBookmarked={isCurrentBookmarked}
             onBack={leave}
             onOpenGoTo={() => setSheet("go-to")}
@@ -266,6 +270,7 @@ export default function Reader() {
             isTablet={isTablet}
             progress={progress}
             chapterTitle={place.title}
+            chapter={chapterNow}
             clubName={read?.name ?? null}
             presenceCount={live.others}
             sleepTimer={sleepTimer}

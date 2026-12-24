@@ -3,7 +3,10 @@ import { View, Text, Pressable, type ViewProps } from "react-native";
 import { CaretUp, Moon, Sparkle } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { FromWriter } from "@/components/reader/from-writer";
+import type { useReaderChapter } from "@/components/reader/use-reader-chapter";
+import { readingTime } from "@/lib/chapters";
 import type { MenuView } from "@/components/reader/menu-sheet";
 import { ProgressSlider } from "@/components/reader/progress-slider";
 import type { SleepTimerOption } from "@/components/reader/sleep-timer-sheet";
@@ -16,6 +19,7 @@ export function ReaderBottomBar({
   isTablet,
   progress,
   chapterTitle,
+  chapter,
   clubName,
   presenceCount,
   sleepTimer,
@@ -31,6 +35,7 @@ export function ReaderBottomBar({
   isTablet: boolean;
   progress: number;
   chapterTitle: string;
+  chapter: ReturnType<typeof useReaderChapter>;
   clubName: string | null;
   presenceCount: number;
   sleepTimer: SleepTimerOption | null;
@@ -72,7 +77,7 @@ export function ReaderBottomBar({
                 alignItems: "center",
                 paddingVertical: 2,
                 paddingHorizontal: 8,
-                borderRadius: 999,
+                borderRadius: Radius,
                 backgroundColor: colors.fill,
                 marginRight: 8,
               }}
@@ -162,7 +167,7 @@ export function ReaderBottomBar({
               paddingHorizontal: 10,
               paddingVertical: 4,
               marginRight: 6,
-              borderRadius: 999,
+              borderRadius: Radius,
               backgroundColor: colors.fill,
             }}
           >
@@ -188,6 +193,36 @@ export function ReaderBottomBar({
             <CaretUp color={colors.brandUi} size={20} weight="regular" />
           </Pressable>
         </View>
+        {chapter ? (
+          <View className="flex-row items-center" style={{ gap: 12, marginTop: 12 }}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                flex: 1,
+                fontFamily: Fonts.ui,
+                fontSize: 14,
+                color: chapter.failed ? colors.error : colors.textSecondary,
+              }}
+            >
+              {chapter.failed ??
+                (chapter.next
+                  ? `Next is chapter ${chapter.number + 1}.${chapter.next.minutes === null ? "" : ` It is ${readingTime(chapter.next.minutes)}.`}`
+                  : "This is the last chapter.")}
+            </Text>
+            <Pressable
+              onPress={() => void chapter.finish()}
+              disabled={chapter.finishing}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: chapter.finishing }}
+              className="rounded-lg justify-center px-5"
+              style={{ minHeight: 52, backgroundColor: colors.textPrimary }}
+            >
+              <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.bgSurface }}>
+                Finish chapter {chapter.number}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
     </Screen>
   );
