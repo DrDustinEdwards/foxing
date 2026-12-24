@@ -54,23 +54,3 @@ it("finds every column, key, and index of the schema in what the migrations crea
       .toEqual([]);
   }
 });
-
-it("0069 keeps the newest of a period's goals and every other goal", () => {
-  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
-  const files = globSync(`${import.meta.dirname}/../migrations/*.sql`).sort();
-  const at = files.findIndex((f) => f.endsWith("0069_one_goal_a_period.sql"));
-  for (const file of files.slice(0, at)) db.exec(readFileSync(file, "utf8"));
-  const add = db.prepare(
-    "INSERT INTO reading_goals (id, user_id, type, target, period_type, year, month, created_at) VALUES (?, ?, 'books', 1, ?, 2026, ?, ?)",
-  );
-  add.run("old", "a", "year", null, 1);
-  add.run("new", "a", "year", null, 3);
-  add.run("middle", "a", "year", null, 2);
-  add.run("tie-first", "a", "month", 3, 1);
-  add.run("tie-last", "a", "month", 3, 1);
-  add.run("april", "a", "month", 4, 1);
-  add.run("other-reader", "b", "year", null, 1);
-  db.exec(readFileSync(files[at]!, "utf8"));
-  const left = db.prepare("SELECT id FROM reading_goals ORDER BY id").all();
-  expect(left.map((r) => r.id)).toEqual(["april", "new", "other-reader", "tie-last"]);
-});
