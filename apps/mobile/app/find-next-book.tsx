@@ -1,4 +1,5 @@
 import {
+  bookDate,
   useBookStatuses,
   useRecommendations,
   useRefreshRecommendations,
@@ -97,7 +98,7 @@ export default function FindNextBookScreen() {
                     }}
                   >
                     {r.author}
-                    {r.publicationYear ? ` · ${r.publicationYear}` : ""}
+                    {bookDate(r) ? ` · ${bookDate(r)}` : ""}
                   </Text>
                   <Text
                     style={{

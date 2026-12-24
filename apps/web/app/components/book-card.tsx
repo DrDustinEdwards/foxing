@@ -1,4 +1,4 @@
-import { yearText } from "@foxing/client";
+import { bookDate } from "@foxing/client";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "./cover-image";
 import { bookHref } from "~/lib/book-href";
@@ -10,6 +10,7 @@ export type BookCardData = {
   authorSlug?: string | null;
   coverUrl?: string | null;
   publicationYear?: number | null;
+  yearLabel?: string | null;
 };
 
 /** Two rows of the most cards a row holds, so the second row is above the fold on a 1440 by 900 screen (web.dev: do not lazy-load the initial viewport). */
@@ -28,6 +29,7 @@ export function BookCard({
   headingLevel?: 2 | 3;
 }) {
   const Title = headingLevel === 2 ? "h2" : "h3";
+  const date = bookDate(book);
   return (
     <Link to={bookHref(book.slug)} className={className}>
       <div className="cap-card fx-book" data-ratio="2/3">
@@ -43,10 +45,10 @@ export function BookCard({
         <Title>{book.title}</Title>
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {book.author}
-          {book.publicationYear ? (
+          {date ? (
             <span className="cap-text" data-tone="dim">
               {" "}
-              &middot; {yearText(book.publicationYear)}
+              &middot; {date}
             </span>
           ) : null}
         </p>
