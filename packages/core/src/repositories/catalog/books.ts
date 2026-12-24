@@ -18,7 +18,8 @@ export const visibleTo = (bookId: Column | SQL, viewerId: string | null): SQL =>
   sql`NOT EXISTS (SELECT 1 FROM books up WHERE up.id = ${bookId} AND up.source_type = 'upload'
     AND coalesce(up.added_by = ${viewerId}, 0) = 0)`;
 
-export const CARD_COLUMNS = {
+/** What every listing of a book shows. */
+const LISTED_COLUMNS = {
   id: books.id,
   slug: books.slug,
   title: books.title,
@@ -27,8 +28,9 @@ export const CARD_COLUMNS = {
   coverUrl: books.coverUrl,
   publicationYear: books.publicationYear,
   yearLabel: books.yearLabel,
-  epubUrl: books.epubUrl,
 } as const;
+
+export const CARD_COLUMNS = { ...LISTED_COLUMNS, epubUrl: books.epubUrl } as const;
 
 export type BookCard = {
   id: string;
@@ -341,14 +343,7 @@ export interface RecCandidate {
 }
 
 const REC_COLUMNS = {
-  id: books.id,
-  slug: books.slug,
-  title: books.title,
-  author: books.author,
-  authorSlug: books.authorSlug,
-  coverUrl: books.coverUrl,
-  publicationYear: books.publicationYear,
-  yearLabel: books.yearLabel,
+  ...LISTED_COLUMNS,
   subjects: books.subjects,
   weightedRating: books.weightedRating,
   ratingCount: books.ratingCount,
