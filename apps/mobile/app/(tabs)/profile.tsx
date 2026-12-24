@@ -25,6 +25,7 @@ import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { Button } from "@/components/ui/button";
 import { ReadingCard } from "@/components/profile/reading-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
+import { TabHead } from "@/components/ui/tab-head";
 import { RecentHighlightsSection } from "@/components/profile/recent-highlights-section";
 import { Problem } from "@/components/ui/form-parts";
 import { StatTile } from "@/components/profile/stat-tile";
@@ -110,158 +111,145 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        <View className="flex-row items-center justify-between" style={{ minHeight: 44 }}>
-          <Text
-            style={{
-              fontFamily: Fonts.wordmark,
-              fontSize: 24,
-              color: colors.textPrimary,
-            }}
-          >
-            Foxing
-          </Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+        <TabHead>
           <Pressable
             onPress={() => router.push("/settings")}
             hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel="Open settings"
           >
-            <Text
-              style={{
-                fontFamily: Fonts.strong,
-                fontSize: 16,
-                color: colors.textPrimary,
-              }}
-            >
+            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
               Settings
             </Text>
           </Pressable>
-        </View>
-        {!profile ? (
-          me.isError ? (
-            <ErrorState query={me} />
+        </TabHead>
+        <View style={{ paddingHorizontal: 16 }}>
+          {!profile ? (
+            me.isError ? (
+              <ErrorState query={me} />
+            ) : (
+              <ActivityIndicator color={colors.brandUi} />
+            )
           ) : (
-            <ActivityIndicator color={colors.brandUi} />
-          )
-        ) : (
-          <>
-            <ProfileHeader profile={profile}>
-              <Button label="Edit profile" quiet onPress={() => setEditing(true)} />
-            </ProfileHeader>
+            <>
+              <ProfileHeader profile={profile}>
+                <Button label="Edit profile" quiet onPress={() => setEditing(true)} />
+              </ProfileHeader>
 
-            <View className="flex-row" style={{ gap: 6 }}>
-              <StatTile
-                value={stats?.finishedThisYear}
-                label="books this year"
-                onPress={() => router.push("/(tabs)/library")}
-              />
-              <StatTile value={stats?.streak.currentStreak} label="day streak" />
-              <StatTile
-                value={stats?.streak.totalHighlights}
-                label="highlights"
-                onPress={() => router.push("/highlights")}
-              />
-            </View>
-            <Problem error={missing && failedRequestMessage(missing.error)} />
-
-            {goal ? (
-              <Pressable
-                onPress={() => router.push("/goals")}
-                accessibilityRole="link"
-                accessibilityLabel={`Goal: ${goal.progress} of ${goal.goal.target} books`}
-                className="rounded-lg p-5 mt-2 bg-bg-surface-light dark:bg-bg-surface-dark"
-                style={{ gap: 14 }}
-              >
-                <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
-                  <Title size={32} accessibilityRole="text">
-                    {`Goal: ${goal.goal.target} books`}
-                  </Title>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.ui,
-                      fontSize: 15,
-                      color: colors.textSecondary,
-                    }}
-                  >
-                    {goal.progress} of {goal.goal.target}
-                  </Text>
-                </View>
-                <ProgressBar ratio={goal.progress / goal.goal.target} />
-              </Pressable>
-            ) : null}
-
-            {reading ? (
-              <SectionBlock inset={0} title="Currently reading">
-                <ReadingCard
-                  book={reading}
-                  onPress={() => router.push(bookPath({ ...reading, id: reading.bookId }))}
+              <View className="flex-row" style={{ gap: 6 }}>
+                <StatTile
+                  value={stats?.finishedThisYear}
+                  label="books this year"
+                  onPress={() => router.push("/(tabs)/library")}
                 />
-              </SectionBlock>
-            ) : null}
-
-            <SectionBlock inset={0} title="Your reading">
-              {rows(YOUR_READING)}
-            </SectionBlock>
-            <SectionBlock inset={0} title="What you kept">
-              {rows(KEPT)}
-            </SectionBlock>
-            <SectionBlock inset={0} title="People">
-              {rows([
-                ["Messages", "/messages"],
-                ["Notifications", "/notifications", unread > 0 ? `${unread} new` : undefined],
-                ["Following", "/follows?tab=following", following.data?.pages[0].total],
-                ["Followers", "/follows?tab=followers", followers.data?.pages[0].total],
-                ["Feed", "/feed"],
-              ])}
-            </SectionBlock>
-
-            {highlights.length > 0 ? (
-              <RecentHighlightsSection
-                highlights={highlights}
-                onViewAll={() => router.push("/highlights")}
-              />
-            ) : null}
-
-            {profile.subscriptionTier === "free" ? (
-              <View className={`${CARD} flex-row items-center p-4 mt-6`} style={{ gap: 12 }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.strong,
-                      fontSize: 17,
-                      color: colors.textPrimary,
-                    }}
-                  >
-                    Foxing Plus
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.ui,
-                      fontSize: 14,
-                      color: colors.textPrimary,
-                    }}
-                  >
-                    Adds the reading helper.
-                  </Text>
-                </View>
-                <Button label="See Plus" quiet onPress={() => setPlus(true)} />
+                <StatTile value={stats?.streak.currentStreak} label="day streak" />
+                <StatTile
+                  value={stats?.streak.totalHighlights}
+                  label="highlights"
+                  onPress={() => router.push("/highlights")}
+                />
               </View>
-            ) : null}
+              <Problem error={missing && failedRequestMessage(missing.error)} />
 
-            <Pressable
-              onPress={() => void signOut()}
-              accessibilityRole="button"
-              accessibilityLabel="Sign out of Foxing"
-              className="self-center justify-center px-4 mt-4"
-              style={{ minHeight: 44 }}
-            >
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
-                Sign out
-              </Text>
-            </Pressable>
-          </>
-        )}
+              {goal ? (
+                <Pressable
+                  onPress={() => router.push("/goals")}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Goal: ${goal.progress} of ${goal.goal.target} books`}
+                  className="rounded-lg p-5 mt-2 bg-bg-surface-light dark:bg-bg-surface-dark"
+                  style={{ gap: 14 }}
+                >
+                  <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
+                    <Title size={32} accessibilityRole="text">
+                      {`Goal: ${goal.goal.target} books`}
+                    </Title>
+                    <Text
+                      style={{
+                        fontFamily: Fonts.ui,
+                        fontSize: 15,
+                        color: colors.textSecondary,
+                      }}
+                    >
+                      {goal.progress} of {goal.goal.target}
+                    </Text>
+                  </View>
+                  <ProgressBar ratio={goal.progress / goal.goal.target} />
+                </Pressable>
+              ) : null}
+
+              {reading ? (
+                <SectionBlock inset={0} title="Currently reading">
+                  <ReadingCard
+                    book={reading}
+                    onPress={() => router.push(bookPath({ ...reading, id: reading.bookId }))}
+                  />
+                </SectionBlock>
+              ) : null}
+
+              <SectionBlock inset={0} title="Your reading">
+                {rows(YOUR_READING)}
+              </SectionBlock>
+              <SectionBlock inset={0} title="What you kept">
+                {rows(KEPT)}
+              </SectionBlock>
+              <SectionBlock inset={0} title="People">
+                {rows([
+                  ["Messages", "/messages"],
+                  ["Notifications", "/notifications", unread > 0 ? `${unread} new` : undefined],
+                  ["Following", "/follows?tab=following", following.data?.pages[0].total],
+                  ["Followers", "/follows?tab=followers", followers.data?.pages[0].total],
+                  ["Feed", "/feed"],
+                ])}
+              </SectionBlock>
+
+              {highlights.length > 0 ? (
+                <RecentHighlightsSection
+                  highlights={highlights}
+                  onViewAll={() => router.push("/highlights")}
+                />
+              ) : null}
+
+              {profile.subscriptionTier === "free" ? (
+                <View className={`${CARD} flex-row items-center p-4 mt-6`} style={{ gap: 12 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={{
+                        fontFamily: Fonts.strong,
+                        fontSize: 17,
+                        color: colors.textPrimary,
+                      }}
+                    >
+                      Foxing Plus
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: Fonts.ui,
+                        fontSize: 14,
+                        color: colors.textPrimary,
+                      }}
+                    >
+                      Adds the reading helper.
+                    </Text>
+                  </View>
+                  <Button label="See Plus" quiet onPress={() => setPlus(true)} />
+                </View>
+              ) : null}
+
+              <Pressable
+                onPress={() => void signOut()}
+                accessibilityRole="button"
+                accessibilityLabel="Sign out of Foxing"
+                className="self-center justify-center px-4 mt-4"
+                style={{ minHeight: 44 }}
+              >
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
+                  Sign out
+                </Text>
+              </Pressable>
+            </>
+          )}
+        </View>
       </ScrollView>
 
       {profile && editing ? (
