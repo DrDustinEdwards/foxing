@@ -1,6 +1,6 @@
 import {
+  currentGoal,
   currentGoalPeriod,
-  goalIsCurrent,
   useCreateGoal,
   useDeleteGoal,
   useUpdateGoal,
@@ -44,9 +44,7 @@ export function GoalCard({
   now: Date;
 }) {
   const colors = useColors();
-  const row = goals.find(
-    ({ goal }) => goal.type === "books" && goal.periodType === period && goalIsCurrent(goal, now),
-  );
+  const row = currentGoal(goals, period, now);
   const create = useCreateGoal();
   const update = useUpdateGoal();
   const remove = useDeleteGoal();

@@ -1,9 +1,9 @@
 import { type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { CaretLeft } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { useLeave } from "@/lib/use-leave";
 
 export function BackHeader({
   title,
@@ -15,11 +15,11 @@ export function BackHeader({
   onBack?: () => void;
 }) {
   const colors = useColors();
-  const router = useRouter();
+  const leave = useLeave();
   return (
     <View className="flex-row items-center px-3 py-2">
       <Pressable
-        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/(tabs)")))}
+        onPress={onBack ?? leave}
         hitSlop={10}
         className="p-2"
         accessibilityRole="button"

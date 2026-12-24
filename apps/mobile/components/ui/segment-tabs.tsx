@@ -3,7 +3,7 @@ import type { Icon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-/** A few views of one page, side by side; the one shown is filled. */
+/** A few views of one page, side by side; the one shown is filled, and pressing it does nothing. */
 export function SegmentTabs<T extends string>({
   tabs,
   active,
@@ -34,7 +34,7 @@ export function SegmentTabs<T extends string>({
         return (
           <Pressable
             key={key}
-            onPress={() => onChange(key)}
+            onPress={() => selected || onChange(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             className="flex-1 flex-row items-center justify-center gap-1 rounded-lg"

@@ -1,3 +1,4 @@
+import { useLeave } from "@/lib/use-leave";
 import {
   usePinThread,
   useReadLive,
@@ -9,7 +10,7 @@ import { useBookClubPage } from "@foxing/client/book-clubs";
 import type * as W from "@foxing/types";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { Screen } from "@/components/ui/screen";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorScreen, isNotFound } from "@/components/ui/error-state";
@@ -59,7 +60,6 @@ function SeatThread({ page }: { page: W.ReadThreadPage }) {
 
 function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
   const colors = useColors();
-  const router = useRouter();
   const { read, thread } = page;
   const at = { readId: read.id, threadId: thread.id };
   useReadLive(read.id);
@@ -69,7 +69,7 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
   const remove = useRemoveThread();
   const { scroll, toNewest } = useToNewest();
   // A thread that is gone for you (taken down, or started by someone you blocked) is left, for its read or the book's talk page.
-  const leave = () => (router.canGoBack() ? router.back() : router.replace(threadHome(read)));
+  const leave = useLeave(threadHome(read));
   const posts = usePosts(page, { leads, onSent: toNewest, onBlocked: leave });
   const takeDown = own ? "Delete thread" : "Take down thread";
 

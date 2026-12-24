@@ -44,8 +44,8 @@ export default function Diary() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Edit the entry for ${book.title}`}
-            hitSlop={{ top: 8, bottom: 8, left: 8 }}
-            className="p-2"
+            className="items-center justify-center"
+            style={{ width: 44, height: 44 }}
             onPress={() => setWriting({ ...e, book })}
           >
             <PencilSimple color={colors.textSecondary} size={18} />
@@ -53,8 +53,8 @@ export default function Diary() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Delete the entry for ${book.title}`}
-            hitSlop={{ top: 8, bottom: 8, right: 8 }}
-            className="p-2"
+            className="items-center justify-center"
+            style={{ width: 44, height: 44 }}
             onPress={() =>
               confirmAct({
                 title: "Delete this entry?",

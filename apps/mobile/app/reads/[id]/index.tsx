@@ -7,7 +7,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
-import { Line, dayText } from "@/components/ui/form-parts";
+import { Line, LinkLine, dayText } from "@/components/ui/form-parts";
 import { Bell, Leave, Members } from "@/components/reads/members";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { Muted } from "@/components/reads/posts";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { CardRow, CardRows } from "@/components/ui/card-rows";
 import { Ratings } from "@/components/reads/ratings";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { Title } from "@/components/ui/title";
+import { SectionTitle, Title } from "@/components/ui/title";
 import { NextMeeting, WhereEveryoneIs } from "@/components/reads/club-top";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -51,6 +51,7 @@ export default function ReadScreen() {
       notFound="We couldn't find that read."
       title={() => ""}
       refresh={[keys.readPages]}
+      keyboard
     >
       {(page) => {
         const { read } = page;
@@ -61,14 +62,9 @@ export default function ReadScreen() {
             </Title>
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
-              <Text
-                accessibilityRole="link"
-                onPress={() => router.push(bookPath(read.book!))}
-                style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}
-              >
-                {read.book.title}
-                <Text style={{ color: colors.textSecondary }}> by {read.book.author}</Text>
-              </Text>
+              <LinkLine size={15} onPress={() => router.push(bookPath(read.book!))}>
+                {read.book.title} by {read.book.author}
+              </LinkLine>
             ) : null}
             {read.about ? (
               <Text
@@ -85,13 +81,9 @@ export default function ReadScreen() {
             ) : null}
             <Text style={[small, { marginTop: 8 }]}>{readLine(read, linePrice(read.price))}</Text>
             {read.leader ? (
-              <Text
-                accessibilityRole="link"
-                onPress={() => router.push(`/u/${read.leader!.username}`)}
-                style={[small, { color: colors.brandText, paddingVertical: 8 }]}
-              >
+              <LinkLine onPress={() => router.push(`/u/${read.leader!.username}`)}>
                 About {personName(read.leader)}
-              </Text>
+              </LinkLine>
             ) : null}
             {page.view === "seat" ? (
               <SeatRead page={page} />
@@ -106,17 +98,8 @@ export default function ReadScreen() {
 }
 
 function ClubLink({ club, words }: { club: W.BookClubRef; words: string }) {
-  const colors = useColors();
   const router = useRouter();
-  return (
-    <Text
-      accessibilityRole="link"
-      onPress={() => router.push(clubPath(club.id))}
-      style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.brandText, paddingVertical: 8 }}
-    >
-      {words}
-    </Text>
-  );
+  return <LinkLine onPress={() => router.push(clubPath(club.id))}>{words}</LinkLine>;
 }
 
 function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
@@ -133,9 +116,7 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         code={code}
       />
       <BuyLinks label="Get the book" links={page.buys} />
-      <Title size={32} style={{ marginTop: 20, marginBottom: 10 }}>
-        Chapters
-      </Title>
+      <SectionTitle>Chapters</SectionTitle>
       <CardRows>
         {page.chapters.map((c, i) => (
           <CardRow key={c.chapterId} first={i === 0}>

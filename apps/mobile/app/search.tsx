@@ -1,3 +1,4 @@
+import { CARD } from "@/components/ui/card";
 import { useBookStatuses, useSearch, useSetBookStatus } from "@foxing/client";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
@@ -125,7 +126,7 @@ export default function SearchScreen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setQuery(r)}
-                  className="flex-row items-center flex-1 px-3 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
+                  className={`${CARD} flex-row items-center flex-1 px-3 py-3`}
                 >
                   <MagnifyingGlass color={colors.textSecondary} size={12} />
                   <Line tone="strong" numberOfLines={1} style={{ flex: 1, marginLeft: 8 }}>

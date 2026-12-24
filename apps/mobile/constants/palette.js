@@ -11,6 +11,11 @@ const light = {
 
   /** A dark block with textOnDark on it: a club, the next meeting. */
   blockDark: "#1B1B1D",
+  /** Buttons on the fox field and on dark blocks, the same in both schemes: words on inkFill are textOnDark, on whiteFill inkFill. */
+  inkFill: "#1B1B1D",
+  whiteFill: "#FFFFFF",
+  /** A quiet button on a dark block. */
+  fillOnDark: "rgba(243,243,241,0.14)",
   bgBase: "#E8E8E6",
   bgSurface: "#FFFFFF",
   /** Under a second button, a chip, or a note: it shows on the gray ground and on a white block alike. */
@@ -24,17 +29,13 @@ const light = {
 
   textPrimary: "#1B1B1D",
   textSecondary: "#4A4A4F",
-  textDisabled: "#A6A6A3",
   textOnBrand: "#FFFFFF",
   textOnField: "#FFFFFF",
   textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 
   success: "#2B6443",
-  warning: "#605206",
   error: "#8D253F",
-  errorBg: "#FAF0F3",
-  errorBorderInteractive: "#66192D",
   info: "#2B6391",
 
   hlAmberT: "#5C3A00",
@@ -59,6 +60,9 @@ const dark = {
   field: "#9A3F16",
 
   blockDark: "#38383B",
+  inkFill: "#1B1B1D",
+  whiteFill: "#FFFFFF",
+  fillOnDark: "rgba(243,243,241,0.14)",
   bgBase: "#131314",
   bgSurface: "#222224",
   fill: "rgba(243,243,241,0.1)",
@@ -70,17 +74,13 @@ const dark = {
 
   textPrimary: "#F3F3F1",
   textSecondary: "#BDBDC2",
-  textDisabled: "#66666A",
   textOnBrand: "#131314",
   textOnField: "#F3F3F1",
   textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 
   success: "#72CA9A",
-  warning: "#F3DA49",
   error: "#E46872",
-  errorBg: "#220A0E",
-  errorBorderInteractive: "#E46872",
   info: "#70A6DB",
 
   hlAmberT: "#F5C060",

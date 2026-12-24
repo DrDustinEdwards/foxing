@@ -1,4 +1,5 @@
 // A book's chapters as bars, the shortest and longest in words, and what the book is about.
+import { CARD } from "@/components/ui/card";
 import { useBookChapters } from "@foxing/client";
 import { Text, View } from "react-native";
 import { ChapterBars } from "@/components/book/chapter-bars";
@@ -24,10 +25,7 @@ export function BookLength({
   if (!bars && !description) return null;
   const small = { fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary };
   return (
-    <View
-      className="mx-4 mt-3 rounded-lg p-4 bg-bg-surface-light dark:bg-bg-surface-dark"
-      style={{ gap: 12 }}
-    >
+    <View className={`${CARD} mx-4 mt-3 p-4`} style={{ gap: 12 }}>
       {bars ? (
         <>
           <ChapterBars

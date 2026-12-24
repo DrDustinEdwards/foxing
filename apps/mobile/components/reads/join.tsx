@@ -7,11 +7,10 @@ import { priceWords } from "@foxing/client/read-words";
 import { refundTerms } from "@foxing/core/billing/config";
 import type { BuyLink, MySeat, ReadPrice } from "@foxing/types";
 import { useEffect, useState } from "react";
-import { Linking, Text, View } from "react-native";
-import { Check, Heading, Line, Problem, TextField } from "@/components/ui/form-parts";
+import { Linking, View } from "react-native";
+import { Check, Heading, Line, LinkLine, Problem, TextField } from "@/components/ui/form-parts";
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
-import { useColors } from "@/constants/colors";
 import { appCents, PAID_TIME, usePriceLine, useSeatLink } from "@/lib/store";
 import { webUrlOrNull } from "@/lib/web-url";
 import { CARD } from "@/components/ui/card";
@@ -181,7 +180,7 @@ export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null 
   );
 }
 
-/** "Get the book: Bookshop · Amazon". */
+/** "Get the book: Bookshop Amazon", each one tall enough to tap. */
 export function BuyLinks({
   label,
   links,
@@ -189,26 +188,21 @@ export function BuyLinks({
   label: string;
   links: Pick<BuyLink, "url" | "label">[];
 }) {
-  const colors = useColors();
   if (links.length === 0) return null;
   return (
-    <Line style={{ marginTop: 12 }}>
-      {label}:{" "}
-      {links.map((b, i) => (
-        <Text key={b.url}>
-          {i > 0 ? " · " : ""}
-          <Text
-            accessibilityRole="link"
-            style={{ color: colors.brandText }}
-            onPress={() => {
-              const url = webUrlOrNull(b.url);
-              if (url) void Linking.openURL(url);
-            }}
-          >
-            {b.label}
-          </Text>
-        </Text>
+    <View className="flex-row flex-wrap items-center" style={{ marginTop: 12, columnGap: 14 }}>
+      <Line>{label}:</Line>
+      {links.map((b) => (
+        <LinkLine
+          key={b.url}
+          onPress={() => {
+            const url = webUrlOrNull(b.url);
+            if (url) void Linking.openURL(url);
+          }}
+        >
+          {b.label}
+        </LinkLine>
       ))}
-    </Line>
+    </View>
   );
 }

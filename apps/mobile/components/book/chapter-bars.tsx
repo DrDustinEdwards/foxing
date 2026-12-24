@@ -4,34 +4,39 @@ import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
 
 const HEIGHT = 48;
+const FACE = 26;
+const STACK = 3;
 
 /**
  * A book as one bar for each chapter, each as tall as the chapter is long: read, the ones picked for now, and unread. `onFox`
- * draws it on the fox field of a finished screen. `people` stand on the bar of the chapter they are in.
+ * draws it on the fox field of a finished screen. `people` stand on the bar of the chapter they are in, up to three to a bar.
  */
 export function ChapterBars({
   chapters,
   read,
   picked = 0,
   onFox,
-  people = [],
+  people,
   label,
 }: {
   chapters: Pick<W.BookChapter, "id" | "minutes">[];
-  read: number;
+  /** How many are read from the first, or which ones. */
+  read: number | ReadonlySet<string>;
   picked?: number;
   onFox?: boolean;
-  people?: { at: number; profile: W.ProfileSummary | null }[];
+  people?: ReadonlyMap<number, W.ReadPerson[]>;
   label: string;
 }) {
   const colors = useColors();
   const longest = Math.max(1, ...chapters.map((c) => c.minutes ?? 1));
   if (chapters.length === 0) return null;
+  const isRead = (i: number) => (typeof read === "number" ? i < read : read.has(chapters[i]!.id));
   const color = (i: number) => {
     if (onFox) return colors.textOnField;
-    if (i < read) return colors.textPrimary;
-    return i < read + picked ? colors.brandUi : colors.bgSunken;
+    if (isRead(i)) return colors.textPrimary;
+    return typeof read === "number" && i < read + picked ? colors.brandUi : colors.bgSunken;
   };
+  const stack = Math.min(STACK, Math.max(0, ...[...(people?.values() ?? [])].map((p) => p.length)));
   return (
     <View
       accessible
@@ -42,7 +47,7 @@ export function ChapterBars({
         alignItems: "flex-end",
         // A very long book's bars touch, so all of them stay on the page.
         gap: chapters.length > 60 ? 0 : 2,
-        height: HEIGHT + (people.length > 0 ? 30 : 0),
+        height: HEIGHT + stack * (FACE + 4),
       }}
     >
       {chapters.map((c, i) => {
@@ -55,17 +60,19 @@ export function ChapterBars({
                 height,
                 borderRadius: 2,
                 backgroundColor: color(i),
-                opacity: onFox && i >= read ? 0.35 : 1,
+                opacity: onFox && !isRead(i) ? 0.35 : 1,
               }}
             />
-            {people
-              .filter((p) => p.at === i)
-              .slice(0, 1)
-              .map((p) => (
-                <View key="who" style={{ position: "absolute", bottom: height + 4, width: 26 }}>
-                  <Avatar profile={p.profile} size={26} />
-                </View>
-              ))}
+            {people?.get(i) ? (
+              <View style={{ position: "absolute", bottom: height + 4, width: FACE, gap: 4 }}>
+                {people
+                  .get(i)!
+                  .slice(0, STACK)
+                  .map((p) => (
+                    <Avatar key={p.userId} profile={p.profile} size={FACE} />
+                  ))}
+              </View>
+            ) : null}
           </View>
         );
       })}

@@ -1,5 +1,7 @@
+import { CARD } from "@/components/ui/card";
 import { useColors } from "@/constants/colors";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Title } from "@/components/ui/title";
 import { Fonts } from "@/constants/fonts";
 
 const compact = new Intl.NumberFormat(undefined, {
@@ -18,33 +20,24 @@ export function StatTile({
   onPress?: () => void;
 }) {
   const colors = useColors();
-  return (
-    <Pressable
-      accessible
-      accessibilityRole={onPress ? "button" : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      className="rounded-lg px-3 py-4 bg-bg-surface-light dark:bg-bg-surface-dark"
-      style={{ flex: 1, gap: 2 }}
-    >
-      <Text
-        style={{
-          fontFamily: Fonts.title,
-          fontSize: 48,
-          color: colors.textPrimary,
-        }}
-      >
+  const inside = (
+    <>
+      <Title size={48} accessibilityRole="text">
         {value === undefined ? "…" : compact.format(value)}
-      </Text>
-      <Text
-        style={{
-          fontFamily: Fonts.ui,
-          fontSize: 13,
-          color: colors.textSecondary,
-        }}
-      >
+      </Title>
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {label}
       </Text>
+    </>
+  );
+  const box = { className: `${CARD} px-3 py-4`, style: { flex: 1, gap: 2 } };
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress} {...box}>
+      {inside}
     </Pressable>
+  ) : (
+    <View accessible {...box}>
+      {inside}
+    </View>
   );
 }

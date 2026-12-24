@@ -54,7 +54,6 @@ export default function Today() {
       void queryClient.invalidateQueries({ queryKey: keys.today, refetchType: "active" });
     }, [queryClient]),
   );
-  const year = now.getFullYear();
   const streak = useStreak();
   const goals = useGoals();
   const recs = useRecommendations();
@@ -80,7 +79,7 @@ export default function Today() {
   const recommended = recs.data?.recommendations ?? [];
   const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
   const friends = fromFollowed(feed.data?.rows ?? []);
-  const record = recordLine(streak.data, goals.data, year);
+  const record = recordLine(streak.data, goals.data, now);
   const when = now.getHours() >= 17 || now.getHours() < 4 ? "Tonight" : "Today";
   const dueNumber = dueChapters.findIndex((c) => c.id === target?.chapterId) + 1;
   const headline = due
@@ -173,25 +172,23 @@ export default function Today() {
           />
         ) : null}
         {reading && !due ? (
-          <View>
-            <TonightCard
-              key={reading.bookId}
-              book={{ ...reading, id: reading.bookId }}
-              at={{ percent: reading.progressPct }}
-              action={reading.readable ? undefined : "See the book"}
-              onBook={() => openBook(reading.slug)}
-              onRead={(chapterId) =>
-                reading.readable
-                  ? router.push(
-                      // The reader keeps the saved place when it is already inside this chapter.
-                      chapterId
-                        ? `/reader/${reading.bookId}?chapter=${encodeURIComponent(chapterId)}`
-                        : `/reader/${reading.bookId}`,
-                    )
-                  : openBook(reading.slug)
-              }
-            />
-          </View>
+          <TonightCard
+            key={reading.bookId}
+            book={{ ...reading, id: reading.bookId }}
+            at={{ percent: reading.progressPct }}
+            action={reading.readable ? undefined : "See the book"}
+            onBook={() => openBook(reading.slug)}
+            onRead={(chapterId) =>
+              reading.readable
+                ? router.push(
+                    // The reader keeps the saved place when it is already inside this chapter.
+                    chapterId
+                      ? `/reader/${reading.bookId}?chapter=${encodeURIComponent(chapterId)}`
+                      : `/reader/${reading.bookId}`,
+                  )
+                : openBook(reading.slug)
+            }
+          />
         ) : null}
 
         {reading && due ? (
@@ -308,27 +305,32 @@ function BookCard(props: {
   action: string;
   quiet?: boolean;
   onAction: () => void;
-  onOpen?: () => void;
+  onOpen: () => void;
 }) {
   const colors = useColors();
   const small = { fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary };
   return (
     <View className={`${CARD} flex-row mx-3 mb-3 p-3`} style={{ gap: 12 }}>
-      <CoverBox uri={props.cover} width={72} height={108} imageLabel={props.book} />
+      {/* The cover goes where the title does, so a screen reader is given one link. */}
+      <Pressable
+        onPress={props.onOpen}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <CoverBox uri={props.cover} width={72} height={108} />
+      </Pressable>
       <View style={{ flex: 1, gap: 6 }}>
-        <Text
-          style={[small, { paddingVertical: 8 }]}
+        <Pressable
           onPress={props.onOpen}
-          accessibilityRole={props.onOpen ? "link" : undefined}
+          accessibilityRole="link"
+          accessibilityLabel={`${props.over}. ${props.title}. ${props.book}`}
+          style={{ minHeight: 44, justifyContent: "center", gap: 6 }}
         >
-          {props.over}
-        </Text>
-        <Text
-          accessibilityRole="header"
-          style={{ fontFamily: Fonts.strong, fontSize: 19, color: colors.textPrimary }}
-        >
-          {props.title}
-        </Text>
+          <Text style={small}>{props.over}</Text>
+          <Text style={{ fontFamily: Fonts.strong, fontSize: 19, color: colors.textPrimary }}>
+            {props.title}
+          </Text>
+        </Pressable>
         {props.lines?.map((line) => (
           <Text key={line} style={small}>
             {line}

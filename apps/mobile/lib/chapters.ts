@@ -29,17 +29,6 @@ export function chaptersRead(chapters: W.BookChapter[], percent: number): number
   return read;
 }
 
-/** Digits, or a Roman numeral as it is written: "XIV", not a word of its letters such as "Civil". */
-const NUMERAL =
-  /^(\d*|(?=[ivxlc])(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})|c{1,3}(xc|xl|l?x{0,3})(ix|iv|v?i{0,3}))$/i;
-
-/** A chapter in words: its own title, or its number when the title is only a numeral. */
-export function chapterName(chapter: { title: string }, number: number): string {
-  return NUMERAL.test(chapter.title.trim().replace(/\.$/, ""))
-    ? `Chapter ${number}`
-    : chapter.title;
-}
-
 /**
  * The chapter the reader's page is in, and how far through it they are (0 to 1). Null where the page's file starts no chapter:
  * only the server can tell which one a chapter that runs over several files is in.

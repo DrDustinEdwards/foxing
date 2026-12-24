@@ -8,16 +8,16 @@ import { ReadFrame } from "@/components/reads/read-frame";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
 import { Line } from "@/components/ui/form-parts";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { Screen } from "@/components/ui/screen";
-import { Title } from "@/components/ui/title";
+import { SectionTitle } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { chapterLine, forumChapterPath, isChapterClosed } from "@/lib/forum-words";
 
-const ROW =
-  "flex-row items-center p-3 mb-2 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark ";
+const ROW = `${CARD} flex-row items-center p-3 mb-2 `;
 
 /** A book's talk page: open to every reader, with a chapter's talk closed until the reader has got that far. `?chapter=` opens a chapter's thread. */
 export default function BookTalkScreen() {
@@ -101,11 +101,7 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
         canWrite={page.canWrite}
       />
 
-      {page.chapters.length > 0 ? (
-        <Title size={32} style={{ marginTop: 20, marginBottom: 10 }}>
-          Chapter by chapter
-        </Title>
-      ) : null}
+      {page.chapters.length > 0 ? <SectionTitle>Chapter by chapter</SectionTitle> : null}
       {page.chapters.map((c) => (
         <ChapterRow
           key={c.chapterId}

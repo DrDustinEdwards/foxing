@@ -1,3 +1,4 @@
+import { useLeave } from "@/lib/use-leave";
 import { Button } from "@/components/ui/button";
 import { useCloseFriend, useProfilePage } from "@foxing/client";
 import type * as W from "@foxing/types";
@@ -23,7 +24,7 @@ import { BookRow } from "@/components/book/book-row";
 
 export default function ProfileScreen() {
   const colors = useColors();
-  const router = useRouter();
+  const leave = useLeave();
   const { username } = useLocalSearchParams<{ username: string }>();
   const query = useProfilePage(username ?? "");
   const page = query.data;
@@ -36,7 +37,7 @@ export default function ProfileScreen() {
             person={page.profile}
             targetType="profile"
             targetId={page.profile.id}
-            onBlocked={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            onBlocked={leave}
           />
         ) : null}
       </BackHeader>

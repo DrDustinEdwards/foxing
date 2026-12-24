@@ -1,10 +1,10 @@
+import { CARD } from "@/components/ui/card";
 import { useStats } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import { Pressable, Text, View } from "react-native";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { Radius } from "@/constants/shape";
 
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -20,8 +20,8 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
       accessibilityRole="link"
       accessibilityLabel={`${count(total, "minute")} read in the last week. ${record ?? ""}`}
       onPress={onPress}
-      className="bg-bg-surface-light dark:bg-bg-surface-dark"
-      style={{ margin: 12, marginBottom: 0, padding: 18, borderRadius: Radius, gap: 14 }}
+      className={CARD}
+      style={{ margin: 12, marginBottom: 0, padding: 18, gap: 14 }}
     >
       <Title accessibilityRole="text">{count(total, "minute")} this week.</Title>
       <View className="flex-row" style={{ gap: 6 }}>

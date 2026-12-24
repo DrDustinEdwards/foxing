@@ -1,3 +1,4 @@
+import { CARD } from "@/components/ui/card";
 import { useBookChapters } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import { useState } from "react";
@@ -10,7 +11,6 @@ import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { Radius } from "@/constants/shape";
 import { bodyChapters, chaptersRead, minutesOf, readingTime } from "@/lib/chapters";
 
 const PICKS = [
@@ -58,10 +58,7 @@ export function TonightCard({
   const left = minutesOf(chapters.slice(read));
   const chosen = tonight.length > 0 && !action;
   return (
-    <View
-      className="bg-bg-surface-light dark:bg-bg-surface-dark"
-      style={{ marginHorizontal: 12, borderRadius: Radius }}
-    >
+    <View className={CARD} style={{ marginHorizontal: 12 }}>
       <View style={{ padding: 18, gap: 16 }}>
         {/* The title is printed on the cover, so the cover is never cropped; beside the words, it leaves the button high. */}
         <View className="flex-row" style={{ gap: 16 }}>

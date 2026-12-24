@@ -1,7 +1,8 @@
 // The top of a read for its seats: the next meeting, and how far along each reader is.
-import { useBookChapters, useReadPeople, useRsvp } from "@foxing/client";
-import { count } from "@foxing/client/read-words";
-import { splitMeetings } from "@foxing/client/talk-words";
+import { CARD } from "@/components/ui/card";
+import { useBookChapters, useRsvp } from "@foxing/client";
+import { useMembers } from "@foxing/client/book-clubs";
+import { aheadWords, splitMeetings, whereEveryone } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -64,22 +65,23 @@ export function NextMeeting({
             {m.title}
             {m.discusses ? `, up to ${m.discusses.to}` : ""}
           </Text>
+          {m.myRsvp === "going" ? (
+            <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textOnDark }}>
+              You are going.
+            </Text>
+          ) : null}
           <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-            {open ? null : (
+            {open ? null : answer ? (
               <Button
-                label={
-                  answer
-                    ? "I will be there"
-                    : m.myRsvp === "going"
-                      ? "You are going"
-                      : "See the meeting"
-                }
+                label="I will be there"
                 disabled={rsvp.pending}
-                onPress={() =>
-                  answer
-                    ? rsvp.fire({ meetingId: m.id, status: "going" })
-                    : router.push(`/meetings/${m.id}`)
-                }
+                onPress={() => rsvp.fire({ meetingId: m.id, status: "going" })}
+              />
+            ) : (
+              <Button
+                onDark
+                label="See the meeting"
+                onPress={() => router.push(`/meetings/${m.id}`)}
               />
             )}
             <Button
@@ -89,9 +91,10 @@ export function NextMeeting({
               onPress={() => setOpen(!open)}
             />
           </View>
-          <Problem error={rsvp.error} />
         </View>
       </View>
+      {/* Under the block: the words of a problem are not made to be read on the dark. */}
+      <Problem error={rsvp.error} />
       {open ? <MeetingCard readId={readId} m={m} past={false} owner={owner} named /> : null}
     </View>
   );
@@ -109,32 +112,24 @@ export function WhereEveryoneIs({
 }) {
   const colors = useColors();
   const list = useBookChapters(bookId).data?.chapters;
-  const people = useReadPeople(readId).data?.pages[0]?.people ?? [];
+  const { people } = useMembers(readId);
   if (chapters.length === 0) return null;
   const bars = chapters.map((c) => ({
     id: c.chapterId,
     minutes: list?.find((x) => x.id === c.chapterId)?.minutes ?? null,
   }));
-  const read = chapters.filter((c) => c.finishedAt).length;
-  const shut = chapters.reduce((sum, c) => sum + c.waiting, 0);
-  const at = people.flatMap((p) =>
-    p.progress && !p.progress.stopped
-      ? [{ at: Math.min(p.progress.finished, bars.length - 1), profile: p.profile }]
-      : [],
-  );
-  const words = `You have read ${read} of ${count(chapters.length, "chapter")}.`;
+  const read = new Set(chapters.filter((c) => c.finishedAt).map((c) => c.chapterId));
+  const ahead = aheadWords(chapters);
+  const { at, own, said } = whereEveryone(people, chapters);
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
       <Title size={32}>Where everyone is</Title>
-      <View
-        className="rounded-lg p-4 bg-bg-surface-light dark:bg-bg-surface-dark"
-        style={{ gap: 12 }}
-      >
-        <ChapterBars chapters={bars} read={read} people={at} label={words} />
+      <View className={`${CARD} p-4`} style={{ gap: 12 }}>
+        <ChapterBars chapters={bars} read={read} people={at} label={said} />
         <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}>
-          {words}
+          {own}
         </Text>
-        {shut > 0 ? (
+        {ahead ? (
           <Text
             className="rounded-lg p-4"
             style={{
@@ -144,8 +139,7 @@ export function WhereEveryoneIs({
               backgroundColor: colors.bgSunken,
             }}
           >
-            {shut === 1 ? "1 more note is" : `${shut} more notes are`} ahead of you. They open as
-            you read.
+            {ahead}
           </Text>
         ) : null}
       </View>

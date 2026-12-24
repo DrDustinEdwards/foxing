@@ -1,3 +1,4 @@
+import { CARD } from "@/components/ui/card";
 import { keys } from "@foxing/client";
 import { STATE_WORDS, useAllConversations, useMessages } from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
@@ -24,7 +25,7 @@ function Row({ c }: { c: ConversationItem }) {
       accessibilityRole="link"
       accessibilityLabel={`${name}${news}. ${state}${relativeTime(c.lastMessageAt)}`}
       onPress={() => router.push(`/messages/${c.id}`)}
-      className="p-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
+      className={`${CARD} p-3`}
       style={{ gap: 2 }}
     >
       <Line tone="strong" size={15}>

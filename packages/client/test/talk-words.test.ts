@@ -6,6 +6,8 @@ import {
   pollInputFrom,
 } from "@foxing/client/talk-forms";
 import {
+  aheadWords,
+  whereEveryone,
   chapterLine,
   meetingAnswers,
   pollBallot,
@@ -119,8 +121,35 @@ describe("posts, people and ratings", () => {
 
   it("counts what the group did in a chapter only once it is open", () => {
     const chapter = { isOpen: true, finishedCount: 2, waiting: 1 } as W.ReadPageChapter;
-    expect(chapterLine(chapter, 4)).toBe("2 of 4 finished · 1 comment waiting");
+    expect(chapterLine(chapter, 4)).toBe("2 of 4 finished · 1 note or post waiting");
     expect(chapterLine({ ...chapter, isOpen: false, waiting: 0 }, 4)).toBe("");
+  });
+
+  it("says how much talk is still shut, or nothing", () => {
+    const waiting = (...n: number[]) => n.map((w) => ({ waiting: w }) as W.ReadPageChapter);
+    expect(aheadWords(waiting(0, 0))).toBeNull();
+    expect(aheadWords(waiting(0, 1))).toBe(
+      "1 more note or post is ahead of you. It opens as you read.",
+    );
+    expect(aheadWords(waiting(2, 1))).toBe(
+      "3 more notes and posts are ahead of you. They open as you read.",
+    );
+  });
+
+  it("stands each reader who shares their place on the chapter they are in", () => {
+    const person = (displayName: string, progress?: Partial<W.ReadPerson["progress"]>) =>
+      ({ userId: displayName, profile: { displayName }, progress }) as W.ReadPerson;
+    const chapters = [{ finishedAt: 1 }, { finishedAt: null }] as W.ReadPageChapter[];
+    const ada = person("Ada", { finished: 1 });
+    const bo = person("Bo", { finished: 2 });
+    const where = whereEveryone(
+      [ada, bo, person("Cy"), person("Di", { finished: 0, stopped: true })],
+      chapters,
+    );
+    // One who finished the book stands on its last chapter; the quiet and the stopped are not drawn.
+    expect([...where.at]).toEqual([[1, [ada, bo]]]);
+    expect(where.own).toBe("You have read 1 of 2 chapters.");
+    expect(where.said).toBe(`${where.own} Ada on chapter 2, Bo on chapter 2.`);
   });
 
   it("does not count the reader's own rating among the covered ones", () => {

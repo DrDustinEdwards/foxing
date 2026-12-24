@@ -44,7 +44,10 @@ export async function bookOf(c: Context<Env>) {
 
 chapterRoutes.get("/books/:id/chapters", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
-  return c.json(await bookChapterList(c.get("db"), c.env.MEDIA, viewerId, await bookOf(c)));
+  const db = c.get("db");
+  const list = await bookChapterList(db, c.env.MEDIA, viewerId, await bookOf(c));
+  const finished = viewerId ? [...(await finishedChapterIds(db, viewerId, list.bookId))] : [];
+  return c.json({ ...list, finished });
 });
 
 chapterRoutes.put("/books/:id/chapters", rateLimit("write"), async (c) => {

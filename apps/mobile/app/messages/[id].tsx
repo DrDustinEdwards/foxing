@@ -1,3 +1,5 @@
+import { useLeave } from "@/lib/use-leave";
+import { CARD } from "@/components/ui/card";
 import {
   BAR_WORDS,
   useAnswerRequest,
@@ -33,7 +35,7 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
   const them = page.conversation.with;
   return (
     <View
-      className="p-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark"
+      className={`${CARD} p-3`}
       style={{ gap: 4, width: "88%", alignSelf: m.mine ? "flex-end" : "flex-start" }}
     >
       <Line tone="strong" size={15}>
@@ -74,7 +76,7 @@ function Conversation({ page }: { page: ConversationPage }) {
   const [body, setBody] = useState("");
   const them = conversation.with;
   const asked = conversation.state === "request_in";
-  const leave = () => (router.canGoBack() ? router.back() : router.replace("/messages"));
+  const leave = useLeave("/messages");
   // Opens at its newest message; after that the page stays where the reader put it, but for their own send.
   const { scroll, toNewest } = useToNewest(true);
 

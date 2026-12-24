@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Image, Linking, Platform, Text, type TextStyle, View } from "react-native";
-import { Line } from "@/components/ui/form-parts";
+import { LinkLine } from "@/components/ui/form-parts";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -168,13 +168,9 @@ function Drawn({ block, slug }: { block: Block; slug: string }) {
       return <View style={{ height: 12 }} />;
     case "web":
       return (
-        <Line
-          tone="link"
-          size={15}
-          onPress={() => void Linking.openURL(webPage(`journal/${slug}`))}
-        >
+        <LinkLine size={15} onPress={() => void Linking.openURL(webPage(`journal/${slug}`))}>
           See this part on foxing.app
-        </Line>
+        </LinkLine>
       );
   }
 }

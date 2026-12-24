@@ -1,5 +1,6 @@
 // Shared reading-goal helpers. The ISO-week math mirrors core periodRange (weeks start Monday; week 1 holds the year's first Thursday) so client
 // and progress query agree on which finishes count.
+import type { Goal, GoalWithProgress } from "@foxing/types";
 import { MONTH_NAMES } from "./months";
 import { count } from "./read-words";
 
@@ -40,6 +41,16 @@ export function goalIsCurrent(goal: GoalPeriod, now: Date): boolean {
     (goal.periodType !== "week" || goal.week === current.week)
   );
 }
+
+/** The reader's books goal for the year, month or week that `now` is in. */
+export const currentGoal = (
+  goals: GoalWithProgress[] | undefined,
+  period: Goal["periodType"],
+  now: Date,
+) =>
+  goals?.find(
+    ({ goal }) => goal.type === "books" && goal.periodType === period && goalIsCurrent(goal, now),
+  );
 
 function goalPeriodLabel(goal: {
   periodType: string;

@@ -34,6 +34,8 @@ export interface BookChapters {
   drawTitles: boolean;
   /** The viewer typed this listing's list, or owns this release or upload. */
   canEdit: boolean;
+  /** The chapters the viewer has finished. GET /books/:id/chapters alone says. */
+  finished?: string[];
 }
 
 /** The whole list in order: a row with an id is renamed or moved, one without is new, and `remove` is the one deleted. */
@@ -212,7 +214,7 @@ export interface ReadChapterItem extends PublicReadChapter, ReaderChapter {
 export interface ReadPageChapter extends ReadChapterItem {
   /** Seats that have finished it: "6 of 9 have finished". */
   finishedCount: number;
-  /** Posts and shared notes in its talk that the viewer cannot see yet ("7 comments waiting"); 0 once its talk is open to them. */
+  /** Posts and shared notes in its talk that the viewer cannot see yet ("7 notes and posts waiting"); 0 once its talk is open to them. */
   waiting: number;
 }
 
