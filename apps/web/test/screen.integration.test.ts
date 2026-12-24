@@ -1,7 +1,7 @@
 import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi, db, json } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, json, wipe } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, fail on BREAK, clear the rest.
 let asked = 0;
@@ -42,22 +42,8 @@ const answer = (id: string, action: "remove" | "dismiss") =>
 describe("the screen on shared writing", () => {
   beforeEach(async () => {
     asked = 0;
+    await wipe();
     const d = db();
-    for (const t of [
-      schema.reports,
-      schema.notifications,
-      schema.activityEvents,
-      schema.annotations,
-      schema.diaryEntries,
-      schema.clubPosts,
-      schema.clubThreads,
-      schema.clubMembers,
-      schema.clubs,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ])
-      await d.delete(t);
     await seedBook("b1");
     for (const id of ["ana", "bob", "cy", "admin"])
       await seedUser(id, "free", { shareConsentAt: new Date() });
