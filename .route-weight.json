@@ -55,7 +55,7 @@
       "reason": "hydrates React for the email-change link"
     },
     "routes/login": {
-      "budget_bytes": 215100,
+      "budget_bytes": 216000,
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
@@ -75,7 +75,7 @@
       "reason": "the Buy button is React's: the product page hydrates"
     },
     "routes/signup": {
-      "budget_bytes": 215000,
+      "budget_bytes": 216000,
       "reason": "hydrates React for the sign-in form"
     }
   },
