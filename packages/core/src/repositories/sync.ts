@@ -1,12 +1,20 @@
 // Sync executors: one adapter per single-owner resource. The pure conflict decision is domain/sync.ts (resolveSyncOp); this file only executes
 // it against D1, scoped to the session user (payload.user_id never trusted).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
-import { annotations, diaryEntries, readingSessions, userBooks, vocabulary } from "../schema";
+import {
+  annotations,
+  diaryEntries,
+  readingSessions,
+  syncChanges,
+  userBooks,
+  vocabulary,
+} from "../schema";
 import type { SyncOp } from "../validators/sync";
+import { DAY_MS } from "../time";
 
 /** The listed keys the op's payload carries, plus the op's timestamp as `updatedAt`. */
 function changedFields(op: SyncOp, keys: string[]): Record<string, unknown> {
@@ -18,7 +26,7 @@ function changedFields(op: SyncOp, keys: string[]): Record<string, unknown> {
 
 export type Existing = { updatedAt: number } | null;
 
-type SyncAdapter = {
+export type SyncAdapter = {
   probe(db: Db, userId: string, op: SyncOp): Promise<Existing>;
   insert(db: Db, userId: string, op: SyncOp): Promise<void>;
   update(db: Db, userId: string, op: SyncOp): Promise<void>;
@@ -186,3 +194,8 @@ export const syncAdapters = {
   vocabulary: vocabularyAdapter,
   diary: diaryAdapter,
 } as const;
+
+/** Drops the change log's entries older than the cutoff. Triggers (migration 0034) still write it; no app reads it. */
+export async function pruneSyncChanges(db: Db, now = Date.now(), keepDays = 30): Promise<void> {
+  await db.delete(syncChanges).where(lt(syncChanges.at, new Date(now - keepDays * DAY_MS)));
+}

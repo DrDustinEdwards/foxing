@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { schema } from "@foxing/core";
+import { schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
@@ -516,5 +516,18 @@ describe("sync API (web -> api -> core -> D1)", () => {
     const [streak] = await db().select().from(schema.readingStreaks);
     // The try that failed counted nothing: the five pages are there once.
     expect(streak).toMatchObject({ currentStreak: 1, totalPagesRead: 5 });
+  });
+
+  it("pruning drops the change log's old entries", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-1", Date.now()), annOp("ann-2", Date.now())]);
+    const old = Date.now() - 40 * 86_400_000;
+    await env.DB.prepare("UPDATE sync_changes SET at = ? WHERE row_id = 'ann-1'").bind(old).run();
+    await syncRepo.pruneSyncChanges(db());
+    const left = await env.DB.prepare("SELECT count(*) AS n FROM sync_changes").first<{
+      n: number;
+    }>();
+    expect(left?.n).toBe(1);
   });
 });

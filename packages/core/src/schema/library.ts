@@ -266,3 +266,16 @@ export const customShelfBooks = sqliteTable(
     index("custom_shelf_books_book_idx").on(t.bookId),
   ],
 );
+
+// A trigger on each synced table appends (user, resource, row key) here. No app reads it since GET /sync went; the triggers and the table go with the next clean-up. Pruned by the prune-sync-changes cron.
+export const syncChanges = sqliteTable(
+  "sync_changes",
+  {
+    seq: integer("seq").primaryKey({ autoIncrement: true }),
+    userId: text("user_id").notNull(),
+    resource: text("resource").notNull(),
+    rowId: text("row_id").notNull(),
+    at: ts("at").notNull(),
+  },
+  (t) => [index("sync_changes_user_seq_idx").on(t.userId, t.seq)],
+);
