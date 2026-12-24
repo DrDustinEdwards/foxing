@@ -36,13 +36,7 @@ import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
 import { isDefinable, useReaderHelp } from "./reader-dictionary";
-import {
-  AttributionPopover,
-  EditPopover,
-  NoteComposer,
-  type NoteDraft,
-  SelectionToolbar,
-} from "./reader-popovers";
+import type { NoteDraft } from "./reader-popovers";
 import {
   ContentsList,
   ReaderTopBar,
@@ -52,6 +46,13 @@ import {
   WriteStatus,
 } from "./reader-panels";
 import { useReaderEngine } from "./use-reader-engine";
+
+// What opens over a passage comes with the first one picked or tapped, not with the page.
+const popovers = () => import("./reader-popovers");
+const SelectionToolbar = lazy(() => popovers().then((m) => ({ default: m.SelectionToolbar })));
+const NoteComposer = lazy(() => popovers().then((m) => ({ default: m.NoteComposer })));
+const EditPopover = lazy(() => popovers().then((m) => ({ default: m.EditPopover })));
+const AttributionPopover = lazy(() => popovers().then((m) => ({ default: m.AttributionPopover })));
 
 // The finish button and what follows it: nothing of it is on the first screen.
 const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
@@ -350,70 +351,72 @@ export function ReaderView(props: ReaderViewProps) {
         }}
       />
 
-      {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
-      {open?.kind === "passage" ? (
-        <SelectionToolbar
-          canShare={canShare}
-          saving={writes.savingNote}
-          onColor={(color, share) => void saveMark(open, { color, text: "", share })}
-          onNote={(share) => {
-            if (!requireSignIn()) return;
-            setOpen({ ...open, kind: "draft", draft: { color: "amber", text: "", share } });
-          }}
-          explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
-          onExplain={() => {
-            if (!requireSignIn()) return;
-            companion.open(open.quote);
-            close();
-          }}
-          onDismiss={close}
-        />
-      ) : null}
+      <Suspense>
+        {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
+        {open?.kind === "passage" ? (
+          <SelectionToolbar
+            canShare={canShare}
+            saving={writes.savingNote}
+            onColor={(color, share) => void saveMark(open, { color, text: "", share })}
+            onNote={(share) => {
+              if (!requireSignIn()) return;
+              setOpen({ ...open, kind: "draft", draft: { color: "amber", text: "", share } });
+            }}
+            explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
+            onExplain={() => {
+              if (!requireSignIn()) return;
+              companion.open(open.quote);
+              close();
+            }}
+            onDismiss={close}
+          />
+        ) : null}
 
-      {open?.kind === "draft" ? (
-        <NoteComposer
-          draft={open.draft}
-          canShare={canShare}
-          saving={writes.savingNote}
-          onChange={(patch) => setOpen({ ...open, draft: { ...open.draft, ...patch } })}
-          onSave={() => void saveMark(open, open.draft)}
-          onCancel={close}
-        />
-      ) : null}
+        {open?.kind === "draft" ? (
+          <NoteComposer
+            draft={open.draft}
+            canShare={canShare}
+            saving={writes.savingNote}
+            onChange={(patch) => setOpen({ ...open, draft: { ...open.draft, ...patch } })}
+            onSave={() => void saveMark(open, open.draft)}
+            onCancel={close}
+          />
+        ) : null}
 
-      {/* Edit popover for an existing highlight/note, anchored to the tapped passage */}
-      {editing ? (
-        <EditPopover
-          key={editing.id}
-          annotation={editing}
-          anchor={mark!.anchor}
-          onColor={(c) => patchAnnotation(editing.id, { color: c })}
-          onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
-          onDelete={() => {
-            removeAnnotation(editing.id);
-            close();
-          }}
-          onClose={close}
-        />
-      ) : null}
+        {/* Edit popover for an existing highlight/note, anchored to the tapped passage */}
+        {editing ? (
+          <EditPopover
+            key={editing.id}
+            annotation={editing}
+            anchor={mark!.anchor}
+            onColor={(c) => patchAnnotation(editing.id, { color: c })}
+            onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
+            onDelete={() => {
+              removeAnnotation(editing.id);
+              close();
+            }}
+            onClose={close}
+          />
+        ) : null}
 
-      {/* Attribution popover for another reader's shared annotation: author, gated note,
+        {/* Attribution popover for another reader's shared annotation: author, gated note,
           reactions, and the reply thread. */}
-      {attribution ? (
-        <AttributionPopover
-          key={attribution.id}
-          other={attribution}
-          anchor={mark!.anchor}
-          replies={replies.filter((c) => c.parentId === attribution.id)}
-          revealed={revealed.has(attribution.id)}
-          talk={talk}
-          onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
-          onToggleLike={() => writes.toggleLike(attribution)}
-          onReply={(body) => writes.postReply(attribution, body)}
-          // Also called once a block of its writer is saved.
-          onClose={() => closeIfOpen("mark", attribution.id)}
-        />
-      ) : null}
+        {attribution ? (
+          <AttributionPopover
+            key={attribution.id}
+            other={attribution}
+            anchor={mark!.anchor}
+            replies={replies.filter((c) => c.parentId === attribution.id)}
+            revealed={revealed.has(attribution.id)}
+            talk={talk}
+            onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
+            onToggleLike={() => writes.toggleLike(attribution)}
+            onReply={(body) => writes.postReply(attribution, body)}
+            // Also called once a block of its writer is saved.
+            onClose={() => closeIfOpen("mark", attribution.id)}
+          />
+        ) : null}
+      </Suspense>
 
       {companion.panel}
 
