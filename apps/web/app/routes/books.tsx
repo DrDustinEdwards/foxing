@@ -1,5 +1,6 @@
 import { parsePage } from "capsomer/behavior/pagination";
 import { formatCount } from "@drdustinedwards/site-helpers/text";
+import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
 import { catalogRepo, type Db, views } from "@foxing/core";
 import { Discover, type ShortBook } from "~/components/discover";
 import { Link } from "capsomer/react/link";
@@ -66,17 +67,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 async function discoverRows(db: Db) {
   const [reads, writers, short] = await Promise.all([
-    views.listedReads(db, { state: "open" }),
+    views.startingReads(db, 2),
     // As a signed-out reader sees it: the page is cached for everyone.
     views.writersIndex(db, null),
     shortBooks(db),
   ]);
   return {
-    // Only reads still to start, the soonest first. The day is UTC's, as the start day is stored.
-    reads: reads.reads
-      .filter((r) => r.opensOn && r.opensOn >= new Date().toISOString().slice(0, 10))
-      .sort((a, b) => a.opensOn!.localeCompare(b.opensOn!))
-      .slice(0, 2),
+    reads,
     releases: writers.newest.slice(0, 3),
     short,
   };
@@ -84,27 +81,17 @@ async function discoverRows(db: Db) {
 
 /** Short books (three on a phone, six on a wide screen), a different set each day, with the hours each takes. */
 async function shortBooks(db: Db): Promise<ShortBook[]> {
-  const list = (page: number) => catalogRepo.listBooks(db, { length: "short", page, pageSize: 6 });
-  const { pageCount } = await list(1);
-  const day = Math.floor(Date.now() / 86_400_000);
-  const { books } = await list((day % Math.max(1, pageCount)) + 1);
-  const rows = await Promise.all(books.map((b) => catalogRepo.getBookById(db, b.id, null)));
-  return rows.flatMap((b) =>
-    // Named one by one: this is public page data, and a book's row holds more than the page shows.
-    b?.wordCount
-      ? [
-          {
-            slug: b.slug,
-            title: b.title,
-            author: b.author,
-            coverUrl: b.coverUrl,
-            publicationYear: b.publicationYear,
-            yearLabel: b.yearLabel,
-            hours: Math.max(1, Math.round(b.wordCount / (250 * 60))),
-          },
-        ]
-      : [],
-  );
+  const rows = await catalogRepo.listShortBooks(db, Math.floor(Date.now() / 86_400_000), 6);
+  // Named one by one: this is public page data, and a book's row holds more than the page shows.
+  return rows.map((b) => ({
+    slug: b.slug,
+    title: b.title,
+    author: b.author,
+    coverUrl: b.coverUrl,
+    publicationYear: b.publicationYear,
+    yearLabel: b.yearLabel,
+    hours: Math.max(1, Math.round((b.wordCount ?? 0) / (WORDS_PER_MINUTE * 60))),
+  }));
 }
 
 export const headers = () => publicPageHeaders({ freshSeconds: 1800, staleSeconds: 86400 });

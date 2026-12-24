@@ -153,6 +153,16 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
   return { books: rows.map(toCard), total, page, pageSize: perPage, pageCount };
 }
 
+/** Short books to offer, a different few each day: the day turns a fixed shuffle of them, in one query. */
+export function listShortBooks(db: Db, day: number, limit: number) {
+  return db
+    .select({ ...LISTED_COLUMNS, wordCount: books.wordCount })
+    .from(books)
+    .where(browseConditions({ length: "short" }))
+    .orderBy(sql`(rowid * 7919 + ${day} * 802) % 1009`, asc(books.id))
+    .limit(limit);
+}
+
 /** A book by its id or its slug in one read (a page's address may carry either); an id match wins. */
 export async function getBookByIdOrSlug(
   db: Db,
