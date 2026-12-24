@@ -64,7 +64,7 @@ test("A writes to B, B accepts and answers, and both delete", async ({ browser }
     a,
     `/messages/with/${user.id}`,
   );
-  const hello = `Hello from the live test ${Date.now().toString(36)}.`;
+  const hello = `Hello from the live test ${new Date().toUTCString()}.`;
   // A request a failed run left unanswered bars a second message: B answers that one instead.
   const waiting = before.bar === "waiting";
   if (!waiting) {
@@ -82,7 +82,7 @@ test("A writes to B, B accepts and answers, and both delete", async ({ browser }
     await accept.click();
     await expect(accept).toHaveCount(0);
   }
-  const reply = `And hello back ${Date.now().toString(36)}.`;
+  const reply = `And hello back ${new Date().toUTCString()}.`;
   await answer(b, reply);
 
   await open(a, `/messages/${id}`);
