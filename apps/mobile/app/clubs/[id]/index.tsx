@@ -19,6 +19,8 @@ import { ReadFrame } from "@/components/reads/read-frame";
 import { Muted } from "@/components/reads/posts";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
+import { Title } from "@/components/ui/title";
+import { NextMeeting } from "@/components/reads/club-top";
 import { SectionLabel } from "@/components/ui/section-label";
 import { authClient } from "@/lib/api";
 import { memberCount, readRow } from "@/lib/club-words";
@@ -44,17 +46,20 @@ export default function ClubScreen() {
     <ReadFrame
       query={clubPage}
       notFound="We couldn't find that book club."
-      title={(page) => page.club.name}
+      title={() => ""}
       refresh={[keys.reads, keys.earnings, keys.orders]}
     >
       {(page) => {
         const { club } = page;
         return (
           <>
+            <Title size={48} style={{ marginBottom: 8 }}>
+              {club.name}
+            </Title>
             {club.about ? (
               <Text
                 style={{
-                  fontFamily: Fonts.body,
+                  fontFamily: Fonts.ui,
                   fontSize: 15,
                   lineHeight: 22,
                   color: colors.textPrimary,
@@ -160,6 +165,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         <Button label="Our year" quiet onPress={() => router.push(`/clubs/${club.id}/year`)} />
       </View>
 
+      <NextMeeting meetings={page.meetings} coverUrl={club.reading[0]?.coverUrl ?? null} />
       <Reads label="Now reading" reads={club.reading} none="Between books" />
       <GetTheBooks page={page} />
 

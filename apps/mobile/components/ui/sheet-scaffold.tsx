@@ -66,7 +66,7 @@ export function useAfterClose(onClose: () => void) {
   return { choose, onDismiss };
 }
 
-const FOOTER_CLASS = "border-t border-border-subtle-light dark:border-border-subtle-dark";
+const FOOTER_CLASS = "";
 
 export function SheetScaffold({
   visible,
@@ -159,7 +159,7 @@ export function SheetScaffold({
         }}
       >
         <View
-          className="flex-1 rounded-t-3xl bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
+          className="flex-1 rounded-t-lg bg-bg-base-light dark:bg-bg-base-dark"
           style={{
             shadowColor: colors.shadowMd,
             shadowOpacity: 1,
@@ -196,7 +196,7 @@ export function SheetScaffold({
           <View
             accessibilityViewIsModal
             onAccessibilityEscape={onClose}
-            className="rounded-t-3xl bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
+            className="rounded-t-lg bg-bg-base-light dark:bg-bg-base-dark"
             style={{ maxHeight, paddingTop: 12 }}
           >
             {title ? (

@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -32,31 +33,23 @@ export function EmptyState({
           borderRadius: 32,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: colors.brandSubtle,
+          backgroundColor: colors.bgSunken,
           marginBottom: 16,
         }}
       >
         {icon}
       </View>
-      <Text
-        style={{
-          fontFamily: Fonts.display,
-          fontSize: 18,
-          color: colors.textPrimary,
-          textAlign: "center",
-          marginBottom: 6,
-        }}
-      >
+      <Title size={28} style={{ textAlign: "center", marginBottom: 8 }}>
         {title}
-      </Text>
+      </Title>
       {body ? (
         <Text
           style={{
-            fontFamily: Fonts.body,
-            fontSize: 14,
-            color: colors.textTertiary,
+            fontFamily: Fonts.ui,
+            fontSize: 16,
+            color: colors.textSecondary,
             textAlign: "center",
-            lineHeight: 20,
+            lineHeight: 23,
           }}
         >
           {body}

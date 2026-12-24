@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActivityIndicator, FlatList } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { ErrorState } from "@/components/ui/error-state";
 import { Line, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
@@ -32,7 +32,7 @@ export default function FollowsScreen() {
     <Screen>
       <BackHeader title="Connections" />
 
-      <UnderlineTabs
+      <SegmentTabs
         className="flex-row px-4 mb-4"
         tabs={FOLLOW_TABS}
         active={tab}

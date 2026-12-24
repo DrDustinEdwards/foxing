@@ -18,10 +18,10 @@ export function StatLine({ value, label }: { value: string; label: string }) {
   const colors = useColors();
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 2, minWidth: "33%" }}>
-      <Text style={{ fontFamily: Fonts.displayBold, fontSize: 18, color: colors.brandText }}>
+      <Text style={{ fontFamily: Fonts.heavy, fontSize: 18, color: colors.brandText }}>
         {value}
       </Text>
-      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
         {label}
       </Text>
     </View>

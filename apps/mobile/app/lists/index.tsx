@@ -33,7 +33,7 @@ function Row({ l }: { l: MyList }) {
       </Line>
       {l.description ? <Line numberOfLines={1}>{l.description}</Line> : null}
       <View className="flex-row items-center" style={{ gap: 6 }}>
-        <Audience color={l.isPublic ? colors.info : colors.textTertiary} size={14} />
+        <Audience color={l.isPublic ? colors.info : colors.textSecondary} size={14} />
         <Line tone="dim" size={11}>
           {l.isPublic ? "Public" : "Private"} · {count(l.bookCount, "book")}
         </Line>
@@ -77,7 +77,7 @@ export default function MyListsScreen() {
           refreshControl={pull}
           ListEmptyComponent={
             <EmptyState
-              icon={<ListBullets color={colors.brandSubtleText} size={28} />}
+              icon={<ListBullets color={colors.textPrimary} size={28} />}
               title="No lists yet."
             >
               <Button label="Make a list" onPress={() => setMaking(true)} />

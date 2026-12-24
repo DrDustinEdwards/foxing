@@ -11,15 +11,15 @@ export function ProgressBar({ ratio }: { ratio: number }) {
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={{
-        height: 6,
-        borderRadius: 3,
+        height: 8,
+        borderRadius: 4,
         backgroundColor: colors.bgSunken,
         overflow: "hidden",
       }}
     >
       <View
         style={{
-          height: 6,
+          height: 8,
           width: `${percent}%`,
           backgroundColor: colors.brandUi,
         }}

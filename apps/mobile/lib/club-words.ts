@@ -1,5 +1,5 @@
 // A book club and its reads in the phone's lists: the words of a row, and which screen a row or an invite opens.
-import { readLine, count } from "@foxing/client/read-words";
+import { readLine, count, personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import type { Href } from "expo-router";
 
@@ -57,3 +57,14 @@ export const joinLanding = (
 /** Where "Pick our next book" goes: a read published in the same call is open, a dated one is still its leader's draft. */
 export const startedReadPath = (read: Pick<W.ReadInfo, "id" | "publishedAt">): Href =>
   read.publishedAt ? `/reads/${read.id}` : `/reads/${read.id}/lead`;
+
+/** A writer's book with a newest chapter, as one row of a list. */
+export const releaseRow = (r: W.WriterRelease, about: string | null): ListRow => ({
+  id: r.book.id,
+  coverUrl: r.book.coverUrl,
+  title: r.book.title,
+  book: personName(r.writer),
+  about,
+  line: `Newest chapter ${new Date(r.lastOpenedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}`,
+  href: `/writers/${r.writer.username}`,
+});

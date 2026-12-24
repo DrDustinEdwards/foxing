@@ -37,7 +37,7 @@ export function PersonRow({
             {name}
           </Text>
           <Text
-            style={{ fontFamily: Fonts.mono, fontSize: 12, color: colors.textTertiary }}
+            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
             numberOfLines={1}
           >
             @{person.username}

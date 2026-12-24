@@ -21,7 +21,7 @@ export interface BookChapter {
   /** Where the chapter starts inside its file, 0 to 1. */
   startProgression: number;
   isBody: boolean;
-  /** Reading time at about 250 words a minute, never under one; null when Foxing has no text for it. */
+  /** Reading time at the shared reading speed, never under one; null when Foxing has no text for it. */
   minutes: number | null;
   status: "draft" | "ready";
   contentVersion: number;

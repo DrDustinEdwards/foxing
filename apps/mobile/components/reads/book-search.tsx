@@ -84,7 +84,7 @@ export function BookSearch({
         value={query}
         onChangeText={setQuery}
         placeholder="Search the catalog by title or author"
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         accessibilityLabel={label}
         accessibilityHint={help}
         style={inputStyle(colors)}

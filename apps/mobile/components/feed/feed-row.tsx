@@ -32,10 +32,10 @@ export function FeedRow({
     return (
       <View className={`${CARD} flex-row items-center p-3`} style={{ gap: 10 }}>
         <UserPlus color={colors.brandText} size={16} />
-        <Text style={{ flex: 1, fontFamily: Fonts.body, fontSize: 14, color: colors.textPrimary }}>
+        <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
           {row.actorLabel}
         </Text>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
           {relativeTime(row.createdAt)}
         </Text>
       </View>
@@ -62,7 +62,7 @@ export function FeedRow({
             style={{
               fontFamily: Fonts.ui,
               fontSize: 11,
-              color: colors.textTertiary,
+              color: colors.textSecondary,
               marginLeft: 6,
             }}
           >
@@ -71,7 +71,7 @@ export function FeedRow({
         </View>
         <Text
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 14,
             color: colors.textPrimary,
             lineHeight: 20,

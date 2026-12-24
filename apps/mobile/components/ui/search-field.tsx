@@ -19,25 +19,25 @@ export function SearchField({
   const colors = useColors();
   return (
     <View
-      className={`flex-row items-center px-3 rounded-full border ${className}`}
-      style={{ borderColor: colors.borderSubtle, backgroundColor: colors.bgSurface }}
+      className={`flex-row items-center px-4 rounded-lg ${className}`}
+      style={{ backgroundColor: colors.bgSurface }}
     >
-      <MagnifyingGlass color={colors.textTertiary} size={16} />
+      <MagnifyingGlass color={colors.textSecondary} size={20} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         accessibilityLabel={label}
         placeholder={label}
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
         {...input}
         style={{
           flex: 1,
-          minHeight: 44,
-          fontFamily: Fonts.body,
-          fontSize: 14,
+          minHeight: 56,
+          fontFamily: Fonts.ui,
+          fontSize: 17,
           color: colors.textPrimary,
           marginLeft: 8,
         }}
@@ -49,7 +49,7 @@ export function SearchField({
           onPress={() => onChangeText("")}
           hitSlop={12}
         >
-          <XIcon color={colors.textTertiary} size={14} />
+          <XIcon color={colors.textSecondary} size={14} />
         </Pressable>
       ) : null}
     </View>

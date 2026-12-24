@@ -34,8 +34,9 @@ export function CommentCard({
             style={{
               gap: 8,
               paddingLeft: 12,
-              borderLeftWidth: 2,
-              borderLeftColor: colors.borderSubtle,
+              backgroundColor: colors.fill,
+              borderRadius: 8,
+              padding: 10,
             }}
           >
             {replies.map((r) => (

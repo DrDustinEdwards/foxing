@@ -45,7 +45,7 @@ export function CompanionSheet({
         <Text
           selectable
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 16,
             lineHeight: 25,
             color: colors.textPrimary,

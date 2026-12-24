@@ -27,7 +27,7 @@ export function TemplatePicker({ template, setTemplate }: TemplatePickerProps) {
               borderRadius: 8,
               overflow: "hidden",
               borderWidth: active ? 2 : 1,
-              borderColor: active ? colors.brandUi : colors.borderSubtle,
+              borderColor: active ? colors.textPrimary : "transparent",
               backgroundColor: t.background,
               alignItems: "center",
               justifyContent: "center",

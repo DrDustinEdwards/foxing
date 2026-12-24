@@ -53,7 +53,7 @@ export default function AuthorScreen() {
           <SectionBlock inset={0} title="About">
             <Text
               style={{
-                fontFamily: Fonts.body,
+                fontFamily: Fonts.ui,
                 fontSize: 15,
                 color: colors.textPrimary,
                 lineHeight: 23,
@@ -90,7 +90,7 @@ function StatusBadge({ status }: { status: W.ShelfStatus }) {
   const Icon = STATUS_ICONS[status];
   return (
     <View
-      className="absolute items-center justify-center rounded-full"
+      className="absolute items-center justify-center rounded-lg"
       style={{ top: 6, right: 6, width: 22, height: 22, backgroundColor: colors.brandUi }}
     >
       <Icon

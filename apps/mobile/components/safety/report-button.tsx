@@ -35,7 +35,7 @@ export function ReportButton({
         hitSlop={10}
         style={{ paddingHorizontal: 4 }}
       >
-        <DotsThree color={colors.textTertiary} size={20} />
+        <DotsThree color={colors.textSecondary} size={20} />
       </Pressable>
       {open === null ? null : (
         <ReportSheet

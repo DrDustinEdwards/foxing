@@ -83,7 +83,7 @@ export function CompanionChat({
             onChangeText={setInput}
             accessibilityLabel="Your question"
             placeholder="Ask something…"
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             multiline
             maxLength={4000}
             style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
@@ -100,7 +100,7 @@ export function CompanionChat({
             key={i}
             className={
               mine
-                ? "rounded-2xl px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
+                ? "rounded-lg px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
                 : `${CARD} px-4 py-3 self-start`
             }
             style={{ maxWidth: "85%" }}
@@ -109,8 +109,8 @@ export function CompanionChat({
               selectable
               className={
                 mine
-                  ? "font-body text-text-on-brand-light dark:text-text-on-brand-dark"
-                  : "font-body text-text-primary-light dark:text-text-primary-dark"
+                  ? "font-ui text-text-on-brand-light dark:text-text-on-brand-dark"
+                  : "font-ui text-text-primary-light dark:text-text-primary-dark"
               }
             >
               {m.content}

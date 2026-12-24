@@ -45,12 +45,11 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
             onPress={() => onChange(o.id)}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
-            className="flex-row items-center justify-center rounded-full border"
+            className="flex-row items-center justify-center rounded-lg"
             style={{
               paddingVertical: padY,
               paddingHorizontal: padX,
-              backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-              borderColor: active ? colors.borderBrand : colors.borderSubtle,
+              backgroundColor: active ? colors.textPrimary : colors.bgSurface,
               gap: 6,
             }}
           >

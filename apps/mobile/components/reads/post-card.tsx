@@ -57,8 +57,8 @@ function Reactions({
               setChoosing(false);
               react.fire({ ...at, postId: post.id, kind, on: !mine });
             }}
-            className="px-3 py-1 rounded-full border"
-            style={{ borderColor: mine ? colors.borderBrand : colors.borderSubtle }}
+            className="px-3 py-1 rounded-lg"
+            style={{ backgroundColor: mine ? colors.bgSunken : colors.fill }}
           >
             <Line tone={mine ? "strong" : undefined}>
               {mark}
@@ -134,7 +134,7 @@ export function PostCard({
                   hitSlop={10}
                   onPress={onMore}
                 >
-                  <DotsThree color={colors.textTertiary} size={18} weight="bold" />
+                  <DotsThree color={colors.textSecondary} size={18} weight="bold" />
                 </Pressable>
               ) : null}
               <ReportButton

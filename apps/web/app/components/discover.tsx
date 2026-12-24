@@ -1,5 +1,5 @@
 import { personName } from "@foxing/client/read-words";
-import { yearText } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
@@ -14,6 +14,7 @@ export type ShortBook = {
   author: string;
   coverUrl: string | null;
   publicationYear: number | null;
+  yearLabel: string | null;
   hours: number;
 };
 
@@ -92,7 +93,7 @@ export function Discover({
                 <Link to={bookHref(b.slug)} className="cap-stack" data-gap="2">
                   <CoverImage
                     src={b.coverUrl}
-                    alt={`${b.title} by ${b.author}${b.publicationYear ? `, ${yearText(b.publicationYear)}` : ""}`}
+                    alt={`${b.title} by ${b.author}${bookDate(b) ? `, ${bookDate(b)}` : ""}`}
                     fallbackLabel={b.title}
                     sizes="(min-width: 64rem) 200px, 30vw"
                   />

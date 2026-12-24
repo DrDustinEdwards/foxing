@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteUrl,
   articleLd,
+  bookLd,
   buildMeta,
   journalTagPath,
   safeCanonicalUrl,
@@ -78,5 +79,26 @@ describe("a post's canonical override", () => {
       );
     expect(link("https://example.com/a")).toMatchObject({ href: "https://example.com/a" });
     expect(link("javascript:alert(1)")).toMatchObject({ href: "https://foxing.app/journal/a" });
+  });
+});
+
+describe("a book's structured data", () => {
+  const book = {
+    slug: "republic",
+    title: "The Republic",
+    author: "Plato",
+    authorSlug: null,
+    description: null,
+    coverUrl: null,
+    publicationYear: 1813,
+    yearLabel: null,
+    isbn13: null,
+    language: "en",
+    publisher: null,
+  };
+
+  it("claims no publication date for a labeled book", () => {
+    expect(bookLd(book).datePublished).toBe("1813");
+    expect(bookLd({ ...book, yearLabel: "c. 380 BC" }).datePublished).toBeUndefined();
   });
 });

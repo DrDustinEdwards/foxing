@@ -46,7 +46,7 @@ export function BookRow({
               {b.title}
             </Text>
             <Text
-              style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
+              style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
               numberOfLines={1}
             >
               {b.author}

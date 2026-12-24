@@ -14,7 +14,7 @@ export function RatingStars({
   color?: string;
 }) {
   const colors = useColors();
-  const fill = color ?? colors.brandSecondary;
+  const fill = color ?? colors.textPrimary;
   return (
     <View
       className="flex-row"
@@ -53,7 +53,7 @@ export function HalfStarRow({ value, onChange }: { value: number; onChange: (n: 
         const filled = value >= n;
         const half = !filled && value >= n - 0.5;
         const Icon = filled ? Star : half ? StarHalf : Star;
-        const iconColor = filled || half ? colors.brandSecondary : colors.textTertiary;
+        const iconColor = filled || half ? colors.textPrimary : colors.textSecondary;
         const weight = filled || half ? "fill" : "regular";
         return (
           <View key={n} style={{ flexDirection: "row", position: "relative" }}>

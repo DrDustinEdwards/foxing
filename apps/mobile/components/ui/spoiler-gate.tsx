@@ -3,6 +3,7 @@ import { Pressable, Text } from "react-native";
 import { Eye, EyeSlash } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 
 /** Beside the switch with which a writer marks what they wrote. */
 export const SPOILER_SWITCH = "Gives something away: cover it until a reader asks";
@@ -28,16 +29,13 @@ export function SpoilerGate({
         style={{
           paddingVertical: 12,
           paddingHorizontal: 10,
-          borderRadius: 8,
-          backgroundColor: colors.bgSelected,
-          borderColor: colors.borderBrand,
-          borderWidth: 1,
-          borderStyle: "dashed",
+          borderRadius: Radius,
+          backgroundColor: colors.bgSunken,
           gap: 8,
         }}
       >
-        <EyeSlash color={colors.brandText} size={14} weight="regular" />
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
+        <EyeSlash color={colors.textPrimary} size={14} weight="regular" />
+        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
           Contains spoilers. Tap to read.
         </Text>
       </Pressable>
@@ -48,7 +46,7 @@ export function SpoilerGate({
       {body ? (
         <Text
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 14,
             color: colors.textPrimary,
             lineHeight: 21,
@@ -65,8 +63,8 @@ export function SpoilerGate({
           hitSlop={12}
           className="flex-row items-center gap-1 mt-2"
         >
-          <Eye color={colors.textTertiary} size={12} />
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
+          <Eye color={colors.textSecondary} size={12} />
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
             Cover it again
           </Text>
         </Pressable>

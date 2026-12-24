@@ -1,4 +1,5 @@
 import { adminRepo } from "@foxing/core";
+import { bookDate } from "@foxing/client/book-date";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { AdminShell } from "~/components/admin/admin-shell";
@@ -66,7 +67,7 @@ function BookRow({
       meta={
         <>
           {book.author}
-          {book.publicationYear ? ` · ${book.publicationYear}` : ""} · {book.sourceType}
+          {bookDate(book) ? ` · ${bookDate(book)}` : ""} · {book.sourceType}
         </>
       }
       actions={

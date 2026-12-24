@@ -87,12 +87,7 @@ export function AddBookSheet({
       ) : (
         <>
           <AddOption Icon={Compass} label="Browse the catalog" onPress={onBrowse} />
-          <AddOption
-            Icon={LinkSimple}
-            label="Add from a link"
-            onPress={() => setByLink(true)}
-            topBorder
-          />
+          <AddOption Icon={LinkSimple} label="Add from a link" onPress={() => setByLink(true)} />
         </>
       )}
     </SheetScaffold>
@@ -103,12 +98,10 @@ function AddOption({
   Icon,
   label,
   onPress,
-  topBorder,
 }: {
   Icon: React.ComponentType<{ color: string; size: number }>;
   label: string;
   onPress: () => void;
-  topBorder?: boolean;
 }) {
   const colors = useColors();
   return (
@@ -116,14 +109,13 @@ function AddOption({
       accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-center px-5 py-4"
-      style={topBorder ? { borderTopWidth: 1, borderTopColor: colors.borderSubtle } : undefined}
     >
       <View
         style={{
           width: 36,
           height: 36,
           borderRadius: 10,
-          backgroundColor: colors.brandSubtle,
+          backgroundColor: colors.bgSunken,
           alignItems: "center",
           justifyContent: "center",
           marginRight: 12,

@@ -1,6 +1,7 @@
 import { type Icon, Lock } from "phosphor-react-native";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Fonts } from "@/constants/fonts";
 
 export function PillAction({
@@ -18,7 +19,7 @@ export function PillAction({
   locked?: boolean;
 }) {
   const colors = useColors();
-  const color = primary ? colors.brandSubtleText : colors.brandText;
+  const color = primary ? colors.textPrimary : colors.brandText;
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,8 +31,8 @@ export function PillAction({
         alignItems: "center",
         paddingHorizontal: primary ? 12 : 10,
         paddingVertical: 10,
-        borderRadius: 999,
-        backgroundColor: primary ? colors.brandSubtle : "transparent",
+        borderRadius: Radius,
+        backgroundColor: primary ? colors.bgSunken : "transparent",
       }}
     >
       <View>

@@ -236,7 +236,7 @@ function Tile({
   return (
     <View style={{ width: "48%", gap: 4 }}>
       <View
-        className="rounded-xl overflow-hidden bg-bg-sunken-light dark:bg-bg-sunken-dark"
+        className="rounded-lg overflow-hidden bg-bg-sunken-light dark:bg-bg-sunken-dark"
         style={{ aspectRatio: 1 }}
       >
         {url ? (

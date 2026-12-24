@@ -17,7 +17,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
         <View className="flex-row items-center" style={{ marginBottom: 12 }}>
           {book.rating ? (
             <>
-              <Star color={colors.brandSecondary} size={18} weight="fill" />
+              <Star color={colors.textPrimary} size={18} weight="fill" />
               <Text
                 style={{
                   fontFamily: Fonts.uiMedium,
@@ -34,7 +34,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
             style={{
               fontFamily: Fonts.ui,
               fontSize: 12,
-              color: colors.textTertiary,
+              color: colors.textSecondary,
               marginLeft: 10,
             }}
           >
@@ -54,14 +54,14 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
             {book.moodTags.map((m) => (
               <View
                 key={m}
-                className="px-3 py-1 rounded-full"
-                style={{ backgroundColor: colors.brandSubtle }}
+                className="px-3 py-1 rounded-lg"
+                style={{ backgroundColor: colors.bgSunken }}
               >
                 <Text
                   style={{
                     fontFamily: Fonts.uiMedium,
                     fontSize: 11,
-                    color: colors.brandSubtleText,
+                    color: colors.textPrimary,
                   }}
                   numberOfLines={1}
                 >
@@ -88,9 +88,9 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
               Content warnings
             </Text>
             {showContentWarnings ? (
-              <CaretDown color={colors.textTertiary} size={14} />
+              <CaretDown color={colors.textSecondary} size={14} />
             ) : (
-              <CaretRight color={colors.textTertiary} size={14} />
+              <CaretRight color={colors.textSecondary} size={14} />
             )}
           </Pressable>
           {showContentWarnings ? (
@@ -99,7 +99,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
                 <Text
                   key={w}
                   style={{
-                    fontFamily: Fonts.body,
+                    fontFamily: Fonts.ui,
                     fontSize: 13,
                     color: colors.textSecondary,
                     marginBottom: 4,

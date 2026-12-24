@@ -49,8 +49,8 @@ export function useReaderLayerSync({
     const places = popularEnabled
       ? (layers?.popular ?? []).flatMap((p) => (p.locator ? [encodeLocator(p.locator)] : []))
       : [];
-    readerRef.current?.setPopularHighlights(places, colors.textTertiary);
-  }, [ready, layers?.popular, popularEnabled, colors.textTertiary, readerRef]);
+    readerRef.current?.setPopularHighlights(places, colors.textSecondary);
+  }, [ready, layers?.popular, popularEnabled, colors.textSecondary, readerRef]);
 
   useEffect(() => {
     if (!ready) return;

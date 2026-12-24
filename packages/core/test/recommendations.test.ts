@@ -10,6 +10,7 @@ function cand(over: Partial<RecCandidate> & { id: string }): RecCandidate {
     authorSlug: null,
     coverUrl: "cover",
     publicationYear: 1900,
+    yearLabel: null,
     subjects: [],
     weightedRating: null,
     ratingCount: 0,

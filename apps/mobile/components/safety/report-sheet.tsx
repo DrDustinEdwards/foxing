@@ -43,7 +43,7 @@ export function ReportSheet({
   const name = personName(person, "this reader");
   const pending = report.pending || block.pending;
   const error = step === "block" ? block.error : report.error;
-  const body = { fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary, lineHeight: 22 };
+  const body = { fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary, lineHeight: 22 };
 
   const close = () => {
     if (pending) return;

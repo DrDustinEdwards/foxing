@@ -106,7 +106,7 @@ export default function YearInReadingScreen() {
                 width: 18,
                 height: 3,
                 borderRadius: 2,
-                backgroundColor: i === index ? C.brandUi : C.borderDefault,
+                backgroundColor: i === index ? C.brandUi : C.bgSunken,
               }}
             />
           ))}
@@ -193,16 +193,18 @@ export default function YearInReadingScreen() {
                     width: 14,
                     height: Math.max(4, (n / Math.max(1, ...monthly)) * 56),
                     borderRadius: 3,
-                    backgroundColor: n > 0 ? C.brandUi : C.borderDefault,
+                    backgroundColor: n > 0 ? C.brandUi : C.bgSunken,
                   }}
                 />
-                <Text style={{ fontFamily: Fonts.mono, fontSize: 9, color: C.textTertiary }}>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 9, color: C.textSecondary }}>
                   {MONTH_NAMES[i][0]}
                 </Text>
               </View>
             ))}
           </View>
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: C.textTertiary, marginTop: 8 }}>
+          <Text
+            style={{ fontFamily: Fonts.ui, fontSize: 11, color: C.textSecondary, marginTop: 8 }}
+          >
             Books finished each month
           </Text>
         </Slide>
@@ -211,7 +213,7 @@ export default function YearInReadingScreen() {
         <Slide width={width}>
           {mostHighlighted ? (
             <>
-              <Text style={[styles.heroTitle, { fontSize: 22 }]} numberOfLines={3}>
+              <Text style={[styles.heroTitle, { fontSize: 34, lineHeight: 36 }]} numberOfLines={3}>
                 {mostHighlighted.title}
               </Text>
               <Text
@@ -249,7 +251,7 @@ export default function YearInReadingScreen() {
           <Sparkle color={C.brandUi} size={24} weight="regular" />
           <Text
             style={{
-              fontFamily: Fonts.display,
+              fontFamily: Fonts.strong,
               fontSize: 56,
               color: C.brandUi,
               letterSpacing: -1,
@@ -260,7 +262,7 @@ export default function YearInReadingScreen() {
           </Text>
           <Text
             style={{
-              fontFamily: Fonts.bodyItalic,
+              fontFamily: Fonts.bookItalic,
               fontSize: 18,
               color: C.textPrimary,
               marginTop: 12,
@@ -312,7 +314,7 @@ function Slide({ width, children }: { width: number; children: ReactNode }) {
 
 const styles = {
   heroNumber: {
-    fontFamily: Fonts.displayBold,
+    fontFamily: Fonts.heavy,
     fontSize: 96,
     color: C.textPrimary,
     lineHeight: 100,
@@ -324,10 +326,11 @@ const styles = {
     marginTop: 4,
   } as const,
   heroTitle: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 32,
+    fontFamily: Fonts.title,
+    fontSize: 48,
+    textTransform: "uppercase" as const,
     color: C.textPrimary,
     textAlign: "center" as const,
-    lineHeight: 38,
+    lineHeight: 50,
   } as const,
 };

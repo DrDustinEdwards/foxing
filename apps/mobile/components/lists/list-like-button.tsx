@@ -14,7 +14,7 @@ interface Props {
 export function ListLikeButton({ listId, liked, count }: Props) {
   const colors = useColors();
   const reaction = useReaction();
-  const color = liked ? colors.brandUi : colors.textTertiary;
+  const color = liked ? colors.brandUi : colors.textSecondary;
   return (
     <View style={{ alignItems: "flex-end" }}>
       <Pressable
@@ -33,7 +33,7 @@ export function ListLikeButton({ listId, liked, count }: Props) {
       >
         <Heart color={color} size={16} weight={liked ? "fill" : "regular"} />
         {count > 0 ? (
-          <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color }}>{count}</Text>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color }}>{count}</Text>
         ) : null}
       </Pressable>
       <Problem error={reaction.error} />

@@ -14,7 +14,7 @@ export function HeldBack({ place }: { place: NotePlace }) {
   const pending = finish.pending || reveal.pending;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
-      <Text style={{ fontFamily: Fonts.display, fontSize: 17, color: colors.textPrimary }}>
+      <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}>
         The group's notes and talk open when you finish this chapter.
       </Text>
       <View className="flex-row flex-wrap" style={{ gap: 8 }}>

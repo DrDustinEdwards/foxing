@@ -5,7 +5,9 @@ import { Fonts } from "@/constants/fonts";
 import type { BookRef, ReadCard } from "@foxing/types";
 import { CaretDown, CaretUp } from "phosphor-react-native";
 import { useState } from "react";
-import { SectionBlock, SectionLabel } from "@/components/ui/section-label";
+import { SectionBlock } from "@/components/ui/section-label";
+import { Title } from "@/components/ui/title";
+import { count } from "@foxing/client/read-words";
 import { CARD } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 
@@ -35,36 +37,48 @@ export function ChipRow({
   );
 }
 
-export function ReadMiniCard({ read, onPress }: { read: ReadCard; onPress: () => void }) {
+/** A read that takes readers, as a dark block: its cover, when it starts, and how many are in. */
+export function ClubBlock({
+  read,
+  price,
+  onPress,
+}: {
+  read: ReadCard;
+  price: string | null;
+  onPress: () => void;
+}) {
   const colors = useColors();
+  const starts =
+    read.state === "open" && read.opensOn
+      ? `Starts ${new Date(read.opensOn).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`
+      : "Reading now";
+  const action = price === "Free" ? "Join free" : "See the club";
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`${read.title}. ${starts}. ${count(read.seatsTaken, "reader")}. ${action}`}
       onPress={onPress}
-      className={`${CARD} p-3`}
-      style={{ width: 200 }}
+      className="flex-row rounded-lg overflow-hidden mx-4 mb-3"
+      style={{ backgroundColor: colors.blockDark }}
     >
-      <Text
-        style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
-        numberOfLines={2}
-      >
-        {read.title}
-      </Text>
-      {read.book ? (
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
-          numberOfLines={1}
+      <CoverBox uri={read.coverUrl ?? read.book?.coverUrl} width={124} radius={0} />
+      <View style={{ flex: 1, padding: 16, gap: 6, justifyContent: "center" }}>
+        <Title size={32} color={colors.textOnDark} accessibilityRole="text">
+          {read.title}
+        </Title>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
+          {starts}
+          {"\n"}
+          {count(read.seatsTaken, "reader")}
+        </Text>
+        <View
+          className="self-start rounded-lg px-5 justify-center"
+          style={{ minHeight: 48, marginTop: 6, backgroundColor: "#FFFFFF" }}
         >
-          Reading {read.book.title}
-        </Text>
-      ) : null}
-      <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
-        <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
-          {read.seatsTaken} reader{read.seatsTaken === 1 ? "" : "s"}
-        </Text>
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
-          Open →
-        </Text>
+          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.blockDark }}>
+            {action}
+          </Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -79,8 +93,7 @@ export function TodaysPickHero({
 }) {
   const colors = useColors();
   return (
-    <View style={{ marginTop: 18, marginBottom: 4 }}>
-      <SectionLabel style={{ marginBottom: 10, paddingHorizontal: 16 }}>Today's pick</SectionLabel>
+    <SectionBlock title="Today's pick">
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
@@ -88,38 +101,23 @@ export function TodaysPickHero({
         className={`${CARD} mx-4 flex-row`}
         style={{ padding: 14, gap: 14 }}
       >
-        <CoverBox uri={book.coverUrl} width={90} height={130} />
-        <View style={{ flex: 1, justifyContent: "space-between" }}>
-          <View>
-            <Text
-              style={{ fontFamily: Fonts.displayBold, fontSize: 17, color: colors.textPrimary }}
-              numberOfLines={2}
-            >
-              {book.title}
-            </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 12,
-                color: colors.textTertiary,
-                marginTop: 2,
-              }}
-              numberOfLines={1}
-            >
-              {book.author}
-            </Text>
-          </View>
-          <View
-            className="self-start px-3 py-1 rounded-full"
-            style={{ backgroundColor: colors.brandUi, marginTop: 12 }}
+        <CoverBox uri={book.coverUrl} width={100} />
+        <View style={{ flex: 1, justifyContent: "center", gap: 4 }}>
+          <Text
+            style={{ fontFamily: Fonts.heavy, fontSize: 20, color: colors.textPrimary }}
+            numberOfLines={3}
           >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textOnBrand }}>
-              See the book
-            </Text>
-          </View>
+            {book.title}
+          </Text>
+          <Text
+            style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}
+            numberOfLines={2}
+          >
+            {book.author}
+          </Text>
         </View>
       </Pressable>
-    </View>
+    </SectionBlock>
   );
 }
 
@@ -141,12 +139,13 @@ export function BrowseBy({
         accessibilityRole="button"
         accessibilityLabel={open ? "Hide browse-by categories" : "Show browse-by categories"}
         accessibilityState={{ expanded: open }}
-        className={`${CARD} flex-row items-center mx-4 px-4 py-3`}
+        className={`${CARD} flex-row items-center mx-4 px-4`}
+        style={{ minHeight: 56 }}
       >
         <Text
           style={{
-            fontFamily: Fonts.uiMedium,
-            fontSize: 13,
+            fontFamily: Fonts.strong,
+            fontSize: 16,
             color: colors.textPrimary,
             flex: 1,
           }}
@@ -154,9 +153,9 @@ export function BrowseBy({
           Browse by
         </Text>
         {open ? (
-          <CaretUp color={colors.textTertiary} size={14} />
+          <CaretUp color={colors.textSecondary} size={14} />
         ) : (
-          <CaretDown color={colors.textTertiary} size={14} />
+          <CaretDown color={colors.textSecondary} size={14} />
         )}
       </Pressable>
       {open ? (

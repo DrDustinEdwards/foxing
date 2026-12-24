@@ -1,3 +1,4 @@
+import { bookDate } from "@foxing/client/book-date";
 import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";
@@ -45,11 +46,11 @@ export function BookResult({
             {hit.title}
           </Text>
           <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}
+            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
             numberOfLines={1}
           >
             {hit.author}
-            {hit.publicationYear ? ` · ${hit.publicationYear}` : ""}
+            {bookDate(hit) ? ` · ${bookDate(hit)}` : ""}
           </Text>
         </View>
       </Pressable>
@@ -61,10 +62,10 @@ export function BookResult({
         accessibilityLabel={
           shelf ? `${hit.title} is on ${shelf}` : `Add ${hit.title} to Want to read`
         }
-        className="px-3 py-1 rounded-full"
-        style={{ backgroundColor: colors.brandSubtle }}
+        className="px-3 py-1 rounded-lg"
+        style={{ backgroundColor: colors.bgSunken }}
       >
-        <Mark color={colors.brandSubtleText} size={12} weight="bold" />
+        <Mark color={colors.textPrimary} size={12} weight="bold" />
       </Pressable>
     </View>
   );
@@ -82,7 +83,7 @@ export function PersonResult({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="flex-row items-center p-2 mb-1 rounded-xl"
+      className="flex-row items-center p-2 mb-1 rounded-lg"
     >
       <Avatar profile={hit} size={36} style={{ marginRight: 12 }} />
       <View style={{ flex: 1 }}>
@@ -93,13 +94,13 @@ export function PersonResult({
           {hit.displayName}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
           numberOfLines={1}
         >
           @{hit.username}
         </Text>
       </View>
-      <CaretRight color={colors.textTertiary} size={14} />
+      <CaretRight color={colors.textSecondary} size={14} />
     </Pressable>
   );
 }
@@ -154,20 +155,20 @@ function IconResult({
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
-      className="flex-row items-center p-2 mb-1 rounded-xl"
+      className="flex-row items-center p-2 mb-1 rounded-lg"
     >
       <View
         style={{
           width: 36,
           height: 36,
           borderRadius: 8,
-          backgroundColor: colors.brandSubtle,
+          backgroundColor: colors.bgSunken,
           alignItems: "center",
           justifyContent: "center",
           marginRight: 12,
         }}
       >
-        <Icon color={colors.brandSubtleText} size={18} />
+        <Icon color={colors.textPrimary} size={18} />
       </View>
       <View style={{ flex: 1 }}>
         <Text
@@ -177,7 +178,7 @@ function IconResult({
           {title}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
           numberOfLines={1}
         >
           {subtitle}

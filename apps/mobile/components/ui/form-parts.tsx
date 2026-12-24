@@ -1,4 +1,5 @@
 // The app's small text and form parts.
+import { Title } from "@/components/ui/title";
 import { Check as CheckIcon } from "phosphor-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { CoverRadius, Radius } from "@/constants/shape";
 
 /** A moment on the phone's own clock. */
 export const whenText = (at: number) =>
@@ -40,7 +42,7 @@ export function Line({
   const colors = useColors();
   const color = {
     crit: colors.error,
-    dim: colors.textTertiary,
+    dim: colors.textSecondary,
     strong: colors.textPrimary,
     link: colors.brandText,
     plain: colors.textSecondary,
@@ -65,18 +67,15 @@ export function Heading({
   style,
   children,
 }: {
+  /** The words' size in the reading face; the condensed capitals are set half again as large. */
   size?: number;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
 }) {
-  const colors = useColors();
   return (
-    <Text
-      accessibilityRole="header"
-      style={[{ fontFamily: Fonts.displayBold, fontSize: size, color: colors.textPrimary }, style]}
-    >
+    <Title size={Math.round(size * 1.5)} style={style}>
       {children}
-    </Text>
+    </Title>
   );
 }
 
@@ -86,9 +85,7 @@ export function inputStyle(colors: ReturnType<typeof useColors>) {
     fontSize: 15,
     color: colors.textPrimary,
     backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: 12,
+    borderRadius: Radius,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44,
@@ -132,7 +129,7 @@ export function TextField({
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={help}
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         multiline={tall !== undefined}
         autoCorrect={tall !== undefined}
         {...input}
@@ -158,15 +155,15 @@ function Mark({ on, round }: { on: boolean; round?: boolean }) {
       style={{
         width: 22,
         height: 22,
-        borderRadius: round ? 11 : 6,
+        borderRadius: round ? 11 : CoverRadius,
         borderWidth: 1.5,
         alignItems: "center",
         justifyContent: "center",
-        borderColor: on ? colors.brandUi : colors.borderInteractive,
-        backgroundColor: on ? colors.brandUi : "transparent",
+        borderColor: on ? colors.textPrimary : colors.textSecondary,
+        backgroundColor: on ? colors.textPrimary : "transparent",
       }}
     >
-      {on ? <CheckIcon color={colors.textOnBrand} size={14} weight="bold" /> : null}
+      {on ? <CheckIcon color={colors.bgSurface} size={14} weight="bold" /> : null}
     </View>
   );
 }

@@ -1,30 +1,29 @@
 // Every color of the app, in both schemes: useColors() reads them for inline styles and tailwind.config.js for class names. Plain
-// JavaScript, since Tailwind's config cannot read TypeScript. textOnBrand on brandUi is at least 4.5:1 in each scheme (WCAG AA).
+// JavaScript, since Tailwind's config cannot read TypeScript. A gray app: fox (brandUi) is for the one thing to do next and the
+// payoff screens, selected is the text color, and all other color comes from covers. textOnBrand on brandUi is at least 4.5:1.
 const light = {
   brandUi: "#B04A1C",
-  brandText: "#B04A1C",
-  brandSecondary: "#F5A623",
-  brandSubtle: "#FAE0D6",
-  brandSubtleText: "#632507",
+  /** Fox as text or an icon on the gray and white grounds. */
+  brandText: "#9A3F16",
 
-  toggleOn: "#43a1d8",
-
-  bgBase: "#FAF6EE",
+  /** A dark block with textOnDark on it: a club, the next meeting. */
+  blockDark: "#1B1B1D",
+  bgBase: "#E8E8E6",
   bgSurface: "#FFFFFF",
-  bgElevated: "#FFFFFF",
-  bgSunken: "#F2EAD8",
-  bgSelected: "#FAE0D6",
-  bgDisabled: "#EDE6DC",
-  bgReading: "#FEFCF8",
+  /** Under a second button, a chip, or a note: it shows on the gray ground and on a white block alike. */
+  fill: "rgba(27,27,29,0.09)",
+  /** A quiet block, an unread bar, a track. */
+  bgSunken: "#D5D5D2",
+  bgDisabled: "#D5D5D2",
+  bgReading: "#FFFFFF",
   bgReadingSepia: "#F5EDDA",
   bgReadingOled: "#000000",
 
-  textPrimary: "#16100B",
-  textSecondary: "#3E3028",
-  textTertiary: "#815E41",
-  textDisabled: "#CFC7BC",
+  textPrimary: "#1B1B1D",
+  textSecondary: "#4A4A4F",
+  textDisabled: "#A6A6A3",
   textOnBrand: "#FFFFFF",
-  textOnDark: "#F5EDDE",
+  textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 
   success: "#2B6443",
@@ -34,11 +33,6 @@ const light = {
   errorBorderInteractive: "#66192D",
   info: "#2B6391",
 
-  borderSubtle: "#E5D8BF",
-  borderDefault: "#CFC7BC",
-  borderInteractive: "#7A4329",
-  borderBrand: "#E58D6D",
-
   hlAmberT: "#5C3A00",
   hlAuburnT: "#5A1E08",
   hlYellowT: "#554B07",
@@ -47,39 +41,33 @@ const light = {
   hlCrimsonT: "#4F1223",
   hlPurpleT: "#361C54",
 
-  tooltipBg: "#261E17",
-  tooltipText: "#F5EDDE",
-  overlay: "rgba(22,16,11,0.5)",
-  scrimLight: "rgba(22,16,11,0.45)",
+  tooltipBg: "#1B1B1D",
+  tooltipText: "#F3F3F1",
+  overlay: "rgba(19,19,20,0.5)",
+  scrimLight: "rgba(19,19,20,0.45)",
 
-  shadowMd: "rgba(22,16,11,0.09)",
+  shadowMd: "rgba(19,19,20,0.09)",
 };
 
 const dark = {
   brandUi: "#E07840",
-  brandText: "#E07840",
-  brandSecondary: "#F79C40",
-  brandSubtle: "#2E1C0E",
-  brandSubtleText: "#F0A070",
+  brandText: "#EC8A52",
 
-  toggleOn: "#43a1d8",
-
-  bgBase: "#16100B",
-  bgSurface: "#1F1710",
-  bgElevated: "#2A1F16",
-  bgSunken: "#100D08",
-  bgSelected: "#3A2418",
-  bgDisabled: "#1E1810",
-  bgReading: "#1A1410",
+  blockDark: "#38383B",
+  bgBase: "#131314",
+  bgSurface: "#222224",
+  fill: "rgba(243,243,241,0.1)",
+  bgSunken: "#38383B",
+  bgDisabled: "#38383B",
+  bgReading: "#131314",
   bgReadingSepia: "#1E190E",
   bgReadingOled: "#000000",
 
-  textPrimary: "#F5EDDE",
-  textSecondary: "#C4AE96",
-  textTertiary: "#A28269",
-  textDisabled: "#4A3628",
-  textOnBrand: "#16100B",
-  textOnDark: "#F5EDDE",
+  textPrimary: "#F3F3F1",
+  textSecondary: "#BDBDC2",
+  textDisabled: "#66666A",
+  textOnBrand: "#131314",
+  textOnDark: "#F3F3F1",
   textOnSepia: "#2A1E12",
 
   success: "#72CA9A",
@@ -89,11 +77,6 @@ const dark = {
   errorBorderInteractive: "#E46872",
   info: "#70A6DB",
 
-  borderSubtle: "#261C13",
-  borderDefault: "#3A2C22",
-  borderInteractive: "#BE7A37",
-  borderBrand: "#E07840",
-
   hlAmberT: "#F5C060",
   hlAuburnT: "#F0A070",
   hlYellowT: "#F4E47B",
@@ -102,10 +85,10 @@ const dark = {
   hlCrimsonT: "#E46872",
   hlPurpleT: "#B58DE2",
 
-  tooltipBg: "#F5EDDE",
-  tooltipText: "#16100B",
+  tooltipBg: "#F3F3F1",
+  tooltipText: "#131314",
   overlay: "rgba(0,0,0,0.7)",
-  scrimLight: "rgba(22,16,11,0.45)",
+  scrimLight: "rgba(19,19,20,0.45)",
 
   shadowMd: "rgba(0,0,0,0.5)",
 };

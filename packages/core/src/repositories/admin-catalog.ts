@@ -30,6 +30,7 @@ export type AdminBookRow = {
   sourceType: string;
   isStaffPick: boolean;
   publicationYear: number | null;
+  yearLabel: string | null;
   publisher: string | null;
   description: string | null;
 };
@@ -49,6 +50,7 @@ export async function listBooksAdmin(
       sourceType: books.sourceType,
       isStaffPick: books.isStaffPick,
       publicationYear: books.publicationYear,
+      yearLabel: books.yearLabel,
       publisher: books.publisher,
       description: books.description,
     })
@@ -144,7 +146,12 @@ export async function updateBookAdmin(db: Db, id: string, patch: BookMetaPatch):
   return changed(
     db
       .update(books)
-      .set({ ...patch, updatedAt: new Date() })
+      // A hand-set year replaces the label that described the old one.
+      .set({
+        ...patch,
+        ...(patch.publicationYear === undefined ? {} : { yearLabel: null }),
+        updatedAt: new Date(),
+      })
       .where(and(eq(books.id, id), inCatalog))
       .returning({ id: books.id }),
   );

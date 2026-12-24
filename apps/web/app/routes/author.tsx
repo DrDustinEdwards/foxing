@@ -1,4 +1,4 @@
-import { yearText } from "@foxing/client";
+import { yearText } from "@foxing/client/book-date";
 import { views } from "@foxing/core";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
