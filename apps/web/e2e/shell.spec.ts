@@ -49,7 +49,7 @@ test.describe("app shell", () => {
     // Scope to the header; "Sign in" also appears in the footer account column.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
-    await expect(header.getByRole("link", { name: /start reading free/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /^start reading$/i })).toBeVisible();
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 
