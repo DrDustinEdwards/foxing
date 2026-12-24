@@ -52,7 +52,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         {(r) => <ReportRow key={r.id} report={r} onDone={reload} />}
       </AdminList>
       {copies.length > 0 ? (
-        <AdminList list={{ rows: copies }} title="Child safety records" empty="">
+        <AdminList list={{ rows: copies }} title="Child safety and kept records" empty="">
           {(c) => <CopyRow key={c.id} copy={c} onDone={reload} />}
         </AdminList>
       ) : null}
@@ -168,6 +168,7 @@ function CopyRow({
   onDone: () => void;
 }) {
   const { pending, error, run } = useAdminAction({ onDone });
+  const waits = !sentAt && !keepUntil;
   const who = (p: typeof record.reported) =>
     p ? [p.username && `@${p.username}`, p.email, p.ip].filter(Boolean).join(", ") : "nobody";
 
@@ -176,11 +177,11 @@ function CopyRow({
       title={
         sentAt
           ? `Sent ${formatDate(sentAt, { style: "medium" })}, number ${sentReference}`
-          : `${reportReason(record.reason)}: an account was deleted before this was answered`
+          : `${reportReason(record.reason)}: ${waits ? "an account was deleted before this was answered" : `report ${id}, kept after its reporter's account was deleted`}`
       }
       meta={`${REPORTED[record.targetType]} · reported ${adminTime(record.reportedAt)}`}
       actions={
-        sentAt ? null : (
+        !waits ? null : (
           <AdminButton
             pending={pending}
             onClick={() =>
@@ -198,11 +199,11 @@ function CopyRow({
           ? "Foxing's check"
           : who(record.reporter)}
         .{record.read ? ` In ${record.read}.` : ""}
-        {keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
+        {sentAt && keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
       </p>
       <Said text={record.text} note={record.note} />
       {record.image ? <ReportedPicture id={id} /> : null}
-      {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
+      {waits ? <SentForm id={id} pending={pending} run={run} /> : null}
       <FormError error={error} />
     </AdminRow>
   );

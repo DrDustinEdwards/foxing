@@ -21,7 +21,15 @@ import {
 } from "drizzle-orm";
 import { insertChunks, type Db, inList, notInList } from "../db";
 import { OVER, SEATED } from "../domain/membership";
-import { bookChapters, clubMembers, clubs, readChapters, readerChapters, reports } from "../schema";
+import {
+  bookChapters,
+  clubMembers,
+  clubs,
+  orders,
+  readChapters,
+  readerChapters,
+  reports,
+} from "../schema";
 import { isBookClub } from "./clubs";
 import { forLeadersOf } from "./safety";
 
@@ -304,3 +312,18 @@ export async function chaptersFinished(
     );
   return row?.n ?? 0;
 }
+
+/**
+ * Before their account is deleted, on each seat this reader paid for: the chapters of its read finished since the payment, as
+ * `chaptersFinished` counts them. The refund rule needs it if the read is canceled later.
+ */
+export const countFinishedStmt = (db: Db, userId: string) =>
+  db
+    .update(orders)
+    .set({
+      chaptersFinished: sql`(SELECT count(DISTINCT c.chapter_id) FROM reader_chapters c
+        JOIN read_chapters r ON r.chapter_id = c.chapter_id AND r.club_id = orders.club_id
+        WHERE c.user_id = orders.user_id
+          AND c.finished_at >= (SELECT max(p.paid_at) FROM order_payments p WHERE p.order_id = orders.id))`,
+    })
+    .where(and(eq(orders.userId, userId), eq(orders.kind, "seat"), ne(orders.priceKind, "group")));

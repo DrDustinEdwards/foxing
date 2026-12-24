@@ -1,5 +1,11 @@
 // How long reports and school billing contacts are kept, and what an admin can hold back (core repositories/kept-records.ts).
-import { deleteAccount, keptRecordsRepo, schema } from "@foxing/core";
+import {
+  deleteAccount,
+  keptRecordsRepo,
+  reportCopiesRepo,
+  schema,
+  reportNotices,
+} from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, DAY, db, noMoney, seedUser, testApi, wipe } from "./test-api";
@@ -68,6 +74,29 @@ describe("reports", () => {
       .from(schema.reports)
       .where(eq(schema.reports.id, "waiting"));
     expect(waiting.reportedUserId).toBeNull();
+  });
+
+  it("an admin keeps outlive the account that made them, until they are let go", async () => {
+    await report({ id: "for_a_court", status: "actioned", handledAt: ago(1), note: "look" });
+    await report({ id: "still_open" });
+    await report({ id: "not_kept", status: "actioned", handledAt: ago(1) });
+    await keep("for_a_court", true);
+    await keep("still_open", true);
+    await deleteAccount(db(), "ann", {}, noMoney());
+    expect(await left()).toEqual([]);
+    await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + 900 * DAY));
+    const copies = async () =>
+      (await reportCopiesRepo.listCopies(db())).sort((a, b) => a.id.localeCompare(b.id));
+    expect(await copies()).toMatchObject([
+      { id: "for_a_court", record: { note: "look", reporter: { id: "ann" } } },
+      { id: "still_open", record: { reported: { id: "bob" } } },
+    ]);
+    // Neither waits for an answer, so neither can be dropped by one or is told as new.
+    expect(await reportCopiesRepo.dropCopy(db(), "for_a_court")).toBe(false);
+    expect(await reportNotices.writeReportNotices(db(), ["admin@example.com"], Date.now())).toBe(0);
+    await keep("for_a_court", false);
+    await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + DAY));
+    expect(await copies()).toMatchObject([{ id: "still_open" }]);
   });
 });
 

@@ -71,13 +71,16 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Records of payments stay with Stripe, Apple, or Google, which took them. Foxing keeps its
-        own record of each payment with your account removed from it. If a child safety report
+        own record of each payment with your account removed from it, and for a paid read the number
+        of chapters you had finished, which decides what a refund returns. If a child safety report
         involves your account, Foxing keeps a copy of it, with your account details, until a person
         settles it or, if it was sent to the national child safety center, for one year from that
         day, as the law requires. A report about you that is still waiting is kept until it is
-        answered, and for up to a year after that. Backup copies of Foxing's database made before
-        the deletion are kept, encrypted and private, for up to six months. A book or picture you
-        uploaded stays in Foxing's backups for up to four months after you delete it.
+        answered, and for up to a year after that. While police, a court, or an audit needs a
+        report, Foxing keeps it longer, with the account details of the people in it. Backup copies
+        of Foxing's database made before the deletion are kept, encrypted and private, for up to six
+        months. A book or picture you uploaded stays in Foxing's backups for up to four months after
+        you delete it.
       </p>
     ),
   },

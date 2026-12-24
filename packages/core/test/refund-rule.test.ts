@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { refundTerms } from "../src/billing/config";
 import { refundableCents } from "../src/domain/refund-rule";
 import { CANCELED } from "../src/repositories/orders";
 
@@ -131,6 +132,19 @@ describe("refundableCents", () => {
     expect(refundableCents({ ...monthly, clock: { ...at(6), lastOpenedAt: now - 5 * DAY } })).toBe(
       1000,
     );
+  });
+
+  it("is nothing after seven days for dues paid once, and the terms say so", () => {
+    const dues = { ...base, dues: true, clock: { chapters: 0, opened: 0, lastOpenedAt: null } };
+    const paidAgo = (days: number) => ({ ...base.payment, paidAt: new Date(now - days * DAY) });
+    for (const by of ["buyer", "removed", "canceled"] as const) {
+      expect(refundableCents({ ...dues, by, payment: paidAgo(7) })).toBe(1000);
+      expect(refundableCents({ ...dues, by, payment: paidAgo(8) })).toBe(0);
+    }
+    const terms = (priceKind: string) => refundTerms({ kind: "seat", priceKind, of: "club" });
+    expect(terms("once")).toContain("After that it is not refunded");
+    expect(terms("once")).not.toContain("unused days");
+    for (const kind of ["monthly", "yearly"]) expect(terms(kind)).toContain("the unused days");
   });
 
   it("is nothing for a month past due, since the last payment bought the month before", () => {

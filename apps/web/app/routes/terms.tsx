@@ -227,16 +227,21 @@ const SECTIONS: LegalSection[] = [
         <p>Refunds:</p>
         <ul>
           <li>
-            A read with dated chapters: in full, for any reason, until its second chapter opens.
+            A seat paid for once in a read with dated chapters: in full, for any reason, until the
+            read's second chapter opens.
           </li>
           <li>
-            A read at your own pace: in full for {REFUND_DAYS} days, if you have finished no more
-            than one chapter.
+            A read at your own pace: in full for {REFUND_DAYS} days after each payment, if you have
+            finished no more than one chapter since you paid.
           </li>
-          <li>A monthly seat: the month just paid, if no chapter has opened in it.</li>
+          <li>
+            A monthly seat in a read with dated chapters: the month just paid, if no chapter has
+            opened since you paid. If the leader cancels the read or removes you, you get back the
+            same and no more.
+          </li>
           <li>
             If the leader cancels a read with dated chapters or removes you after its second chapter
-            opens, you get back the share for the chapters that had not opened.
+            opens, a seat paid for once gets back the share for the chapters that had not opened.
           </li>
           <li>
             If the leader cancels a read at your own pace, or removes you, you get all your money

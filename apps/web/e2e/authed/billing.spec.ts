@@ -9,14 +9,14 @@ import { d1 } from "../passkey";
 // field Stripe had removed failed every checkout on 2026-12-22, and no test with a stand-in for
 // Stripe could see it). An unpaid checkout page closes itself in half an hour.
 test.describe("Plus offer (signed in, free tier)", () => {
-  // The unpaid checkout's order goes with the test: nothing in the app deletes one, and Stripe's later word that the page expired
-  // finds no order and changes nothing.
+  // The unpaid checkout's order goes with the test, and no other: nothing in the app deletes one, and Stripe's later word that the
+  // page expired finds no order and changes nothing.
+  let orderId: string | null = null;
   test.afterEach(() => {
-    if (process.env.E2E_PLUS_OPEN === "false") return;
-    const email = process.env.E2E_EMAIL ?? "";
-    if (!email || email.includes("'")) throw new Error("E2E_EMAIL cannot go into the SQL.");
+    if (!orderId) return;
+    if (!/^[\w-]+$/.test(orderId)) throw new Error(`${orderId} cannot go into the SQL.`);
     d1(
-      `DELETE FROM orders WHERE kind = 'plus' AND status = 'pending' AND user_id = (SELECT id FROM user WHERE email = '${email}') ` +
+      `DELETE FROM orders WHERE id = '${orderId}' AND kind = 'plus' AND status = 'pending' ` +
         "AND NOT EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = orders.id);",
     );
   });
@@ -34,6 +34,12 @@ test.describe("Plus offer (signed in, free tier)", () => {
     await upgrade.click();
     await expect(page.getByRole("dialog", { name: /foxing plus/i })).toBeVisible();
     await expectNoSeriousViolations(page);
+    // Read on its way through: the page leaves for Stripe as soon as it has the answer.
+    await page.route("**/api/v1/billing/checkout", async (route) => {
+      const response = await route.fetch();
+      if (response.ok()) ({ orderId } = (await response.json()) as { orderId: string });
+      await route.fulfill({ response });
+    });
     await page.getByRole("button", { name: /start free .* trial/i }).click();
     await page.waitForURL((url) => url.hostname === "checkout.stripe.com");
   });

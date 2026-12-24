@@ -264,16 +264,21 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
  * the rule allows nothing. The money goes back first: a subscription stopped first would end the order, and an ended order is refunded
  * nothing. The refund is written down here by the code Stripe's own event runs; the five-minute job takes the leader's share back.
  * What was bought in a phone app only its store can give back: the order closes, no leader is paid for it, and its buyer is told to ask.
+ * A finished read's seat that is owed only a share stays, as a card's does, until the store reports its refund.
  */
 export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
   if (cents > 0 && order.provider !== "stripe") {
     logEvent("billing_store_refund_owed", { orderId: order.id, cents }, { level: "error" });
-    await ordersRepo.runBatch(m.db, [
+    const stays = by === "finished" && cents < payment.amountCents - payment.refundedCents;
+    const end = () => [
       ordersRepo.setOrderStmt(m.db, order.id, { status: "expired" }, ["paid", "past_due"]),
       leftLeadersRepo.noLeaderStmt(m.db, payment.id),
       ...boughtRepo.endStmts(m.db, order),
+    ];
+    await ordersRepo.runBatch(m.db, [
+      ...(stays ? [] : end()),
       ...(order.userId ? [askStoreNotice(m.db, order, order.userId)] : []),
     ]);
     return 0;

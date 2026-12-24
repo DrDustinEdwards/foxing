@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { queryClient } from "@/lib/api";
-import { makeReaderFolder, readerFolder } from "@/lib/book-file";
+import { makeReaderFolder, moveLastFiles, readerFolder } from "@/lib/book-file";
 
 // The pages kept: the account, the shelf, what was bought, and each opened book with its chapters and notes. Search results and the like are not.
 const KEPT: readonly (readonly string[])[] = [
@@ -26,6 +26,7 @@ for (const root of KEPT) queryClient.setQueryDefaults(root, { gcTime: Number.POS
 const isKept = (key: QueryKey) => KEPT.some((root) => root.every((part, i) => key[i] === part));
 
 async function read(file: string): Promise<DehydratedState | null> {
+  await moveLastFiles();
   if (!(await FileSystem.getInfoAsync(file)).exists) return null;
   try {
     return JSON.parse(await FileSystem.readAsStringAsync(file)) as DehydratedState;

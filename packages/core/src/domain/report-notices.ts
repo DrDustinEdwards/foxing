@@ -1,9 +1,10 @@
 // Tells Foxing's admins that something waits on /admin/reports: a member's report, or a piece the check held. Run by the
 // five-minute job, so every way a report is made is covered without each one saying so.
-import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { insertChunks, type Db } from "../db";
 import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import { notifications, reportCopies, reports, user } from "../schema";
+import { unanswered } from "../repositories/report-copies";
 import { DAY_MS } from "../time";
 
 // Far enough back that a report made while the job was failing is still told. Each is told once, by its key, but a child safety
@@ -54,7 +55,7 @@ export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: n
         at: inCopy("reportedAt"),
       })
       .from(reportCopies)
-      .where(isNull(reportCopies.sentAt)),
+      .where(unanswered),
   ]);
   const open = [...asked, ...copied];
   if (open.length === 0) return 0;

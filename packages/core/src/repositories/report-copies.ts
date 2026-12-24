@@ -1,9 +1,10 @@
-// Copies of child safety reports that outlive the accounts and the writing they name (schema/social.ts reportCopies).
-import { and, desc, eq, isNull, ne, or, type SQL, sql } from "drizzle-orm";
+// Copies of child safety reports, and of reports an admin keeps, that outlive the accounts and the writing they name
+// (schema/social.ts reportCopies).
+import { and, desc, eq, inArray, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import { CHILD_SAFETY } from "../enums";
-import { reportCopies, reports } from "../schema";
+import { keptRecords, reportCopies, reports } from "../schema";
 import { notKept, yearsFrom } from "./kept-records";
 
 type Sent = { reference: string; at: Date };
@@ -20,30 +21,42 @@ const person = (
     'email', u.email, 'ip', (SELECT ip_address FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1))
   FROM user u LEFT JOIN profiles p ON p.id = u.id WHERE u.id = ${id}))`;
 
-/** Copies the open reports `where` picks, each with the people in it as they are now. */
-function copyReports(db: Db, where: SQL | undefined, sent?: Sent) {
-  const f = sent && sentFields(sent);
+type Fields = Partial<ReturnType<typeof sentFields>>;
+
+/** Copies the reports `where` picks, each with the people in it as they are now. */
+function copyReports(db: Db, where: SQL | undefined, f: Fields = {}) {
   return db.insert(reportCopies)
     .select(sql`SELECT id, json_object('targetType', target_type, 'targetId', target_id, 'reason', reason, 'note', note,
       'text', reported_text, 'image', reported_image, 'reportedAt', created_at,
       'read', (SELECT name FROM clubs WHERE clubs.id = reports.club_id),
       'reporter', ${person(sql`reports.reporter_id`)}, 'reported', ${person(sql`reports.reported_user_id`)}),
-      ${f?.sentAt.getTime() ?? null}, ${f?.sentReference ?? null}, ${f?.keepUntil.getTime() ?? null}
-    FROM reports WHERE ${and(eq(reports.status, "open"), where)}`);
+      ${f.sentAt?.getTime() ?? null}, ${f.sentReference ?? null}, ${f.keepUntil?.getTime() ?? null}
+    FROM reports WHERE ${where}`);
 }
 
 /**
  * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies, and the
- * answered reports about it go with it.
+ * answered reports about it go with it. One of its own that an admin keeps is copied, since a report goes with its reporter's row:
+ * the copy is due at once, so the hold alone keeps it.
  */
 export function keepBeforeErasure(db: Db, userId: string) {
   const theirs = and(
+    eq(reports.status, "open"),
     eq(reports.reason, CHILD_SAFETY),
     or(eq(reports.reporterId, userId), eq(reports.reportedUserId, userId)),
   );
   return [
     copyReports(db, theirs),
-    db.delete(reports).where(and(eq(reports.status, "open"), theirs)),
+    db.delete(reports).where(theirs),
+    // One sent to NCMEC has its copy already, under the same id.
+    copyReports(
+      db,
+      and(
+        eq(reports.reporterId, userId),
+        inArray(reports.id, db.select({ id: keptRecords.id }).from(keptRecords)),
+      ),
+      { keepUntil: new Date() },
+    ).onConflictDoNothing(),
     db
       .delete(reports)
       .where(
@@ -65,7 +78,7 @@ export async function sendReport(
 ) {
   const sent = { reference, at: new Date() };
   await db.batch([
-    copyReports(db, eq(reports.id, id), sent),
+    copyReports(db, and(eq(reports.id, id), eq(reports.status, "open")), sentFields(sent)),
     db
       .update(reports)
       .set({ status: "actioned", handledAt: sent.at })
@@ -74,7 +87,9 @@ export async function sendReport(
   ]);
 }
 
-const waiting = (id: string) => and(eq(reportCopies.id, id), isNull(reportCopies.sentAt));
+/** Copies nobody has answered. One kept for an admin's hold has a `keepUntil` and waits for no answer. */
+export const unanswered = and(isNull(reportCopies.sentAt), isNull(reportCopies.keepUntil));
+const waiting = (id: string) => and(eq(reportCopies.id, id), unanswered);
 
 /** The same answer for a copy whose account is gone. False when none waits under that id. */
 export async function sendCopy(db: Db, id: string, reference: string): Promise<boolean> {
@@ -97,5 +112,5 @@ export async function listCopies(db: Db) {
   return db
     .select()
     .from(reportCopies)
-    .orderBy(desc(isNull(reportCopies.sentAt)), desc(reportCopies.sentAt));
+    .orderBy(desc(sql`${unanswered}`), desc(reportCopies.sentAt));
 }

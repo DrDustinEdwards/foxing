@@ -16,9 +16,10 @@ import { webPage } from "./web-url";
 // Not among the caches: a phone low on space empties those, and a downloaded book must open with no connection. Every file here can be
 // fetched again, so the phone's backup leaves the folder out: on Android plugins/with-backup-rules.js, on an iPhone `makeReaderFolder`.
 const ROOT = `${FileSystem.documentDirectory}offline/`;
-// Where earlier builds kept them.
+// Where the build before kept the same files, under the same names.
+const LAST_ROOT = `${FileSystem.cacheDirectory}books/`;
+// Where still earlier builds kept them.
 const OLD_ROOTS = [
-  `${FileSystem.cacheDirectory}books/`,
   `${FileSystem.documentDirectory}books/`,
   `${FileSystem.documentDirectory}epubs/`,
 ];
@@ -34,9 +35,39 @@ export function readerFolder(userId: string): string {
   return `${ROOT}${userId}/`;
 }
 
+let moving: Promise<void> | null = null;
+/** Moves what the build before downloaded into its place here. Run before anything looks for a file, and never fails. */
+export function moveLastFiles(): Promise<void> {
+  moving ??= moveAll()
+    .catch((error: unknown) => void Sentry.captureException(error))
+    .finally(() => (moving = null));
+  return moving;
+}
+
+async function moveAll(): Promise<void> {
+  if (!(await FileSystem.getInfoAsync(LAST_ROOT)).exists) return;
+  for (const reader of await FileSystem.readDirectoryAsync(LAST_ROOT)) {
+    const [from, to] = [`${LAST_ROOT}${reader}/`, `${ROOT}${reader}/`];
+    await makeFolder(to);
+    const here = await FileSystem.readDirectoryAsync(to);
+    for (const name of await FileSystem.readDirectoryAsync(from)) {
+      // A book already here keeps its own version file; an unfinished download is of no use.
+      const whole = name.replace(/\.epub\..*$/, ".epub");
+      if (!here.includes(whole) && !name.endsWith(".part"))
+        await FileSystem.moveAsync({ from: `${from}${name}`, to: `${to}${name}` });
+    }
+  }
+  await remove(LAST_ROOT);
+}
+
 /** Makes that folder. The mark that keeps it out of an iPhone's backup is set each time, since sign-out deletes the folder with its mark. */
 export async function makeReaderFolder(userId: string): Promise<void> {
-  await FileSystem.makeDirectoryAsync(readerFolder(userId), { intermediates: true });
+  await moveLastFiles();
+  await makeFolder(readerFolder(userId));
+}
+
+async function makeFolder(folder: string): Promise<void> {
+  await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
   // A book still opens when the mark could not be set.
   await backup?.exclude(ROOT).catch((error: unknown) => void Sentry.captureException(error));
 }
@@ -57,11 +88,13 @@ const running = new Set<string>();
 /** Deletes every book file on this phone, at sign-out. */
 export async function clearBookFiles(): Promise<void> {
   running.clear();
-  for (const root of [ROOT, ...OLD_ROOTS]) await remove(root);
+  await moving;
+  for (const root of [ROOT, LAST_ROOT, ...OLD_ROOTS]) await remove(root);
 }
 
 /** The ids of the books this phone holds for a reader. */
 export async function downloadedBooks(userId: string): Promise<string[]> {
+  await moveLastFiles();
   const dir = readerFolder(userId);
   if (!(await FileSystem.getInfoAsync(dir)).exists) return [];
   return (await FileSystem.readDirectoryAsync(dir))

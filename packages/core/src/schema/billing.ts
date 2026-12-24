@@ -45,6 +45,7 @@ export const orders = sqliteTable(
     bookId: text("book_id").references(() => books.id, { onDelete: "set null" }), // a finished ebook
     forUserId: text("for_user_id").references(() => user.id, { onDelete: "set null" }), // who a gifted seat is for, once claimed
     giftCode: text("gift_code"),
+    chaptersFinished: integer("chapters_finished"), // of a read's, counted when its reader's account was deleted, for a later refund
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

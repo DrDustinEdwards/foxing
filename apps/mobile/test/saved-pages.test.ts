@@ -39,6 +39,7 @@ vi.mock("@/lib/api", () => ({ queryClient }));
 vi.mock("@/lib/book-file", () => ({
   readerFolder: (userId: string) => `books/${userId}/`,
   makeReaderFolder: async () => {},
+  moveLastFiles: async () => {},
 }));
 
 const { useSavedPages } = await import("../lib/saved-pages");

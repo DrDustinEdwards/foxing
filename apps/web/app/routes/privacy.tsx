@@ -135,9 +135,9 @@ const policy = privacyPolicy({
     "Sign-in sessions: 30 days. Sign-in history: a year. Activity and notifications: a year.",
     "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, posts, goals, and conversations.",
     "Books and pictures you upload are deleted with your account. Backup copies of them are kept for up to four months after that.",
-    "Reports: erased one year after they are answered. If you delete your account, answered reports about you are erased with it. One still waiting is kept until it is answered, and for up to a year after that.",
+    "Reports: erased one year after they are answered. If you delete your account, answered reports about you are erased with it. One still waiting is kept until it is answered, and for up to a year after that. While police, a court, or an audit needs a report, Foxing keeps it longer, with the account details of the people in it.",
     "If a child safety report involves your account, Foxing keeps a copy of it, with your account details, after you delete the account: until a person settles it or, if it was sent to the national child safety center, for one year from that day, as the law requires.",
-    "Foxing's own record of a payment stays after you delete your account. Your account is removed from it, and Stripe's reference number stays.",
+    "Foxing's own record of a payment stays after you delete your account. Your account is removed from it, and Stripe's reference number stays. If you paid for a read, so does the number of its chapters you had finished, which decides what a refund returns.",
   ],
   choices: [
     "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright. [Delete your account](/delete-account) has the steps, and what to do if you cannot sign in.",

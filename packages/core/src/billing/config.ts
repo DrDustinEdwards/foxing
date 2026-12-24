@@ -129,7 +129,9 @@ export function refundTerms(what: {
   if (what.kind === "gift") return "You can get your money back until someone claims the gift.";
   if (what.priceKind === "group") return "These seats are refunded only if the read is canceled.";
   if (what.of === "club")
-    return `You can get your money back for ${DAYS} days after each payment. If the club closes or its leader removes you after that, you get back the unused days.`;
+    return recurs(what.priceKind)
+      ? `You can get your money back for ${DAYS} days after each payment. If the club closes or its leader removes you after that, you get back the unused days.`
+      : `You can get your money back for ${DAYS} days after you pay. After that it is not refunded, even if the club closes or its leader removes you.`;
   if (what.of === "writer")
     return "You can get back the month just paid if no chapter has opened in it. If the writer ends your membership, you get back the unused days.";
   const ended = "If the leader cancels the read or removes you";

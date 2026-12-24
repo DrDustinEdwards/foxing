@@ -162,20 +162,23 @@ export async function refundable(
   const paidTo = payment.leaderId ?? payment.leaderAccount;
   if (by === "leader" && paidTo && paidTo !== club.creatorId) return 0;
   const reader = boughtRepo.seatOf(order);
-  const finished =
-    club.selfPaced && reader && club.currentBookId && order.priceKind !== "group"
-      ? await chaptersFinished(db, reader, club.currentBookId, {
-          readId: club.id,
-          since: payment.paidAt,
-        })
-      : 0;
+  const clock = await facts.clock(order.clubId);
+  const counts = club.selfPaced && club.currentBookId && order.priceKind !== "group";
+  let finished = 0;
+  if (counts && reader)
+    finished = await chaptersFinished(db, reader, club.currentBookId ?? "", {
+      readId: club.id,
+      since: payment.paidAt,
+    });
+  // Their account is gone, and their reading with it: what was counted then, or all of it where nothing was.
+  else if (counts && order.kind === "seat") finished = order.chaptersFinished ?? Infinity;
   const meeting = order.meetingId ? await facts.meeting(order.meetingId) : null;
   return refundableCents({
     by,
     order,
     payment,
     selfPaced: club.selfPaced,
-    clock: await facts.clock(order.clubId),
+    clock,
     finished,
     now: now.getTime(),
     endedAt: club.finishedAt?.getTime(),

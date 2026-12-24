@@ -67,6 +67,7 @@ import {
   writerRecommendations,
 } from "../schema";
 import { CANCELED } from "../repositories/orders";
+import { countFinishedStmt } from "../repositories/reads";
 import { keepBeforeErasure } from "../repositories/report-copies";
 
 type Entry = {
@@ -314,6 +315,7 @@ async function erasureStatements(
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
     ...keepBeforeErasure(db, userId),
+    countFinishedStmt(db, userId),
     ...handover,
     ...left,
     // What others took part in, in a club that stays, is its leader's from now on: a meeting people may hold tickets to, a poll with

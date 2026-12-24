@@ -16,7 +16,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Sentry from "@sentry/react-native";
 import { Alert, AppState } from "react-native";
 import { API_URL } from "./web-url";
-import { enqueue, flush, type SyncOp, type SyncTransport } from "./sync-queue";
+import { enqueue, flush, shareAgain, type SyncOp, type SyncTransport } from "./sync-queue";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
@@ -111,8 +111,7 @@ async function askAndShare(ops: SyncOp[]) {
   if (!(await askToShare(true))) return;
   try {
     await api.post("/me/share-consent");
-    for (const { id, resource, payload } of ops)
-      await enqueue(readerKey(QUEUE), { id, resource, verb: "update", payload });
+    await shareAgain(readerKey(QUEUE), ops);
     await syncNow();
   } catch (error) {
     Alert.alert(

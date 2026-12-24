@@ -1,7 +1,7 @@
 // What a read's and a seat's own moves do to its money: the price a leader may set, the order on a reader's seat, and the refunds a
 // removal, a cancel and a leader's deleted account set off.
 import type * as W from "@foxing/types";
-import { finishEndedReads, leaderDomain, schema } from "@foxing/core";
+import { deleteAccount, finishEndedReads, leaderDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -21,7 +21,7 @@ import {
   pricedRead,
   sweep,
 } from "./money";
-import { DAY, db, json, seatOf, wipe } from "./test-api";
+import { DAY, db, json, noMoney, seatOf, wipe } from "./test-api";
 
 /** The leader's own seat, which the read's own routes ask for. */
 const seatLeader = (readId: string, userId = "leader") =>
@@ -49,6 +49,26 @@ const payable = (userId: string) =>
       payoutsEnabled: true,
       currency: "usd",
     });
+
+/** A reader finishes the first `chapters` of read "r1"'s book. */
+async function finish(userId: string, chapters: number, daysAgo: number) {
+  const readThroughId = `rt_${userId}`;
+  await db()
+    .insert(schema.readThroughs)
+    .values({ id: readThroughId, userId, bookId: "book_r1", startedAt: new Date(1) });
+  await db()
+    .insert(schema.readerChapters)
+    .values(
+      Array.from({ length: chapters }, (_, i) => ({
+        readThroughId,
+        userId,
+        bookId: "book_r1",
+        chapterId: `r1_ch${i}`,
+        finishedAt: new Date(Date.now() - daysAgo * DAY),
+        source: "done",
+      })),
+    );
+}
 
 /** A running monthly read with its leader seated. */
 async function monthlyRead() {
@@ -168,29 +188,37 @@ describe("a read's money", () => {
     expect(after.clubs[0].refundCents).toBe(0);
   });
 
+  it("refunds a deleted reader of a self-paced read by what they had finished", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { selfPaced: true });
+    await datedChapters("r1", 4, 0);
+    await seatLeader("r1");
+    const some = await buySeat(f, "r1", "some");
+    await finish("some", 3, -1);
+    const none = await buySeat(f, "r1", "none");
+    // Deleted before Foxing counted: nothing says what they had read.
+    const before = await buySeat(f, "r1", "before");
+    for (const id of ["some", "none", "before"]) await deleteAccount(db(), id, {}, noMoney());
+    await db()
+      .update(schema.orders)
+      .set({ chaptersFinished: null })
+      .where(eq(schema.orders.id, before));
+    expect(await orderOf(some)).toMatchObject({ userId: null, chaptersFinished: 3 });
+
+    expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(200);
+    expect(f.asked.refunds.map((r) => [r.paymentIntentId, r.amountCents]).sort()).toEqual(
+      [
+        [`pi_${none}`, 1000],
+        [`pi_${some}`, 250],
+      ].sort(),
+    );
+  });
+
   it("counts a self-paced read's chapters finished since the seat was paid for, and tells the leader first", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { selfPaced: true });
     await datedChapters("r1", 4, 0);
     await seatLeader("r1");
-    const finish = async (userId: string, chapters: number, daysAgo: number) => {
-      const readThroughId = `rt_${userId}`;
-      await db()
-        .insert(schema.readThroughs)
-        .values({ id: readThroughId, userId, bookId: "book_r1", startedAt: new Date(1) });
-      await db()
-        .insert(schema.readerChapters)
-        .values(
-          Array.from({ length: chapters }, (_, i) => ({
-            readThroughId,
-            userId,
-            bookId: "book_r1",
-            chapterId: `r1_ch${i}`,
-            finishedAt: new Date(Date.now() - daysAgo * DAY),
-            source: "done",
-          })),
-        );
-    };
     const back = async (query: string, user = "leader") =>
       json<W.RefundsDue>(await call(f, "GET", `/reads/r1/refunds?why=${query}`, user));
     expect(await back("canceled")).toEqual({ cents: null, inApp: false });

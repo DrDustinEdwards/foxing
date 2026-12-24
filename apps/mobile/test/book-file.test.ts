@@ -22,9 +22,13 @@ vi.mock("expo-file-system/legacy", () => ({
   }),
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async (dir: string) =>
-    Array.from(files.keys())
-      .filter((name) => name.startsWith(dir))
-      .map((name) => name.slice(dir.length)),
+    Array.from(
+      new Set(
+        Array.from(files.keys())
+          .filter((name) => name.startsWith(dir))
+          .map((name) => name.slice(dir.length).split("/")[0]),
+      ),
+    ),
   readAsStringAsync: async (path: string) => {
     const text = files.get(path);
     if (text === undefined) throw new Error("no file");
@@ -210,6 +214,26 @@ test("the folder is left out of the phone's backup, and a book opens even when i
     expect(rules.match(/domain="file" path="([^"]+)"/g)).toEqual(
       Array.from(rules.matchAll(/domain="sharedpref"/g), () => 'domain="file" path="offline/"'),
     );
+});
+
+test("what the build before downloaded is moved, and opens with no connection", async () => {
+  const last = "cache/books/reader-1/";
+  files.set(`${last}book-1.epub`, "old book").set(`${last}book-1.epub.etag`, '"v1"');
+  files.set(`${last}book-1.epub.5.part`, "half").set(`${last}pages.json`, "{}");
+  files.set("cache/books/reader-2/book-9.epub", "theirs");
+  // One downloaded again already keeps its own version.
+  files.set(`${last}book-2.epub`, "old").set(`${last}book-2.epub.etag`, '"v1"');
+  files.set("doc/offline/reader-1/book-2.epub", "newer");
+  expect((await downloadedBooks("reader-1")).toSorted()).toEqual(["book-1", "book-2"]);
+  online = false;
+  expect(await open()).toBe(file);
+  expect(Object.fromEntries(files)).toEqual({
+    [file]: "old book",
+    [`${file}.etag`]: '"v1"',
+    "doc/offline/reader-1/book-2.epub": "newer",
+    "doc/offline/reader-1/pages.json": "{}",
+    "doc/offline/reader-2/book-9.epub": "theirs",
+  });
 });
 
 test("removing a download takes that book alone, and a check under way does not bring it back", async () => {

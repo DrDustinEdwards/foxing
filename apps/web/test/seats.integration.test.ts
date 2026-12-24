@@ -51,7 +51,7 @@ describe("a seat", () => {
       quantity: 1,
       trialDays: null,
       idempotencyKey: `checkout:${orderId}`,
-      refunds: expect.stringContaining("7 days after each payment"),
+      refunds: expect.stringContaining("7 days after you pay"),
     });
     const held = await seatOf("r1", "reader");
     expect(held).toMatchObject({ status: "pending_payment", ownCopy: true, shareEmail: true });
