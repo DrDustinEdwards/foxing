@@ -60,7 +60,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     const headers: Record<string, string> = { Accept: accept };
     const raw = isBlob(body);
     const sent = raw ? body : JSON.stringify(body);
-    if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
+    if (body !== undefined)
+      headers["Content-Type"] = raw ? body.type || "application/octet-stream" : "application/json";
     Object.assign(headers, await opts.headers?.());
 
     try {
@@ -101,9 +102,14 @@ export function createApiClient(opts: ApiClientOptions = {}) {
   let asking: Promise<boolean> | null = null;
 
   /** A write; the first one that shares something asks its writer first, then is sent again as they answered. */
-  async function write<T>(method: string, path: string, body?: Body): Promise<T> {
+  async function write<T>(
+    method: string,
+    path: string,
+    body?: Body,
+    signal?: AbortSignal,
+  ): Promise<T> {
     try {
-      return await request<T>(method, path, body);
+      return await request<T>(method, path, body, signal);
     } catch (err) {
       if (!(err instanceof ApiError && err.code === "share_consent" && opts.askToShare)) throw err;
       const alone = privateWrite(path, body);
@@ -140,7 +146,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
 
   return {
     get: <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal),
-    post: <T>(path: string, body: Body = {}) => write<T>("POST", path, body),
+    post: <T>(path: string, body: Body = {}, signal?: AbortSignal) =>
+      write<T>("POST", path, body, signal),
     put: <T>(path: string, body?: Body) => write<T>("PUT", path, body),
     patch: <T>(path: string, body: Body) => write<T>("PATCH", path, body),
     delete: <T>(path: string, body?: Body) => request<T>("DELETE", path, body),

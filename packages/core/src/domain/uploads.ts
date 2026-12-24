@@ -3,6 +3,7 @@
 // every other read that shows a book to somebody carries `visibleTo` (repositories/catalog/books.ts). It has no epub_url until its
 // files are ready, so nothing can open it before.
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { UPLOAD_MAX_BYTES, UPLOAD_TOO_BIG } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { and, asc, count, eq, lt } from "drizzle-orm";
 import { inList, type Db } from "../db";
@@ -24,7 +25,6 @@ import { isKindle, openKindle } from "./kindle";
 import { BookFileError, DRM, openZip, UNREADABLE, type Zip, type ZipSource } from "./zip";
 
 const MB = 1024 * 1024;
-export const UPLOAD_MAX_BYTES = 40 * MB;
 const UNPACK_LIMITS = { files: 5000, fileBytes: 50 * MB, totalBytes: 200 * MB };
 const UPLOAD_LIMIT = 50;
 const PUTS_AT_ONCE = 6; // Cloudflare's limit on open connections
@@ -60,7 +60,7 @@ export async function addUpload(
   userId: string,
   file: { size: number; body: ReadableStream<Uint8Array> },
 ): Promise<W.UploadItem> {
-  if (file.size > UPLOAD_MAX_BYTES) throw domainErrors.validation("That file is over 40 MB.");
+  if (file.size > UPLOAD_MAX_BYTES) throw domainErrors.validation(UPLOAD_TOO_BIG);
   const [{ n }] = await db
     .select({ n: count() })
     .from(books)

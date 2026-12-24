@@ -14,9 +14,9 @@ import {
   sweepUploads,
   unpackUpload,
   uploadFilesOf,
-  UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
+import { UPLOAD_MAX_BYTES } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";

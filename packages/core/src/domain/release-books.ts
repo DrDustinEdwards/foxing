@@ -2,7 +2,7 @@
 // 'release', slug r_...) with its stated rights (book_rights) and one stored file per chapter, reader/<slug>/ch-<chapter id>.xhtml;
 // an imported EPUB's pictures and styles sit under res/. index.json beside them holds what the reader's manifest needs without
 // opening a chapter. Foxing's form and Carrel both come in through putReleaseChapter. Who may open a chapter is the gate's to say.
-import type { CreateReleaseInput, UpdateReleaseInput } from "@foxing/types";
+import { type CreateReleaseInput, UPLOAD_MAX_BYTES, type UpdateReleaseInput } from "@foxing/types";
 import type * as W from "@foxing/types";
 import {
   and,
@@ -36,7 +36,7 @@ import { fileKey, listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
 import { SEATED } from "./membership";
 import { bookSlug } from "./text";
-import { deleteFiles, sweepOrphanFiles, UPLOAD_MAX_BYTES } from "./uploads";
+import { deleteFiles, sweepOrphanFiles } from "./uploads";
 import { assertAllowed } from "./word-filter";
 import { pageChapters } from "./writer-page";
 
