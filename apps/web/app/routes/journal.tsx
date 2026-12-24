@@ -107,9 +107,7 @@ function LeadPost({ post, cover }: { post: Post; cover?: ImageAttributes }) {
               })}
             />
           </div>
-        ) : (
-          <div className="fx-journal-box-2" aria-hidden="true" />
-        )}
+        ) : null}
         <div className="cap-stack" data-gap="4">
           <div className="cap-stack" data-gap="3">
             {post.featured || post.publishedAt ? (

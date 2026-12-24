@@ -176,6 +176,15 @@ describe("catalog browse + detail", () => {
     expect(res.books.map((b) => b.slug)).toEqual(["pride-and-prejudice-austen"]);
   });
 
+  it("offers different short books on different days", async () => {
+    for (let i = 0; i < 6; i++) await seedBook(`short-${i}`);
+    await db().update(schema.books).set({ wordCount: 20_000 });
+    const on = async (day: number) =>
+      (await catalogRepo.listShortBooks(db(), day, 2)).map((b) => b.id);
+    expect(await on(1)).toEqual(await on(1));
+    expect(new Set((await Promise.all([1, 2, 3, 4, 5].map(on))).flat()).size).toBeGreaterThan(2);
+  });
+
   it("resolves a book by slug, including community books (noindex pages)", async () => {
     const community = await catalogRepo.getPublicBook(db(), "a-modern-community-title");
     expect(community?.sourceType).toBe("community");
@@ -256,7 +265,7 @@ describe("journal tags + archive", () => {
           title: "On Dostoyevsky",
           slug: "on-dostoyevsky",
           content: "...",
-          excerpt: "A close reading.",
+          excerpt: "A close reading -- slowly.",
           tags: ["russian-literature", "philosophy"],
           isPublished: true,
           publishedAt: new Date("2026-01-15"),
@@ -278,6 +287,11 @@ describe("journal tags + archive", () => {
           isPublished: false,
         },
       ]);
+  });
+
+  it("draws an excerpt's typed dash, as the post's own text does", async () => {
+    const { posts } = await catalogRepo.listPublishedPosts(db());
+    expect(posts.at(-1)?.excerpt).toBe("A close reading — slowly.");
   });
 
   it("counts tags across published posts only", async () => {
