@@ -6,9 +6,7 @@ import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, clear the rest.
 const screening: companion.StructuredCaller = async (args) => ({
-  value: String(args.messages[0]?.content).includes("SELL")
-    ? { verdict: "hold", reason: "spam" }
-    : { verdict: "clear", reason: "other" },
+  value: String(args.messages[0]?.content).includes("SELL") ? { harm: "spam" } : { harm: "none" },
   usage: companion.emptyUsage(),
 });
 async function call<T = Record<string, never>>(

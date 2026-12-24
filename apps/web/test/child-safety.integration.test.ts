@@ -15,8 +15,8 @@ import { callApi, noMoney, seedBook, seedUser, testApi, db, wipe } from "./test-
 // The model stands in as: a child is at risk in whatever says MEET, and nothing else is held.
 const screening: companion.StructuredCaller = async (args) => ({
   value: String(args.messages[0]?.content).includes("MEET")
-    ? { verdict: "hold", reason: "child_safety" }
-    : { verdict: "clear", reason: "other" },
+    ? { harm: "child_safety" }
+    : { harm: "none" },
   usage: companion.emptyUsage(),
 });
 const app = testApi({
