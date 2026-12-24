@@ -51,5 +51,5 @@ test("an entry is edited from what it says, its rating can be cleared, and a ref
   act(() => form.now.set({ ratingHalf: halvesFrom(0) }));
   answer = undefined;
   expect(await form.now.save("b1")).toBe(false);
-  expect(sent).toEqual([{ ...entry, kind: "update", ratingHalf: null }]);
+  expect(sent).toEqual([{ kind: "update", id: "d1", ratingHalf: null }]);
 });

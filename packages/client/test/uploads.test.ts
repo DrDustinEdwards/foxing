@@ -18,7 +18,9 @@ test("a file goes raw, with a type even when the phone knows none", async () => 
   const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) =>
     Response.json({ bookId: "b1" }, { status: 202 }),
   );
-  expect(await sendUpload(createApiClient({ fetch }), file)).toEqual({ bookId: "b1" });
+  expect(await sendUpload(createApiClient({ fetch }), file, UPLOAD_WAIT_MS)).toEqual({
+    bookId: "b1",
+  });
   const init = fetch.mock.calls[0][1];
   expect(init?.body).toBe(file);
   expect(init?.headers).toMatchObject({ "Content-Type": "application/octet-stream" });
@@ -33,7 +35,7 @@ test("a transfer that hangs, even when stopped, ends as a failure", async () => 
       return new Promise(() => {});
     },
   });
-  const sent = expect(sendUpload(api, new Blob(["book"]))).rejects.toMatchObject({
+  const sent = expect(sendUpload(api, new Blob(["book"]), UPLOAD_WAIT_MS)).rejects.toMatchObject({
     code: "timeout",
   });
   await vi.advanceTimersByTimeAsync(UPLOAD_WAIT_MS);

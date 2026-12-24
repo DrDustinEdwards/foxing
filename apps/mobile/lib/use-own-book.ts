@@ -1,5 +1,5 @@
 import { OFFLINE_MESSAGE, useUploadBook } from "@foxing/client";
-import { uploadProblem } from "@foxing/client/uploads";
+import { uploadProblem, UPLOAD_WAIT_MS } from "@foxing/client/uploads";
 import { onlineManager } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 
 /** The reader's own DRM-free book, picked from the phone's files and sent to become a private book in their library. */
 export function useOwnBook() {
-  const upload = useUploadBook();
+  const upload = useUploadBook(UPLOAD_WAIT_MS);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
 

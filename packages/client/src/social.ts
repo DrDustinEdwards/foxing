@@ -340,6 +340,11 @@ export function useUpdateDiaryEntry() {
   const api = useApi();
   return useWrite<Partial<DiaryInput> & { id: string }>({
     write: ({ id, bookId: _bookId, ...input }) => api.patch(path`/diary/${id}`, input),
+    optimistic: ({ id, bookId: _bookId, logDate: _logDate, ...input }) => [
+      patch<W.DiaryEntry[]>(keys.diary, (d) =>
+        d.map((e) => (e.id === id ? { ...e, ...input } : e)),
+      ),
+    ],
     invalidates: () => DIARY_TOUCHES,
   });
 }

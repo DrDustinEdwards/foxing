@@ -334,10 +334,10 @@ export function useMarkNotificationsRead() {
 }
 
 /** The reader's own DRM-free EPUB or Kindle file, sent raw: it becomes a private book in the library, ready once unpacked. */
-export function useUploadBook() {
+export function useUploadBook(waitMs?: number) {
   const api = useApi();
   return useWrite<Blob, W.UploadItem>({
-    write: (file) => sendUpload(api, file),
+    write: (file) => sendUpload(api, file, waitMs),
     invalidates: () => [keys.library],
   });
 }

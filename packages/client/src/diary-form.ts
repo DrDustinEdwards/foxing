@@ -48,10 +48,16 @@ export function useDiaryForm(entry?: WrittenEntry) {
     error,
     pending,
     save: async (bookId: string) => {
-      const body = { ...fields, review: fields.review.trim() || null };
-      return Boolean(
-        await (entry ? update.run({ id: entry.id, ...body }) : create.run({ bookId, ...body })),
+      const tidy = (f: DiaryFields) => ({ ...f, review: f.review.trim() || null });
+      const body = tidy(fields);
+      if (!entry) return Boolean(await create.run({ bookId, ...body }));
+      // An edit sends only what the reader changed, so a form opened from an older list cannot put old values back.
+      const before = tidy(first);
+      const change = Object.fromEntries(
+        Object.entries(body).filter(([k, v]) => v !== before[k as keyof DiaryFields]),
       );
+      if (Object.keys(change).length === 0) return true;
+      return Boolean(await update.run({ id: entry.id, ...change }));
     },
   };
 }

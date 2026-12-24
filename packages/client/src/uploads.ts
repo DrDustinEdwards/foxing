@@ -37,15 +37,19 @@ export const uploadWords = (book: Partial<Pick<LibraryEntry, "fileProblem">>) =>
 /** Long enough for the largest file at about 0.6 megabits a second. */
 export const UPLOAD_WAIT_MS = 10 * 60_000;
 
-/** Sends the file raw. The wait has an end of its own, since a phone's transfer can hang without failing, even when told to stop. */
-export async function sendUpload(api: ApiClient, file: Blob): Promise<UploadItem> {
+/**
+ * Sends the file raw. A phone's transfer can hang without failing, even when told to stop, so the phone gives the wait an end; a
+ * browser's ends by itself.
+ */
+export async function sendUpload(api: ApiClient, file: Blob, waitMs?: number): Promise<UploadItem> {
+  if (waitMs === undefined) return api.post<UploadItem>("/uploads", file);
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       reject(new ApiError(0, "timeout", "The upload took too long."));
       stop.abort();
-    }, UPLOAD_WAIT_MS);
+    }, waitMs);
   });
   try {
     return await Promise.race([api.post<UploadItem>("/uploads", file, stop.signal), late]);
