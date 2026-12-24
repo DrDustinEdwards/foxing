@@ -236,12 +236,13 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             A monthly seat in a read with dated chapters: the month just paid, if no chapter has
-            opened since you paid. If the leader cancels the read or removes you, you get back the
-            same and no more.
+            opened since you paid. If the leader cancels the read, finishes it before its last
+            chapter opens, or removes you, you get back the same and no more.
           </li>
           <li>
-            If the leader cancels a read with dated chapters or removes you after its second chapter
-            opens, a seat paid for once gets back the share for the chapters that had not opened.
+            If the leader cancels a read with dated chapters, finishes it before its last chapter
+            opens, or removes you, all after its second chapter opens, a seat paid for once gets
+            back the share for the chapters that had not opened.
           </li>
           <li>
             If the leader cancels a read at your own pace, or removes you, you get all your money

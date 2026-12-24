@@ -1,8 +1,15 @@
 // What a read's and a seat's own moves do to its money: the price a leader may set, the order on a reader's seat, and the refunds a
 // removal, a cancel and a leader's deleted account set off.
 import type * as W from "@foxing/types";
-import { deleteAccount, finishEndedReads, leaderDomain, schema } from "@foxing/core";
-import { eq } from "drizzle-orm";
+import {
+  deleteAccount,
+  finishEndedReads,
+  leaderDomain,
+  ordersRepo,
+  readGate,
+  schema,
+} from "@foxing/core";
+import { eq, gt, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Fake,
@@ -258,6 +265,41 @@ describe("a read's money", () => {
     expect(f.asked.refunds).toHaveLength(2);
   });
 
+  it("refunds the unopened share when a dated read is finished early, and opens nothing more", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await datedChapters("r1", 3, 7);
+    await seatLeader("r1");
+    const orderId = await buySeat(f, "r1", "reader");
+    const due = await call(f, "GET", "/reads/r1/refunds?why=finished", "leader");
+    expect(await json(due)).toEqual({ cents: 700, inApp: false });
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${orderId}`, amountCents: 700 }]);
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+
+    // A day on, the other chapters' dates have come: they stay closed, and nothing more or less is owed.
+    const at = (days: number) => new Date(Date.now() - days * DAY);
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: at(1) })
+      .where(gt(schema.readChapters.opensAt, new Date()));
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: at(9) })
+      .where(inArray(schema.readChapters.chapterId, ["r1_ch0", "r1_ch1", "r1_ch2"]));
+    await db()
+      .update(schema.clubs)
+      .set({ finishedAt: at(2) });
+    const gate = await readGate(db(), "reader", "r1");
+    expect(gate?.chapters.map((c) => gate.isOpen(c.chapterId))).toEqual([
+      ...Array.from({ length: 3 }, () => true),
+      ...Array.from({ length: 7 }, () => false),
+    ]);
+    expect(await ordersRepo.readClock(db(), "r1", new Date())).toMatchObject({ opened: 3 });
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect(f.asked.refunds).toHaveLength(1);
+  });
+
   it("leaves a monthly seat bought after the finish alone when the finish is asked for again", async () => {
     const f = fakeStripe();
     await pricedRead("r1", {
@@ -452,7 +494,7 @@ describe("a leader who deletes their account", () => {
     f.set.balanceCents = share;
     f.set.pendingCents = 0;
     f.set.refuseReversal = false;
-    await sweep(f, new Date(Date.now() + 2 * 60 * 60_000));
+    await sweep(f);
     const back = Math.ceil((share + cardFeeCents) / 2);
     expect(f.asked.reversals).toMatchObject([{ amountCents: back }]);
     expect((await paymentsOf(orderId))[0]).toMatchObject({ debtCents: 0, leaderId: null });

@@ -140,7 +140,7 @@ export function refundTerms(what: {
       : `You can get your money back for ${DAYS} days, ${BARELY_READ}. ${ended}, you get it all back ${BARELY_READ}, and otherwise the share for the chapters you had not finished.`;
   return recurs(what.priceKind)
     ? "You can get back the month just paid if no chapter has opened in it."
-    : `You can get your money back until the second chapter opens. ${ended} after that, you get back the share for the chapters that had not opened.`;
+    : `You can get your money back until the second chapter opens. If the leader cancels the read, finishes it early, or removes you after that, you get back the share for the chapters that had not opened.`;
 }
 
 /** A price paid again each month or year, by a subscription at Stripe, until it is stopped. */
