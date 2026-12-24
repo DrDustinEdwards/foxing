@@ -1,14 +1,16 @@
-/* Foxing on Capsomer: the fox family, Capsomer's foxing site layer (Foxing's cream and charcoal
-   neutrals, its faces and its on state), Capsomer's header, controls and notices. Foxing's own classes are in ./styles, by area,
-   unlayered, so they win over Capsomer's where they meet. Its reset is a sublayer of cap.reset, so it sits
-   under every Capsomer layer whichever stylesheet names the layers first (the admin's admin-shell.css
-   link can load before this file, and a top-level reset layer then ranked above all of Capsomer). */
+/* Foxing on Capsomer: the fox family under Capsomer's foxing site layer (grays, fox for the main
+   action, Archivo and Literata, one 8px corner), Capsomer's header, controls and notices. Foxing's own
+   classes are in ./styles, by area, unlayered, so they win over Capsomer's where they meet. Its reset is a
+   sublayer of cap.reset, so it sits under every Capsomer layer whichever stylesheet names the layers first. */
 @layer cap;
 @import "capsomer/tokens.css";
 @import "capsomer/family-fox.css" layer(cap.tokens);
 @import "capsomer/site-foxing.css";
 /* Size-matched local fallbacks for the stack site-foxing names second, so the swap to each webfont does not move text. */
 @import "capsomer/fallback-fonts.css";
+/* Archivo (one file, both widths) and Literata, from our own origin, font-display: optional. */
+@import "capsomer/fonts-archivo.css";
+@import "capsomer/fonts-literata.css";
 @import "capsomer/base.css";
 @import "capsomer/layout.css";
 @import "capsomer/text.css";
@@ -40,6 +42,7 @@
 @import "capsomer/time.css";
 @import "./styles/reset.css" layer(cap.reset.foxing);
 @import "./styles/base.css";
+@import "./styles/blocks.css";
 @import "./styles/shell.css";
 @import "./styles/ui.css";
 @import "./styles/catalog.css";

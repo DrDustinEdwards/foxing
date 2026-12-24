@@ -32,7 +32,7 @@ export function useFinishChapter() {
   const api = useApi();
   return useWrite<
     { bookId: string; chapterId: string } & W.FinishChapterInput,
-    { chapters: W.ReaderChapter[] }
+    { chapters: W.ReaderChapter[]; finished: string[] }
   >({
     write: ({ bookId, chapterId, ...input }) =>
       api.put(path`/books/${bookId}/chapters/${chapterId}/finished`, input),

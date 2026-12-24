@@ -14,6 +14,7 @@ import {
   releasesDomain,
   finishChapter,
   finishChapterInput,
+  finishedChapterIds,
   mergeChapter,
   mergeChapterInput,
   searchListings,
@@ -82,7 +83,9 @@ chapterRoutes.put("/books/:id/chapters/:chapterId/finished", rateLimit("write"),
     includeEarlier ?? false,
     new Date(),
   );
-  return c.json({ chapters });
+  // Every chapter of the book this reader has finished: the last chapter's finish is the book's only when all are.
+  const finished = [...(await finishedChapterIds(c.get("db"), session.id, book.id))];
+  return c.json({ chapters, finished });
 });
 
 // The book as one EPUB, for the phone. Packed from the stored files as it is sent; the ETag is the stored book's version. A viewer

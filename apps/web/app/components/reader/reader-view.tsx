@@ -3,7 +3,7 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
@@ -20,6 +20,7 @@ import {
   type ReaderSettings,
   SETTINGS_KEY,
 } from "~/lib/reader/settings";
+import { chapterAt, ChapterLeft, type ReaderChapterRow } from "./chapter-left";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
@@ -41,6 +42,9 @@ import {
 } from "./reader-panels";
 import { useReaderEngine } from "./use-reader-engine";
 
+// The finish button and what follows it: nothing of it is on the first screen.
+const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
+
 interface ReaderViewProps {
   book: { id: string; slug: string; title: string; author: string };
   manifestUrl: string;
@@ -53,6 +57,9 @@ interface ReaderViewProps {
   initialLocator: Locator | null;
   /** A release on its writer's page: what to offer at the end of a chapter. */
   after: AfterChapter | null;
+  /** The book's body chapters, for the time left and for finishing one. */
+  chapters: ReaderChapterRow[];
+  coverUrl: string | null;
 }
 
 /** A passage the reader picked. The id is the note's to be: a second press or a retry saves the same one. */
@@ -146,6 +153,7 @@ export function ReaderView(props: ReaderViewProps) {
     },
   );
 
+  const chapterIndex = chapterAt(props.chapters, place?.href);
   const canvas = READING_CANVAS[settings.theme];
   const companion = useReaderHelp(bookId, read?.id, canvas);
   usePageKeys(
@@ -249,6 +257,34 @@ export function ReaderView(props: ReaderViewProps) {
           className="relative fx-reader-view-box-2"
           style={{ maxWidth: !settings.scroll && settings.columns === 2 ? "64rem" : "40rem" }}
         />
+      </div>
+
+      {/* One row of one height under the page: the time left, or the finish button at a chapter's end. A row that
+          came and went would resize the page, and the engine would lay it out again under the button. */}
+      <div className="fx-chapter-strip">
+        <ChapterLeft
+          minutes={props.chapters[chapterIndex]?.minutes ?? null}
+          progression={Number(place?.locations?.progression ?? 0)}
+        />
+        {signedIn && !props.after ? (
+          <Suspense>
+            <ChapterDone
+              bookId={bookId}
+              bookTitle={book.title}
+              slug={book.slug}
+              coverUrl={props.coverUrl}
+              withRead={read?.name ?? null}
+              chapters={props.chapters}
+              index={chapterIndex}
+              show={chapterEnd}
+              onNext={(href) => {
+                leavePage();
+                jump();
+                engine?.goToHref(href);
+              }}
+            />
+          </Suspense>
+        ) : null}
       </div>
 
       {props.after ? (

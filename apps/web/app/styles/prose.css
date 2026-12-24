@@ -1,6 +1,6 @@
 /* An essay, a chapter or a book's description: running prose from stored HTML. */
 .article-prose {
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   font-size: var(--fs-h3);
   line-height: var(--leading-airy);
   color: var(--muted);
