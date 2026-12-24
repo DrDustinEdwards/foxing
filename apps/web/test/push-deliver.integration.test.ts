@@ -318,6 +318,24 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     expect(plan("report_received").action).toBe("wait");
   });
 
+  it("tells no one of what a live test account wrote, unless a child is at risk", async () => {
+    await seedReader({ tokens: ["live"] });
+    await seedUser("t1");
+    await db()
+      .update(schema.user)
+      .set({ email: "e2e-plus@foxing.app" })
+      .where(eq(schema.user.id, "t1"));
+    const report = { reporterId: "t1", targetId: "p1", createdAt: new Date() };
+    await db()
+      .insert(schema.reports)
+      .values([
+        { ...report, id: "r1", targetType: "club_post", reason: "spam" },
+        { ...report, id: "r2", targetType: "annotation", reason: "child_safety" },
+      ]);
+    expect(await reportNotices.writeReportNotices(db(), ["u1@example.com"], Date.now())).toBe(1);
+    expect((await row())?.dedupeKey).toBe("report:r2");
+  });
+
   it("sends no email to a reader with a phone unless they ask for copies", async () => {
     const id = await seed({ tokens: ["ExponentPushToken[x]"], notifType: "chapter_open" });
     const mailer = stubMailer();

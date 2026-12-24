@@ -1,6 +1,6 @@
 // Tells Foxing's admins that something waits on /admin/reports: a member's report, or a piece the check held. Run by the
 // five-minute job, so every way a report is made is covered without each one saying so.
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { insertChunks, type Db } from "../db";
 import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import { notifications, reportCopies, reports, user } from "../schema";
@@ -10,6 +10,10 @@ import { DAY_MS } from "../time";
 // Far enough back that a report made while the job was failing is still told. Each is told once, by its key, but a child safety
 // report is told again every day until an admin answers it: Foxing never erases one unanswered.
 const RECENT_MS = 7 * DAY_MS;
+
+// The accounts the live browser tests sign in as (apps/web/scripts/e2e-account.mjs). They post on the live site, so the check
+// holds some of what they write: those wait on the reports page like any other, but no admin is told, unless a child is at risk.
+const TEST_ACCOUNTS = ["e2e", "e2e-plus", "e2e-b", "e2e-c"].map((name) => `${name}@foxing.app`);
 
 const KINDS: Record<ReportTarget, string> = {
   club_post: "a post in a club",
@@ -43,6 +47,16 @@ export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: n
       .where(
         and(
           eq(reports.status, "open"),
+          or(
+            eq(reports.reason, CHILD_SAFETY),
+            notInArray(
+              reports.reporterId,
+              db
+                .select({ id: user.id })
+                .from(user)
+                .where(inArray(sql`lower(${user.email})`, TEST_ACCOUNTS)),
+            ),
+          ),
           or(gt(reports.createdAt, new Date(since)), eq(reports.reason, CHILD_SAFETY)),
         ),
       ),
