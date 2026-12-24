@@ -15,6 +15,7 @@ import {
   priceIdForPlan,
   recurs,
   refundAsk,
+  refundTerms,
   taxCode,
   tierForStatus,
   withTax,
@@ -41,6 +42,7 @@ import {
   openCheckout,
   clubPage,
   seatName,
+  refundsOf,
   requireOpenTo,
   sells,
   sellsFor,
@@ -99,6 +101,7 @@ export async function startPlusCheckout(
     trialDays: profile?.subscriptionStatus ? null : TRIAL_DAYS,
     successUrl: `${origin}/settings?billing=success`,
     cancelUrl: `${origin}/settings?billing=canceled`,
+    refunds: refundTerms(order),
   });
 }
 
@@ -231,6 +234,7 @@ export async function startSeatCheckout(
     trialDays: null,
     successUrl: `${page}?order=${claimed.id}`,
     cancelUrl: page,
+    refunds: refundsOf(club, claimed),
   });
 }
 
@@ -260,16 +264,21 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
  * the rule allows nothing. The money goes back first: a subscription stopped first would end the order, and an ended order is refunded
  * nothing. The refund is written down here by the code Stripe's own event runs; the five-minute job takes the leader's share back.
  * What was bought in a phone app only its store can give back: the order closes, no leader is paid for it, and its buyer is told to ask.
+ * A finished read's seat that is owed only a share stays, as a card's does, until the store reports its refund.
  */
 export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
   if (cents > 0 && order.provider !== "stripe") {
     logEvent("billing_store_refund_owed", { orderId: order.id, cents }, { level: "error" });
-    await ordersRepo.runBatch(m.db, [
+    const stays = by === "finished" && cents < payment.amountCents - payment.refundedCents;
+    const end = () => [
       ordersRepo.setOrderStmt(m.db, order.id, { status: "expired" }, ["paid", "past_due"]),
       leftLeadersRepo.noLeaderStmt(m.db, payment.id),
       ...boughtRepo.endStmts(m.db, order),
+    ];
+    await ordersRepo.runBatch(m.db, [
+      ...(stays ? [] : end()),
       ...(order.userId ? [askStoreNotice(m.db, order, order.userId)] : []),
     ]);
     return 0;
@@ -287,10 +296,7 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
-  if (
-    order.stripeSubscriptionId &&
-    (cents > 0 || by === "removed" || by === "canceled" || refunded)
-  )
+  if (order.stripeSubscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
     await m.client.endSubscription(order.stripeSubscriptionId, "now");
   return payment?.stripePaymentIntentId ? cents : 0;
 }
@@ -333,16 +339,17 @@ export async function refundTickets(m: Money, clubId: string, userId: string): P
   }
 }
 
-/** The leader removed a paying reader: the unopened share goes back and a monthly seat stops. Returns the cents refunded. */
+/** The leader removed a paying reader: what the rule owes them goes back and a monthly seat stops. Returns the cents refunded. */
 export async function refundSeat(m: Money, clubId: string, userId: string): Promise<number> {
   const order = await ordersRepo.getSeatOrder(m.db, clubId, userId);
   return order ? refund(m, order, "removed", new Date()) : 0;
 }
 
 /**
- * A read ends. Canceled: every paid seat and class gets back what the refund rule allows, monthly seats stop, and open checkouts close.
- * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded. Every order is tried, so
- * one Stripe refuses never keeps the rest from their money; the first failure is then thrown, and asking again finishes the job.
+ * A read is canceled or finished: every order gets back what the refund rule allows, monthly seats stop, and open checkouts close.
+ * Ending, a writer's page stops selling its membership: each stops at the end of what is paid for, with no refund. Returns how many
+ * orders were refunded. Every order is tried, so one Stripe refuses never keeps the rest from their money; the first failure is then
+ * thrown, and asking again finishes the job.
  */
 export async function closeReadBilling(
   m: Money,
@@ -360,11 +367,10 @@ export async function closeReadBilling(
         if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
         if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
         await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-      } else if (why === "canceled") {
-        if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
+      } else if (why !== "ending") {
+        if ((await refund(m, order, why, now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
-        const when = why === "ending" ? "period_end" : "now";
-        await m.client.endSubscription(order.stripeSubscriptionId, when);
+        await m.client.endSubscription(order.stripeSubscriptionId, "period_end");
       }
     } catch (err) {
       failed.push(err);

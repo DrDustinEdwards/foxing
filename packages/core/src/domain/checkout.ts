@@ -7,6 +7,7 @@ import {
   CHECKOUT_MS,
   type Store,
   StripeError,
+  refundTerms,
   storePriceCents,
   storeProduct,
 } from "../billing";
@@ -69,11 +70,19 @@ export function seatName(club: Club, group: boolean): string {
   return group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`;
 }
 
+/** Whose seat a row of `clubs` sells. */
+const seatOf = (club: Club) =>
+  club.isWriter ? "writer" : club.currentBookId || club.clubId ? "read" : "club";
+
+/** The refund rule as the buyer of this order is told it at Stripe's checkout. */
+export const refundsOf = (club: Club, order: Pick<Order, "kind" | "priceKind">) =>
+  refundTerms({ ...order, of: seatOf(club), selfPaced: club.selfPaced });
+
 /** The page a checkout comes back to: the read's, the book club's, or the writer's own. */
 export async function clubPage(db: Db, origin: string, club: Club): Promise<string> {
   if (club.isWriter)
     return `${origin}/writers/${(await profilesRepo.getProfileById(db, club.creatorId))?.username}`;
-  return `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
+  return `${origin}/${seatOf(club)}s/${club.slug ?? club.id}`;
 }
 
 export type OpenedCheckout = W.CheckoutResult | W.StoreCheckoutResult;
@@ -103,7 +112,7 @@ export async function openCheckout(
   buyer: Buyer,
   session: Pick<
     Parameters<BillingClient["createCheckoutSession"]>[0],
-    "line" | "trialDays" | "successUrl" | "cancelUrl"
+    "line" | "trialDays" | "successUrl" | "cancelUrl" | "refunds"
   >,
 ): Promise<OpenedCheckout> {
   // Bought in a phone app: the store takes the payment, and its report of it finds this order (store-events.ts).

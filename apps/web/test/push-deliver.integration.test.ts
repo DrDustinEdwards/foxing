@@ -1,7 +1,7 @@
 import { emit, notificationsRepo, planDelivery, push, reportNotices, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, seedUser, wipe } from "./test-api";
+import { DAY, db, seedUser, wipe } from "./test-api";
 
 // 15:00 UTC, 10:00 in New York: outside quiet hours.
 const DAYTIME = Date.UTC(2026, 0, 15, 15, 0, 0);
@@ -274,7 +274,7 @@ describe("email copies (core -> local D1, stub mailer)", () => {
         { ...report, id: "r1", targetType: "club_post", reason: "spam" },
         { ...report, id: "r2", targetType: "annotation", reason: "child_safety" },
       ]);
-    const write = () => reportNotices.writeReportNotices(db(), ["u1@example.com"], at);
+    const write = (now = at) => reportNotices.writeReportNotices(db(), ["u1@example.com"], now);
     expect(await write()).toBe(2);
     expect(await write()).toBe(0);
     const rows = await db().select().from(schema.notifications);
@@ -288,6 +288,21 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     await db().insert(schema.reportCopies).values({ id: "r3", record });
     expect(await write()).toBe(1);
     expect(await write()).toBe(0);
+    const [copied] = await db()
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.dedupeKey, "report:r3"));
+    expect(copied).toMatchObject({
+      type: "report_urgent",
+      body: "About a message. Open the reports page to see it.",
+    });
+    // The two about a child are told again each day until they are answered, however old; the other is not.
+    expect(await write(at + DAY)).toBe(2);
+    expect(await write(at + DAY + 3_600_000)).toBe(0);
+    expect(await write(at + 40 * DAY)).toBe(2);
+    await db().update(schema.reports).set({ status: "dismissed" });
+    await db().delete(schema.reportCopies);
+    expect(await write(at + 41 * DAY)).toBe(0);
     const plan = (notificationType: string) =>
       planDelivery({
         notificationType,

@@ -53,5 +53,9 @@ describe("a book's reading time", () => {
     expect(readingTime(240)).toBe("about 4 hours");
     expect(chapterName({ title: "IX" }, 9)).toBe("Chapter 9");
     expect(chapterName({ title: "The Letter" }, 9)).toBe("The Letter");
+    for (const numeral of ["9", "9.", "XIV.", "xl", "XC", "C", "CII"])
+      expect(chapterName({ title: numeral }, 9)).toBe("Chapter 9");
+    for (const word of ["Civil", "Ill", "Vic", "Lil"])
+      expect(chapterName({ title: word }, 9)).toBe(word);
   });
 });

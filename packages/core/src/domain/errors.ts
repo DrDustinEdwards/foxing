@@ -23,6 +23,12 @@ export const domainErrors = {
   readFull: () => new DomainError("read_full", "Every seat in this read is taken.", 409),
   adultRequired: () =>
     new DomainError("adult_required", "Confirm that you are 18 or older first.", 403),
+  shareConsent: () =>
+    new DomainError(
+      "share_consent",
+      "Agree first to the automated check that reads what you share. Reload the page or update the app to see it.",
+      403,
+    ),
   payoutsRequired: (message = "This read's leader cannot take payments yet.") =>
     new DomainError("payouts_required", message, 409),
   paymentRequired: (message: string) => new DomainError("payment_required", message, 409),

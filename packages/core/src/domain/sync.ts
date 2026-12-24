@@ -36,6 +36,7 @@ import { getProfileById } from "../repositories/profiles";
 import { queuedNoteInput, updateNoteInput } from "../validators/notes";
 import { noteVisibility } from "../enums";
 import { removeNote, saveNote, updateNote } from "./read-notes";
+import { mayScreen } from "./screen";
 
 type ReaderChapterPayload = z.infer<typeof readerChapterPayload>;
 
@@ -79,7 +80,7 @@ export type SyncOpResult = {
   action: SyncDecision["action"];
   reason?: string;
   error?: string;
-  /** A queued note only: why it was saved as private instead of shared. Never dropped. */
+  /** A queued note or review: why it was saved as private instead of shared. Never dropped. */
   keptPrivate?: SaveNoteResult["keptPrivate"];
   /** The op may still apply: keep it queued and send it again. Set on a failure that is not the op's own fault. */
   retry?: boolean;
@@ -163,13 +164,17 @@ async function applyDiaryOp(db: Db, actor: EventActor, op: SyncOp): Promise<Sync
   if (decision.action === "noop")
     return { id: op.id, status: "skipped", action: "noop", reason: decision.reason };
   const now = new Date(op.clientTs);
+  let keptPrivate: SaveNoteResult["keptPrivate"] = null;
   try {
     if (decision.action === "delete") await deleteEntry(db, actor, op.id);
     else {
       const p = op.payload as CreateDiaryInput;
       const stored = decision.action === "update" ? await getEntryById(db, op.id) : null;
       const review = p.review === undefined ? stored?.review : p.review;
-      const input = isAllowed(review) ? p : { ...p, visibility: "private" as const };
+      const wanted = p.visibility ?? stored?.visibility ?? "private";
+      const agreed = wanted === "private" || (await mayScreen(db, actor, review));
+      if (!agreed) keptPrivate = "not_agreed";
+      const input = isAllowed(review) && agreed ? p : { ...p, visibility: "private" as const };
       if (stored) await updateEntry(db, actor, op.id, input, now);
       else await createEntry(db, actor, input, { id: op.id, now });
     }
@@ -179,7 +184,7 @@ async function applyDiaryOp(db: Db, actor: EventActor, op: SyncOp): Promise<Sync
       return { id: op.id, status: "skipped", action: "noop", error: "invalid_payload" };
     throw err;
   }
-  return { id: op.id, status: "applied", action: decision.action };
+  return { id: op.id, status: "applied", action: decision.action, keptPrivate };
 }
 
 /** One queued reading session: written once, with the streak it counts toward, and never changed. */

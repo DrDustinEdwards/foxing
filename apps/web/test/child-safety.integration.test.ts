@@ -3,6 +3,7 @@ import {
   companion,
   deleteAccount,
   exportAccount,
+  keptRecordsRepo,
   postPhotos,
   reportCopiesRepo,
   schema,
@@ -58,7 +59,8 @@ describe("child safety reports", () => {
     const d = db();
     await wipe();
     await seedBook("b1");
-    for (const id of ["ana", "bob", "cy", "admin"]) await seedUser(id);
+    for (const id of ["ana", "bob", "cy", "admin"])
+      await seedUser(id, "free", { shareConsentAt: new Date() });
     await d.insert(schema.clubs).values({
       id: "c1",
       name: "The read",
@@ -186,9 +188,17 @@ describe("child safety reports", () => {
     const later = Date.now() + 48 * 3_600_000;
     expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, later)).toBe(0);
     const until = (copy.keepUntil as Date).getTime();
-    await reportCopiesRepo.sweepCopies(db(), new Date(until - 1000));
+    await keptRecordsRepo.sweepRecords(db(), new Date(until - 1000));
     expect(await reportCopiesRepo.listCopies(db())).toHaveLength(1);
-    await reportCopiesRepo.sweepCopies(db(), new Date(until + 1000));
+    // Kept for a court past its year, then let go.
+    const kept = (on: boolean) =>
+      call(`/admin/kept/${id}`, { method: "PUT", user: "admin", body: { on } });
+    expect((await kept(true)).status).toBe(200);
+    await keptRecordsRepo.sweepRecords(db(), new Date(until + 1000));
+    expect(await reportCopiesRepo.listCopies(db())).toHaveLength(1);
+    expect((await kept(false)).status).toBe(200);
+    expect((await kept(false)).status).toBe(404);
+    await keptRecordsRepo.sweepRecords(db(), new Date(until + 1000));
     expect(await reportCopiesRepo.listCopies(db())).toEqual([]);
     expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, later)).toBe(1);
   });

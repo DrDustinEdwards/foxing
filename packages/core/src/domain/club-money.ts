@@ -19,6 +19,7 @@ import {
   clubPage,
   payable,
   priceFor,
+  refundsOf,
   requireOpenTo,
   sells,
   sellsFor,
@@ -80,6 +81,7 @@ export async function sell(
     trialDays: null,
     successUrl: `${back}?order=${order.id}`,
     cancelUrl: back,
+    refunds: refundsOf(club, order),
   });
 }
 

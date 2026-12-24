@@ -1,6 +1,6 @@
 import { REPORTED, reportReason } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
-import { reportCopiesRepo, safetyRepo } from "@foxing/core";
+import { keptRecordsRepo, reportCopiesRepo, safetyRepo } from "@foxing/core";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import {
   useAdminAction,
 } from "~/components/admin/admin-form";
 import { FormError } from "~/components/ui";
-import { AdminShell } from "~/components/admin/admin-shell";
+import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-reports";
@@ -22,12 +22,13 @@ import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
-  const [reports, open, copies] = await Promise.all([
+  const [reports, open, copies, kept] = await Promise.all([
     adminPage(request, ({ limit, offset }) => safetyRepo.listOpenReports(db, limit, offset)),
     safetyRepo.countOpenReports(db),
     reportCopiesRepo.listCopies(db),
+    keptRecordsRepo.listKept(db),
   ]);
-  return { reports, open, copies };
+  return { reports, open, copies, kept };
 }
 
 export function meta() {
@@ -37,7 +38,7 @@ export function meta() {
 export const handle = { hydrate: true };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {
-  const { reports, open, copies } = loaderData;
+  const { reports, open, copies, kept } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => void revalidator.revalidate();
 
@@ -51,11 +52,70 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         {(r) => <ReportRow key={r.id} report={r} onDone={reload} />}
       </AdminList>
       {copies.length > 0 ? (
-        <AdminList list={{ rows: copies }} title="Child safety records" empty="">
+        <AdminList list={{ rows: copies }} title="Child safety and kept records" empty="">
           {(c) => <CopyRow key={c.id} copy={c} onDone={reload} />}
         </AdminList>
       ) : null}
+      <Kept rows={kept} onDone={reload} />
     </AdminShell>
+  );
+}
+
+/** The records the nightly clean-up leaves alone while police, a court or an audit needs them (core repositories/kept-records.ts). */
+function Kept({
+  rows,
+  onDone,
+}: {
+  rows: Route.ComponentProps["loaderData"]["kept"];
+  onDone: () => void;
+}) {
+  const { pending, error, run } = useAdminAction({ onDone });
+  const [id, setId] = useState("");
+  const keep = (of: string, on: boolean) =>
+    run(`/kept/${encodeURIComponent(of)}`, { method: "PUT", body: { on } }, "Could not save");
+
+  return (
+    <AdminCard title="Kept from the nightly clean-up">
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        An answered report is erased a year after its answer, and a school's billing contact five
+        years after its last payment. Keep one here while police, a court, or an audit needs it. An
+        answered report's id is in the audit log.
+      </p>
+      <ul className="divided">
+        {rows.map((r) => (
+          <AdminRow
+            key={r.id}
+            title={r.id === "payers" ? "School billing contacts" : `Report ${r.id}`}
+            meta={`Kept since ${adminTime(r.createdAt)}`}
+            actions={
+              <AdminButton pending={pending} onClick={() => void keep(r.id, false)}>
+                Stop keeping
+              </AdminButton>
+            }
+          />
+        ))}
+      </ul>
+      <form
+        className="cap-cluster"
+        data-gap="3"
+        data-align="end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void keep(id.trim(), true).then((done) => done && setId(""));
+        }}
+      >
+        <AdminField label="Report id" value={id} onChange={setId} />
+        <AdminButton type="submit" pending={pending} disabled={!id.trim()}>
+          Keep this report
+        </AdminButton>
+        {rows.some((r) => r.id === "payers") ? null : (
+          <AdminButton pending={pending} onClick={() => void keep("payers", true)}>
+            Keep school billing contacts
+          </AdminButton>
+        )}
+      </form>
+      <FormError error={error} />
+    </AdminCard>
   );
 }
 
@@ -108,6 +168,7 @@ function CopyRow({
   onDone: () => void;
 }) {
   const { pending, error, run } = useAdminAction({ onDone });
+  const waits = !sentAt && !keepUntil;
   const who = (p: typeof record.reported) =>
     p ? [p.username && `@${p.username}`, p.email, p.ip].filter(Boolean).join(", ") : "nobody";
 
@@ -116,11 +177,11 @@ function CopyRow({
       title={
         sentAt
           ? `Sent ${formatDate(sentAt, { style: "medium" })}, number ${sentReference}`
-          : `${reportReason(record.reason)}: an account was deleted before this was answered`
+          : `${reportReason(record.reason)}: ${waits ? "an account was deleted before this was answered" : `report ${id}, kept after its reporter's account was deleted`}`
       }
       meta={`${REPORTED[record.targetType]} · reported ${adminTime(record.reportedAt)}`}
       actions={
-        sentAt ? null : (
+        !waits ? null : (
           <AdminButton
             pending={pending}
             onClick={() =>
@@ -138,11 +199,11 @@ function CopyRow({
           ? "Foxing's check"
           : who(record.reporter)}
         .{record.read ? ` In ${record.read}.` : ""}
-        {keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
+        {sentAt && keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
       </p>
       <Said text={record.text} note={record.note} />
       {record.image ? <ReportedPicture id={id} /> : null}
-      {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
+      {waits ? <SentForm id={id} pending={pending} run={run} /> : null}
       <FormError error={error} />
     </AdminRow>
   );

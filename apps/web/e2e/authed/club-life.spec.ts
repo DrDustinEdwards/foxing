@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { d1 } from "../passkey";
 
 let name = "";
 
@@ -24,7 +25,7 @@ async function closeClub(page: Page) {
 }
 
 // Whatever failed, the club this run made does not stay on the shared account.
-test.afterEach(async ({ page, baseURL }) => {
+test.afterEach(async ({ page, baseURL }, { tags }) => {
   const call = async <T>(method: string, path: string): Promise<T> => {
     const headers = { origin: baseURL ?? "" };
     const res = await page.request.fetch(`/api/v1${path}`, { method, headers });
@@ -37,6 +38,9 @@ test.afterEach(async ({ page, baseURL }) => {
     for (const read of page.club.reading) await call("POST", `/reads/${read.id}/finish`);
     await call("DELETE", `/clubs/${club.id}`);
   }
+  // A closed club is cleared after 30 days, but a read it finished stays for good and no page removes one, so its row is deleted.
+  if (tags.includes("@live"))
+    d1(`DELETE FROM clubs WHERE club_id IN (SELECT id FROM clubs WHERE name = '${name}');`);
 });
 
 // Through the visible pages only: the invitation link, a discussion and a poll opened and voted in, a meeting scheduled and called

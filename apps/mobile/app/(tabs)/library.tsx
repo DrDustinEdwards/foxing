@@ -15,7 +15,15 @@ import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { bookPath } from "@/lib/book-path";
-import { CaretDown, Check, MinusCircle, Trash, ArrowsLeftRight } from "phosphor-react-native";
+import { useDownloads } from "@/lib/use-downloads";
+import {
+  CaretDown,
+  Check,
+  DeviceMobileSlash,
+  MinusCircle,
+  Trash,
+  ArrowsLeftRight,
+} from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
@@ -45,6 +53,7 @@ export default function Library() {
   const deleteShelf = useDeleteShelf();
   const setBookStatus = useSetBookStatus();
   const toggleShelfBook = useToggleShelfBook();
+  const { downloaded, removeDownloads } = useDownloads();
   const pull = usePull([keys.library, keys.shelves]);
   const [activeShelf, setActiveShelf] = useState<ShelfKey>({
     kind: "status",
@@ -124,6 +133,8 @@ export default function Library() {
     },
     [books, exitBulkEdit, selectedBookIds],
   );
+
+  const selectedDownloads = Array.from(selectedBookIds).filter((id) => downloaded.has(id));
 
   const bulkDelete = useCallback(() => {
     const n = selectedBookIds.size;
@@ -276,6 +287,7 @@ export default function Library() {
             row={item}
             editMode={editMode}
             selected={selectedBookIds.has(item.bookId)}
+            downloaded={downloaded.has(item.bookId)}
             onToggleSelect={() => toggleSelected(item.bookId)}
             onOpen={() => router.push(bookPath({ ...item, id: item.bookId }))}
             onReread={() => {
@@ -345,6 +357,12 @@ export default function Library() {
                 disabled={selectedBookIds.size === 0}
               />
             ) : null}
+            <BulkActionButton
+              Icon={DeviceMobileSlash}
+              label="Remove download"
+              onPress={() => removeDownloads(selectedDownloads, exitBulkEdit)}
+              disabled={selectedDownloads.length === 0}
+            />
             <BulkActionButton
               Icon={Trash}
               label="Delete"

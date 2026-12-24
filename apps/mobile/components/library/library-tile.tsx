@@ -13,6 +13,7 @@ export function LibraryTile({
   row,
   editMode,
   selected,
+  downloaded,
   onToggleSelect,
   onOpen,
   onReread,
@@ -21,6 +22,7 @@ export function LibraryTile({
   row: BookRow;
   editMode: boolean;
   selected: boolean;
+  downloaded: boolean;
   onToggleSelect: () => void;
   onOpen: () => void;
   onReread: () => void;
@@ -45,6 +47,7 @@ export function LibraryTile({
           `${row.title} by ${row.author}`,
           shelf,
           row.status === "reading" && `${percent}% read`,
+          downloaded && "Downloaded",
         ]
           .filter(Boolean)
           .join(", ")}
@@ -82,6 +85,11 @@ export function LibraryTile({
         >
           {row.status === "reading" ? `${percent}% read` : row.title}
         </Text>
+        {downloaded ? (
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
+            Downloaded
+          </Text>
+        ) : null}
       </Pressable>
       {again && !editMode ? (
         <Button

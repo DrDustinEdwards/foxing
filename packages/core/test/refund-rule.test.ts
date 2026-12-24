@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { refundTerms } from "../src/billing/config";
 import { refundableCents } from "../src/domain/refund-rule";
 import { CANCELED } from "../src/repositories/orders";
 
@@ -69,12 +70,81 @@ describe("refundableCents", () => {
     expect(refundableCents({ ...monthly, payment: old })).toBe(0);
   });
 
+  it("is the unfinished share when the leader ends a self-paced read or removes a reader, however long ago they paid", () => {
+    const old = { ...base.payment, paidAt: new Date(now - 200 * DAY) };
+    const selfPaced = { ...base, selfPaced: true, clock: at(10), payment: old };
+    for (const by of ["removed", "canceled"] as const) {
+      const back = (finished: number, chapters = 10) =>
+        refundableCents({
+          ...selfPaced,
+          by,
+          finished,
+          clock: { chapters, opened: chapters, lastOpenedAt: 0 },
+        });
+      expect([0, 1, 3, 10].map((n) => back(n))).toEqual([1000, 1000, 700, 0]);
+      // Rounded up for the reader.
+      expect(back(2, 3)).toBe(334);
+    }
+    // What was already given back comes off.
+    const partly = { ...old, refundedCents: 500 };
+    expect(refundableCents({ ...selfPaced, by: "removed", finished: 3, payment: partly })).toBe(
+      200,
+    );
+  });
+
+  it("is a self-paced month in its first seven days, then its unused days, when the leader ends it", () => {
+    const month = (paidDaysAgo: number) => ({
+      ...base,
+      by: "canceled" as const,
+      selfPaced: true,
+      finished: 9,
+      order: {
+        ...base.order,
+        priceKind: "monthly",
+        periodEnd: new Date(now + (30 - paidDaysAgo) * DAY),
+      },
+      payment: { amountCents: 3000, refundedCents: 0, paidAt: new Date(now - paidDaysAgo * DAY) },
+    });
+    expect(refundableCents(month(7))).toBe(3000);
+    expect(refundableCents(month(10))).toBe(2000);
+    expect(refundableCents(month(30))).toBe(0);
+  });
+
+  it("is the same when the leader finishes a self-paced read, for seats paid for in the 30 days before", () => {
+    const done = { ...base, by: "finished" as const, selfPaced: true, finished: 3, clock: at(10) };
+    const paidAgo = (days: number) => ({ ...base.payment, paidAt: new Date(now - days * DAY) });
+    expect(refundableCents({ ...done, payment: paidAgo(30) })).toBe(700);
+    expect(refundableCents({ ...done, payment: paidAgo(31) })).toBe(0);
+    // Asked again later, the 30 days still count from the finish, and whoever bought after it is owed nothing.
+    expect(refundableCents({ ...done, payment: paidAgo(33), endedAt: now - 5 * DAY })).toBe(700);
+    expect(refundableCents({ ...done, payment: paidAgo(3), endedAt: now - 5 * DAY })).toBe(0);
+    // Nothing else is owed by a finish: a dated read, a ticket, a gift nobody claimed.
+    expect(refundableCents({ ...done, selfPaced: false })).toBe(0);
+    for (const kind of ["ticket", "gift", "give"])
+      expect(
+        refundableCents({ ...done, order: { ...base.order, kind }, meetingAt: now + DAY }),
+      ).toBe(0);
+  });
+
   it("is the month just paid for a monthly seat, if no chapter has opened in it", () => {
     const monthly = { ...base, order: { ...base.order, priceKind: "monthly" }, clock: at(6) };
     expect(refundableCents(monthly)).toBe(0);
     expect(refundableCents({ ...monthly, clock: { ...at(6), lastOpenedAt: now - 5 * DAY } })).toBe(
       1000,
     );
+  });
+
+  it("is nothing after seven days for dues paid once, and the terms say so", () => {
+    const dues = { ...base, dues: true, clock: { chapters: 0, opened: 0, lastOpenedAt: null } };
+    const paidAgo = (days: number) => ({ ...base.payment, paidAt: new Date(now - days * DAY) });
+    for (const by of ["buyer", "removed", "canceled"] as const) {
+      expect(refundableCents({ ...dues, by, payment: paidAgo(7) })).toBe(1000);
+      expect(refundableCents({ ...dues, by, payment: paidAgo(8) })).toBe(0);
+    }
+    const terms = (priceKind: string) => refundTerms({ kind: "seat", priceKind, of: "club" });
+    expect(terms("once")).toContain("After that it is not refunded");
+    expect(terms("once")).not.toContain("unused days");
+    for (const kind of ["monthly", "yearly"]) expect(terms(kind)).toContain("the unused days");
   });
 
   it("is nothing for a month past due, since the last payment bought the month before", () => {

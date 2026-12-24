@@ -33,9 +33,15 @@ export function chaptersRead(chapters: W.BookChapter[], percent: number): number
   return read;
 }
 
+/** Digits, or a Roman numeral as it is written: "XIV", not a word of its letters such as "Civil". */
+const NUMERAL =
+  /^(\d*|(?=[ivxlc])(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})|c{1,3}(xc|xl|l?x{0,3})(ix|iv|v?i{0,3}))$/i;
+
 /** A chapter in words: its own title, or its number when the title is only a numeral. */
 export function chapterName(chapter: { title: string }, number: number): string {
-  return /^[\divxlc.\s]*$/i.test(chapter.title) ? `Chapter ${number}` : chapter.title;
+  return NUMERAL.test(chapter.title.trim().replace(/\.$/, ""))
+    ? `Chapter ${number}`
+    : chapter.title;
 }
 
 /**

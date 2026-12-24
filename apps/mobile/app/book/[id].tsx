@@ -10,6 +10,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { queueWrite } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
+import { useDownloads } from "@/lib/use-downloads";
 import { FinishReviewSheet } from "@/components/book/finish-review-sheet";
 import { PrimaryCta } from "@/components/book/primary-cta";
 import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
@@ -40,6 +41,7 @@ export default function BookDetail() {
   const userBook = myBook.data ?? null;
   const annotations = useBookNotes(book?.id ?? "", null);
   const setBookStatus = useSetBookStatus();
+  const { downloaded, removeDownloads } = useDownloads();
 
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -301,6 +303,15 @@ export default function BookDetail() {
             onPress: () => setPauseOpen(true),
           },
           { id: "abandoned", label: SHELF_LABELS.abandoned, onPress: () => setStatus("abandoned") },
+          ...(downloaded.has(book.id)
+            ? [
+                {
+                  id: "remove-download",
+                  label: "Remove download",
+                  onPress: () => removeDownloads([book.id]),
+                },
+              ]
+            : []),
           ...(userBook?.status
             ? [
                 {

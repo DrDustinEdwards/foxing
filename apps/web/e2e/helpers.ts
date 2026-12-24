@@ -1,6 +1,6 @@
 // Checks shared by the browser specs: the accessibility scan and the forced API failure.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export async function expectNoSeriousViolations(page: Page, exclude?: string) {
   const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
@@ -23,6 +23,19 @@ export async function failApiWrite(page: Page, url: RegExp, method: string) {
         })
       : route.continue(),
   );
+}
+
+/**
+ * Presses a Remove control, answers its question, and waits for the server to say it is gone. The page drops the row before the
+ * request is answered, so a test that ends on the empty page can close it first and leave the row in the live database.
+ */
+export async function removeAndWait(page: Page, remove: Locator, path: RegExp) {
+  await remove.click();
+  const gone = page.waitForResponse(
+    (r) => r.request().method() === "DELETE" && path.test(new URL(r.url()).pathname),
+  );
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  expect((await gone).ok(), "the server did not remove it").toBe(true);
 }
 
 /** The signed-in account's handle, read from its own page. */

@@ -1,9 +1,9 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
 // the read over and sees the emails readers chose to share. A book club's members are the same list, with the club's id.
 import { personName } from "@foxing/client/read-words";
-import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import { SEAT_LISTS, SEAT_ROLE, removeWords, useLeadPeople } from "@foxing/client/lead";
 import { progressWords } from "@foxing/client/talk-words";
-import type { ReadPerson } from "@foxing/types";
+import type { ReadPerson, RefundsDue } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { LeadEmails } from "@/components/lead/lead-emails";
@@ -27,12 +27,14 @@ const nameOf = (p: ReadPerson) => personName(p.profile);
 /** Removing asks why, which an alert cannot: the reason is kept with the read. */
 function RemoveSheet({
   person,
+  due,
   club,
   pending,
   onClose,
   onRemove,
 }: {
   person: ReadPerson | null;
+  due: RefundsDue | null;
   club: boolean;
   pending: boolean;
   onClose: () => void;
@@ -53,12 +55,9 @@ function RemoveSheet({
       title={`Remove ${name}?`}
       contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
     >
-      <Line>
-        {club
-          ? "They leave the club and the books it is reading at once, and cannot join again unless you lift the ban."
-          : "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban."}
-      </Line>
-      {club ? null : <Line>A paying reader is refunded for the chapters that had not opened.</Line>}
+      {removeWords(club, due).map((line) => (
+        <Line key={line}>{line}</Line>
+      ))}
       <TextField
         label="Why"
         help={`Kept with the ${club ? "club" : "read"}. The reader is not shown it.`}
@@ -98,7 +97,9 @@ export function LeadPeople({
   const total = page.chapters.length;
   const what = club ? "club" : "read";
   const now = useNow();
-  const [removing, setRemoving] = useState<ReadPerson | null>(null);
+  const [removing, setRemoving] = useState<{ person: ReadPerson; due: RefundsDue | null } | null>(
+    null,
+  );
   const { status, setStatus, list, people, pending, error, ban, handOver, actions } = useLeadPeople(
     {
       page,
@@ -106,8 +107,8 @@ export function LeadPeople({
       isLeader,
       viewerId,
       now,
-      ask(act, p) {
-        if (act === "remove") return setRemoving(p);
+      ask(act, p, _at, due) {
+        if (act === "remove") return setRemoving({ person: p, due });
         const name = nameOf(p);
         confirmAct({
           title: `Hand the ${what} over to ${name}?`,
@@ -204,12 +205,14 @@ export function LeadPeople({
       {isLeader && !club ? <LeadEmails readId={readId} /> : null}
 
       <RemoveSheet
-        person={removing}
+        person={removing?.person ?? null}
+        due={removing?.due ?? null}
         club={club}
         pending={ban.pending}
         onClose={() => setRemoving(null)}
         onRemove={(reason) => {
-          if (removing) ban.fire({ readId, userId: removing.userId, reason: reason || undefined });
+          if (removing)
+            ban.fire({ readId, userId: removing.person.userId, reason: reason || undefined });
           setRemoving(null);
         }}
       />
