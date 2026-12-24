@@ -27,7 +27,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
       headline(title, title.length > 40 ? 76 : 100) +
         `<div style="display:flex;margin-top:28px;font-size:34px;color:${CARD_MUTED};">by ${cardText(book.author)}</div>`,
       {
-        foot: "Read the classics, free",
+        foot: "Read the classics",
         side: cover
           ? `<div style="display:flex;width:340px;height:100%;align-items:center;"><img src="${cover}" width="340" height="510" style="border-radius:10px;object-fit:cover;"/></div>`
           : "",

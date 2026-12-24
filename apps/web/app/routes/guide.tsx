@@ -35,9 +35,9 @@ export default function Guide() {
 
         <Section id="find" heading="Finding what to read next">
           <Prose>
-            The catalog is public-domain literature, free to read and free to browse. No account is
-            needed to open a book. Browse by genre, era, or book length, or use search, which groups
-            results by book and author and forgives a misspelled author name.
+            The catalog is public-domain literature. No account is needed to open a book. Browse by
+            genre, era, or book length, or use search, which groups results by book and author and
+            forgives a misspelled author name.
           </Prose>
           <FeatureList
             items={[
@@ -74,8 +74,8 @@ export default function Guide() {
           <Prose>
             foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads
             one book after another, and every member gets a seat in the book it is reading. Clubs
-            are separate from the celebrity picks at foxing.app/picks. Starting a club is free, and
-            a club can be listed or link only.
+            are separate from the celebrity picks at foxing.app/picks. A club can be listed or link
+            only.
           </Prose>
         </Section>
 

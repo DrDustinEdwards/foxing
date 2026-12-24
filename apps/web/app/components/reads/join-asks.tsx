@@ -81,7 +81,7 @@ export function SignInToJoin({ href }: { href: string }) {
         Sign in to join
       </ButtonLink>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        You join with a Foxing account. Making one is free.
+        You join with a Foxing account.
       </p>
     </div>
   );
