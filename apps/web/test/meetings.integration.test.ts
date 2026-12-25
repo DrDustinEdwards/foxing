@@ -58,6 +58,11 @@ describe("the meeting page", () => {
       canChange: false,
     });
     expect(m.going).toEqual([{ id: "bob", name: expect.any(String), bringing: "the wine" }]);
+    // Someone a member blocked is counted and not named; the people leading still see who comes.
+    for (const user of ["ann", "lead"]) await api("/blocks/bob", { method: "POST", user });
+    expect(await shown(id, "ann")).toMatchObject({ rsvps: { going: 1 }, going: [] });
+    expect((await shown(id, "lead")).going).toHaveLength(1);
+    for (const user of ["ann", "lead"]) await api("/blocks/bob", { method: "DELETE", user });
     // The host changes the meeting; another member does not.
     expect((await shown(id, "ann")).canChange).toBe(true);
     expect((await change(id, "cy", { title: "Mine now" })).status).toBe(403);

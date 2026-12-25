@@ -240,7 +240,8 @@ describe("Word intake", () => {
       "word/media/image4.JPG": Buffer.from(PNG, "base64"),
       "word/media/image3.emf": Buffer.from("x"),
       "word/_rels/document.xml.rels": rels(
-        `<Relationship Id="rId1" Target="media/image1.png"/>` +
+        // A target may step up and back down.
+        `<Relationship Id="rId1" Target="../word/./media/image1.png"/>` +
           `<Relationship Id="rId2" Target="https://tracker.example/p.png" TargetMode="External"/>` +
           `<Relationship Id="rId3" Target="media/image3.emf"/>` +
           `<Relationship Id="rId4" Target="/word/media/image4.JPG"/>`,
