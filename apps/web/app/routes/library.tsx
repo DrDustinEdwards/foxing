@@ -355,7 +355,14 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
         )}
       </div>
       <div className="cap-stack" data-gap="3">
-        <div className="cap-cluster" data-gap="3">
+        <form
+          className="cap-cluster"
+          data-gap="3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addShelf();
+          }}
+        >
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -363,16 +370,10 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
             aria-label="New shelf"
             className="cap-input fx-library-input-2"
           />
-          <button
-            type="button"
-            onClick={() => void addShelf()}
-            disabled={create.pending}
-            className="cap-btn"
-            data-size="sm"
-          >
+          <button type="submit" disabled={create.pending} className="cap-btn" data-size="sm">
             Add
           </button>
-        </div>
+        </form>
         {create.pending ? (
           <p className="fx-small-dim" role="status">
             Saving...

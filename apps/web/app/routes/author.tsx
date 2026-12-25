@@ -1,5 +1,5 @@
 import { yearText } from "@foxing/client/book-date";
-import { views } from "@foxing/core";
+import { catalogRepo } from "@foxing/core";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
 import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
@@ -12,7 +12,7 @@ import { listText } from "capsomer/behavior/hooks";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
-  const author = await views.author(db, params.slug);
+  const author = await catalogRepo.getAuthor(db, params.slug);
   if (!author) throw new Response("Not found", { status: 404 });
   return { author };
 }

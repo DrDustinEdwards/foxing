@@ -6,7 +6,7 @@ import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  adminInputClass,
+  AdminField,
   adminTime,
   useAdminAction,
 } from "~/components/admin/admin-form";
@@ -85,9 +85,7 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
           <Field label="Admin">{user.isAdmin ? "Yes" : "No"}</Field>
           <Field label="Genres">{genres}</Field>
           <Field label="Timezone">{user.timezone ?? "Not set"}</Field>
-          <Field label="Onboarded">
-            {user.onboardedAt ? adminTime(user.onboardedAt) : "Not onboarded"}
-          </Field>
+          <Field label="Onboarded">{adminTime(user.onboardedAt) ?? "Not onboarded"}</Field>
           <Field label="Last sign-in">{adminTime(user.lastSignInAt) ?? "None kept"}</Field>
           <Field label="Joined">{formatDate(user.createdAt, { style: "medium" })}</Field>
         </div>
@@ -177,22 +175,13 @@ function OperatorControls({
           >
             Send a notification
           </p>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Title"
-            aria-label="Title"
-            maxLength={200}
-            className={adminInputClass}
-          />
-          <textarea
+          <AdminField label="Title" value={title} onChange={setTitle} maxLength={200} />
+          <AdminField
+            label="Message (optional)"
             value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Message (optional)"
-            aria-label="Message (optional)"
+            onChange={setBody}
             rows={2}
             maxLength={2000}
-            className={adminInputClass}
           />
           <div className="cap-cluster" data-gap="4">
             <AdminButton
