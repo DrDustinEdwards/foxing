@@ -269,6 +269,26 @@ describe("Journal media: bytes and their history", () => {
   });
 });
 
+describe("Covers: each size is made once", () => {
+  it("keeps a resized cover in MEDIA under sizes/, out of COVERS and off every address", async () => {
+    await env.COVERS.put("emma.jpg", "cover bytes", {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    const res = await fetchWorker("/media/covers/emma.jpg.webp?w=240");
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(MARK);
+
+    const { objects } = await env.MEDIA.list({ prefix: "sizes/" });
+    expect(objects.map((o) => o.key)).toEqual([
+      expect.stringMatching(/^sizes\/media\/covers\/emma\.jpg\?w=240&/),
+    ]);
+    expect(await (await env.MEDIA.get(objects[0].key))?.text()).toBe(body);
+    expect((await env.COVERS.list()).objects.map((o) => o.key)).toEqual(["emma.jpg"]);
+    expect((await fetchWorker(`/media/${encodeURIComponent(objects[0].key)}`)).status).toBe(404);
+  });
+});
+
 describe("Journal media: what Carrel's library reads", () => {
   it("says what changed since a cursor, and names a file deleted for good", async () => {
     type Changes = { items: MediaItem[]; removed: string[]; changeCursor: string };

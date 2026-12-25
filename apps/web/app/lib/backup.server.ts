@@ -2,7 +2,7 @@
 // fails on our FTS5 tables); the Journal's pictures, COVERS, the Journal's earlier bytes, writers' releases, readers'
 // uploaded books and the pictures in readers' posts are copied under files/ by backupFiles, and Capsid's off-account copy takes files/. Restore: the d1-dump README.
 // NOT BACKED UP: APP_KV (caches, counters, the push cursor; rebuilt or restarted), CLUB_ROOM (fan-out only),
-// RATE_LIMITER (expiring counters), BACKUPS (the copy itself), and the catalog's part of MEDIA (public-domain EPUBs and
+// RATE_LIMITER (expiring counters), BACKUPS (the copy itself), MEDIA sizes/ (resized pictures, made again), and the catalog's part of MEDIA (public-domain EPUBs and
 // their exploded reader files, fetchable again; 3.4 GB in 73,000 files would never finish a pass).
 import { createSiteBackup } from "@dustinedwards/d1-dump";
 import { tableNames } from "@foxing/core";
