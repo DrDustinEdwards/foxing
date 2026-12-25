@@ -78,8 +78,16 @@ describe("admin write surface gate + audit log", () => {
     expect(await withdrawn()).toBeNull();
     expect((await post("/admin/releases/none/withdraw", "admin", {})).status).toBe(404);
 
+    // The first request only previews; the token it answers with performs it.
+    const reason = "Rights complaint.";
+    const preview = await post("/admin/releases/rel/withdraw", "admin", { reason });
+    expect(preview.status).toBe(200);
+    expect(await withdrawn()).toBeNull();
+    const body = (await preview.json()) as Preview;
+    expect(body.preview.summary).toContain("The Salt Road");
     const res = await post("/admin/releases/rel/withdraw", "admin", {
-      reason: "Rights complaint.",
+      reason,
+      confirm: body.confirm.token,
     });
     expect(res.status).toBe(200);
     expect(await withdrawn()).toBe("admin");
@@ -89,6 +97,7 @@ describe("admin write surface gate + audit log", () => {
       .orderBy(desc(schema.adminAuditLog.performedAt))
       .limit(1);
     expect(audit.action).toBe("release.withdraw");
+    expect(audit.params).toMatchObject({ id: "rel", reason });
     expect(audit.actor).toBe("admin");
   });
 

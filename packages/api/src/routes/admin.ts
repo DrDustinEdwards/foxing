@@ -403,26 +403,55 @@ adminRoutes.put("/admin/kept/:id", rateLimit("write"), async (c) => {
   return c.json({ ok: true });
 });
 
-// Closes a release's files to everyone at once: a rights complaint, or text that breaks the terms.
-adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), async (c) => {
+const releaseChange = z.object({ reason: z.string().max(500).optional(), confirm: confirmToken });
+
+/** Both ways an admin closes a writer's work: preview then perform, with the reason kept in the audit log. */
+async function closeRelease(
+  c: Context<Env>,
+  id: string,
+  change: {
+    kind: "withdraw-release" | "close-page";
+    summary: (title: string) => string;
+    auditAction: string;
+    apply: () => Promise<boolean>;
+  },
+) {
   requireAdmin(c);
+  const title = await adminRepo.releaseTitleAdmin(c.get("db"), id);
+  if (title === null) throw errors.notFound("Nothing with that id.");
+  const { reason, confirm } = await parseOptionalJson(c, releaseChange);
+  return previewOrPerform(c, confirm, {
+    kind: change.kind,
+    from: "open",
+    to: "closed",
+    target: { id, name: title },
+    summary: change.summary(title),
+    auditAction: change.auditAction,
+    apply: async () => ((await change.apply()) ? { id, reason } : null),
+  });
+}
+
+// Closes a release's files to everyone at once: a rights complaint, or text that breaks the terms.
+adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), (c) => {
   const id = c.req.param("id");
-  const { reason } = await parseOptionalJson(
-    c,
-    z.object({ reason: z.string().max(500).optional() }),
-  );
-  found(await releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id));
-  await audit(c, "release.withdraw", { id, reason });
-  return c.json({ ok: true });
+  return closeRelease(c, id, {
+    kind: "withdraw-release",
+    summary: (title) => `${title} closes to every reader, those who bought it included.`,
+    auditAction: "release.withdraw",
+    apply: () => releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id),
+  });
 });
 
 // Closes the whole page of this release's writer: memberships end and nothing there is read or sold.
-adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), async (c) => {
-  requireAdmin(c);
+adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), (c) => {
   const id = c.req.param("id");
-  found(await writersDomain.closePageAsAdmin(c.get("db"), id, readBilling(c)));
-  await audit(c, "writer.close", { id });
-  return c.json({ ok: true });
+  return closeRelease(c, id, {
+    kind: "close-page",
+    summary: (title) =>
+      `The whole page of the writer of ${title} closes: memberships end with their unused days refunded, and nothing on it is read or sold until the writer opens it again.`,
+    auditAction: "writer.close",
+    apply: () => writersDomain.closePageAsAdmin(c.get("db"), id, readBilling(c)),
+  });
 });
 
 adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {

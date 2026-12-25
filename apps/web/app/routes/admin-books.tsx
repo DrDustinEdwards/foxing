@@ -12,6 +12,7 @@ import {
   AdminField,
 } from "~/components/admin/admin-form";
 import { FormError } from "~/components/ui";
+import { useAdminChange } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-books";
 import { noindexPageMeta } from "~/lib/seo";
@@ -55,6 +56,18 @@ function BookRow({
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState("");
   const { pending, error, run } = useAdminAction({ onDone });
+  const close = useAdminChange({
+    onDone() {
+      setWithdrawing(false);
+      onDone();
+    },
+  });
+  const closeWith = (action: "withdraw" | "close-page", label: string) =>
+    void close.request({
+      path: `/releases/${book.id}/${action}`,
+      body: { reason: reason.trim() || undefined },
+      label,
+    });
 
   return (
     <AdminRow
@@ -102,34 +115,24 @@ function BookRow({
           <AdminField label="Reason" value={reason} onChange={setReason} />
           <div>
             <AdminButton
-              variant="primary"
-              pending={pending}
-              onClick={() =>
-                void run(
-                  `/releases/${book.id}/withdraw`,
-                  { body: { reason: reason.trim() || undefined } },
-                  "Could not withdraw",
-                ).then((r) => r && setWithdrawing(false))
-              }
+              variant="danger"
+              pending={close.pending}
+              onClick={() => closeWith("withdraw", "Close it to all readers")}
             >
               Close it to all readers
             </AdminButton>
             <AdminButton
-              pending={pending}
-              onClick={() =>
-                void run(
-                  `/releases/${book.id}/close-page`,
-                  { body: {} },
-                  "Could not close the page",
-                ).then((r) => r && setWithdrawing(false))
-              }
+              variant="danger"
+              pending={close.pending}
+              onClick={() => closeWith("close-page", "Close the writer's whole page")}
             >
               Close the writer's whole page
             </AdminButton>
           </div>
         </div>
       ) : null}
-      <FormError error={error} />
+      <FormError error={error ?? close.error} />
+      {close.dialog}
     </AdminRow>
   );
 }

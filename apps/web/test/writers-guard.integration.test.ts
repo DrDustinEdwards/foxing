@@ -193,8 +193,18 @@ describe("a membership", () => {
     await putOn(book, { priceCents: 499 });
     await buySeat(f, id, "mem");
     await adult("admin");
-    const res = await as("admin", `/admin/releases/${book.id}/close-page`, "POST", {});
-    expect(res.status).toBe(200);
+    const close = (body: object) => as("admin", `/admin/releases/${book.id}/close-page`, "POST", body);
+    const reason = "Sold what it did not own.";
+    const preview = await close({ reason });
+    expect(preview.status).toBe(200);
+    expect(f.asked.refunds).toHaveLength(0);
+    const { confirm } = await json<{ confirm: { token: string } }>(preview);
+    expect((await close({ reason, confirm: confirm.token })).status).toBe(200);
+    const [audit] = await db()
+      .select()
+      .from(schema.adminAuditLog)
+      .where(eq(schema.adminAuditLog.action, "writer.close"));
+    expect(audit.params).toMatchObject({ id: book.id, reason });
     expect(await opens("mem", book)).toEqual([false, false, false]);
     expect(f.asked.refunds).toHaveLength(1);
   });
