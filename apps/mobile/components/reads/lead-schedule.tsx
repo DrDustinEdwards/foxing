@@ -135,7 +135,7 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
       {book.isPending ? <Line tone="dim">Loading the book's chapters…</Line> : null}
       {rows.map(({ id, title, was, opened, on, at, fact, introOpen }) => {
         return (
-          <View key={id} className="" style={{ gap: 6, paddingBottom: 10 }}>
+          <View key={id} style={{ gap: 6, paddingBottom: 10 }}>
             <Check
               label={title}
               on={on}

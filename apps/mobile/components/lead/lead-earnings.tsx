@@ -88,7 +88,7 @@ export function LeadEarnings({
         </Line>
       ) : (
         orders.map((o) => (
-          <View key={o.id} className="" style={{ gap: 6, paddingBottom: 10 }}>
+          <View key={o.id} style={{ gap: 6, paddingBottom: 10 }}>
             <Line tone="strong" size={15}>
               {personName(o.buyer)}
             </Line>

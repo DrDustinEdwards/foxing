@@ -1,6 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { SheetScaffold, useAfterClose } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Fonts } from "@/constants/fonts";
 
 export function BottomSheetMenu({
@@ -44,7 +45,7 @@ export function BottomSheetMenu({
               style={{
                 width: 32,
                 height: 32,
-                borderRadius: 10,
+                borderRadius: Radius,
                 backgroundColor: colors.bgSunken,
                 alignItems: "center",
                 justifyContent: "center",

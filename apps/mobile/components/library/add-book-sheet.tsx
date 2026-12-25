@@ -1,5 +1,6 @@
 import { failedRequestMessage, useBookStatuses, useSetBookStatus } from "@foxing/client";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { useEffect, useRef, useState } from "react";
 import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
 import { useOwnBook } from "@/lib/use-own-book";
@@ -144,7 +145,7 @@ function AddOption({
         style={{
           width: 36,
           height: 36,
-          borderRadius: 10,
+          borderRadius: Radius,
           backgroundColor: colors.bgSunken,
           alignItems: "center",
           justifyContent: "center",

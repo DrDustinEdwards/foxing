@@ -1,6 +1,7 @@
 import { bookDate } from "@foxing/client/book-date";
 import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
@@ -161,7 +162,7 @@ function IconResult({
         style={{
           width: 36,
           height: 36,
-          borderRadius: 8,
+          borderRadius: Radius,
           backgroundColor: colors.bgSunken,
           alignItems: "center",
           justifyContent: "center",

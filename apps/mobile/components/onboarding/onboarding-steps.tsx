@@ -3,12 +3,13 @@ import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-nativ
 import { DeleteAccountSheet } from "@/components/settings/account-sheets";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
-import { Heading as PageHeading, Line } from "@/components/ui/form-parts";
+import { Heading as PageHeading, Line, TextField } from "@/components/ui/form-parts";
 import { signOut } from "@/lib/sign-out";
 import { Check } from "phosphor-react-native";
 import { USERNAME_HINT, type UsernameStatus, type useOnboarding } from "@foxing/client";
 import { Colors, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { CoverBox } from "@/components/book/cover-box";
 import { ErrorState } from "@/components/ui/error-state";
 
@@ -140,7 +141,7 @@ export function TasteStep({
               backgroundColor: colors.bgSurface,
               borderColor: isValidGoal(goalBooks) ? "transparent" : colors.error,
               borderWidth: 1,
-              borderRadius: 10,
+              borderRadius: Radius,
               paddingHorizontal: 12,
               paddingVertical: 8,
               minWidth: 70,
@@ -170,8 +171,6 @@ export function ProfileStep({
   status: UsernameStatus | null;
 }) {
   const colors = useColors();
-  const input =
-    "font-ui rounded-lg px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark";
   const note =
     status === "invalid"
       ? USERNAME_HINT
@@ -189,41 +188,38 @@ export function ProfileStep({
       <Heading>Make your profile</Heading>
       <View className="gap-4">
         <View className="gap-1">
-          <TextInput
+          <TextField
+            label="Username"
             value={username}
             onChangeText={setUsername}
-            placeholder="Username"
-            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
             autoComplete="username"
-            autoCorrect={false}
             maxLength={30}
-            accessibilityLabel="Username"
-            className={input}
           />
           {note ? (
             <Text
               accessibilityLiveRegion="polite"
-              className={`font-ui text-xs px-2 ${
-                status === "available"
-                  ? "text-success-light dark:text-success-dark"
-                  : status === "checking" || status === "unchecked"
-                    ? "text-text-secondary-light dark:text-text-secondary-dark"
-                    : "text-error-light dark:text-error-dark"
-              }`}
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 12,
+                paddingHorizontal: 8,
+                color:
+                  status === "available"
+                    ? colors.success
+                    : status === "checking" || status === "unchecked"
+                      ? colors.textSecondary
+                      : colors.error,
+              }}
             >
               {note}
             </Text>
           ) : null}
         </View>
-        <TextInput
+        <TextField
+          label="Display name"
           value={displayName}
           onChangeText={setDisplayName}
-          placeholder="Display name"
-          placeholderTextColor={colors.textSecondary}
           maxLength={80}
-          accessibilityLabel="Display name"
-          className={input}
         />
       </View>
     </View>

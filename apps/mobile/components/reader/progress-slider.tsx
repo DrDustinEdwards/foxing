@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { View, Text, PanResponder, type LayoutChangeEvent } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 
 // Drawn here, not the community slider, which would be one more native dependency.
 export function ProgressSlider({
@@ -119,7 +120,7 @@ export function ProgressSlider({
             top: -22,
             left: Math.max(0, Math.min(width - 40, width * filled - 20)),
             backgroundColor: colors.bgBase,
-            borderRadius: 6,
+            borderRadius: Radius,
             paddingHorizontal: 6,
             paddingVertical: 2,
           }}

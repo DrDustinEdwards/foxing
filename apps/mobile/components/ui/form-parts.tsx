@@ -24,6 +24,10 @@ export const whenText = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** A day on the phone's own calendar. */
+/** A day of the week in the reader's own language; `day` is a UTC midnight. */
+export const weekdayText = (day: number, style: "narrow" | "long") =>
+  new Date(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: style });
+
 export const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 
@@ -154,12 +158,20 @@ export function TextField({
         {...input}
         style={[
           inputStyle(colors),
-          tall === undefined ? null : { height: tall, textAlignVertical: "top" },
+          // At least this tall: larger type makes the box grow, never clip.
+          tall === undefined ? null : { minHeight: tall, textAlignVertical: "top" },
           style,
         ]}
       />
       {help ? (
-        <Line tone="dim" size={12} style={{ marginTop: 4 }}>
+        // The field says it as its hint, so a screen reader is not told twice.
+        <Line
+          tone="dim"
+          size={12}
+          style={{ marginTop: 4 }}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
           {help}
         </Line>
       ) : null}

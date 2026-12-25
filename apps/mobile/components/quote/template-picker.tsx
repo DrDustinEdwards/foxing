@@ -1,6 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { TEMPLATES, TEMPLATE_ORDER, type TemplateId } from "./types";
 
 interface TemplatePickerProps {
@@ -24,7 +25,7 @@ export function TemplatePicker({ template, setTemplate }: TemplatePickerProps) {
             style={{
               flex: 1,
               aspectRatio: 4 / 5,
-              borderRadius: 8,
+              borderRadius: Radius,
               overflow: "hidden",
               borderWidth: active ? 2 : 1,
               borderColor: active ? colors.textPrimary : "transparent",

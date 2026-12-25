@@ -50,6 +50,11 @@ const light = {
   hlCrimson: "#C93A5E",
   hlPurple: "#8656C8",
 
+  /** Behind the initial of a reader with no picture, the same in both schemes: ink on lilac and gold, white on teal. */
+  avatarLilac: "#CBB8E6",
+  avatarGold: "#E4B53E",
+  avatarTeal: "#1E5561",
+
   tooltipBg: "#1B1B1D",
   tooltipText: "#F3F3F1",
   overlay: "rgba(19,19,20,0.5)",
@@ -94,6 +99,10 @@ const dark = {
   hlCobalt: "#70A6DB",
   hlCrimson: "#E46872",
   hlPurple: "#B58DE2",
+
+  avatarLilac: "#CBB8E6",
+  avatarGold: "#E4B53E",
+  avatarTeal: "#1E5561",
 
   tooltipBg: "#F3F3F1",
   tooltipText: "#131314",
