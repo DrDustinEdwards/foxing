@@ -27,6 +27,20 @@ import {
 beforeEach(freshWriters);
 
 describe("a writer's page", () => {
+  it("gives a page that is not a chapter away only with the chapter after it", async () => {
+    await writer();
+    const book = await release();
+    // The second file is a part's title page: it stands before the first chapter a reader pays for.
+    await db()
+      .update(schema.bookChapters)
+      .set({ isBody: false })
+      .where(eq(schema.bookChapters.id, book.ids[1]));
+    await putOn(book);
+    expect(await opens(null, book)).toEqual([true, false, false]);
+    await putOn(book, { freeChapters: 2 });
+    expect(await opens(null, book)).toEqual([true, true, true]);
+  });
+
   it("opens the first chapters to anyone and the rest to members, through the one gate", async () => {
     const id = await writer();
     const book = await release();

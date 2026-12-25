@@ -94,17 +94,22 @@ function handOverStatements(
   ];
 }
 
+type ReadBook = Pick<typeof books.$inferSelect, "sourceType" | "addedBy"> | undefined;
+
+/** A writer's page, or a read of its leader's own release: nobody else may lead it. */
+const isOwnRelease = (read: Read, book: ReadBook) =>
+  read.isWriter || (!!book && bookKind(book) === "release" && book.addedBy === read.creatorId);
+
 /** Who may take a read over: a seat, and for a read with a price a co-leader who can be paid. Never for the leader's own release. */
 async function canTakeOver(
   read: Read,
-  book: Pick<typeof books.$inferSelect, "sourceType" | "addedBy"> | undefined,
+  book: ReadBook,
   seat: { userId: string; status: string; role: string } | null,
   billing: SeatBilling,
 ): Promise<"ok" | "no_seat" | "own_release" | "writer" | "payouts"> {
   if (!seat || seat.userId === read.creatorId || !isActiveMember(seat.status)) return "no_seat";
-  if (read.isWriter) return "own_release";
+  if (isOwnRelease(read, book)) return "own_release";
   const release = !!book && bookKind(book) === "release";
-  if (release && book.addedBy === read.creatorId) return "own_release";
   // Its leader's reads open the text, so the writer leading this one would give the whole book to everyone in it.
   if (release && book.addedBy === seat.userId) return "writer";
   if (!read.priceCents) return "ok";
@@ -198,11 +203,9 @@ export async function accountReads(
       userId,
     );
     const candidates: AccountRead["candidates"] = [];
-    let ownRelease = false;
     // A draft has nobody in it who knows it: it goes with the account.
     for (const seat of read.publishedAt ? ranked : []) {
       const answer = await canTakeOver(read, book, seat, billing);
-      ownRelease ||= answer === "own_release";
       if (answer === "ok") {
         const { userId, name, username } = seat;
         candidates.push({ userId, name, username, role: seat.role as SeatRole });
@@ -217,7 +220,7 @@ export async function accountReads(
       outcome:
         candidates.length > 0
           ? "hand_over"
-          : ownRelease && state === "finished"
+          : isOwnRelease(read, book) && state === "finished"
             ? "keep"
             : "cancel",
       candidates,
