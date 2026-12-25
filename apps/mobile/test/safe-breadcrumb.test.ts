@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { safeBreadcrumb } from "../lib/safe-breadcrumb";
+import { safeBreadcrumb, safeEvent } from "../lib/safe-breadcrumb";
 
 test("console output never reaches Sentry", () => {
   expect(safeBreadcrumb({ category: "console", message: "a private note" })).toBeNull();
@@ -23,4 +24,27 @@ test.each([
 test("a breadcrumb with no address is kept as it is", () => {
   const crumb = { category: "touch", message: "Save" };
   expect(safeBreadcrumb(crumb)).toBe(crumb);
+});
+
+test.each(["error", "transaction"])(
+  "an %s is sent without console lines or a request's query",
+  (kind) => {
+    const event = {
+      type: kind === "transaction" ? ("transaction" as const) : undefined,
+      breadcrumbs: [
+        { category: "console", message: "a private note" },
+        { category: "http", data: { url: "https://foxing.app/api/v1/search?q=secret" } },
+      ],
+    };
+    expect(safeEvent(event)).toEqual({
+      type: event.type,
+      breadcrumbs: [{ category: "http", data: { url: "https://foxing.app/api/v1/search" } }],
+    });
+  },
+);
+
+test("Sentry cleans errors and traces: beforeSend alone never sees a trace", () => {
+  const layout = readFileSync(new URL("../app/_layout.tsx", import.meta.url), "utf8");
+  expect(layout).toContain("beforeSend: safeEvent,");
+  expect(layout).toContain("beforeSendTransaction: safeEvent,");
 });

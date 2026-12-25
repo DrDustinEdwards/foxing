@@ -149,14 +149,14 @@ app.get("/reader-assets/*", async (c) => {
   return res;
 });
 
-/**
- * The MEDIA bucket as the reader's files. A book's own scripts never run: Readium's frames are same-origin, so the
- * CSP ('self') would let an EPUB's external <script src> load, and a bare .xml page opened by its address runs what it holds; text/plain plus nosniff makes the browser refuse it.
- */
 // A script, and any XML that is not a page of the book: application/xml, and the +xml types (an .ncx among them) a browser would also
 // open as a document. Pages are application/xhtml+xml and pictures image/svg+xml, both cleaned when the book was stored.
 const NEVER_RUN = /javascript|ecmascript|\/xml\b|^application\/(?!xhtml\+xml)[^;]*\+xml/i;
 
+/**
+ * The MEDIA bucket as the reader's files. A book's own scripts never run: Readium's frames are same-origin, so the
+ * CSP ('self') would let an EPUB's external <script src> load, and a bare .xml page opened by its address runs what it holds; text/plain plus nosniff makes the browser refuse it.
+ */
 function readerAssets(bucket: R2Bucket, path: string) {
   const typed = <T extends R2Object | null>(object: T): T => {
     if (!object) return object;

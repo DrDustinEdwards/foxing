@@ -204,7 +204,6 @@ export async function rotateJoinCode(db: Db, id: string): Promise<string> {
   return code;
 }
 
-/** Deletes for good, by cascade, members, threads, posts, polls and meetings with it. False when there was no such club. */
 /**
  * Deletes the rows of `clubs` that match, and a book club's want list with it: the list hangs on its leader's account with every
  * member's words on it, and left behind it would read as the leader's own. Returns how many rows went.
@@ -218,6 +217,7 @@ export async function deleteClubs(db: Db, which: SQL): Promise<number> {
   return gone.length;
 }
 
+/** Deletes for good, by cascade, members, threads, posts, polls and meetings with it. False when there was no such club. */
 export async function deleteClub(db: Db, id: string): Promise<boolean> {
   return (await deleteClubs(db, eq(clubs.id, id))) > 0;
 }

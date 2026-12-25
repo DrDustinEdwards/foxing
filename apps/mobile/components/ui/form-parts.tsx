@@ -23,11 +23,11 @@ import { CoverRadius, Radius } from "@/constants/shape";
 export const whenText = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-/** A day on the phone's own calendar. */
 /** A day of the week in the reader's own language; `day` is a UTC midnight. */
 export const weekdayText = (day: number, style: "narrow" | "long") =>
   new Date(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: style });
 
+/** A day on the phone's own calendar. */
 export const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 

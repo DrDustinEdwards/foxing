@@ -14,3 +14,12 @@ export function safeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (typeof url !== "string") return breadcrumb;
   return { ...breadcrumb, data: { ...data, url: bare(url) } };
 }
+
+/**
+ * An error or a trace as Sentry may keep it. Both carry the breadcrumbs, and the native side adds its own after
+ * beforeBreadcrumb has run, so they are cleaned at the send: beforeSend sees errors only, beforeSendTransaction the traces.
+ */
+export const safeEvent = <E extends { breadcrumbs?: Breadcrumb[] }>(event: E): E => ({
+  ...event,
+  breadcrumbs: event.breadcrumbs?.flatMap((breadcrumb) => safeBreadcrumb(breadcrumb) ?? []),
+});

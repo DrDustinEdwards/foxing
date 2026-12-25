@@ -25,7 +25,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { CLOSED_SCREENS } from "@/lib/closed-screens";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { cancelReminders, setReminders } from "@/lib/local-notifications";
-import { safeBreadcrumb } from "@/lib/safe-breadcrumb";
+import { safeEvent } from "@/lib/safe-breadcrumb";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
 import { useStoreAge } from "@/lib/store-age";
@@ -37,11 +37,8 @@ Sentry.init({
   tracesSampleRate: 0.1,
   // A build's update channel is its EAS profile: development, preview, or production.
   environment: __DEV__ ? "development" : (Updates.channel ?? "production"),
-  // At the send, where the breadcrumbs the native side kept are in the event too.
-  beforeSend: (event) => ({
-    ...event,
-    breadcrumbs: event.breadcrumbs?.flatMap((breadcrumb) => safeBreadcrumb(breadcrumb) ?? []),
-  }),
+  beforeSend: safeEvent,
+  beforeSendTransaction: safeEvent,
 });
 
 SplashScreen.preventAutoHideAsync().catch(() => {
