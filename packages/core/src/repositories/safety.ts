@@ -373,7 +373,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, ${reported.bio})`,
+      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, CASE WHEN ${reports.targetType} = 'profile' THEN ${reported.bio} END)`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))

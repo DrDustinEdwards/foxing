@@ -141,6 +141,19 @@ describe("blocks and reports", () => {
     const [item] = await open();
     expect(item).toMatchObject({ content: "from bob", reported: "bob", reporter: "cy" });
 
+    // What a profile's report says is the profile; a report whose own text is gone never shows the person's bio in its place.
+    await db().update(schema.profiles).set({ bio: "About bob" }).where(eq(schema.profiles.id, "bob"));
+    const about = { reporterId: "cy", reportedUserId: "bob", reason: "spam" };
+    await db()
+      .insert(schema.reports)
+      .values([
+        { ...about, id: "r-profile", targetType: "profile", targetId: "bob" },
+        { ...about, id: "r-message", targetType: "message", targetId: "gone" },
+      ]);
+    const shown = Object.fromEntries((await open()).map((r) => [r.id, r.content]));
+    expect(shown).toMatchObject({ "r-profile": "About bob", "r-message": null });
+    await db().delete(schema.reports).where(eq(schema.reports.reason, "spam"));
+
     const close = () =>
       call(`/admin/reports/${item.id}`, {
         method: "POST",
