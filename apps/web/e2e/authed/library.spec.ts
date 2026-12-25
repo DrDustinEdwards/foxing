@@ -79,6 +79,45 @@ test.describe("library writes (signed in)", () => {
     await expect(more.getByRole("option", { name: "More shelves" })).toBeDisabled();
   });
 
+  test("a ready upload offers its file, named for the book, and one still being added does not", async ({
+    page,
+  }) => {
+    const upload = (bookId: string, title: string, fileStatus: string) => ({
+      bookId,
+      title,
+      fileStatus,
+      fileProblem: null,
+      slug: bookId,
+      author: "A. Writer",
+      status: "paused",
+      progressPct: 0,
+      coverUrl: null,
+      updatedAt: 0,
+      finishedAt: null,
+      readable: fileStatus === "ready",
+    });
+    await page.route(/\/api\/v1\/library\?.*status=paused/, (route) =>
+      route.fulfill({
+        json: {
+          books: [upload("mine", "My Own Book", "ready"), upload("new", "Just Added", "preparing")],
+          counts: { paused: 2 },
+          nextCursor: null,
+        },
+      }),
+    );
+    await page.route("**/api/v1/books/mine/file", (route) =>
+      route.fulfill({ contentType: "application/epub+zip", body: "epub bytes" }),
+    );
+    await page.goto("/library", { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /paused/i }).click();
+    await expect(page.getByText("Just Added").first()).toBeVisible();
+    const link = page.getByRole("link", { name: "Download EPUB" });
+    await expect(link).toHaveCount(1);
+    const file = page.waitForEvent("download");
+    await link.click();
+    expect((await file).suggestedFilename()).toBe("My Own Book.epub");
+  });
+
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {
     await failApiWrite(page, /\/api\/v1\/library\//, "PUT");
 

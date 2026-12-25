@@ -1,5 +1,6 @@
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import {
+  bookFilePath,
   goalIsCurrent,
   useCreateShelf,
   useDeleteShelf,
@@ -159,6 +160,16 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         </p>
                       </div>
                       <div className="fx-library-box">
+                        {e.fileStatus === "ready" ? (
+                          <a
+                            className="cap-btn"
+                            data-variant="quiet"
+                            href={`/api/v1${bookFilePath(e.bookId)}`}
+                            download={`${e.title}.epub`}
+                          >
+                            Download EPUB
+                          </a>
+                        ) : null}
                         {e.fileStatus !== null ? <RemoveUpload book={e} /> : null}
                         {uploadWaiting(e) ? null : (
                           <BookStatusControl
