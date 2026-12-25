@@ -2,6 +2,7 @@
 // state is worked out from its dates and never stored. Seats are in seats.ts; who may see what is read-gate.ts.
 import type { ReadState, UpdateBookClubInput, UpdateReadInput } from "@foxing/types";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { recurs } from "../billing";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
@@ -169,9 +170,12 @@ export async function updateRead(
   if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
     requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
   }
-  // Stripe first, as on a writer's page: a monthly or yearly seat it could not stop charging for has not ended, and is asked again.
-  if (read.publishedAt && read.priceCents && set.priceCents === null)
-    await billing.closeReadBilling(readId, "ending");
+  // The price is taken away, or a monthly or yearly one is asked another way: what was sold under it ends with the time paid for.
+  // Stripe first, as on a writer's page: a seat it could not stop charging for has not ended, and is asked again.
+  const ends =
+    set.priceCents === null ||
+    (!!set.priceKind && set.priceKind !== read.priceKind && recurs(read.priceKind));
+  if (read.publishedAt && read.priceCents && ends) await billing.closeReadBilling(readId, "ending");
   const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
   const moved = SCHEDULE_FIELDS.some(
     (key) => key in set && JSON.stringify(set[key]) !== JSON.stringify(read[key]),

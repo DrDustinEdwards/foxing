@@ -382,6 +382,32 @@ describe("a read's money", () => {
     expect(await seatOf("r1", "reader")).toMatchObject({ status: "active" });
   });
 
+  it("stops the monthly seats of a published read whose price is now paid once, and leaves them at a new monthly price", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { priceKind: "monthly" });
+    await subscribed(await buySeat(f, "r1", "reader"), "sub_1");
+    const price = (kind: string, cents = 1500) =>
+      call(f, "PATCH", "/reads/r1", "leader", { price: { cents, currency: "usd", kind } });
+
+    expect((await price("monthly")).status).toBe(200);
+    expect(f.asked.ended).toEqual([]);
+    expect((await price("once")).status).toBe(200);
+    expect(f.asked.ended).toEqual([{ id: "sub_1", when: "period_end" }]);
+    expect(await seatOf("r1", "reader")).toMatchObject({ status: "active" });
+    // Nothing sold once is stopped when the price becomes a monthly one.
+    expect((await price("monthly")).status).toBe(200);
+    expect(f.asked.ended).toHaveLength(1);
+  });
+
+  it("stops a club's yearly dues when they become monthly", async () => {
+    const f = fakeStripe();
+    await pricedRead("c1", { priceKind: "yearly" });
+    await subscribed(await buySeat(f, "c1", "reader"), "sub_year");
+    const price = { cents: 300, currency: "usd", kind: "monthly" };
+    expect((await call(f, "PATCH", "/clubs/c1", "leader", { price })).status).toBe(200);
+    expect(f.asked.ended).toEqual([{ id: "sub_year", when: "period_end" }]);
+  });
+
   it("stops the monthly seats of a read that finished by itself", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceKind: "monthly" });
