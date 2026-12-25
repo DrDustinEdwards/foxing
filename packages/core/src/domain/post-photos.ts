@@ -111,6 +111,8 @@ export async function addPostPhoto(
   return { imageKey };
 }
 
+export const photoRefused = () => domainErrors.validation("That picture cannot be used here.");
+
 /** A post may name only a picture its own writer sent, that is still kept and that no other post carries. */
 export async function assertOwnPhoto(
   db: Db,
@@ -126,7 +128,7 @@ export async function assertOwnPhoto(
         .where(eq(clubPosts.imageKey, imageKey))
         .limit(1)
     : [];
-  if (!own || used) throw domainErrors.validation("That picture cannot be used here.");
+  if (!own || used) throw photoRefused();
 }
 
 /** A post's picture, for a viewer the gate has already shown the post to (read-talk.ts postViewer). Null when it has none. */

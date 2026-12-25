@@ -1,7 +1,12 @@
 // A reader's Goodreads or StoryGraph export, read into rows and sent to POST /library/import a few books at a time. Nothing here needs
 // React, so the web's import page loads it only once a file is chosen, and the phone can call the same functions.
 import { parseCsv } from "@dustinedwards/site-runtime/csv";
-import type { ImportShelfResult, ImportShelfRow, ShelfStatus } from "@foxing/types";
+import {
+  IMPORT_LIMIT,
+  type ImportShelfResult,
+  type ImportShelfRow,
+  type ShelfStatus,
+} from "@foxing/types";
 import { type ApiClient, writeErrorMessage } from "./http";
 
 /** As many books as one request carries; the server refuses more. */
@@ -77,6 +82,7 @@ const NO_SHELF_RESULT: ImportShelfResult = {
   kept: 0,
   already: 0,
   skipped: 0,
+  full: 0,
   club: 0,
 };
 
@@ -88,6 +94,9 @@ export function shelfImportWords(r: ImportShelfResult): string[] {
     r.kept ? `${books(r.kept)} added that Foxing does not carry, kept on your shelves.` : "",
     r.already ? `${books(r.already)} already on your shelves, left as they were.` : "",
     r.skipped ? `${books(r.skipped)} not taken.` : "",
+    r.full
+      ? `${books(r.full)} left out: you have imported ${IMPORT_LIMIT.toLocaleString("en-US")} books Foxing does not carry, the most one reader can.`
+      : "",
     r.club ? `${books(r.club)} you want to read sent to your club's want list.` : "",
   ].filter(Boolean);
 }

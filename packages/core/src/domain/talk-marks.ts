@@ -71,12 +71,10 @@ export async function namedIn(db: Db, post: Named): Promise<string[]> {
 
 /** The member opened this thread: nothing in it is new to them until someone else writes again. No seat (a forum), nothing kept. */
 export async function markSeen(db: Db, userId: string, readId: string, threadId: string) {
-  const now = Date.now();
   await db
     .update(clubMembers)
     .set({
-      seenAt: new Date(now),
-      threadsSeen: sql`json_set(coalesce(${clubMembers.threadsSeen}, '{}'), ${`$."${threadId}"`}, ${now})`,
+      threadsSeen: sql`json_set(coalesce(${clubMembers.threadsSeen}, '{}'), ${`$."${threadId}"`}, ${Date.now()})`,
     })
     .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.userId, userId)));
 }

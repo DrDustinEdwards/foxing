@@ -32,6 +32,16 @@ describe("settings username change", () => {
       body: { username: "taken" },
     });
     expect(conflict.status).toBe(409);
+    // One name whatever its capitals, though every write here is in lower case.
+    await db()
+      .update(schema.profiles)
+      .set({ username: "Taken" })
+      .where(eq(schema.profiles.id, "taken"));
+    const cased = await call("/me/username", "mover", {
+      method: "PATCH",
+      body: { username: "taken" },
+    });
+    expect(cased.status).toBe(409);
     const ok = await call("/me/username", "mover", {
       method: "PATCH",
       body: { username: "moved" },

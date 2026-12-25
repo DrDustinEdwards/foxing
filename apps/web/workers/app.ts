@@ -24,6 +24,7 @@ import {
 import {
   billing,
   createDb,
+  adminRepo,
   endPaidTime,
   finishEndedReads,
   leaderDomain,
@@ -97,6 +98,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
       activity: () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
       "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
       "old records": () => keptRecordsRepo.sweepRecords(createDb(env.DB)),
+      "journal versions": () => adminRepo.pruneJournalVersions(createDb(env.DB)),
     }),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
@@ -249,7 +251,7 @@ const site = defineSite<Env>({
   mode: import.meta.env.MODE,
   withSecurityHeaders,
   // Every HTML page leaves with no-transform, so the edge edits none and each keeps its ETag; a public page writes the
-  // Web Analytics beacon and the Search for Agents lines itself (app/root.tsx).
+  // Web Analytics beacon itself (app/root.tsx).
   untransformedPages: true,
   securityContact: HELLO_EMAIL,
   canonical: { host: "foxing.app" },

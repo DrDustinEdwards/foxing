@@ -1,6 +1,6 @@
 // Nav identity for the signed-in shell, resolved in the root loader. Safe to SSR because the Worker bypasses the edge
 // cache whenever a better-auth cookie is present. Reads run in-process via core (loaders never self-fetch /api/v1).
-import { createDb, goalsRepo, libraryRepo, localYear, views } from "@foxing/core";
+import { createDb, goalsRepo, localYear, views, vocabularyRepo } from "@foxing/core";
 import { readerOf } from "./profile.server";
 
 export interface NavUser {
@@ -30,7 +30,7 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
   const [streak, booksThisYear, vocabularyToMaster] = await Promise.all([
     views.streak(db, user.id),
     goalsRepo.countFinishedInPeriod(db, user.id, { periodType: "year", year }),
-    libraryRepo.countVocabulary(db, user.id, false),
+    vocabularyRepo.countWords(db, user.id, false),
   ]);
 
   return {

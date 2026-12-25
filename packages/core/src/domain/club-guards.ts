@@ -28,6 +28,8 @@ export type SeatBilling = {
   ) => Promise<RefundsDue>;
   /** The read has a new leader: coming monthly payments are theirs, and their own seat is no longer one they pay for. */
   leaderChanged: (readId: string, toUserId: string) => Promise<void>;
+  /** Someone deletes their account: every subscription and open checkout of theirs stops, and their cards leave Stripe. */
+  buyerLeaves: (userId: string) => Promise<void>;
   /** A leader deletes their account: the writes that keep their Stripe account, for the deletion's own batch. */
   leaderLeaves: (userId: string) => Promise<BatchItem<"sqlite">[]>;
   /** A member is no longer going to a meeting they paid for: the ticket or share goes back by the rule. */

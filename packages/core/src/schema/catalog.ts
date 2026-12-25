@@ -29,9 +29,6 @@ export const books = sqliteTable(
     sourceType: text("source_type").notNull(), // catalog | community | upload | release
     language: text("language").notNull(),
     subjects: json<string[]>("subjects"),
-    moodTags: json<string[]>("mood_tags"),
-    contentWarnings: json<string[]>("content_warnings"),
-    pacing: text("pacing"),
     wordCount: integer("word_count"),
     publicationYear: integer("publication_year"),
     /** Shown instead of the year: an approximate date or a span. */
@@ -65,7 +62,6 @@ export const books = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    index("books_source_type_idx").on(t.sourceType),
     index("books_source_title_idx").on(t.sourceType, sql`title COLLATE NOCASE`),
     index("books_isbn13_idx").on(t.isbn13),
     index("books_on_page_idx")
@@ -174,7 +170,10 @@ export const externalBookClubPicks = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("external_picks_club_published_idx").on(t.clubId, t.isPublished)],
+  (t) => [
+    index("external_picks_club_published_idx").on(t.clubId, t.isPublished),
+    uniqueIndex("external_picks_month_uq").on(t.clubId, t.pickYear, t.pickMonth),
+  ],
 );
 
 export const bookOfTheMonth = sqliteTable(
@@ -206,7 +205,6 @@ export const journalPosts = sqliteTable(
     coverImageAlt: text("cover_image_alt"),
     authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
     tags: json<string[]>("tags"),
-    relatedPostIds: json<string[]>("related_post_ids"),
     featured: bool("featured").notNull().default(false),
     isPublished: bool("is_published").notNull().default(false),
     publishedAt: ts("published_at"),

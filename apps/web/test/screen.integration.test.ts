@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -164,6 +165,26 @@ describe("the screen on shared writing", () => {
     expect(seen).toMatchObject([{ id: made.id }]);
     expect(seen[0].held).toBeUndefined();
     expect((await leadersQueue()).reports).toEqual([]);
+  });
+
+  it("reads the words under a picture too, and shows them to the person answering", async () => {
+    await env.MEDIA.put("post-photos/bob/one", "x");
+    const { post: made } = await json<{ post: { id: string; held?: boolean } }>(
+      call("/threads/t1/posts", {
+        method: "POST",
+        user: "bob",
+        body: { content: "Look", imageKey: "post-photos/bob/one", imageAlt: "SELL cheap books" },
+      }),
+    );
+    expect(made.held).toBe(true);
+    const text = async () => (await db().select().from(schema.reports))[0].reportedText;
+    expect(await text()).toBe("Look\n\nThe picture: SELL cheap books");
+    await call(`/posts/${made.id}`, {
+      method: "PATCH",
+      user: "bob",
+      body: { content: "Look here" },
+    });
+    expect(await text()).toBe("Look here\n\nThe picture: SELL cheap books");
   });
 
   it("takes a held post down when a leader says no", async () => {

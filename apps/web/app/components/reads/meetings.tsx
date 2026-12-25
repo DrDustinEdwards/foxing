@@ -1,6 +1,6 @@
 // A read's or a book club's meetings: when and where, who hosts, who is coming and what they bring, the waiting list, and each
-// meeting's own thread. The people who run a meeting change it, call it off, and tick who came. In a read its leaders add one;
-// in a book club any member does.
+// meeting's own thread. Whoever runs a meeting changes it and ticks who came; its host cannot call it off. In a read its leaders
+// add one; in a book club any member does.
 import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import {
@@ -236,6 +236,10 @@ function Meeting({
                 <button type="button" onClick={() => setEditing(true)} className="fx-ui-accent">
                   Change
                 </button>
+              </>
+            ) : null}
+            {m.canCallOff ? (
+              <>
                 {past && !sets ? null : (
                   <button
                     type="button"
@@ -264,7 +268,6 @@ function Meeting({
       {MONEY_OPEN && viewerId ? (
         <MeetingMoney
           meeting={m}
-          leads={!!sets}
           owner={!!owner}
           viewerId={viewerId}
           mayPay={!m.isCancelled && m.meetingDate > now}

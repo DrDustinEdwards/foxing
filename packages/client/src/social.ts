@@ -245,7 +245,7 @@ export function useReaction() {
   return useWrite<{ targetType: W.ReactionTarget; targetId: string; on: boolean }>({
     write: ({ on, ...target }) => sendReaction(api, on, target),
     optimistic: ({ targetType, targetId, on }) =>
-      targetType === "reading_list"
+      targetType === "reader_list"
         ? [
             patch<W.ListPage>(keys.list(targetId), (l) =>
               l.liked === on
@@ -255,7 +255,7 @@ export function useReaction() {
           ]
         : [],
     invalidates: ({ targetType, targetId }) =>
-      targetType === "reading_list" ? [keys.list(targetId)] : [],
+      targetType === "reader_list" ? [keys.list(targetId)] : [],
   });
 }
 

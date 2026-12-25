@@ -194,7 +194,6 @@ describe("recommendations and the reader's yes to AI help", () => {
   it("sends nothing of a Plus reader's to the model until they have agreed, the rule the Ask panel keeps", async () => {
     for (const [method, path] of [
       ["GET", "/recommendations"],
-      ["GET", "/recommendations?refresh=1"],
       ["POST", "/recommendations"],
     ]) {
       const set = await ask(method, path);
@@ -206,6 +205,7 @@ describe("recommendations and the reader's yes to AI help", () => {
     await callApi(app, "/companion/consent", { method: "POST", user: "plus-new" });
     // A GET never asks: it says a POST would.
     expect(await ask("GET")).toMatchObject({ canAsk: true, consentRequired: false });
+    expect(await ask("GET", "/recommendations?refresh=1")).toMatchObject({ canAsk: true });
     expect(asked).toBe(0);
     expect(await ask("POST")).toMatchObject({ aiPersonalized: true, consentRequired: false });
     expect(asked).toBe(1);

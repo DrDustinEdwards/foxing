@@ -11,10 +11,6 @@ import { DAY_MS } from "../time";
 // report is told again every day until an admin answers it: Foxing never erases one unanswered.
 const RECENT_MS = 7 * DAY_MS;
 
-// The accounts the live browser tests sign in as (apps/web/scripts/e2e-account.mjs). They post on the live site, so the check
-// holds some of what they write: those wait on the reports page like any other, but no admin is told, unless a child is at risk.
-const TEST_ACCOUNTS = ["e2e", "e2e-plus", "e2e-b", "e2e-c"].map((name) => `${name}@foxing.app`);
-
 const KINDS: Record<ReportTarget, string> = {
   club_post: "a post in a club",
   club_thread: "a discussion in a club",
@@ -28,8 +24,17 @@ const KINDS: Record<ReportTarget, string> = {
   message: "a message",
 };
 
-/** The notice carries the kind of thing and nothing that was written or shown in it. */
-export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: number) {
+/**
+ * The notice carries the kind of thing and nothing that was written or shown in it. `testEmails` are the accounts the live browser
+ * tests sign in as: what the check holds of theirs waits on the reports page like any other, but no admin is told, unless a child is
+ * at risk.
+ */
+export async function writeReportNotices(
+  db: Db,
+  adminEmails: string[],
+  testEmails: string[],
+  nowMs: number,
+) {
   if (adminEmails.length === 0) return 0;
   const since = nowMs - RECENT_MS;
   // Each is named: D1 answers a batch by column name, and two unnamed ones would come back as one.
@@ -54,7 +59,7 @@ export async function writeReportNotices(db: Db, adminEmails: string[], nowMs: n
               db
                 .select({ id: user.id })
                 .from(user)
-                .where(inArray(sql`lower(${user.email})`, TEST_ACCOUNTS)),
+                .where(inArray(sql`lower(${user.email})`, testEmails)),
             ),
           ),
           or(gt(reports.createdAt, new Date(since)), eq(reports.reason, CHILD_SAFETY)),

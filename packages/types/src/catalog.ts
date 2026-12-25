@@ -89,9 +89,6 @@ interface BookDetail extends BookCard {
   language: string;
   wordCount: number | null;
   subjects: string[];
-  moodTags: string[];
-  contentWarnings: string[];
-  pacing: string | null;
   seriesName: string | null;
   seriesOrder: number | null;
   isbn13: string | null;

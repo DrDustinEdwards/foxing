@@ -209,7 +209,7 @@ export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult
   };
 }
 
-export function tocLinks(entries: ContentsEntry[]): { href: string; title: string }[] {
+function tocLinks(entries: ContentsEntry[]): { href: string; title: string }[] {
   // An entry keeps its anchor, so the contents can open a chapter that starts part way down a file.
   return entries.flatMap(({ href, fragment, title }) =>
     href === null

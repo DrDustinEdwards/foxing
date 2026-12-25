@@ -20,7 +20,7 @@ export const SHELF_LABELS: Record<ShelfStatus, string> = {
 
 export type Visibility = "private" | "friends" | "public";
 
-export const REACTION_TARGETS = ["annotation", "club_post", "diary_entry", "reading_list"] as const;
+export const REACTION_TARGETS = ["annotation", "club_post", "diary_entry", "reader_list"] as const;
 export type ReactionTarget = (typeof REACTION_TARGETS)[number];
 
 export const REPORT_TARGETS = [

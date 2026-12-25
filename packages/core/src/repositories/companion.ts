@@ -36,13 +36,12 @@ export async function getOrCreateThread(
   db: Db,
   userId: string,
   bookId: string,
-  mode?: string,
 ): Promise<CompanionThread> {
   const existing = await findThread(db, userId, bookId);
   if (existing) return existing;
   const [row] = await db
     .insert(companionThreads)
-    .values({ userId, bookId, mode: mode ?? null })
+    .values({ userId, bookId })
     .onConflictDoNothing()
     .returning();
   // A concurrent first message created it (unique user, book): use that thread.

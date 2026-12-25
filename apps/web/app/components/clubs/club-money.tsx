@@ -13,6 +13,7 @@ import {
   meetingMoneyDraft,
   meetingMoneyFrom,
   meetingMoneyLine,
+  owesForMeeting,
   typedCents,
 } from "@foxing/client/money-forms";
 import { REFUND_FEE } from "@foxing/client/read-form";
@@ -30,18 +31,16 @@ import { typedIn } from "~/lib/read-form";
 
 /**
  * A meeting's money, as every member sees it: the ticket's price, or the cost, what it was for, what each person pays toward it
- * and how much has come in. The people leading set it. `mayPay` is false for a meeting that is over or called off, and `owner`
- * is the leader the money goes to, who never pays.
+ * and how much has come in. Whoever may call the meeting off sets it. `mayPay` is false for a meeting that is over or called off,
+ * and `owner` is the leader the money goes to, who never pays.
  */
 export function MeetingMoney({
   meeting,
-  leads,
   owner,
   viewerId,
   mayPay,
 }: {
   meeting: ReadMeeting;
-  leads: boolean;
   owner: boolean;
   viewerId: string;
   mayPay: boolean;
@@ -51,7 +50,7 @@ export function MeetingMoney({
   const checkout = useCheckoutLeave(useMeetingCheckout(meeting.id));
   const [open, setOpen] = useState(false);
   const mine = m?.paidBy.includes(viewerId);
-  const canPay = m && mayPay && !mine && !owner && m.dueCents > 0;
+  const canPay = m && mayPay && owesForMeeting(meeting, owner);
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       {m ? (
@@ -77,7 +76,7 @@ export function MeetingMoney({
           You have paid.
         </p>
       ) : null}
-      {leads && mayPay ? (
+      {meeting.canCallOff && mayPay ? (
         <button type="button" className="fx-ui-accent" onClick={() => setOpen((v) => !v)}>
           {open ? "Cancel" : m ? "Change the price" : "Add a price or a shared cost"}
         </button>

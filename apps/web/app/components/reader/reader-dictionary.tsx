@@ -102,12 +102,17 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
   );
 }
 
-/** `open` shows the dictionary for a word and the companion for anything else; `panel` is whichever is open. */
-export function useReaderHelp(bookId: string, readId: string | undefined) {
+/**
+ * `open` shows the dictionary, which is everyone's, for a word and the companion for anything else; `panel` is whichever is
+ * open. `mayAsk` answers whether the companion may open, and asks a signed-out reader to sign in.
+ */
+export function useReaderHelp(bookId: string, readId: string | undefined, mayAsk: () => boolean) {
   const companion = useCompanionPanel(bookId, readId);
   const [word, setWord] = useState<string | null>(null);
-  const open = (text?: string) =>
-    text && isDefinable(text) ? setWord(text) : companion.open(text);
+  const ask = (text?: string) => {
+    if (mayAsk()) companion.open(text);
+  };
+  const open = (text?: string) => (text && isDefinable(text) ? setWord(text) : ask(text));
   const panel = word ? (
     // Its own key: the Ask panel that "More about this word" opens is a new dialog, so focus moves into it.
     <SidePanel key="dictionary" title="Dictionary" onClose={() => setWord(null)}>
@@ -116,7 +121,7 @@ export function useReaderHelp(bookId: string, readId: string | undefined) {
         text={word}
         onMore={() => {
           setWord(null);
-          companion.open(word);
+          ask(word);
         }}
       />
     </SidePanel>

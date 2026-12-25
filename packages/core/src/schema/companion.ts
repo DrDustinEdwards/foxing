@@ -17,7 +17,6 @@ export const companionThreads = sqliteTable(
     id: idPk(),
     userId: cascadeFk("user_id", () => user.id),
     bookId: cascadeFk("book_id", () => books.id),
-    mode: text("mode"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("companion_threads_user_book_uq").on(t.userId, t.bookId)],

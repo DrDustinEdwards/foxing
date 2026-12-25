@@ -63,7 +63,7 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
 
   const thread = input.threadId
     ? await companionRepo.getThreadById(db, input.threadId)
-    : await companionRepo.getOrCreateThread(db, session.id, input.bookId, input.action);
+    : await companionRepo.getOrCreateThread(db, session.id, input.bookId);
   if (!thread || thread.userId !== session.id || thread.bookId !== input.bookId)
     throw errors.notFound("Thread not found.");
 

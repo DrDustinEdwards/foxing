@@ -131,18 +131,27 @@ describe("video rooms", () => {
     expect(rooms.asked).toEqual([]);
   });
 
-  it("needs a host with Plus, and only the person who made the meeting is its host", async () => {
+  it("needs a host with Plus: whoever leads the club now, or hosts the meeting", async () => {
     await profile("host", { subscriptionTier: "free" });
     const res = await join("host");
     expect(res.status).toBe(403);
     expect(await detail(res)).toBe("Hosting a video room is a Foxing Plus feature.");
     // The door says so before they press it.
     expect((await status("host")).refusal?.code).toBe("plus_required");
-    // A co-leader with Plus did not make this meeting: they wait for the host like anyone.
+    // Whoever made the meeting is no host once they neither lead nor host it.
+    await profile("host", { subscriptionTier: "plus" });
+    await seat("host", { role: "member" });
+    expect(await detail(await join("host"))).toBe("The host has not opened the room yet.");
+    // A member with Plus waits like anyone, until the meeting is theirs to host.
     await profile("mem", { subscriptionTier: "plus" });
-    await seat("mem", { role: "moderator" });
     expect(await detail(await join("mem"))).toBe("The host has not opened the room yet.");
     expect(rooms.asked).toEqual([]);
+    await meeting({ hostId: "mem" });
+    expect((await status("mem")).isHost).toBe(true);
+    // Any leader is one too, whoever hosts.
+    await meeting({ hostId: null });
+    await seat("mem", { role: "moderator" });
+    expect((await (await join("mem")).json()) as RoomJoin).toMatchObject({ host: true });
   });
 
   it("is for private clubs, adults, and members of at least a day", async () => {

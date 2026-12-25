@@ -52,7 +52,7 @@ export default function AppGuide() {
           </Prose>
           <FeatureList
             items={[
-              "Reading themes: Warm, Sepia, Dark, and OLED",
+              "Reading themes: Light, Sepia, Dark, and OLED",
               "Adjustable font size",
               "A chapter list for jumping between chapters",
               "Turn pages by swiping or tapping the screen edges",

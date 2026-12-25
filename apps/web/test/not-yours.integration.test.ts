@@ -64,6 +64,24 @@ describe("what is only its owner's to remove", () => {
     expect((await send("GET", "/vocabulary", "bob")).body).toEqual({ words: [] });
   });
 
+  it("a saved word: DELETE /vocabulary/:id removes only the caller's own", async () => {
+    const word = { word: "foxing", definition: "Brown spots.", lookedUpAt: new Date() };
+    await db()
+      .insert(schema.vocabulary)
+      .values([
+        { ...word, id: "w1", userId: "ann" },
+        { ...word, id: "w2", userId: "ann" },
+      ]);
+    const left = async () => (await db().select().from(schema.vocabulary)).map((w) => w.id).sort();
+
+    expect((await send("DELETE", "/vocabulary/w1")).status).toBe(401);
+    expect((await send("DELETE", "/vocabulary/w1", "bob")).status).toBe(404);
+    expect(await left()).toEqual(["w1", "w2"]);
+    expect((await send("DELETE", "/vocabulary/w1", "ann")).status).toBe(200);
+    expect(await left()).toEqual(["w2"]);
+    expect((await send("DELETE", "/vocabulary/w1", "ann")).status).toBe(404);
+  });
+
   it("a close friend: DELETE /close-friends/:userId drops the caller's own pick, never the other way round", async () => {
     await seedUser("cy");
     expect((await send("PUT", "/close-friends/cy", "ann")).status).toBe(201);

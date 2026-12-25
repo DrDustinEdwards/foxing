@@ -1,8 +1,8 @@
 // A book's chapter list in D1: filled from the book's stored files (or typed, for a listing), read in book order, edited by whoever
-// owns the list. Ids never change, so notes, threads and reading records hang off them; a chapter in use is merged, never deleted.
+// owns the list. Ids never change, so notes, threads and reading records hang off them; a chapter in use is never deleted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { readingMinutes } from "@drdustinedwards/site-helpers/text";
-import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import type { BookChapter, BookChapters, SetBookChaptersInput } from "@foxing/types";
 import { inList, insertChunks, type Db } from "../db";
 import {
@@ -11,7 +11,6 @@ import {
   type ChapterSpan,
   books,
   clubMeetings,
-  clubPosts,
   clubThreads,
   readChapters,
   readerChapters,
@@ -31,7 +30,6 @@ type BookRow = typeof books.$inferSelect;
 export const CHAPTER_LIMIT = 400;
 // A book's own contents are kept whole up to this many: Le Morte d'Arthur has 534, and a chapter left out would leave its pages in none.
 export const FILE_CHAPTER_LIMIT = 1000;
-const FILL_READS = 500;
 
 export function listChapters(db: Db, bookId: string): Promise<BookChapterRow[]> {
   return db
@@ -150,56 +148,6 @@ export async function ensureChapters(
   return listChapters(db, book.id);
 }
 
-/**
- * Catalog books that have a file and no chapters yet, filled a few at a time. `remaining` counts those still to do after this call;
- * `failed` lists the ones whose files could not be read, which are skipped by `after` on the next call.
- */
-export async function fillCatalogChapters(
-  db: Db,
-  bucket: R2Bucket,
-  opts: { limit: number; after?: string },
-): Promise<{
-  filled: { slug: string; chapters: number }[];
-  failed: { slug: string; error: string }[];
-  remaining: number;
-  next: string | null;
-}> {
-  const missing = and(
-    eq(books.sourceType, "catalog"),
-    sql`${books.epubUrl} IS NOT NULL`,
-    // Written out: inside a one-table query Drizzle drops the table from a column's name, which would tie the inner query to itself.
-    sql`NOT EXISTS (SELECT 1 FROM book_chapters c WHERE c.book_id = books.id)`,
-  );
-  const batch = await db
-    .select({ id: books.id, slug: books.slug })
-    .from(books)
-    .where(opts.after ? and(missing, gt(books.slug, opts.after)) : missing)
-    .orderBy(asc(books.slug))
-    .limit(opts.limit);
-  const filled: { slug: string; chapters: number }[] = [];
-  const failed: { slug: string; error: string }[] = [];
-  // A request may make about a thousand reads, and a long book is several hundred files: stop taking books once half are spent.
-  let reads = 0;
-  let last: string | null = null;
-  for (const book of batch) {
-    if (reads >= FILL_READS) break;
-    last = book.slug;
-    const stored = storedBookReader(bucket, book.slug);
-    try {
-      const chapters = await fillChapters(db, book.id, (path) => (reads++, stored(path)));
-      filled.push({ slug: book.slug, chapters });
-    } catch (err) {
-      failed.push({ slug: book.slug, error: err instanceof Error ? err.message : String(err) });
-    }
-  }
-  const next = last;
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(books)
-    .where(next ? and(missing, gt(books.slug, next)) : missing);
-  return { filled, failed, remaining: n, next: n > 0 ? next : null };
-}
-
 // Who may see and edit a list
 
 export type BookKind = "classic" | "listing" | "upload" | "release";
@@ -237,17 +185,7 @@ export async function bookChapterList(
   };
 }
 
-const chapterInUse = (kind: BookKind) =>
-  new DomainError(
-    "chapter_in_use",
-    kind === "release"
-      ? "That chapter has notes, talk, meetings, reading records, or a place in a read, so it stays."
-      : "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
-    409,
-  );
-
-const boughtText = () =>
-  new DomainError("chapter_in_use", "Readers have bought this book, so its chapters stay.", 409);
+const chapterInUse = (message: string) => new DomainError("chapter_in_use", message, 409);
 
 async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
   if (chapterIds.length === 0) return false;
@@ -300,9 +238,12 @@ export async function setChapters(
     throw domainErrors.conflict(
       "This book has a chapter your page does not show yet. Reload the page and try again.",
     );
-  if (await inUse(db, dropped)) throw chapterInUse(kind);
+  if (await inUse(db, dropped))
+    throw chapterInUse(
+      "That chapter has notes, talk, meetings, reading records, or a place in a read, so it stays.",
+    );
   if (kind === "release" && dropped.length && (await bookOrders(db, book.id)).length)
-    throw boughtText();
+    throw chapterInUse("Readers have bought this book, so its chapters stay.");
 
   // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does. A release's
   // chapter is a file of its own, and goes with it.
@@ -345,119 +286,5 @@ export async function setChapters(
   const files = existing.flatMap((c) => (!kept.has(c.id) && c.href ? [c.href] : []));
   if (kind === "release" && files.length)
     await bucket?.delete(files.map((href) => fileKey(book.slug, href)));
-  return bookChapterList(db, bucket, viewerId, book);
-}
-
-/**
- * Folds a chapter into the one beside it and deletes it: its notes, reading records and place in every read move to the neighbor.
- * Where a read has both chapters, the neighbor's thread takes the posts of this one's.
- */
-export async function mergeChapter(
-  db: Db,
-  bucket: R2Bucket | undefined,
-  viewerId: string,
-  book: BookRow,
-  chapterId: string,
-  intoChapterId: string,
-): Promise<BookChapters> {
-  if (!mayEdit(book, viewerId)) throw domainErrors.forbidden("You can't change this list.");
-  const chapters = await listChapters(db, book.id);
-  const from = chapters.findIndex((c) => c.id === chapterId);
-  const into = chapters.findIndex((c) => c.id === intoChapterId);
-  if (from < 0 || into < 0) throw domainErrors.notFound("Chapter not found.");
-  if (Math.abs(from - into) !== 1)
-    throw domainErrors.validation("A chapter merges into the one just before or after it.");
-  // A release keeps one file per chapter, so a merge would leave the folded one's text in none.
-  if (bookKind(book) === "release")
-    throw domainErrors.conflict(
-      "A release's chapters are not merged. Move the text, then delete the chapter.",
-    );
-
-  // The merged chapter starts where the earlier of the two did and covers what both covered.
-  const [first, second] =
-    from < into ? [chapters[from], chapters[into]] : [chapters[into], chapters[from]];
-  const merged = {
-    href: first.href,
-    fragment: first.fragment,
-    startProgression: first.startProgression,
-    spans: first.spans || second.spans ? joinSpans(first.spans ?? [], second.spans ?? []) : null,
-    updatedAt: new Date(),
-  };
-
-  // Inner queries are written out with their own names: inside a one-table statement Drizzle drops the table from a column's name.
-  const src = sql`${chapterId}`;
-  const dst = sql`${intoChapterId}`;
-  const twin = (column: string) =>
-    sql.raw(`(SELECT gone.${column} FROM reader_chapters gone
-      WHERE gone.read_through_id = reader_chapters.read_through_id AND gone.chapter_id = `);
-  const earliest = (column: string) =>
-    sql`min(coalesce(${sql.raw(column)}, ${twin(column)}${src})), coalesce(${twin(column)}${src}), ${sql.raw(column)}))`;
-  // SQLite's max of two is null when either is: the merged chapter is finished only by a reader who finished both.
-  const bothFinished = sql`max(finished_at, ${twin("finished_at")}${src}))`;
-  const bothInRead = (table: string) =>
-    sql`chapter_id = ${src} AND club_id IN (SELECT t.club_id FROM ${sql.raw(table)} t WHERE t.chapter_id = ${dst})`;
-  await db.batch([
-    db
-      .update(annotations)
-      .set({ chapterId: intoChapterId })
-      .where(eq(annotations.chapterId, chapterId)),
-    // Meetings that begin or end their run at this chapter begin or end it at the neighbor.
-    db
-      .update(clubMeetings)
-      .set({ fromChapterId: intoChapterId })
-      .where(eq(clubMeetings.fromChapterId, chapterId)),
-    db
-      .update(clubMeetings)
-      .set({ toChapterId: intoChapterId })
-      .where(eq(clubMeetings.toChapterId, chapterId)),
-    // A reader with a record of both chapters keeps the earlier time they reached or revealed either, and the later of the two
-    // finishes; a record of this one alone moves over.
-    db
-      .update(readerChapters)
-      .set({
-        reachedAt: earliest("reached_at"),
-        finishedAt: bothFinished,
-        revealedAt: earliest("revealed_at"),
-      })
-      .where(
-        sql`chapter_id = ${dst} AND read_through_id IN (SELECT gone.read_through_id FROM reader_chapters gone WHERE gone.chapter_id = ${src})`,
-      ),
-    db
-      .update(readerChapters)
-      .set({ chapterId: intoChapterId })
-      .where(
-        sql`chapter_id = ${src} AND read_through_id NOT IN (SELECT kept.read_through_id FROM reader_chapters kept WHERE kept.chapter_id = ${dst})`,
-      ),
-    // Reads that hold both chapters: the posts move to the neighbor's thread, and this chapter's thread and place go.
-    db
-      .update(clubPosts)
-      .set({
-        threadId: sql`(SELECT keep.id FROM club_threads gone JOIN club_threads keep
-          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst} WHERE gone.id = club_posts.thread_id)`,
-      })
-      .where(
-        sql`thread_id IN (SELECT gone.id FROM club_threads gone JOIN club_threads keep
-          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst} WHERE gone.chapter_id = ${src})`,
-      ),
-    db.delete(clubThreads).where(bothInRead("club_threads")),
-    db.delete(readChapters).where(bothInRead("read_chapters")),
-    // Reads that hold only this chapter: its place and thread become the neighbor's.
-    db
-      .update(clubThreads)
-      .set({ chapterId: intoChapterId })
-      .where(eq(clubThreads.chapterId, chapterId)),
-    db
-      .update(readChapters)
-      .set({ chapterId: intoChapterId })
-      .where(eq(readChapters.chapterId, chapterId)),
-    db
-      .update(readChapters)
-      .set({
-        threadId: sql`(SELECT t.id FROM club_threads t WHERE t.club_id = read_chapters.club_id AND t.chapter_id = ${dst})`,
-      })
-      .where(sql`chapter_id = ${dst} AND thread_id IS NULL`),
-    db.delete(bookChapters).where(eq(bookChapters.id, chapterId)),
-    db.update(bookChapters).set(merged).where(eq(bookChapters.id, intoChapterId)),
-  ]);
   return bookChapterList(db, bucket, viewerId, book);
 }

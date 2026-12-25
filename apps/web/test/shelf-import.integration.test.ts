@@ -1,5 +1,5 @@
 import { readShelfFile, sendShelf, shelfImportWords } from "@foxing/client/shelf-file";
-import { eraseAccountData, schema } from "@foxing/core";
+import { eraseAccountData, importShelf, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, noMoney, seedBook, seedUser, testApi, db, wipe } from "./test-api";
@@ -77,7 +77,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     const seen: number[] = [];
     const first = await sendShelf(apiAs("imp_a"), rows ?? [], (done) => seen.push(done));
     expect(first).toEqual({
-      result: { matched: 1, kept: 3, already: 0, skipped: 0, club: 0 },
+      result: { matched: 1, kept: 3, already: 0, skipped: 0, full: 0, club: 0 },
       error: null,
     });
     expect(seen).toEqual([0, 4]);
@@ -111,6 +111,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
       kept: 0,
       already: 4,
       skipped: 0,
+      full: 0,
       club: 0,
     });
     expect(await shelf("imp_a")).toHaveLength(4);
@@ -179,8 +180,39 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect(await want()).toHaveLength(1);
   });
 
+  it("keeps no more of a reader's own books than the limit, and still shelves what Foxing carries", async () => {
+    await seedUser("imp_f");
+    await seedBook("imp_mm", { title: "Middlemarch", author: "George Eliot" });
+    const want = (title: string, author = "A Writer") => ({
+      title,
+      author,
+      status: "want" as const,
+    });
+    const upTo = (limit: number, ...rows: ReturnType<typeof want>[]) =>
+      importShelf(db(), "imp_f", rows, undefined, limit);
+    await upTo(2, want("First"));
+    const result = await upTo(
+      2,
+      want("Second"),
+      want("One Too Many"),
+      want("First"),
+      want("Middlemarch", "George Eliot"),
+    );
+    expect(result).toEqual({ matched: 1, kept: 1, already: 1, skipped: 0, full: 1, club: 0 });
+    expect((await shelf("imp_f")).map((b) => b.title).sort()).toEqual([
+      "First",
+      "Middlemarch",
+      "Second",
+    ]);
+    expect(shelfImportWords(result).at(-1)).toBe(
+      "1 book left out: you have imported 10,000 books Foxing does not carry, the most one reader can.",
+    );
+  });
+
   it("says what happened in plain words", () => {
-    expect(shelfImportWords({ matched: 1, kept: 2, already: 0, skipped: 0, club: 1 })).toEqual([
+    expect(
+      shelfImportWords({ matched: 1, kept: 2, already: 0, skipped: 0, full: 0, club: 1 }),
+    ).toEqual([
       "1 book added that you can read on Foxing.",
       "2 books added that Foxing does not carry, kept on your shelves.",
       "1 book you want to read sent to your club's want list.",

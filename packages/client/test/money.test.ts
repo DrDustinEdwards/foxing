@@ -1,5 +1,10 @@
 import { earningsNote, earningsRows, refundAsk, saleLine } from "@foxing/client/earnings";
-import { meetingMoneyDraft, meetingMoneyFrom, meetingMoneyLine } from "@foxing/client/money-forms";
+import {
+  meetingMoneyDraft,
+  meetingMoneyFrom,
+  meetingMoneyLine,
+  owesForMeeting,
+} from "@foxing/client/money-forms";
 import { meetingAnswers } from "@foxing/client/talk-words";
 import type { ReadMeeting } from "@foxing/types";
 import { expect, test } from "vitest";
@@ -20,6 +25,15 @@ test("where a ticket is sold, only the leader and those who bought one can say t
   expect(going(meeting({ myOrderId: "o1" }))).toBe(true);
   expect(going(meeting({ costCents: 5000 }))).toBe(true);
   expect(going(meeting(null))).toBe(true);
+  // Someone going since before the price keeps their place, and is asked for nothing.
+  const since: ReadMeeting = { ...meeting({ dueCents: 800 }), myRsvp: "going" };
+  expect(going(since)).toBe(true);
+  expect(owesForMeeting(since, false)).toBe(false);
+  expect(owesForMeeting(meeting({ dueCents: 800 }), false)).toBe(true);
+  expect(owesForMeeting(meeting({ dueCents: 800 }), true)).toBe(false);
+  // A share of a cost is paid after saying so.
+  const share = { ...meeting({ dueCents: 800, costCents: 5000 }), myRsvp: "going" as const };
+  expect(owesForMeeting(share, false)).toBe(true);
 });
 
 test("a meeting's price form saves a ticket or a shared cost, and never an amount it cannot read", () => {

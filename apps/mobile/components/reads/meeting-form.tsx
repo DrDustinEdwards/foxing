@@ -193,7 +193,7 @@ export function MeetingForm({
         value={draft.about}
         onChangeText={(about) => edit({ about })}
       />
-      {meeting?.repeat ? (
+      {meeting?.repeat && meeting.canCallOff ? (
         <Choice
           label="This meeting repeats. Change"
           options={[

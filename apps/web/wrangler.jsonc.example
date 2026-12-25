@@ -101,6 +101,9 @@
   "vars": {
     "BETTER_AUTH_URL": "https://<your-worker>.workers.dev",
     "EMAIL_FROM": "hello@foxing.app",
+    // The accounts the live browser tests sign in as (scripts/e2e-account.mjs), comma-separated and in lower case: no admin is
+    // told of a report made of what they write, unless a child is at risk.
+    "TEST_ACCOUNTS": "e2e@foxing.app,e2e-plus@foxing.app,e2e-b@foxing.app,e2e-c@foxing.app",
     // Stripe Tax: the live account has its head office and Texas registration. Stripe refuses every checkout that asks for
     // tax without a head office, so "off" for an account that has none.
     "STRIPE_TAX": "on",

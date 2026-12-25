@@ -16,10 +16,10 @@ export async function registerToken(
     db.delete(pushTokens).where(and(eq(pushTokens.token, token), ne(pushTokens.userId, userId))),
     db
       .insert(pushTokens)
-      .values({ userId, token, platform, lastSeenAt: new Date() })
+      .values({ userId, token, platform })
       .onConflictDoUpdate({
         target: [pushTokens.userId, pushTokens.token],
-        set: { platform, lastSeenAt: new Date() },
+        set: { platform },
       }),
   ]);
 }

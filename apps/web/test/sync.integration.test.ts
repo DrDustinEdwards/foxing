@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { schema } from "@foxing/core";
+import { readThroughsRepo, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
@@ -127,6 +127,30 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(await trips()).toMatchObject([{ finishedAt: new Date(at + 120_000) }]);
   });
 
+  it("keeps one open trip through a book, however two saves meet", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const trips = () => db().select().from(schema.readThroughs);
+    const at = Date.now() - DAY;
+    const save = (when: number) =>
+      readThroughsRepo.recordReadThrough(db(), "alice", "b1", "reading", new Date(when));
+    await Promise.all([save(at), save(at)]);
+    expect(await trips()).toHaveLength(1);
+    // One save takes a slip of Finished back while a later one starts the book again.
+    const slip = at + 60_000;
+    const again = at + 3_600_000;
+    for (const [first, second] of [
+      [slip, again],
+      [again, slip],
+    ]) {
+      await db()
+        .update(schema.readThroughs)
+        .set({ finishedAt: new Date(at) });
+      await Promise.all([save(first), save(second)]);
+      expect((await trips()).filter((t) => !t.finishedAt)).toHaveLength(1);
+    }
+  });
+
   it("update obeys row-level LWW: older op skipped, newer op applied", async () => {
     await seedUser("alice");
     await seedBook("b1");
@@ -219,6 +243,21 @@ describe("sync API (web -> api -> core -> D1)", () => {
     const trips = await db().select().from(schema.readThroughs);
     expect(trips).toHaveLength(1);
     expect(trips[0]).toMatchObject({ progressPct: 30, finishedAt: null });
+  });
+
+  it("takes a queued write that still carries a field Foxing no longer keeps", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const word = { word: "foxing", definition: "n.", aiContext: "old" };
+    const { results } = await push("alice", [
+      {
+        ...shelfOp("s1", 1000, "want"),
+        payload: { bookId: "b1", status: "want", personalNotes: "old" },
+      },
+      { id: "v-1", resource: "vocabulary", verb: "create", clientTs: 1000, payload: word },
+      { id: "v-1", resource: "vocabulary", verb: "update", clientTs: 2000, payload: word },
+    ]);
+    expect(results.map((r) => r.status)).toEqual(["applied", "applied", "applied"]);
   });
 
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
