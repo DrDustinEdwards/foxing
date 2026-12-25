@@ -1,16 +1,9 @@
-// Shelf state, custom shelves and saved words, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
+// Shelf state and custom shelves, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, getTableColumns, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
-import {
-  books,
-  customShelfBooks,
-  customShelves,
-  readThroughs,
-  userBooks,
-  vocabulary,
-} from "../schema";
+import { books, customShelfBooks, customShelves, readThroughs, userBooks } from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
@@ -359,48 +352,6 @@ export async function listFinishedInRangeForStats(
         visibleTo(books.id, viewerId),
       ),
     );
-}
-
-export type VocabularyEntry = typeof vocabulary.$inferSelect;
-
-/** Every word looked up, or those of them (not) mastered. */
-export async function countVocabulary(db: Db, userId: string, mastered?: boolean): Promise<number> {
-  const of = mastered === undefined ? undefined : eq(vocabulary.mastered, mastered);
-  return db.$count(vocabulary, and(eq(vocabulary.userId, userId), of));
-}
-
-export async function listVocabulary(
-  db: Db,
-  userId: string,
-): Promise<(VocabularyEntry & { bookTitle: string | null })[]> {
-  return db
-    .select({ ...getTableColumns(vocabulary), bookTitle: books.title })
-    .from(vocabulary)
-    .leftJoin(books, eq(books.id, vocabulary.bookId))
-    .where(eq(vocabulary.userId, userId))
-    .orderBy(desc(vocabulary.lookedUpAt));
-}
-
-export async function setVocabularyMastered(
-  db: Db,
-  userId: string,
-  id: string,
-  mastered: boolean,
-): Promise<VocabularyEntry | null> {
-  const [row] = await db
-    .update(vocabulary)
-    .set({ mastered, updatedAt: new Date() })
-    .where(and(eq(vocabulary.id, id), eq(vocabulary.userId, userId)))
-    .returning();
-  return row ?? null;
-}
-
-export async function deleteWord(db: Db, userId: string, id: string): Promise<boolean> {
-  const rows = await db
-    .delete(vocabulary)
-    .where(and(eq(vocabulary.id, id), eq(vocabulary.userId, userId)))
-    .returning({ id: vocabulary.id });
-  return rows.length > 0;
 }
 
 export async function listShelves(db: Db, userId: string): Promise<CustomShelf[]> {

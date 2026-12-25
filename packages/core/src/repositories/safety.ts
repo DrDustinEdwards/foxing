@@ -133,11 +133,8 @@ export async function listBlockedIds(db: Db, blockerId: string): Promise<string[
 const nothing = sql<string | null>`NULL`;
 const listText = sql<string>`${readingLists.title} || coalesce(char(10) || ${readingLists.description}, '')`;
 
-/** A post's words, its picture's description under them (domain/read-posts.ts writes a held post's the same way). */
-const postWords = sql<string>`${clubPosts.content} || coalesce(char(10, 10) || 'The picture: ' || ${clubPosts.imageAlt}, '')`;
-
 // `shared` is what makes a thing reportable when it can also be private. `read` is the read it was written in, whose leaders get
-// the report; `text` is what it says, kept with the report so the report still reads after the thing is edited or gone.
+// the report; `text` is what it says, kept with the report so it still reads after the thing is edited or gone (a post's as read-posts.ts postText).
 const TARGETS = {
   club_post: {
     table: clubPosts,
@@ -150,7 +147,7 @@ const TARGETS = {
       sql`NOT EXISTS (SELECT 1 FROM club_threads WHERE id = ${clubPosts.threadId} AND held_at IS NOT NULL)`,
     ),
     read: sql<string | null>`(SELECT club_id FROM club_threads WHERE id = ${clubPosts.threadId})`,
-    text: postWords,
+    text: sql<string>`${clubPosts.content} || coalesce(char(10, 10) || 'The picture: ' || ${clubPosts.imageAlt}, '')`,
   },
   club_thread: {
     table: clubThreads,
@@ -376,7 +373,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${reports.reportedText}, ${postWords}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, CASE WHEN ${reports.targetType} = 'profile' THEN ${reported.bio} END)`,
+      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, CASE WHEN ${reports.targetType} = 'profile' THEN ${reported.bio} END)`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))

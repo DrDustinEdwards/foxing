@@ -8,6 +8,8 @@ export type * from "./catalog";
 export * as libraryRepo from "./library";
 export type { SignalBook } from "./library";
 
+export * as vocabularyRepo from "./vocabulary";
+
 export * as goalsRepo from "./goals";
 
 export * as annotationsRepo from "./annotations";

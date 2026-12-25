@@ -1,4 +1,4 @@
-import { clubsRepo, libraryRepo, profilesRepo, schema, views } from "@foxing/core";
+import { clubsRepo, profilesRepo, schema, views, vocabularyRepo } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser, db, wipe } from "./test-api";
 
@@ -95,6 +95,6 @@ describe("account-menu vocabulary count", () => {
         { ...base, id: "v2", word: "two", mastered: false },
         { ...base, id: "v3", word: "three", mastered: true },
       ]);
-    expect(await libraryRepo.countVocabulary(db(), "learner", false)).toBe(2);
+    expect(await vocabularyRepo.countWords(db(), "learner", false)).toBe(2);
   });
 });

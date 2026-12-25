@@ -15,6 +15,7 @@ import {
   updateGoalInput,
   updateVocabularyInput,
   views,
+  vocabularyRepo,
 } from "@foxing/core";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
@@ -147,7 +148,7 @@ libraryRoutes.get("/vocabulary", async (c) => {
 libraryRoutes.patch("/vocabulary/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { mastered } = await parseJson(c, updateVocabularyInput);
-  const entry = await libraryRepo.setVocabularyMastered(
+  const entry = await vocabularyRepo.setMastered(
     c.get("db"),
     session.id,
     c.req.param("id"),
@@ -159,7 +160,7 @@ libraryRoutes.patch("/vocabulary/:id", rateLimit("write"), async (c) => {
 
 libraryRoutes.delete("/vocabulary/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const ok = await libraryRepo.deleteWord(c.get("db"), session.id, c.req.param("id"));
+  const ok = await vocabularyRepo.deleteWord(c.get("db"), session.id, c.req.param("id"));
   if (!ok) throw errors.notFound("Word not found.");
   return c.json({ ok });
 });
