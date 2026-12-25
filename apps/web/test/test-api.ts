@@ -43,7 +43,7 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
       async function* unused() {
         throw new Error("not used in this suite");
       },
-    // Every test caller signed in just now.
+    // Every test caller signed in just now; account-fresh.integration.test.ts runs the real check.
     isFresh: async () => true,
     // The real one is Better Auth's deleteUser (security-notice.integration.test.ts).
     deleteUser: async (_req, e, { userId, successors, billing }) => {
