@@ -75,6 +75,7 @@ export async function claimGift(
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
+  if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
   await requireOpenTo(m.db, club, userId, now);
   await queueFirst(m.db, userId, club, seat, input, now);
   // A gift pays for the place; the person taking it still agrees to the rules and answers the questions.
@@ -119,10 +120,18 @@ export async function claimGift(
           mine,
         ),
       ),
-    // Whoever loses gives back the seat held here, never one that was already theirs to pay for.
+    // Whoever loses gives back the seat held here, never one that was already theirs to pay for, and keeps an invitation they had.
     ...(seat?.status === "pending_payment"
       ? []
-      : [ordersRepo.setSeatStmt(m.db, club.id, userId, "ended", ["pending_payment"])]),
+      : [
+          ordersRepo.setSeatStmt(
+            m.db,
+            club.id,
+            userId,
+            seat?.status === "invited" ? "invited" : "ended",
+            ["pending_payment"],
+          ),
+        ]),
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;

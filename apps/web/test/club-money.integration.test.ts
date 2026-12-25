@@ -1,4 +1,5 @@
 // A club's money: dues, a meeting's ticket or shared cost, a seat given to someone else, a donation, and who may see the earnings.
+import { env } from "cloudflare:test";
 import type * as W from "@foxing/types";
 import {
   clubMoneyDomain,
@@ -561,6 +562,30 @@ describe("a seat given to someone else", () => {
     expect((await seatOf("c1", "bob"))?.status).toBe("active");
     expect(await orderOf(own.orderId)).toMatchObject({ status: "expired" });
     expect(f.asked.expired).toContain(`cs_${own.orderId}`);
+  });
+
+  it("tells a removed person why, and leaves the invitation of whoever loses a race for it", async () => {
+    const f = await giving();
+    const code = (await orderOf(await pay(f, "/reads/c1/gift", "ann"))).giftCode;
+    await db()
+      .insert(schema.clubMembers)
+      .values([
+        { clubId: "c1", userId: "bob", status: "invited" },
+        { clubId: "c1", userId: "cy", status: "banned" },
+      ]);
+    const removed = await post(f, `/gifts/${code}/claim`, "cy");
+    expect(removed.status).toBe(403);
+    expect(await json(removed)).toMatchObject({ detail: "You were removed from this read." });
+
+    // Someone else claims it while Bob's claim is under way: his seat is held, then the gift is found taken.
+    await env.DB.exec(
+      "CREATE TRIGGER gift_race AFTER UPDATE OF status ON club_members WHEN NEW.status = 'pending_payment' " +
+        "BEGIN UPDATE orders SET for_user_id = 'ann' WHERE gift_code IS NOT NULL; END",
+    );
+    const lost = await post(f, `/gifts/${code}/claim`, "bob");
+    await env.DB.exec("DROP TRIGGER gift_race");
+    expect(lost.status).toBe(409);
+    expect((await seatOf("c1", "bob"))?.status).toBe("invited");
   });
 
   it("keeps its seat when an older order of the same reader is refunded, and is spent when its reader's account goes", async () => {

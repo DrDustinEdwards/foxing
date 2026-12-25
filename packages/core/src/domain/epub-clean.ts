@@ -3,7 +3,7 @@
 // it is stored: the page's Content-Security-Policy is the second layer, not the only one.
 //
 // Removed: script, iframe, frame, frameset, object, embed, applet, base, form, meta refresh,
-// SVG animate and set (they can rewrite an href after the check), processing instructions, and
+// SVG animate and set (they can rewrite an href after the check), comments, processing instructions, and
 // a doctype's own declarations (an entity can hold markup nothing here would see; one that names a
 // character outside ASCII, a dash or an accented letter, is written out where the book uses it). Every on*
 // attribute, srcdoc, action and formaction go too. An address may be relative or a data: image
@@ -166,11 +166,10 @@ export async function* cleanBookMarkup(
         out.push(text);
         if (!inStyle) onText?.(text);
       },
-      oncomment(text) {
+      // Dropped: this parser and a browser reading the page as HTML end a comment in different places (`<!-->` ends one there),
+      // so markup inside one could come alive.
+      oncomment() {
         unfinished = 0;
-        if (skipDepth || inSubset) return;
-        flush();
-        out.push("<!--", text, "-->");
       },
     },
     { xmlMode: true, decodeEntities: false, recognizeSelfClosing: true },
