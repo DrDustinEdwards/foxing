@@ -43,15 +43,9 @@
 }
 .fx-reader-panels-btn-5 {
   width: 100%;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
 }
 .fx-reader-panels-btn-6 {
   flex: 1 1 0%;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
 }
 .fx-reader-panels-btn-8 {
   display: flex;
@@ -60,9 +54,9 @@
   border-radius: var(--radius-m);
   padding: var(--space-2-5) var(--space-3);
   text-align: left;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
+}
+:is(.fx-reader-panels-btn-5, .fx-reader-panels-btn-6, .fx-reader-panels-btn-8):hover {
+  background-color: var(--fx-hover);
 }
 .fx-reader-panels-label-5 {
   margin-block-start: var(--space-2);

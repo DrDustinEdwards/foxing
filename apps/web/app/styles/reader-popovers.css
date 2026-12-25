@@ -129,15 +129,10 @@
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
 }
-.fx-reader-popovers-btn-6 {
-  &:hover {
-    background-color: var(--fx-hover);
-  }
+:is(.fx-reader-popovers-btn-6, .fx-reader-popovers-btn-7, .fx-reader-popovers-btn-8):hover {
+  background-color: var(--fx-hover);
 }
 .fx-reader-popovers-btn-7 {
-  &:hover {
-    background-color: var(--fx-hover);
-  }
   &[aria-pressed="true"] {
     background-color: var(--accent-soft);
     color: var(--accent-text);
@@ -170,11 +165,6 @@
   padding: var(--space-2-5) var(--space-4);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
-}
-.fx-reader-popovers-btn-8 {
-  &:hover {
-    background-color: var(--fx-hover);
-  }
 }
 .fx-reader-popovers-text-3 {
   max-height: 5rem;
