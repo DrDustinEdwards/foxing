@@ -187,6 +187,27 @@ describe("sync API (web -> api -> core -> D1)", () => {
     ]);
   });
 
+  it("a place saved in a book not on the shelf starts it, as saving online does", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const place = (clientTs: number, progressPct: number) => ({
+      id: `ub-${clientTs}`,
+      resource: "user_book",
+      verb: "update",
+      clientTs,
+      payload: { bookId: "b1", progressPct },
+    });
+    await push("alice", [place(5000, 10)]);
+    await push("alice", [place(6000, 30)]);
+    const [row] = await db().select().from(schema.userBooks);
+    expect(row).toMatchObject({ status: "reading", progressPct: 30 });
+    expect(row.startedAt?.getTime()).toBe(5000);
+    // One trip through the book, at the place last saved.
+    const trips = await db().select().from(schema.readThroughs);
+    expect(trips).toHaveLength(1);
+    expect(trips[0]).toMatchObject({ progressPct: 30, finishedAt: null });
+  });
+
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
     await seedUser("alice");
     await seedBook("b1");

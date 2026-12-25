@@ -75,33 +75,32 @@ const userBookAdapter: SyncAdapter = {
   async update(db, userId, op) {
     const p = (op.payload ?? {}) as Record<string, unknown>;
     const bookId = p.bookId as string;
+    const at = new Date(op.clientTs);
     const values = userBookValues(p, op.clientTs);
+    const existing = await getUserBook(db, userId, bookId);
+    // A place saved in a book not yet being read starts it, as the online path does (upsertProgress).
+    const place = "progress" in p || "progressPct" in p;
+    const starts = place && (!existing || existing.status === "want");
+    const status = (p.status as UserBookStatus | undefined) ?? (starts ? "reading" : undefined);
     // A queued shelf change carries only the status. Stamp it as the online path does (PUT /library), at the time the reader made it.
-    if (typeof p.status === "string") {
-      const at = new Date(op.clientTs);
-      const startsReading = p.status === "reading" || p.status === "finished";
-      const existing = await getUserBook(db, userId, bookId);
-      const stamps = statusTimestamp(p.status as UserBookStatus, at);
+    if (status) {
+      const startsReading = status === "reading" || status === "finished";
+      values.status = status;
       if (!("startedAt" in p))
         values.startedAt = existing?.startedAt ?? (startsReading ? at : null);
-      for (const [k, v] of Object.entries(stamps)) if (!(k in p)) values[k] = v;
+      for (const [k, v] of Object.entries(statusTimestamp(status, at)))
+        if (!(k in p)) values[k] = v;
     }
     await db
       .insert(userBooks)
-      .values({
-        userId,
-        bookId,
-        status: (p.status as string) ?? "want",
-        ...values,
-      })
+      .values({ userId, bookId, status: "want", ...values })
       .onConflictDoUpdate({
         target: [userBooks.userId, userBooks.bookId],
         set: values,
       });
-    if (typeof p.status === "string") {
-      const status = p.status as UserBookStatus;
-      await recordReadThrough(db, userId, bookId, status, new Date(op.clientTs));
-    }
+    const reads = status ?? (place && existing?.status === "reading" ? "reading" : undefined);
+    if (reads)
+      await recordReadThrough(db, userId, bookId, reads, at, p.progressPct as number | undefined);
   },
   async remove(db, userId, op) {
     const bookId = (op.payload as { bookId?: string })?.bookId;
