@@ -2,7 +2,7 @@ import { formatCount } from "@drdustinedwards/site-helpers/text";
 import type { RecapPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { bookHref } from "~/lib/book-href";
-import { StatTiles } from "./reading-activity";
+import { StatTiles } from "./stat-tiles";
 import "~/styles/stats.css";
 
 export function YearNumbers({ recap }: { recap: RecapPage["recap"] }) {
