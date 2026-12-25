@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { WRITERS_OPEN } from "../../../../packages/client/src/not-open";
 
 // A writer's side through the visible pages only: the page saved, a book started, a chapter written, put on the page and read by
 // someone signed out, then taken off. A book readers could open is only ever withdrawn, so one is kept and used again, not removed.
 // No membership or price, which need payouts; the account's page is left closed.
 // No step waits for ever, so one that cannot happen is named rather than the whole test running out.
 test.use({ actionTimeout: 30_000, navigationTimeout: 30_000 });
+// Until writers' pages open (NOT_OPEN), these pages answer 404, which e2e/shell.spec.ts checks; this runs from the day they open.
+test.skip(!WRITERS_OPEN, "Writers' pages are not open yet");
 
 test("a writer puts a book on their page, a visitor reads it, and takes it off", async ({
   page,

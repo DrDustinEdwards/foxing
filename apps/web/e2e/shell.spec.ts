@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { NOT_OPEN } from "../../../packages/client/src/not-open";
 import { expectNoSeriousViolations, expectHeaderClear } from "./helpers";
 
 // The anonymous app shell on Capsomer's site header. The signed-in side is
@@ -94,6 +95,24 @@ test.describe("app shell", () => {
       const res = await page.request.get(href);
       expect(res.status(), href).toBe(200);
     }
+  });
+
+  // What is not open yet (NOT_OPEN) has no page, and neither the header, the footer, nor the sitemap names one.
+  test("a page that is not open answers 404 and is offered nowhere", async ({ page }) => {
+    const closed = NOT_OPEN.flatMap((f) => f.pages)
+      .filter((path) => !path.includes(":"))
+      .map((path) => `/${path}`);
+    for (const path of closed) expect((await page.request.get(path)).status(), path).toBe(404);
+
+    await page.goto("/books", { waitUntil: "networkidle" });
+    const hrefs = await page
+      .locator("a[href]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
+    expect(hrefs.length).toBeGreaterThan(20);
+    expect(hrefs.filter((href) => closed.includes(href))).toEqual([]);
+
+    const sitemap = await (await page.request.get("/sitemap.xml")).text();
+    expect(closed.filter((path) => sitemap.includes(`${path}</loc>`))).toEqual([]);
   });
 
   test("the open Books panel has no serious accessibility violations (WCAG AA)", async ({

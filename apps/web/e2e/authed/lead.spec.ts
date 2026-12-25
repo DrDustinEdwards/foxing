@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { MONEY_OPEN } from "../../../../packages/client/src/not-open";
 
 // The leader's screens through the visible controls: a draft is started, looked over and deleted, so the shared account keeps nothing.
 const DRAFT = "Browser test draft";
@@ -65,6 +66,8 @@ test.describe("leading a read (signed in)", () => {
   });
 
   test("the payouts page says what a leader keeps", async ({ page }) => {
+    // Until paid reads open (NOT_OPEN), the page answers 404, which e2e/shell.spec.ts checks.
+    test.skip(!MONEY_OPEN, "Payouts are not open yet");
     await page.goto("/payouts", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: /^payouts$/i })).toBeVisible();
     await expect(page.getByText(/you keep 90%/i)).toBeVisible();

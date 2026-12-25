@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { MONEY_OPEN } from "../../../../packages/client/src/not-open";
 
 let name = "";
 
@@ -84,11 +85,16 @@ test("a book club is started, talked, voted and met in, and closed", async ({ pa
   await page.getByRole("alertdialog").getByRole("button", { name: "Call off" }).click();
   await expect(meetings.getByRole("button", { name: "Call off", exact: true })).toHaveCount(0);
 
-  // Dues are refused to a leader who cannot take money yet (no age confirmed, or no payouts).
-  await page.getByLabel("Dues").selectOption({ label: "Each year" });
-  await page.getByLabel("Amount in US dollars").fill("10");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /18 or older|payouts/i })).toBeVisible();
+  if (MONEY_OPEN) {
+    // Dues are refused to a leader who cannot take money yet (no age confirmed, or no payouts).
+    await page.getByLabel("Dues").selectOption({ label: "Each year" });
+    await page.getByLabel("Amount in US dollars").fill("10");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: /18 or older|payouts/i })).toBeVisible();
+  } else {
+    // Dues are not open yet (NOT_OPEN), so the club's form does not ask for them.
+    await expect(page.getByLabel("Dues")).toHaveCount(0);
+  }
   await closeClub(page);
 });
 
