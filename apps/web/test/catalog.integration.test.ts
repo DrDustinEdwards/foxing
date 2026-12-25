@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { catalogRepo, schema } from "@foxing/core";
+import { catalogRepo, companionRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, seedBook, wipe } from "./test-api";
@@ -86,6 +86,27 @@ describe("catalog search", () => {
     expect((await catalogRepo.searchCatalog(db(), "zz")).books).toEqual([]);
   });
 
+  it("finds a book by who is in it, after books named for the word, and follows the description as it changes", async () => {
+    const pride = (await catalogRepo.searchCatalog(db(), "pride")).books[0].id;
+    const describe = (content: string) =>
+      companionRepo.upsertCachedAction(db(), pride, "book_description", content, "test");
+    const slugs = async (q: string) =>
+      (await catalogRepo.searchCatalog(db(), q)).books.map((b) => b.slug);
+    await describe("Elizabeth Bennet and Fitzwilliam Darcy clash.");
+    await seedBook("darcy", { title: "Darcy", author: "A. Writer", slug: "darcy" });
+    await seedBook("darcys", { title: "The Darcysons", author: "A. Writer", slug: "darcysons" });
+
+    expect(await slugs("Mr. Darcy")).toEqual(["darcy", "pride-and-prejudice-austen", "darcysons"]);
+    expect(await slugs("austen bennet")).toEqual(["pride-and-prejudice-austen"]);
+    expect((await catalogRepo.suggest(db(), "elizabeth ben")).map((b) => b.id)).toEqual([pride]);
+
+    // Only the description is read, and the current one.
+    await companionRepo.upsertCachedAction(db(), pride, "author_bio", "Born in Steventon.", "test");
+    expect((await catalogRepo.searchCatalog(db(), "steventon")).fuzzy).toBe(true);
+    await describe("");
+    expect(await slugs("Darcy")).toEqual(["darcy", "darcysons"]);
+  });
+
   it("excludes community books from search", async () => {
     const res = await catalogRepo.searchCatalog(db(), "Community");
     expect(res.books).toHaveLength(0);
@@ -116,8 +137,10 @@ describe("catalog search", () => {
     ).run();
     expect((await catalogRepo.searchCatalog(db(), "persuasion")).total).toBe(1);
     await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
-    const rows = await env.DB.prepare("SELECT book_id FROM books_search").all();
-    expect(rows.results).toHaveLength(2);
+    for (const index of ["books_search", "books_words"]) {
+      const rows = await env.DB.prepare(`SELECT book_id FROM ${index}`).all();
+      expect(rows.results, index).toHaveLength(2);
+    }
   });
 });
 
