@@ -293,6 +293,17 @@ export function useSetMastered() {
   });
 }
 
+export function useDeleteWord() {
+  const api = useApi();
+  return useWrite<{ id: string }>({
+    write: ({ id }) => api.delete(path`/vocabulary/${id}`),
+    optimistic: ({ id }) => [
+      patch<W.VocabularyWord[]>(keys.vocabulary, (words) => words.filter((w) => w.id !== id)),
+    ],
+    invalidates: () => [keys.vocabulary],
+  });
+}
+
 export function useNotifications() {
   const api = useApi();
   return useQuery({

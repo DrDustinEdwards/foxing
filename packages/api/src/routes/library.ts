@@ -157,6 +157,13 @@ libraryRoutes.patch("/vocabulary/:id", rateLimit("write"), async (c) => {
   return c.json({ entry });
 });
 
+libraryRoutes.delete("/vocabulary/:id", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const ok = await libraryRepo.deleteWord(c.get("db"), session.id, c.req.param("id"));
+  if (!ok) throw errors.notFound("Word not found.");
+  return c.json({ ok });
+});
+
 libraryRoutes.get("/stats", async (c) => {
   const session = requireSession(c);
   return c.json(await views.stats(c.get("db"), session.id));

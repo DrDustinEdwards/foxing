@@ -395,6 +395,14 @@ export async function setVocabularyMastered(
   return row ?? null;
 }
 
+export async function deleteWord(db: Db, userId: string, id: string): Promise<boolean> {
+  const rows = await db
+    .delete(vocabulary)
+    .where(and(eq(vocabulary.id, id), eq(vocabulary.userId, userId)))
+    .returning({ id: vocabulary.id });
+  return rows.length > 0;
+}
+
 export async function listShelves(db: Db, userId: string): Promise<CustomShelf[]> {
   return db
     .select()
