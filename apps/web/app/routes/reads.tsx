@@ -15,19 +15,22 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const found = foundFrom(url);
   const [mine, listed, forYou] = await Promise.all([
     userId ? views.myReads(db, userId) : [],
-    views.listedReads(db, {
-      q: found.q,
-      genre: found.genre,
-      bookId: found.book,
-      cursor: url.searchParams.get("cursor") ?? undefined,
-    }),
+    views.listedReads(
+      db,
+      {
+        q: found.q,
+        genre: found.genre,
+        bookId: found.book,
+        cursor: url.searchParams.get("cursor") ?? undefined,
+      },
+      userId ?? undefined,
+    ),
     userId ? views.readsForYou(db, userId) : { shelf: [], friends: [] },
   ]);
-  const held = new Set(mine.map((r) => r.id));
   return {
     mine,
     found,
-    listed: listed.reads.filter((r) => !held.has(r.id)),
+    listed: listed.reads,
     more: listed.nextCursor && address("/reads", { ...found, cursor: listed.nextCursor }),
     forYou,
     signedIn: !!userId,
@@ -83,7 +86,9 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
               {narrowed
                 ? "No read matches. Try other words or another genre."
-                : "No other reads are open to join."}
+                : mine.length > 0
+                  ? "No other reads are open to join."
+                  : "No reads are open to join yet."}
             </p>
           ) : (
             <div className="fx-clubs-grid">

@@ -255,6 +255,34 @@ describe("today's pick (botm -> staff pick fallback)", () => {
   });
 });
 
+describe("more like this", () => {
+  beforeEach(wipe);
+
+  it("gives a book the same handful every time, never itself", async () => {
+    // One row at a time: twelve in one statement pass D1's limit of 100 bound values.
+    for (let i = 0; i < 12; i++)
+      await db()
+        .insert(schema.books)
+        .values({
+          slug: `mystery-${i}`,
+          title: `Mystery ${i}`,
+          author: "A. Writer",
+          source: "gutenberg",
+          sourceType: "catalog",
+          language: "en",
+          coverUrl: `https://covers.foxing.app/mystery-${i}.jpg`,
+          subjects: ["mystery"],
+        });
+    const book = await catalogRepo.getPublicBook(db(), "mystery-0");
+    if (!book) throw new Error("no book");
+    const slugs = async () => (await catalogRepo.getRelatedBooks(db(), book)).map((b) => b.slug);
+    const first = await slugs();
+    expect(first).toHaveLength(6);
+    expect(first).not.toContain("mystery-0");
+    for (let i = 0; i < 6; i++) expect(await slugs()).toEqual(first);
+  });
+});
+
 describe("journal tags + archive", () => {
   beforeEach(async () => {
     await wipe();
@@ -292,6 +320,18 @@ describe("journal tags + archive", () => {
   it("draws an excerpt's typed dash, as the post's own text does", async () => {
     const { posts } = await catalogRepo.listPublishedPosts(db());
     expect(posts.at(-1)?.excerpt).toBe("A close reading — slowly.");
+  });
+
+  it("gives the feed what the lists show: the dash drawn, a hidden date left out, newest first", async () => {
+    await db()
+      .update(schema.journalPosts)
+      .set({ showPublishedAt: false })
+      .where(eq(schema.journalPosts.slug, "austens-wit"));
+    const feed = await catalogRepo.listRssPosts(db());
+    expect(feed.map((p) => [p.slug, p.excerpt, p.publishedAt])).toEqual([
+      ["austens-wit", "On comedy of manners.", null],
+      ["on-dostoyevsky", "A close reading — slowly.", new Date("2026-01-15")],
+    ]);
   });
 
   it("counts tags across published posts only", async () => {

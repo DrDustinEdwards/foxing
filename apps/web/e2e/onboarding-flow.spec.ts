@@ -26,8 +26,7 @@ test.describe("onboarding (an account of its own)", () => {
     await signInThroughLogin(page, email, baseURL!);
     await expect(page).toHaveURL(/\/onboarding/);
 
-    // The label's accessible name includes the helper text ("Username Letters,
-    // numbers, and underscores."), so match a prefix, not the full string.
+    // The label's accessible name includes the helper text under the field, so match a prefix, not the full string.
     const username = `e2eonb${Date.now().toString(36)}`;
     await page.getByLabel(/^username/i).fill(username);
     await page.getByRole("button", { name: /^continue$/i }).click();

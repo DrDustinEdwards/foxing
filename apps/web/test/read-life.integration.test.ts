@@ -48,6 +48,9 @@ describe("a read's life", () => {
     const published = await post<Read>(`/reads/${id}/publish`, "lead");
     expect(published.body.read.state).toBe("open");
     expect((await api<W.ReadsPage>("/reads")).body.reads.map((r) => r.id)).toEqual([id]);
+    // The web's "Open to join" leaves a reader's own reads out in the query, so a page is never cut to nothing by them.
+    expect((await views.listedReads(db(), {}, "lead")).reads).toEqual([]);
+    expect((await views.listedReads(db(), {}, "ann")).reads.map((r) => r.id)).toEqual([id]);
     // Published: finished or canceled, never deleted, and its book is fixed.
     expect((await api(`/reads/${id}`, { method: "DELETE", user: "lead" })).status).toBe(409);
     await seedChapters("other", 1);

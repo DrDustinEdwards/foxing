@@ -16,11 +16,9 @@ export function BackHead({
 }) {
   return (
     <div className="cap-stack" data-gap="4">
-      <p>
-        <Link to={to} className="fx-ui-accent">
-          &larr; {back}
-        </Link>
-      </p>
+      <Link to={to} className="fx-back">
+        {back}
+      </Link>
       <h1 className="fx-club-thread-title">{title}</h1>
       {children}
     </div>

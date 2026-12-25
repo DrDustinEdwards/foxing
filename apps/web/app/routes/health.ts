@@ -9,6 +9,7 @@ import {
   r2Check,
   siteHealthResponse,
 } from "@dustinedwards/site-runtime/health";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { adminRepo, type catalogHealthDomain } from "@foxing/core";
 import { loaderBase } from "~/lib/loader.server";
 import { backupStatus } from "~/lib/backup.server";
@@ -53,13 +54,22 @@ export function loader({ context, request }: Route.LoaderArgs) {
           const cached = await env.APP_KV.get(CATALOG_DATA_KEY);
           if (cached === OK) return;
           if (cached) throw new Error(cached);
-          const { checks } = await adminRepo.getCatalogHealth(db, {
-            coverOrigin: COVER_ORIGIN,
-            skipAiText: true,
+          // A check that could not run is kept too, for five minutes, so a failing one is not run again on every poll.
+          const health = await adminRepo
+            .getCatalogHealth(db, { coverOrigin: COVER_ORIGIN, skipAiText: true })
+            .catch((error: unknown) => {
+              logEvent("catalog_check_failed", { error }, { level: "warn" });
+              return null;
+            });
+          const problem = health
+            ? health.checks
+                .filter((c) => c.count > 0 && WATCHED.has(c.check))
+                .map((c) => c.check)
+                .join(", ")
+            : "the check could not run";
+          await env.APP_KV.put(CATALOG_DATA_KEY, problem || OK, {
+            expirationTtl: health ? 3600 : 300,
           });
-          const bad = checks.filter((c) => c.count > 0 && WATCHED.has(c.check));
-          const problem = bad.map((c) => c.check).join(", ");
-          await env.APP_KV.put(CATALOG_DATA_KEY, problem || OK, { expirationTtl: 3600 });
           if (problem) throw new Error(problem);
         },
       },

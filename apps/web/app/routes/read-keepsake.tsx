@@ -40,11 +40,9 @@ export default function ReadKeepsake({ loaderData: page }: Route.ComponentProps)
     <PageShell>
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="4">
-          <p data-print="hide">
-            <Link to={home} className="fx-ui-accent">
-              &larr; {page.read.title}
-            </Link>
-          </p>
+          <Link to={home} className="fx-back" data-print="hide">
+            {page.read.title}
+          </Link>
           <h1 className="fx-club-thread-title">Our copy of {page.book.title}</h1>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {[

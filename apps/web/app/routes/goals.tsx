@@ -26,7 +26,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const firstSunday = today - ((today + 4) % 7) - (WEEKS - 1) * 7;
   const [goals, streak, finished] = await Promise.all([
     views.goals(db, user.id),
-    views.streak(db, user.id),
+    views.streak(db, user.id, Date.now(), profile),
     libraryRepo.listFinishedInRangeForStats(
       db,
       user.id,

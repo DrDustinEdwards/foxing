@@ -185,16 +185,6 @@ export async function author(db: Db, slug: string): Promise<W.AuthorPage | null>
 
 type BookFacts = Omit<W.BookPage, "nextInSeries" | "reviews" | "popular" | "readerCount">;
 
-/** What the web page of a book shows. The phone's bookPage adds what its readers made of it. */
-export async function bookFacts(
-  db: Db,
-  idOrSlug: string,
-  affiliate: AffiliateConfig = {},
-): Promise<BookFacts | null> {
-  const book = await catalogRepo.getPublicBook(db, idOrSlug);
-  return book && factsOf(db, book, affiliate);
-}
-
 export async function bookPage(
   db: Db,
   idOrSlug: string,
@@ -203,7 +193,7 @@ export async function bookPage(
   const book = await catalogRepo.getPublicBook(db, idOrSlug);
   if (!book) return null;
   const [facts, nextInSeries, reviews, popular, readerCount] = await Promise.all([
-    factsOf(db, book, affiliate),
+    bookFacts(db, book, affiliate),
     catalogRepo.getNextInSeries(db, book),
     diaryRepo.listPublicReviewsForBook(db, book.id, 3),
     readerSocial.popularHighlights(db, book.id),
@@ -229,7 +219,8 @@ export async function bookPage(
   };
 }
 
-async function factsOf(
+/** What the web page of a book shows, from the book's row. The phone's bookPage adds what its readers made of it. */
+export async function bookFacts(
   db: Db,
   book: catalogRepo.Book,
   affiliate: AffiliateConfig,

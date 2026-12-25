@@ -27,7 +27,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   return buildMeta({
     title,
     description: current
-      ? `This month on Foxing: ${current.book.title} by ${current.book.author}.`
+      ? `Foxing's pick for ${monthText(current.year, current.month)}: ${current.book.title} by ${current.book.author}.`
       : "Foxing's monthly reading pick.",
     pathname: location.pathname,
   });
