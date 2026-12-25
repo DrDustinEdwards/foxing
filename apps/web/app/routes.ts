@@ -10,6 +10,8 @@ export default [
     route("writers", "routes/writers.tsx"),
     route("writers/:username", "routes/writer.tsx"),
     route("lists/:id", "routes/list-detail.tsx"),
+    route("clubs", "routes/clubs.tsx"),
+    route("clubs/:slug", "routes/club-detail.tsx"),
 
     // Chart demos with sample numbers: no sign-in, noindex, nothing read from D1, so a live check sees what a reader does.
     ...prefix("demos", [
@@ -98,9 +100,7 @@ export default [
       id: "routes/book-talk-thread",
     }),
     route("payouts", "routes/payouts.tsx"),
-    route("clubs", "routes/clubs.tsx"),
     route("clubs/new", "routes/club-new.tsx"),
-    route("clubs/:slug", "routes/club-detail.tsx"),
     route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
     route("clubs/:slug/year/:year?", "routes/club-year.tsx"),
     route("join/:code", "routes/join-code.tsx"),
