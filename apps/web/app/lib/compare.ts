@@ -1,13 +1,14 @@
 // The table behind /compare. A cell about another company comes from that company's own page, linked in SOURCES, or is
 // null: null draws as a dash, "not found on their pages", never "no". Re-open every source and move CHECKED when editing.
 
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { money } from "@foxing/client/read-words";
 import {
   BOOK_SHARE_PERCENT,
   LEADER_SHARE_PERCENT,
   PLUS_PRICING,
 } from "@foxing/core/billing/config";
-import { CLASSICS, isOpen } from "./features";
+import { CLASSICS } from "./features";
 
 export const CHECKED = "December 22, 2026";
 
@@ -22,7 +23,7 @@ export const APPS = [
 ];
 
 /** Foxing's own part of what readers pay each other, as the other companies' is said. */
-const SHARES = isOpen("payouts")
+const SHARES = MONEY_OPEN
   ? `. ${100 - LEADER_SHARE_PERCENT}% of a paid seat or membership, ${100 - BOOK_SHARE_PERCENT}% of an ebook a writer sells`
   : "";
 

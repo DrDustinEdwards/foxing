@@ -11,9 +11,10 @@ import {
   iconShield,
   iconStats,
 } from "capsomer/react/icons";
+import { linkOpen } from "@foxing/client/not-open";
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
-import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINKS } from "~/lib/record-links";
 import { Avatar, avatarInitials } from "../ui";
 
 const OWN = {
@@ -40,7 +41,7 @@ const PEOPLE_LINKS = [
 const WRITER_LINKS = [
   { to: "/write", label: "Your books" },
   { to: "/write/page", label: "Your page" },
-];
+].filter((l) => linkOpen(l.to));
 
 function MenuLink({
   to,
@@ -75,6 +76,7 @@ function LinksRow({
   icon: string;
   links: { to: string; label: string }[];
 }) {
+  if (links.length === 0) return null;
   return (
     <div className="fx-acct-row">
       <span className="fx-acct-icon">
@@ -154,7 +156,7 @@ export function headerAccount(
         links: [
           ME_LINK,
           ...READING_LINKS,
-          VOCABULARY_LINK,
+          ...VOCABULARY_LINKS,
           ...COLLECTION_LINKS,
           ...WRITER_LINKS,
           ...(user.isAdmin ? [ADMIN_LINK] : []),
@@ -233,7 +235,9 @@ function AccountPanel({
         {READING_LINKS.map((l) => (
           <MenuLink key={l.to} {...l} icon={READING_ICONS[l.to]} />
         ))}
-        <MenuLink {...VOCABULARY_LINK} sublabel={vocab} icon={iconBook} />
+        {VOCABULARY_LINKS.map((l) => (
+          <MenuLink key={l.to} {...l} sublabel={vocab} icon={iconBook} />
+        ))}
       </div>
 
       <div className="fx-acct-group">

@@ -1,5 +1,6 @@
 // What a reader can do on foxing.app today: the one list behind /features and the Plus paywall.
-// A change that ships something a reader can do adds its line here, and nothing is listed before it is live.
+// A change that ships something a reader can do adds its line here, and nothing is listed before it is live: what is not open yet
+// is NOT_OPEN in packages/client/src/not-open.ts.
 // test/features.test.ts fails on a new page that is named neither here nor in NOT_FEATURES.
 
 /** How many classics the catalog holds, rounded down, as the site's own pages say it. */
@@ -156,43 +157,6 @@ export const PLUS_FEATURES = [
   "Reasons behind your book suggestions",
 ];
 
-/** Built, or partly built, and not open to readers yet. Listed on /admin/features only. */
-export const NOT_OPEN: (Feature & { needs: string })[] = [
-  {
-    text: "Paid reads, club dues, tickets, gifted seats, donations, and payouts",
-    needs: "A proven run with real Stripe, and its webhook and key settings",
-    pages: ["payouts", "gifts/:code"],
-  },
-  {
-    text: "Writers release their own books chapter by chapter",
-    needs: "A walk through it on the live site",
-    pages: ["write", "write/new", "write/:id"],
-  },
-  // No link offers these until they open: then put Writers back in the header, the Books panel, the footer, Discover's ways,
-  // and the search palette.
-  {
-    text: "Writers' pages: followers, memberships, support, and selling the finished ebook",
-    needs: "A walk through it on the live site, and a writer's payout proven with Stripe Connect",
-    pages: ["writers", "writers/:username", "write/page"],
-  },
-  {
-    text: "Video rooms for meetings and quiet reading",
-    needs: "The Cloudflare video keys",
-    pages: ["reads/:slug/meetings/:meetingId/room"],
-  },
-  {
-    text: "The Foxing shop",
-    needs: "Products on the shelves",
-    pages: ["shop", "shop/thanks", "shop/item/:id", "shop/:theme"],
-  },
-  { text: "Book of the Month", needs: "A published pick", pages: ["book-of-the-month"] },
-  { text: "Saved words", needs: "The phone app, which fills the list", pages: ["vocabulary"] },
-  { text: "iPhone and Android apps", needs: "Store accounts and release", pages: [] },
-];
-
-/** Whether readers can use the page at this route path yet. A page that offers something asks here first. */
-export const isOpen = (page: string) => !NOT_OPEN.some((f) => f.pages.includes(page));
-
 /** Pages that are not features: sign-in steps, site information, and admin. */
 export const NOT_FEATURES = [
   "login",
@@ -203,7 +167,6 @@ export const NOT_FEATURES = [
   "me",
   "home",
   "guide",
-  "app-guide",
   "about",
   "features",
   "compare",

@@ -1,5 +1,6 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
 // catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
@@ -344,7 +345,7 @@ export function ReaderView(props: ReaderViewProps) {
         ) : null}
       </div>
 
-      {props.after ? (
+      {WRITERS_OPEN && props.after ? (
         <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
       ) : null}
 

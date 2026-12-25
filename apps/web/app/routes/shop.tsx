@@ -5,8 +5,10 @@ import { listingPageHeaders } from "~/lib/loader.server";
 import { openShop } from "~/lib/shop.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/shop";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, params }: Route.LoaderArgs) {
+  requireOpen("shop");
   const { printfulToken } = openShop(context);
   const theme = shop.SHOP_THEMES.find((t) => t.slug === params.theme) ?? null;
   if (params.theme && !theme) throw new Response("Not found", { status: 404 });

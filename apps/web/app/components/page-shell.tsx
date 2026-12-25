@@ -1,3 +1,4 @@
+import { linkOpen } from "@foxing/client/not-open";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
@@ -227,13 +228,15 @@ function FooterCol({
     <div className="cap-stack" data-gap="4">
       <p className="group-label">{title}</p>
       <ul className="cap-stack" data-gap="3">
-        {links.map((l) => (
-          <li key={l.to}>
-            <Link to={l.to} className="fx-footer-link">
-              {l.label}
-            </Link>
-          </li>
-        ))}
+        {links
+          .filter((l) => linkOpen(l.to))
+          .map((l) => (
+            <li key={l.to}>
+              <Link to={l.to} className="fx-footer-link">
+                {l.label}
+              </Link>
+            </li>
+          ))}
       </ul>
     </div>
   );

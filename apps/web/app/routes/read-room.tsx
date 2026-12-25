@@ -9,10 +9,12 @@ import { noindexPageMeta } from "~/lib/seo";
 import { ROOM_PAGE_HEADERS } from "~/lib/video-room.server";
 import type { Route } from "./+types/read-room";
 import "~/styles/video-room.css";
+import { requireOpen } from "~/lib/open.server";
 
 export const headers = () => ROOM_PAGE_HEADERS;
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
+  requireOpen("reads/:slug/meetings/:meetingId/room");
   const { db, viewerId } = await seatViewer(context, request);
   const status = await gated(() => videoRooms.roomStatus(db, viewerId, params.meetingId));
   return { status, viewerId };

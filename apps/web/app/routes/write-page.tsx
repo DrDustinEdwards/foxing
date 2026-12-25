@@ -25,8 +25,10 @@ import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-page";
 import "~/styles/clubs.css";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("write/page");
   const { db, user, profile } = await requireProfile(context, request);
   return { mine: await views.myWriterPage(db, user.id), username: profile.username };
 }

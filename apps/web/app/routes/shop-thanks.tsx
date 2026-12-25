@@ -4,8 +4,10 @@ import { HELLO_EMAIL } from "~/lib/origins";
 import { openShop } from "~/lib/shop.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/shop-thanks";
+import { requireOpen } from "~/lib/open.server";
 
 export function loader({ context }: Route.LoaderArgs) {
+  requireOpen("shop/thanks");
   openShop(context);
   return null;
 }

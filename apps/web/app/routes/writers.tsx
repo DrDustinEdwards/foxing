@@ -12,8 +12,10 @@ import { loaderBase } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/writers";
 import "~/styles/clubs.css";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("writers");
   const { db, env } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
   return views.writersIndex(db, user?.id ?? null);

@@ -8,7 +8,7 @@ import "capsomer/meter.css";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
-import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINKS } from "~/lib/record-links";
 import type { Route } from "./+types/me";
 import "~/styles/stats.css";
 import { noindexPageMeta } from "~/lib/seo";
@@ -46,7 +46,7 @@ const ROWS = [
   },
   {
     title: "What you kept",
-    links: [...COLLECTION_LINKS.slice(2), VOCABULARY_LINK],
+    links: [...COLLECTION_LINKS.slice(2), ...VOCABULARY_LINKS],
   },
   {
     title: "People",

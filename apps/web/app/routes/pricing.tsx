@@ -9,7 +9,7 @@ import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideFooter, Prose, Section } from "~/components/guide-page";
 import { Container, PageHeader } from "~/components/ui";
-import { isOpen } from "~/lib/features";
+import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/pricing";
@@ -63,7 +63,7 @@ export default function Pricing() {
           </Prose>
         </Section>
 
-        {isOpen("payouts") ? (
+        {MONEY_OPEN ? (
           <Section id="clubs" heading="Clubs: $0 to start">
             <Prose>
               A host can set a price for a club or for a seat in a read. You see it before you join,
@@ -76,7 +76,7 @@ export default function Pricing() {
           </Section>
         )}
 
-        {isOpen("writers/:username") ? (
+        {WRITERS_OPEN ? (
           <Section id="writers" heading="Writers: $0 to publish">
             <Prose>
               A writer can offer a membership or sell a finished ebook, at a price the writer sets.

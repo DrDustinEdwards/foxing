@@ -8,8 +8,10 @@ import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { readPath } from "~/lib/book-href";
 import type { Route } from "./+types/write";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("write");
   const { db, user } = await requireProfile(context, request);
   return { releases: await releasesDomain.listReleases(db, user.id) };
 }

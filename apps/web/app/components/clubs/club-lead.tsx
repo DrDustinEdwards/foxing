@@ -9,6 +9,7 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SuggestedBook } from "../book-combobox";
 import { JoinLink } from "../reads/join-link";
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { LeadEarnings } from "../reads/lead-earnings";
 import { LeadPeople } from "../reads/lead-people";
 import { LeadReports } from "../reads/lead-reports";
@@ -151,7 +152,7 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
         <LeadReports club readId={club.id} />
       </div>
 
-      {isLeader ? (
+      {MONEY_OPEN && isLeader ? (
         <div className="cap-stack" data-gap="4">
           <h3 className="cap-title" data-size="4">
             Earnings

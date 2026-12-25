@@ -9,6 +9,7 @@ import { Link } from "capsomer/react/link";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { GiveSection } from "~/components/clubs/club-money";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
@@ -211,7 +212,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             owner={seat.role === "owner"}
           />
           <ClubRecord clubId={club.id} />
-          {seat.role === "owner" || !page.takesMoney ? null : (
+          {seat.role === "owner" || !page.takesMoney || !MONEY_OPEN ? null : (
             <GiveSection
               readId={club.id}
               price={club.price}
@@ -219,7 +220,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
               memberApproval={club.memberApproval}
             />
           )}
-          {seat.seesMoney && seat.role !== "owner" ? (
+          {MONEY_OPEN && seat.seesMoney && seat.role !== "owner" ? (
             <section className="cap-stack" data-gap="4">
               <h2 className="cap-title" data-size="4">
                 Earnings

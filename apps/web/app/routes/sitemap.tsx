@@ -1,10 +1,10 @@
 import { kvPageRecord } from "@drdustinedwards/site-helpers/lastmod";
 import { type SitemapEntry, sitemapResponse } from "@drdustinedwards/site-helpers/sitemap";
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { isOpen, WRITERS_OPEN } from "@foxing/client/not-open";
 import { catalogRepo, shop, sitemapClubs, views } from "@foxing/core";
 import { submitIndexNowIfChanged } from "@drdustinedwards/site-helpers/indexnow";
 import { INDEXNOW_KEY } from "~/lib/indexnow";
-import { isOpen } from "~/lib/features";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "~/lib/page-dates";
 import { absoluteUrl, journalSeriesPath, journalTagPath } from "~/lib/seo";
@@ -16,7 +16,8 @@ const SITEMAP_HASH_KEY = "indexnow:sitemap-hash";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env, ctx } = loaderBase(context, request);
 
-  const merch = shop.shopSettings(env);
+  // A page not open to readers yet is not offered to a search engine.
+  const merch = isOpen("shop") ? shop.shopSettings(env) : null;
   const [
     books,
     authors,
@@ -42,7 +43,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     catalogRepo.listSitemapSeries(db),
     views.home(db),
     views.browse(db, {}),
-    views.sitemapWriters(db),
+    WRITERS_OPEN ? views.sitemapWriters(db) : [],
     // Printful's list, once the shop is open. A sitemap without it is better than none, and an empty shop is left out.
     merch
       ? shop.listProducts(merch.printfulToken).catch((err: unknown) => {
@@ -60,8 +61,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 
   const urls: SitemapEntry[] = [
-    // A page not open to readers yet is not offered to a search engine.
-    ...TRACKED_PAGES.filter((loc) => isOpen(loc.slice(1))).map((loc) => ({
+    ...TRACKED_PAGES.map((loc) => ({
       loc,
       ...hub(loc),
       ...(loc === "/"

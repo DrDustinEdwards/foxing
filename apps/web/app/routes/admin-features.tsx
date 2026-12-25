@@ -1,7 +1,8 @@
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { requireAdmin } from "~/lib/admin.server";
 import { ADMIN_GROUPS } from "~/lib/admin-features.server";
-import { FEATURE_SECTIONS, NOT_OPEN, PLUS_FEATURES } from "~/lib/features";
+import { NOT_OPEN } from "@foxing/client/not-open";
+import { FEATURE_SECTIONS, PLUS_FEATURES } from "~/lib/features";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-features";
 import "~/styles/admin.css";

@@ -1,5 +1,6 @@
 // Public profile at /u/:username. Core decides what each viewer may see; a private profile shows others a notice with its name,
 // username, and avatar.
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { jsonLd, thing } from "@drdustinedwards/site-helpers/schema";
 import { useProfilePage } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
@@ -107,7 +108,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                 <StatTile label="Followers" value={followerCount} />
                 <StatTile label="Following" value={followingCount} />
               </dl>
-              {page.hasWriterPage ? (
+              {WRITERS_OPEN && page.hasWriterPage ? (
                 <Link to={`/writers/${profile.username}`} className="link">
                   Books by {name}
                 </Link>

@@ -6,8 +6,10 @@ import { Container } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/gift";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
+  requireOpen("gifts/:code");
   const { db, user } = await requireProfile(context, request);
   const gift = await clubMoneyDomain.giftPreview(db, params.code, user.id);
   if (!gift) throw new Response("Gift not found", { status: 404 });

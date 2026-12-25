@@ -20,6 +20,7 @@ import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { MONEY_OPEN, VIDEO_OPEN } from "@foxing/client/not-open";
 import { MeetingMoney } from "~/components/clubs/club-money";
 import { RoomCard } from "~/components/video/room-card";
 import { FormError } from "~/components/ui";
@@ -245,7 +246,7 @@ function Meeting({
           </div>
         </>
       )}
-      {viewerId ? (
+      {MONEY_OPEN && viewerId ? (
         <MeetingMoney
           meeting={m}
           leads={!!sets}
@@ -311,7 +312,7 @@ export function MeetingsSection({
   /** The read or club is private, so its leaders may hold a meeting in a video room. */
   privateRoom?: boolean;
 } & Money) {
-  const video = privateRoom && !!money.sets;
+  const video = VIDEO_OPEN && privateRoom && !!money.sets;
   // "Plan a meeting for" under a closed date poll comes here with the winning date.
   const [params, setParams] = useSearchParams();
   const asked = Number(params.get("meet"));

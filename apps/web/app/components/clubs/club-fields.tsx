@@ -6,6 +6,7 @@ import {
   clubDraft,
   MEMBERS_MAY,
 } from "@foxing/client/club-form";
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { LEADER_SHARE_PERCENT } from "@foxing/core/billing/config";
 import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
 import type { BookClubCard } from "@foxing/types";
@@ -55,28 +56,33 @@ export function ClubFields({ club, leading }: { club?: BookClubCard; leading?: C
         </div>
         <Help id="genres-help">{CLUB_HELP.genres}</Help>
       </fieldset>
-      <Field id="priceKind" label="Dues">
-        <NativeSelect
-          id="priceKind"
-          name="priceKind"
-          defaultValue={was.priceKind}
-          options={CLUB_DUES}
-        />
-      </Field>
-      <Field
-        id="priceDollars"
-        label="Amount in US dollars"
-        help={`Left at Free, the amount is ignored. Dues need payouts set up first; you keep ${LEADER_SHARE_PERCENT}% after the card fee. ${REFUND_FEE}`}
-      >
-        <input
-          id="priceDollars"
-          name="priceDollars"
-          inputMode="decimal"
-          defaultValue={was.priceDollars}
-          aria-describedby="priceDollars-help"
-          className={INPUT}
-        />
-      </Field>
+      {/* Offered once dues are open; a club that already has dues keeps its fields. */}
+      {MONEY_OPEN || was.priceKind !== "free" ? (
+        <>
+          <Field id="priceKind" label="Dues">
+            <NativeSelect
+              id="priceKind"
+              name="priceKind"
+              defaultValue={was.priceKind}
+              options={CLUB_DUES}
+            />
+          </Field>
+          <Field
+            id="priceDollars"
+            label="Amount in US dollars"
+            help={`Left at Free, the amount is ignored. Dues need payouts set up first; you keep ${LEADER_SHARE_PERCENT}% after the card fee. ${REFUND_FEE}`}
+          >
+            <input
+              id="priceDollars"
+              name="priceDollars"
+              inputMode="decimal"
+              defaultValue={was.priceDollars}
+              aria-describedby="priceDollars-help"
+              className={INPUT}
+            />
+          </Field>
+        </>
+      ) : null}
       <Check
         name="memberApproval"
         label="Approve each person before they join"

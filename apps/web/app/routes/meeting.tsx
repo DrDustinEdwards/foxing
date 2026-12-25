@@ -7,6 +7,7 @@ import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { MeetingMoney } from "~/components/clubs/club-money";
 import { PageShell } from "~/components/page-shell";
 import { NoteList, type NotePlace } from "~/components/reads/chapter-notes";
@@ -225,13 +226,15 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
             </div>
           )}
           <FormError error={rsvp.error} />
-          <MeetingMoney
-            meeting={meeting}
-            leads={page.owner}
-            owner={page.owner}
-            viewerId={viewerId}
-            mayPay={!meeting.isCancelled && !over}
-          />
+          {MONEY_OPEN ? (
+            <MeetingMoney
+              meeting={meeting}
+              leads={page.owner}
+              owner={page.owner}
+              viewerId={viewerId}
+              mayPay={!meeting.isCancelled && !over}
+            />
+          ) : null}
         </BackHead>
 
         {page.ready ? <Ready page={{ ...page, ready: page.ready }} /> : null}
