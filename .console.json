@@ -17,12 +17,10 @@
     "**/node_modules/**"
   ],
   "baseline": {
-    "measured_at": "191f1bf6",
-    "calls": 7,
+    "measured_at": "f64cfdb7",
+    "calls": 5,
     "files": {
       "apps/web/app/components/reader/use-reader-engine.ts": 2,
-      "apps/web/app/components/settings/account-sections.tsx": 1,
-      "apps/web/app/components/settings/account-sign-in-sections.tsx": 1,
       "packages/client/src/read-talk.ts": 1,
       "packages/client/src/video-call.ts": 2
     }

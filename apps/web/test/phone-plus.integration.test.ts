@@ -148,7 +148,7 @@ describe("Plus bought in the phone app", () => {
     await seedUser("reader");
     await hook(f, event("rc_1", "INITIAL_PURCHASE"));
     // Deleting the account keeps the order without its buyer; the store goes on charging.
-    await deleteAccount(db(), "reader", {}, noMoney());
+    await deleteAccount(db(), "reader", {}, noMoney(), []);
     expect(await db().select().from(schema.orders)).toMatchObject([{ userId: null }]);
     await seedUser("again");
     await hook(

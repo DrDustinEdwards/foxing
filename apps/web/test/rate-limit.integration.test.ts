@@ -117,7 +117,7 @@ describe("the API's rate limit", () => {
       "POST /webhooks/stripe",
     ]);
     expect(classOf("sync")).toEqual(["POST /sync"]);
-    expect(classOf("companion")).toEqual(["POST /companion"]);
+    expect(classOf("companion")).toEqual(["POST /recommendations", "POST /companion"]);
     expect(classOf("write").length).toBeGreaterThan(150);
     // The reads that cost a whole file, a table, or the model.
     const reads = [...counted].flatMap(([route, c]) =>
