@@ -217,7 +217,7 @@
 #library-panel {
   padding-block-start: var(--space-2);
 }
-[aria-label="Reading status"] [role="tab"] {
+.fx-shelf-tabs [role="tab"] {
   background: var(--surface);
   font-weight: var(--weight-semibold);
 
@@ -229,14 +229,14 @@
     }
   }
 }
-[aria-label="Reading status"][role="tablist"] {
+.fx-shelf-tabs {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 0;
   border: 0;
   background: none;
 }
-[aria-label="Reading status"] [role="tab"][aria-selected="true"] .cap-tab-count {
+.fx-shelf-tabs [role="tab"][aria-selected="true"] .cap-tab-count {
   background: none;
   color: inherit;
 }

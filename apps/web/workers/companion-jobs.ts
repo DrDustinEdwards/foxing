@@ -46,7 +46,7 @@ export async function enqueueCompanionCache(env: Env): Promise<void> {
   }
   // Every page of the list: one call names 1,000 keys at most, and a book left off it is sent and billed again.
   const skip: string[] = [];
-  for (let cursor: string | undefined; ; ) {
+  for (let cursor: string | undefined; ;) {
     const page = await env.APP_KV.list({ prefix: CACHE_FAILED_PREFIX, cursor });
     skip.push(...page.keys.map((key) => key.name.slice(CACHE_FAILED_PREFIX.length)));
     if (page.list_complete) break;

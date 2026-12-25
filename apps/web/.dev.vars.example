@@ -18,8 +18,16 @@ APPLE_PRIVATE_KEY=""
 # ADMIN_EMAIL unset: nobody.
 ADMIN_EMAIL=""
 CO_OWNER_EMAILS=""
-# The admin pages sit behind Cloudflare Access in production; "1" lets localhost in.
+# The admin pages sit behind Cloudflare Access in production: its team (https://<team>.cloudflareaccess.com) and the
+# application's audience tag. Unset: no Access token is accepted, so only the bypass below lets anyone in.
+ACCESS_TEAM_DOMAIN=""
+ACCESS_AUD=""
+# "1" lets localhost in without Access.
 ACCESS_DEV_BYPASS="1"
+# The bearer for /api/operator, Capsid's operator door, 32 characters or more. Unset or short: the door answers 503.
+OPERATOR_TOKEN=""
+# "1" answers every page but /health with the maintenance notice. Unset: the site is up.
+MAINTENANCE=""
 # How long an idle admin stays signed in is signed with this. Unset: the admin pages do not end an idle sign-in.
 ADMIN_IDLE_SECRET=""
 # The bearer the Foxing Admin MCP Worker sends to /api/v1/admin. Unset: its requests are refused.

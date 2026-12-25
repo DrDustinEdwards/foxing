@@ -96,7 +96,9 @@ describe("club picks from BookNotification", () => {
     await runClubPicks({ ...env, APP_KV: undefined } as never);
     expect(await env.COVERS.head("tom-lake-patchett.png")).not.toBeNull();
     // An address on a host that is not a catalog's is never asked for.
-    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("img.test"))).toBe(false);
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("img.test"))).toBe(
+      false,
+    );
   });
 
   it("never attaches the pick to a different book that owns the slug", async () => {

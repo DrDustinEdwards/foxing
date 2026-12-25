@@ -5,16 +5,15 @@ import { shareCardResponse } from "@dustinedwards/site-runtime/share-card";
 import { drawShareCard } from "@dustinedwards/site-runtime/share-card-draw";
 import { edgeCache } from "~/lib/cache.server";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { FOX, FOX_LETTER, GROUND } from "~/lib/brand";
 import { OG_CACHE_ORIGIN } from "~/lib/origins";
 
 /** Raise it when a card's look changes, so none drawn before is served. */
-const VERSION = 5;
+const VERSION = 6;
 
 /** The site's light colors (Capsomer's Foxing layer): the card renderer reads no CSS variables. */
-const GROUND = "#e8e8e6";
 const INK = "#1b1b1d";
 export const CARD_MUTED = "#4a4a4f";
-const FOX = "#b04a1c";
 
 /** A headline in the site's face: heavy, narrow capitals. */
 export const headline = (text: string, size: number): string =>
@@ -24,7 +23,7 @@ export const headline = (text: string, size: number): string =>
 function header(label: string): string {
   const mark =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="56" height="56"><rect width="64" height="64" rx="14" fill="${FOX}"/>` +
-    `<path fill="#ffffff" d="M18 13h29v9h-4l-1-3H30v10h10v7H30v12l5 1v3H17v-3l4-1V17l-3-1z"/></svg>`;
+    `<path fill="${FOX_LETTER}" d="M18 13h29v9h-4l-1-3H30v10h10v7H30v12l5 1v3H17v-3l4-1V17l-3-1z"/></svg>`;
   return (
     `<div style="display:flex;align-items:center;">${mark}` +
     `<div style="display:flex;margin-left:18px;color:${INK};font-size:30px;font-weight:800;">${label}</div></div>`

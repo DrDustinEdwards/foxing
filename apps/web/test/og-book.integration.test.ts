@@ -6,7 +6,9 @@ import { cloudflareContext } from "../app/context";
 import { loader } from "../app/routes/og-book";
 import { seedBook, wipe } from "./test-api";
 
-vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response(null, { status: 503 }) }));
+vi.mock("../app/lib/og.server", () => ({
+  ogCard: async () => new Response(null, { status: 503 }),
+}));
 
 beforeEach(wipe);
 

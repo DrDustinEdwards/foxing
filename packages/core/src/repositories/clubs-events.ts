@@ -199,11 +199,12 @@ export async function createMeetings(
   createdBy: string,
   rows: MeetingValues[],
 ): Promise<ClubMeeting[]> {
+  if (rows.length === 0) return [];
   const [first, ...rest] = insertChunks(
     rows.map((row) => ({ ...row, clubId, createdBy })),
     (some) => db.insert(clubMeetings).values(some).returning(),
   );
-  return first ? (await db.batch([first, ...rest])).flat() : [];
+  return (await db.batch([first, ...rest])).flat();
 }
 
 export async function getMeetingById(db: Db, id: string): Promise<ClubMeeting | null> {

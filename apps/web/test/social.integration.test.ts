@@ -181,7 +181,11 @@ describe("social API (web -> api -> core -> D1)", () => {
 
   it("a list keeps its books in the order they were added", async () => {
     await seedUser("alice");
-    const created = await call("/lists", { method: "POST", user: "alice", body: { title: "Mine" } });
+    const created = await call("/lists", {
+      method: "POST",
+      user: "alice",
+      body: { title: "Mine" },
+    });
     const { list } = (await created.json()) as { list: { id: string } };
     // Ids that sort against the order of adding, so only added_at can put them right.
     for (const bookId of ["b-z", "b-m", "b-a"]) {

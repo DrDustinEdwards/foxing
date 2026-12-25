@@ -275,8 +275,10 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  * screen's own child safety report on it is open: only an admin answers that.
  */
 export async function release(db: Db, target: Target) {
-  const [first, ...rest] = releaseStmts(db, target);
-  if (first) await db.batch([first, ...rest]);
+  const stmts = releaseStmts(db, target);
+  if (stmts.length === 0) return;
+  const [first, ...rest] = stmts;
+  await db.batch([first, ...rest]);
 }
 
 function releaseStmts(db: Db, target: Target) {

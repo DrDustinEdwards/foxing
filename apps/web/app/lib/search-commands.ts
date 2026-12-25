@@ -1,4 +1,5 @@
 // The search palette's commands, shared by the React palette and the search-palette island. No React and nothing through the app's ~ alias: the islands are bundled on their own.
+import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Command } from "capsomer/behavior/command-menu";
 import { readStored, writeStored } from "capsomer/behavior/hooks";
 import { fetchSuggest } from "./book-suggest";
@@ -6,7 +7,7 @@ import { COLLECTION_LINKS, READING_LINKS } from "./record-links";
 
 /** Marks the header's search button, which the island finds by it. */
 export const SEARCH_BUTTON_CLASS = "fx-search-open";
-export const SEARCH_BUTTON_LABEL = "Search the catalog";
+/** The palette's name, and its button's: the words the wide header shows on the button are this label (shell.css). */
 export const PALETTE_LABEL = "Search Foxing";
 export const PALETTE_PLACEHOLDER = "Search books, people, clubs...";
 
@@ -96,7 +97,7 @@ export async function liveCommands(q: string, signal: AbortSignal, go: Go): Prom
     ...(data.authors ?? []).map((a) => ({
       id: `author:${a.slug}`,
       label: a.name,
-      hint: `${a.bookCount} ${a.bookCount === 1 ? "book" : "books"}`,
+      hint: plural(a.bookCount, "book"),
       group: "Authors",
       run: () => go(`/authors/${a.slug}`),
     })),

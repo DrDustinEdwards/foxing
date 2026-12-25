@@ -47,7 +47,7 @@
     padding-inline: var(--space-5);
     color: var(--dim);
     &::after {
-      content: "Search Foxing";
+      content: attr(aria-label);
       font-weight: 400;
     }
     & > .cap-site-header-tip {

@@ -142,7 +142,10 @@ describe("blocks and reports", () => {
     expect(item).toMatchObject({ content: "from bob", reported: "bob", reporter: "cy" });
 
     // What a profile's report says is the profile; a report whose own text is gone never shows the person's bio in its place.
-    await db().update(schema.profiles).set({ bio: "About bob" }).where(eq(schema.profiles.id, "bob"));
+    await db()
+      .update(schema.profiles)
+      .set({ bio: "About bob" })
+      .where(eq(schema.profiles.id, "bob"));
     const about = { reporterId: "cy", reportedUserId: "bob", reason: "spam" };
     await db()
       .insert(schema.reports)
