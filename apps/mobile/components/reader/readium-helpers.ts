@@ -10,13 +10,32 @@ export const toSoftTint = (hex: string): string => hex.replace(/^#([0-9a-f]{6})$
 const SENTENCE =
   /.+?(?:(?<!\b(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Hon|Col|Gen|Capt|Lt|Sgt|vs|[A-HJ-Z]))[.!?…]["'”’)\]]*(?=\s|$)|$)/g;
 
-/** The sentences of a chapter's text, whose paragraphs, headings and lines of verse are each on a line of their own. */
-export const splitSentences = (text: string): string[] =>
+/** A sentence in pieces of at most `longest` characters, cut between words. */
+const pieces = (sentence: string, longest: number): string[] => {
+  if (sentence.length <= longest) return [sentence];
+  const space = sentence.lastIndexOf(" ", longest);
+  const cut = space > 0 ? space : longest;
+  return [sentence.slice(0, cut), ...pieces(sentence.slice(cut).trim(), longest)];
+};
+
+/**
+ * The sentences of a chapter's text, whose paragraphs, headings and lines of verse are each on a line of their own. One longer
+ * than `longest` (the most a voice takes at once) comes in pieces, so none of it is left unread.
+ */
+export const splitSentences = (text: string, longest = Infinity): string[] =>
   text
     .split("\n")
     .flatMap((line) => line.match(SENTENCE) ?? [])
     .map((sentence) => sentence.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .flatMap((sentence) => pieces(sentence, longest));
+
+// Kana, Han, Thai, Lao, Burmese, and Khmer: written with no space between words.
+const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/;
+
+/** Whether what was selected is one word, for the dictionary, or a passage. Without spaces to go by, more than a few characters is a passage. */
+export const isOneWord = (text: string): boolean =>
+  !/\s/.test(text) && text.length <= (UNSPACED.test(text) ? 4 : 50);
 
 /** Which sentence is this far into the text, from 0 to 1. */
 export function sentenceAt(sentences: string[], progression: number): number {
@@ -98,7 +117,7 @@ export async function chapterWordsPerPage(
   href: string,
   positions: Locator[],
 ): Promise<number> {
-  const pages = positions.filter((p) => p.href === href).length;
+  const pages = positions.filter((p) => sameFile(p.href, href)).length;
   if (pages === 0) return 0;
   try {
     const text = await getChapterText(bookKey, href);

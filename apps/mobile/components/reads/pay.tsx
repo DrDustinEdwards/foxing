@@ -175,7 +175,18 @@ export function SeatPayment({
           quiet
           label={`Get ${money(order.refundableCents, order.price.currency)} back and leave`}
           disabled={refund.pending}
-          onPress={() => void refund.run(order.id).then((done) => done && onLeft())}
+          onPress={() =>
+            confirmAct({
+              title: "Get your money back and leave?",
+              body: [
+                `You get ${money(order.refundableCents, order.price.currency)} back, and your seat in this read ends.`,
+              ],
+              action: "Get it back and leave",
+              cancelLabel: "Stay",
+              destructive: true,
+              perform: () => void refund.run(order.id).then((done) => done && onLeft()),
+            })
+          }
         />
       ) : null}
       <Problem error={cancel.error ?? refund.error} />

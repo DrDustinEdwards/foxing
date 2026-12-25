@@ -3,9 +3,11 @@ import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
 import { ErrorState, isNotFound } from "@/components/ui/error-state";
 import { useRouter } from "expo-router";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { CaretLeft, X as XIcon } from "phosphor-react-native";
+import { View, Text, ActivityIndicator } from "react-native";
+import { X as XIcon } from "phosphor-react-native";
+import { Line } from "@/components/ui/form-parts";
 import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
 
 export function ReaderLoadOverlays({
   readerState,
@@ -21,45 +23,42 @@ export function ReaderLoadOverlays({
   const colors = useColors();
   return (
     <>
+      {/* On the page's own ground, so the book does not flash in: its words are the page's own color too. */}
       {readerState === "loading" ? (
         <View
           pointerEvents="none"
           className="absolute inset-0 items-center justify-center"
           style={{ backgroundColor: themeColors.background }}
         >
-          <ActivityIndicator color={colors.brandUi} />
-          <Text className="font-ui mt-3 text-sm" style={{ color: themeColors.text, opacity: 0.7 }}>
+          <ActivityIndicator color={themeColors.text} />
+          <Text
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 14,
+              marginTop: 12,
+              color: themeColors.text,
+              opacity: 0.7,
+            }}
+          >
             Loading book…
           </Text>
         </View>
       ) : null}
 
+      {/* No book to show, so on the app's own ground like the bars, where the app's colors are made to be read. */}
       {readerState === "error" ? (
         <View
-          className="absolute inset-0 items-center justify-center px-6"
-          style={{ backgroundColor: themeColors.background }}
+          className="absolute inset-0 items-center justify-center px-6 bg-bg-base-light dark:bg-bg-base-dark"
+          style={{ gap: 12 }}
         >
-          <View className="flex-row items-center gap-2 mb-3">
-            <XIcon color={colors.error} size={20} />
-            <Text
-              className="font-ui-medium text-lg text-center"
-              style={{ color: themeColors.text }}
-            >
-              We couldn't open this book.
-            </Text>
-          </View>
-          <Text
-            className="font-ui text-sm mb-6 text-center"
-            style={{ color: themeColors.text, opacity: 0.7 }}
-          >
+          <XIcon color={colors.error} size={20} />
+          <Line tone="strong" size={18} style={{ textAlign: "center" }}>
+            We couldn't open this book.
+          </Line>
+          <Line size={14} style={{ textAlign: "center", marginBottom: 12 }}>
             {readerError}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={onBack} className="flex-row items-center">
-            <CaretLeft color={colors.brandUi} size={18} />
-            <Text className="font-ui text-base ml-1" style={{ color: colors.brandUi }}>
-              Back to library
-            </Text>
-          </Pressable>
+          </Line>
+          <Button quiet label="Back to library" onPress={onBack} />
         </View>
       ) : null}
     </>
