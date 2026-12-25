@@ -440,6 +440,14 @@ describe("a post's picture", () => {
     expect((await call(`/posts/${made.post.id}/photo`, { user: "stranger" })).status).toBe(404);
   });
 
+  it("goes to one post when two are sent at once with it", async () => {
+    const id = await thread();
+    const imageKey = await sendJpeg("reader");
+    const add = () => post("reader", `/threads/${id}/posts`, { content: "Mine", imageKey });
+    const sent = await Promise.all([add(), add()]);
+    expect(sent.map((r) => r.status).sort()).toEqual([201, 422]);
+  });
+
   it("goes once it is a day old if nobody posted it", async () => {
     // The tests before this one left their photos in the bucket.
     const nextDay = Date.now() + 25 * 3_600_000;

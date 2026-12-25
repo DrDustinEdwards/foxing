@@ -60,6 +60,7 @@ export const profiles = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("profiles_username_nocase_uq").on(sql`username COLLATE NOCASE`),
     index("profiles_stripe_customer_idx")
       .on(t.stripeCustomerId)
       .where(sql`stripe_customer_id IS NOT NULL`),
@@ -106,6 +107,9 @@ export const readThroughs = sqliteTable(
   },
   (t) => [
     index("read_throughs_ub_idx").on(t.userId, t.bookId),
+    uniqueIndex("read_throughs_open_uq")
+      .on(t.userId, t.bookId)
+      .where(sql`finished_at IS NULL`),
     index("read_throughs_book_idx").on(t.bookId),
   ],
 );

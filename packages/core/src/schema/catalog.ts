@@ -174,7 +174,10 @@ export const externalBookClubPicks = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("external_picks_club_published_idx").on(t.clubId, t.isPublished)],
+  (t) => [
+    index("external_picks_club_published_idx").on(t.clubId, t.isPublished),
+    uniqueIndex("external_picks_month_uq").on(t.clubId, t.pickYear, t.pickMonth),
+  ],
 );
 
 export const bookOfTheMonth = sqliteTable(

@@ -205,6 +205,9 @@ export const clubPosts = sqliteTable(
   (t) => [
     index("club_posts_thread_idx").on(t.threadId),
     index("club_posts_author_idx").on(t.authorId),
+    uniqueIndex("club_posts_image_key_uq")
+      .on(t.imageKey)
+      .where(sql`image_key IS NOT NULL`),
     index("club_posts_parent_idx")
       .on(t.parentPostId)
       .where(sql`parent_post_id IS NOT NULL`),

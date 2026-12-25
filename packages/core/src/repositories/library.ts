@@ -84,21 +84,28 @@ export async function recordReadThrough(
   const slip = !done && !!finished && now.getTime() - finished.getTime() < SLIP_MS;
 
   if (last && (!finished || slip)) {
+    // A slip reopens the trip, unless another write opened one meanwhile: only one may be open.
+    const noOther = sql`NOT EXISTS (SELECT 1 FROM read_throughs o WHERE o.user_id = ${userId} AND o.book_id = ${bookId}
+      AND o.finished_at IS NULL AND o.id != ${last.id})`;
     const finishedAt = done ? (now < last.startedAt ? last.startedAt : now) : null;
     if (pct !== undefined || slip) {
       await db
         .update(readThroughs)
         .set({ progressPct: pct, finishedAt })
-        .where(eq(readThroughs.id, last.id));
+        .where(and(eq(readThroughs.id, last.id), slip ? noOther : undefined));
     }
   } else if (status === "reading" || (done && !last)) {
-    await db.insert(readThroughs).values({
-      userId,
-      bookId,
-      startedAt: now,
-      finishedAt: done ? now : null,
-      progressPct: pct,
-    });
+    // Two saves at once open one trip: the second finds it open and leaves it.
+    await db
+      .insert(readThroughs)
+      .values({
+        userId,
+        bookId,
+        startedAt: now,
+        finishedAt: done ? now : null,
+        progressPct: pct,
+      })
+      .onConflictDoNothing();
   }
 }
 

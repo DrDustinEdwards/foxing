@@ -190,5 +190,9 @@ export const activityEvents = sqliteTable(
     visibility: text("visibility").notNull().default("public"),
     createdAt: createdAt(),
   },
-  (t) => [index("activity_user_idx").on(t.userId), index("activity_created_idx").on(t.createdAt)],
+  (t) => [
+    index("activity_user_idx").on(t.userId),
+    index("activity_events_user_created_idx").on(t.userId, t.createdAt),
+    index("activity_created_idx").on(t.createdAt),
+  ],
 );

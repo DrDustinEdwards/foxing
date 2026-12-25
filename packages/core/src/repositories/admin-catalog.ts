@@ -388,15 +388,20 @@ export async function addFoundPick(
     [book] = await add(slug);
     if (!book) [book] = await add(`${slug}-${nanoid(8).toLowerCase()}`);
   }
-  await db.insert(externalBookClubPicks).values({
-    clubId: pick.clubId,
-    bookId: book.id,
-    pickMonth: pick.month,
-    pickYear: pick.year,
-    notes: pick.notes,
-    isPublished: false,
-  });
-  return true;
+  return changed(
+    db
+      .insert(externalBookClubPicks)
+      .values({
+        clubId: pick.clubId,
+        bookId: book.id,
+        pickMonth: pick.month,
+        pickYear: pick.year,
+        notes: pick.notes,
+        isPublished: false,
+      })
+      .onConflictDoNothing()
+      .returning({ id: externalBookClubPicks.id }),
+  );
 }
 
 /** Picked books with no cover, the newest pick first. */

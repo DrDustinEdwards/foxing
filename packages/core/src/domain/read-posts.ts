@@ -1,4 +1,5 @@
 // The posts of a read's talk: writing one, changing it, taking it down, pinning it. Threads and what a viewer may open are read-talk.ts.
+import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
@@ -7,7 +8,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { forgetHeld } from "../repositories/safety";
 import { clubPosts } from "../schema";
 import { DomainError, domainErrors } from "./errors";
-import { assertOwnPhoto } from "./post-photos";
+import { assertOwnPhoto, photoRefused } from "./post-photos";
 import {
   chapterThread,
   openThread,
@@ -39,10 +40,12 @@ export async function createPost(
     await assertOwnPhoto(db, bucket, actor.userId, input.imageKey);
   }
   const hold = await screen(db, actor, input.content);
-  const post = await clubsRepo.createPost(db, thread.id, actor.userId, {
-    ...input,
-    heldAt: hold?.at,
-  });
+  const post = await clubsRepo
+    .createPost(db, thread.id, actor.userId, { ...input, heldAt: hold?.at })
+    .catch((err) => {
+      // Two posts sent at once with one picture: the first has it.
+      throw isUniqueViolation(err) ? photoRefused() : err;
+    });
   await queueHeld(db, actor.userId, hold, {
     type: "club_post",
     id: post.id,
