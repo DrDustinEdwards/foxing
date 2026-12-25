@@ -102,7 +102,10 @@ export async function loadDeliveryContext(
       .select()
       .from(pushTokens)
       .where(
-        eq(pushTokens.userId, db.select({ id: notifications.userId }).from(notifications).where(of)),
+        eq(
+          pushTokens.userId,
+          db.select({ id: notifications.userId }).from(notifications).where(of),
+        ),
       ),
   ]);
   return row ? { ...row, prefs: (row.prefs as NotificationPrefs | null) ?? null, tokens } : null;

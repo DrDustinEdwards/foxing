@@ -316,11 +316,7 @@ export async function setMemberStatus(
     .select({ n: sql`count(*)` })
     .from(others)
     .where(
-      and(
-        eq(others.clubId, clubId),
-        ne(others.userId, userId),
-        takesSeat(others, new Date()),
-      ),
+      and(eq(others.clubId, clubId), ne(others.userId, userId), takesSeat(others, new Date())),
     );
   const [row] = await db
     .update(clubMembers)
