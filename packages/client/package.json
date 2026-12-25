@@ -43,7 +43,7 @@
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.1.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.2",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.1",
+    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.2",
     "uqr": "0.1.3"
   },
   "devDependencies": {
