@@ -91,11 +91,9 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
     <PageShell>
       <Container className="cap-stack" data-gap="6">
         <div className="cap-stack" data-gap="3">
-          <p>
-            <Link to="/messages" className="fx-ui-accent">
-              &larr; Messages
-            </Link>
-          </p>
+          <Link to="/messages" className="fx-back">
+            Messages
+          </Link>
           <h1 className="fx-club-thread-title">{personName(conversation.with)}</h1>
           <SafetyActions
             person={conversation.with}
