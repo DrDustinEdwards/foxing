@@ -263,7 +263,13 @@ export function GiveForm({ readId, label }: { readId: string; label: string }) {
     <>
       <form onSubmit={(e) => onGive(e)} className="cap-stack" data-gap="2" data-align="start">
         <Field id={`give-${readId}`} label="Amount to give, in US dollars">
-          <input id={`give-${readId}`} name="amount" inputMode="decimal" required className={INPUT} />
+          <input
+            id={`give-${readId}`}
+            name="amount"
+            inputMode="decimal"
+            required
+            className={INPUT}
+          />
         </Field>
         <button type="submit" className="cap-btn" disabled={give.pending}>
           {label}

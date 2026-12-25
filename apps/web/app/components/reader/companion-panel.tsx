@@ -10,6 +10,8 @@ import type { ReportReason } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useEffect, useRef, useState } from "react";
 import { Paywall } from "~/components/paywall";
+import { Swap } from "~/components/swap";
+import { Status } from "~/components/ui";
 import type { AskRequest } from "./reader-companion";
 
 const RECAPS: { action: CompanionAction; label: string }[] = [
@@ -23,27 +25,18 @@ function ReportAnswer({ messageId }: { messageId: string }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [reason, setReason] = useState<ReportReason>("other");
-  if (sent) {
-    return (
-      <span className="cap-text" data-size="small" data-face="ui" role="status">
-        Thanks. We will look at it.
-      </span>
-    );
-  }
-  if (!open) {
-    return (
-      <button
-        type="button"
-        className="cap-btn"
-        data-size="sm"
-        data-variant="quiet"
-        onClick={() => setOpen(true)}
-      >
-        Report this answer
-      </button>
-    );
-  }
-  return (
+  // The form takes its button's place: `Swap` moves the focus with it, and what was done is said in a line always here.
+  const body = sent ? null : !open ? (
+    <button
+      type="button"
+      className="cap-btn"
+      data-size="sm"
+      data-variant="quiet"
+      onClick={() => setOpen(true)}
+    >
+      Report this answer
+    </button>
+  ) : (
     <form
       className="cap-cluster"
       data-gap="2"
@@ -70,6 +63,12 @@ function ReportAnswer({ messageId }: { messageId: string }) {
         </p>
       ) : null}
     </form>
+  );
+  return (
+    <Swap step={sent ? "sent" : open}>
+      <Status data-tone={undefined}>{sent ? "Thanks. We will look at it." : null}</Status>
+      {body}
+    </Swap>
   );
 }
 
@@ -105,7 +104,10 @@ export default function CompanionPanel({
       readId,
       threadId: ai.threadId ?? undefined,
       message,
-    }).then((answer) => answer === null && asked.current === message && setQuestion((now) => now || message));
+    }).then(
+      (answer) =>
+        answer === null && asked.current === message && setQuestion((now) => now || message),
+    );
   };
 
   return (

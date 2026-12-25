@@ -196,6 +196,10 @@
 .fx-main {
   min-block-size: 60dvh;
   padding-block: var(--space-7-5);
+  /* Focus lands here when what held it is gone (components/swap.tsx); the whole page needs no ring. */
+  &:focus {
+    outline: none;
+  }
 }
 
 .fx-footer {

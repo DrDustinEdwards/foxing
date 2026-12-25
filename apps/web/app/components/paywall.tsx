@@ -32,7 +32,6 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
   const trial = !useRouteLoaderData<typeof RootLoader>("root")?.navUser?.hadPlus;
   const titleId = useId();
 
-
   return (
     <Dialog
       open={open}

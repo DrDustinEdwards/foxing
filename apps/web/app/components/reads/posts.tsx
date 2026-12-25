@@ -14,6 +14,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
+import { Swap } from "~/components/swap";
 import { FormError, ShowMore, Waiting } from "~/components/ui";
 import { must } from "~/lib/read-form";
 import "~/styles/clubs.css";
@@ -233,30 +234,33 @@ function Post({
   return (
     <li className="cap-stack" data-gap="3">
       <div className="cap-card cap-stack" data-gap="3">
-        {shown ? (
-          <>
-            <p id={`post-text-${p.id}`} className="fx-club-thread-text">
-              {p.content}
+        {/* The words shown take the focus their button had. */}
+        <Swap step={shown}>
+          {shown ? (
+            <>
+              <p id={`post-text-${p.id}`} className="fx-club-thread-text" tabIndex={-1}>
+                {p.content}
+              </p>
+              <Waiting held={p.held} />
+              {p.hasPhoto ? (
+                <img
+                  src={`/api/v1/posts/${p.id}/photo`}
+                  alt={`Posted by ${personName(p.author)}`}
+                  aria-describedby={`post-text-${p.id}`}
+                  loading="lazy"
+                  className="fx-post-photo"
+                />
+              ) : null}
+            </>
+          ) : (
+            <p className="cap-text" data-tone="dim" data-face="ui">
+              This gives something away.{" "}
+              <button type="button" className="fx-text-btn" onClick={() => setShown(true)}>
+                Show it
+              </button>
             </p>
-            <Waiting held={p.held} />
-            {p.hasPhoto ? (
-              <img
-                src={`/api/v1/posts/${p.id}/photo`}
-                alt={`Posted by ${personName(p.author)}`}
-                aria-describedby={`post-text-${p.id}`}
-                loading="lazy"
-                className="fx-post-photo"
-              />
-            ) : null}
-          </>
-        ) : (
-          <p className="cap-text" data-tone="dim" data-face="ui">
-            This gives something away.{" "}
-            <button type="button" className="fx-text-btn" onClick={() => setShown(true)}>
-              Show it
-            </button>
-          </p>
-        )}
+          )}
+        </Swap>
         <p className="fx-small-dim">
           {p.isPinned ? "Pinned · " : ""}
           {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />

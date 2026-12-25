@@ -193,7 +193,6 @@ export function EmailSection({ initial }: { initial: string }) {
     try {
       const res = await authClient.changeEmail({ newEmail });
       if (res.error) {
-        console.warn("change email refused", res.error);
         setError("Could not change your email. Check the address and try again.");
         return;
       }

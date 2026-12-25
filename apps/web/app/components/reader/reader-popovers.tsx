@@ -334,7 +334,6 @@ export function NoteComposer({
         <Swatches value={draft.color} onPick={(color) => onChange({ color })} />
       </div>
       <textarea
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- composer opens on explicit user action
         autoFocus
         // Words typed after Save would be lost when the box closes.
         readOnly={saving}

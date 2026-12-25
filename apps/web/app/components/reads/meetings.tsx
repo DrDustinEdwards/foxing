@@ -22,7 +22,8 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { MeetingMoney } from "~/components/clubs/club-money";
 import { RoomCard } from "~/components/video/room-card";
-import { FormError } from "~/components/ui";
+import { Swap } from "~/components/swap";
+import { FormError, Status } from "~/components/ui";
 import { must, toField } from "~/lib/read-form";
 import "~/styles/clubs.css";
 
@@ -64,17 +65,23 @@ function Meeting({
     if (made) void navigate(`${base}/t/${made.threadId}`);
   }
 
+  // The form takes the card's place and gives it back: `Swap` moves the focus with them.
   if (editing)
     return (
-      <li>
-        <Suspense fallback={null}>
+      <Swap as="li" step={editing}>
+        <Suspense fallback={<Status>Loading...</Status>}>
           <MeetingForm readId={readId} meeting={m} onDone={() => setEditing(false)} />
         </Suspense>
-      </li>
+      </Swap>
     );
 
   return (
-    <li className="cap-card cap-stack fx-club-schedule-card-2" data-gap="4">
+    <Swap
+      as="li"
+      step={editing}
+      className="cap-card cap-stack fx-club-schedule-card-2"
+      data-gap="4"
+    >
       <div className="cap-stack" data-gap="2">
         <p className="fx-ui-text">{m.title}</p>
         {/* The viewer's zone, named, with UTC beside it, so members in other zones read the same moment. */}
@@ -290,7 +297,7 @@ function Meeting({
         }
         {...calling.props}
       />
-    </li>
+    </Swap>
   );
 }
 

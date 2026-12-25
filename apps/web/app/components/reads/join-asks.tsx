@@ -3,6 +3,7 @@
 import { type Asked, useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
 import { useHydrated, useRemembered } from "capsomer/react/hooks";
 import { ButtonLink } from "capsomer/react/link";
+import { Swap } from "~/components/swap";
 
 /** The asks as form fields, with what was entered (`useAnswers`). */
 export function useJoinAsksForm(idOrSlug: string, code?: string) {
@@ -59,17 +60,21 @@ export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null 
   const welcome = useWelcome(id, joinedAt);
   const hydrated = useHydrated();
   const [seen, setSeen] = useRemembered(`foxing:welcome:${id}`);
-  if (!welcome || !hydrated || seen) return null;
+  // Put away, it leaves nothing here: `Swap` sends the focus its button had to the page.
   return (
-    <aside className="cap-card cap-stack" data-gap="3" aria-label="Welcome">
-      <h2 className="cap-title" data-size="4">
-        Welcome
-      </h2>
-      <p className="fx-club-detail-text">{welcome}</p>
-      <button type="button" className="cap-btn" data-size="sm" onClick={() => setSeen("1")}>
-        Got it
-      </button>
-    </aside>
+    <Swap step={seen}>
+      {!welcome || !hydrated || seen ? null : (
+        <aside className="cap-card cap-stack" data-gap="3" aria-label="Welcome">
+          <h2 className="cap-title" data-size="4">
+            Welcome
+          </h2>
+          <p className="fx-club-detail-text">{welcome}</p>
+          <button type="button" className="cap-btn" data-size="sm" onClick={() => setSeen("1")}>
+            Got it
+          </button>
+        </aside>
+      )}
+    </Swap>
   );
 }
 

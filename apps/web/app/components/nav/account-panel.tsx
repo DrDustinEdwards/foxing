@@ -178,7 +178,10 @@ function AccountPanel({
   onSignOut: () => void;
 }) {
   const stats = [
-    { label: `${noun(user.stats.booksThisYear, "book")} this year`, value: user.stats.booksThisYear },
+    {
+      label: `${noun(user.stats.booksThisYear, "book")} this year`,
+      value: user.stats.booksThisYear,
+    },
     { label: "day streak", value: user.stats.dayStreak },
     { label: noun(user.stats.highlights, "highlight"), value: user.stats.highlights },
   ];

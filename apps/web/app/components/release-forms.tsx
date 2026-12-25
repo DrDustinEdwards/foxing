@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { AiAllowed, DetailsFields, RightsFields, submitted } from "~/components/release-fields";
 import { RemoveButton } from "~/components/remove-button";
+import { Swap } from "~/components/swap";
 import { FormError } from "~/components/ui";
 import { RIGHTS_BASIS_LABELS } from "~/lib/release-rights";
 
@@ -79,35 +80,37 @@ export function RightsForm({ release }: { release: ReleasePage }) {
       <h2 className="cap-title" data-size="2">
         Your right to share it
       </h2>
-      {editing ? (
-        <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="3">
-          <RightsFields basis={release.rights.basis} statement={release.rights.statement} />
-          <FormError error={error} />
-          <div className="cap-cluster" data-gap="3">
-            <button type="submit" disabled={pending || !hydrated} className="cap-btn">
-              {pending ? "Saving..." : "Save"}
-            </button>
-            <button type="button" className="cap-btn" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <p className="cap-text" data-face="ui">
-            {RIGHTS_BASIS_LABELS[release.rights.basis]}
-          </p>
-          <p className="fx-club-detail-text">{release.rights.statement}</p>
-          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            Stated <Time at={release.rights.statedAt} format="date" />
-          </p>
-          <div>
-            <button type="button" className="cap-btn" onClick={() => setEditing(true)}>
-              Change
-            </button>
-          </div>
-        </>
-      )}
+      <Swap step={editing}>
+        {editing ? (
+          <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="3">
+            <RightsFields basis={release.rights.basis} statement={release.rights.statement} />
+            <FormError error={error} />
+            <div className="cap-cluster" data-gap="3">
+              <button type="submit" disabled={pending || !hydrated} className="cap-btn">
+                {pending ? "Saving..." : "Save"}
+              </button>
+              <button type="button" className="cap-btn" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <p className="cap-text" data-face="ui">
+              {RIGHTS_BASIS_LABELS[release.rights.basis]}
+            </p>
+            <p className="fx-club-detail-text">{release.rights.statement}</p>
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+              Stated <Time at={release.rights.statedAt} format="date" />
+            </p>
+            <div>
+              <button type="button" className="cap-btn" onClick={() => setEditing(true)}>
+                Change
+              </button>
+            </div>
+          </>
+        )}
+      </Swap>
     </section>
   );
 }

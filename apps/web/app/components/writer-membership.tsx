@@ -8,6 +8,7 @@ import { GiveForm } from "./clubs/club-money";
 import { AdultStep, TO_PAY } from "~/components/adult-step";
 import { FOR_ADULTS, Join } from "./reads/join";
 import { Leave } from "./reads/members";
+import { Swap } from "./swap";
 import { FormError } from "./ui";
 import { UpdateCard } from "./update-card";
 
@@ -105,39 +106,45 @@ export function ShareEmail({ page }: { page: WriterPage }) {
   const [asking, setAsking] = useState(false);
   const name = personName(page.writer);
 
-  if (asking && !page.viewer.adult)
+  // The age step takes the tick's place and gives it back: `Swap` moves the focus with them.
+  const step = asking && !page.viewer.adult;
+  if (step)
     return (
-      <AdultStep
-        why="Sharing your email needs you to be 18 or older."
-        onConfirmed={() => {
-          setAsking(false);
-          void share.run({ writerId: page.writer.id, shareEmail: true });
-        }}
-      />
+      <Swap step={step}>
+        <AdultStep
+          why="Sharing your email needs you to be 18 or older."
+          onConfirmed={() => {
+            setAsking(false);
+            void share.run({ writerId: page.writer.id, shareEmail: true });
+          }}
+        />
+      </Swap>
     );
   return (
-    <div className="cap-stack" data-gap="2">
-      <label
-        className="cap-text cap-cluster"
-        data-size="small"
-        data-tone="muted"
-        data-face="ui"
-        data-gap="3"
-      >
-        <input
-          type="checkbox"
-          className="fx-tick"
-          checked={page.viewer.sharesEmail}
-          disabled={share.pending}
-          onChange={(e) =>
-            page.viewer.adult
-              ? void share.run({ writerId: page.writer.id, shareEmail: e.target.checked })
-              : setAsking(true)
-          }
-        />
-        Share my email with {name}, who can then write to me outside Foxing
-      </label>
-      <FormError error={share.error} />
-    </div>
+    <Swap step={step}>
+      <div className="cap-stack" data-gap="2">
+        <label
+          className="cap-text cap-cluster"
+          data-size="small"
+          data-tone="muted"
+          data-face="ui"
+          data-gap="3"
+        >
+          <input
+            type="checkbox"
+            className="fx-tick"
+            checked={page.viewer.sharesEmail}
+            disabled={share.pending}
+            onChange={(e) =>
+              page.viewer.adult
+                ? void share.run({ writerId: page.writer.id, shareEmail: e.target.checked })
+                : setAsking(true)
+            }
+          />
+          Share my email with {name}, who can then write to me outside Foxing
+        </label>
+        <FormError error={share.error} />
+      </div>
+    </Swap>
   );
 }
