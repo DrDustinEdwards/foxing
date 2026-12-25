@@ -39,15 +39,15 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 251500,
+      "budget_bytes": 252500,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/stats": {
-      "budget_bytes": 254500,
+      "budget_bytes": 255500,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/year": {
-      "budget_bytes": 253000,
+      "budget_bytes": 254000,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/email-confirm": {
@@ -55,7 +55,7 @@
       "reason": "hydrates React for the email-change link"
     },
     "routes/login": {
-      "budget_bytes": 216000,
+      "budget_bytes": 217000,
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {

@@ -125,9 +125,14 @@ describe("the API's rate limit", () => {
     );
     expect(reads.sort()).toEqual([
       "GET /account/export: read",
+      "GET /admin/catalog-health: read",
       "GET /books/:id/file: read",
       "GET /listings: read",
+      "GET /me/username-available: read",
+      "GET /reads/:id/emails: read",
       "GET /recommendations: write",
+      "GET /releases/:id/epub: read",
+      "GET /releases/:id/text: read",
       "GET /search/suggest: suggest",
     ]);
   });
