@@ -197,6 +197,7 @@ app.get("/media/*", (c) =>
           : Promise.resolve(null),
     images: c.env.IMAGES,
     cache: edgeCache(),
+    sizes: c.env.MEDIA,
     cacheControl: ({ key, url }) =>
       key.startsWith("covers/") || url.searchParams.has("v")
         ? IMMUTABLE_CACHE

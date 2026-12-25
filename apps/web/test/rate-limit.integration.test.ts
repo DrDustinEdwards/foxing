@@ -23,15 +23,14 @@ const send = (
     limiter,
   );
 };
-/** How many of `n` calls in a row were let through to the route. */
+/** How many of `n` calls sent together were let through to the route. One at a time, 240 of them passed the five second limit in CI. */
 async function passed(
   route: readonly [string, string],
   who: Parameters<typeof send>[1],
   n: number,
 ) {
-  let through = 0;
-  for (let i = 0; i < n; i++) if ((await send(route, who)).status !== 429) through++;
-  return through;
+  const answers = await Promise.all(Array.from({ length: n }, () => send(route, who)));
+  return answers.filter((answer) => answer.status !== 429).length;
 }
 
 // The limiter's windows are minutes of the clock, so a run of calls that crossed :00 would start a new count. The clock
@@ -52,7 +51,7 @@ describe("the API's rate limit", () => {
     ["read", ["GET", "/listings"], 60],
     ["sync", ["POST", "/sync"], 20],
     ["companion", ["POST", "/companion"], 20],
-    ["suggest", ["GET", "/search/suggest?q=du"], 240],
+    ["suggest", ["GET", "/search/suggest"], 240],
   ] as const)(
     "lets a reader make %s calls up to the minute's limit, then answers 429",
     async (cls, route, limit) => {
