@@ -242,7 +242,7 @@ export default function MeetingForm({
           className="cap-input"
         />
       </div>
-      {meeting?.repeat ? (
+      {meeting?.repeat && meeting.canCallOff ? (
         <fieldset className="cap-stack" data-gap="2">
           <legend className="cap-text" data-face="ui">
             This meeting repeats. Change:

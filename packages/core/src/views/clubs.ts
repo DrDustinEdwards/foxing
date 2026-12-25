@@ -139,9 +139,9 @@ export async function readMeetings(
     };
     for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
     const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
-    const canChange =
-      !!viewerId &&
-      (leads || m.hostId === viewerId || (m.createdBy === viewerId && !!club && isBookClub(club)));
+    const canCallOff =
+      !!viewerId && (leads || (m.createdBy === viewerId && !!club && isBookClub(club)));
+    const canChange = canCallOff || (!!viewerId && m.hostId === viewerId);
     const people = (status: W.RsvpStatus): W.MeetingPerson[] =>
       rsvps
         .filter((r) => r.status === status && !hidden.has(r.userId))
@@ -194,6 +194,7 @@ export async function readMeetings(
       waiting: people("waitlisted"),
       threadId: threads.find((t) => t.meetingId === m.id)?.id ?? null,
       canChange,
+      canCallOff,
       money: money.get(m.id) ?? null,
     };
   });
