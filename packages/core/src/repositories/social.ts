@@ -205,6 +205,9 @@ export interface ListSummary {
   covers: string[]; // up to four cover urls, in list order, for a preview stack
 }
 
+/** A list's own order: the place a book was given, then when it was added. */
+const listOrder = [readingListBooks.position, readingListBooks.addedAt, readingListBooks.id];
+
 export async function listSummariesForUser(db: Db, userId: string): Promise<ListSummary[]> {
   const rows = await db
     .select({ listId: readingListBooks.listId, coverUrl: books.coverUrl })
@@ -214,7 +217,7 @@ export async function listSummariesForUser(db: Db, userId: string): Promise<List
       and(eq(readingLists.id, readingListBooks.listId), eq(readingLists.userId, userId), personal),
     )
     .innerJoin(books, eq(books.id, readingListBooks.bookId))
-    .orderBy(readingListBooks.listId, readingListBooks.position, readingListBooks.addedAt);
+    .orderBy(readingListBooks.listId, ...listOrder);
 
   const map = new Map<string, { bookCount: number; covers: string[] }>();
   for (const r of rows) {
@@ -238,7 +241,7 @@ export async function listBooks(
     .select()
     .from(readingListBooks)
     .where(and(eq(readingListBooks.listId, listId), visibleTo(readingListBooks.bookId, viewerId)))
-    .orderBy(readingListBooks.position, readingListBooks.addedAt);
+    .orderBy(...listOrder);
 }
 
 /** Lists stand in the order they last changed, and a book put on or taken off is a change. */
@@ -257,6 +260,7 @@ export async function addBookToList(
       bookId: input.bookId,
       position: input.position ?? 0,
       note: input.note ?? null,
+      addedAt: new Date(),
     })
     .onConflictDoNothing()
     .returning();
