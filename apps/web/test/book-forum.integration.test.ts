@@ -27,6 +27,17 @@ async function reach(userId: string, n: number) {
     });
 }
 
+/** The forum's id, and a general thread "ann" started in it. */
+async function translationThread(more: { hasSpoilers?: boolean } = {}) {
+  const id = (await forum("ann")).body.forum.id;
+  const made = await post<{ thread: W.ReadThreadItem }>(`/reads/${id}/threads`, "ann", {
+    title: "Which translation?",
+    body: "I have the Garnett.",
+    ...more,
+  });
+  return { id, made };
+}
+
 // "admin" is admin@example.com, the suite's ADMIN_EMAIL: Foxing's own account, which every forum row belongs to.
 beforeEach(async () => {
   await wipe();
@@ -74,11 +85,7 @@ describe("a book's forum", () => {
   });
 
   it("outlives the account it hangs on: the next admin takes it, and the only admin cannot be deleted", async () => {
-    const id = (await forum("ann")).body.forum.id;
-    const made = await post<{ thread: W.ReadThreadItem }>(`/reads/${id}/threads`, "ann", {
-      title: "Which translation?",
-      body: "I have the Garnett.",
-    });
+    const { id, made } = await translationThread();
     expect((await exportAccount(db(), "admin")).clubs).toEqual([]);
 
     // DELETE /account refuses before anything is ended or deleted.
@@ -95,12 +102,7 @@ describe("a book's forum", () => {
   });
 
   it("carries general threads anyone may start, answer, search and report, with blocks kept", async () => {
-    const id = (await forum("ann")).body.forum.id;
-    const made = await post<{ thread: W.ReadThreadItem }>(`/reads/${id}/threads`, "ann", {
-      title: "Which translation?",
-      body: "I have the Garnett.",
-      hasSpoilers: true,
-    });
+    const { id, made } = await translationThread({ hasSpoilers: true });
     expect(made.status).toBe(201);
     const threadId = made.body.thread.id;
     expect(

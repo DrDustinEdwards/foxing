@@ -35,6 +35,14 @@ const heldReview = () =>
       body: { bookId: "b1", review: "SELL", visibility: "public" },
     }),
   );
+/** The admin answers the one report in their queue. */
+async function adminAnswers(status: "dismissed" | "actioned") {
+  const { items } = await json<{ items: { id: string; held: number; targetType: string }[] }>(
+    call("/admin/reports", { user: "admin" }),
+  );
+  await call(`/admin/reports/${items[0].id}`, { method: "POST", user: "admin", body: { status } });
+  return items;
+}
 const leadersQueue = () => json<Queue>(call("/reads/c1/reports", { user: "ana" }));
 const answer = (id: string, action: "remove" | "dismiss") =>
   call(`/reads/c1/reports/${id}`, { method: "POST", user: "ana", body: { action } });
@@ -295,14 +303,7 @@ describe("the screen on shared writing", () => {
     expect(await line()).toBe("public");
     await call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body: { review: "SELL" } });
     expect(await line()).toBe("private");
-    const { items } = await json<{ items: { id: string }[] }>(
-      call("/admin/reports", { user: "admin" }),
-    );
-    await call(`/admin/reports/${items[0].id}`, {
-      method: "POST",
-      user: "admin",
-      body: { status: "dismissed" },
-    });
+    await adminAnswers("dismissed");
     expect(await line()).toBe("public");
   });
 
@@ -315,14 +316,7 @@ describe("the screen on shared writing", () => {
       );
     await write("SELL", "public");
     expect(await lines()).toEqual([]);
-    const { items } = await json<{ items: { id: string }[] }>(
-      call("/admin/reports", { user: "admin" }),
-    );
-    await call(`/admin/reports/${items[0].id}`, {
-      method: "POST",
-      user: "admin",
-      body: { status: "dismissed" },
-    });
+    await adminAnswers("dismissed");
     expect(await lines()).toEqual([["reviewed", "public"]]);
 
     const { entry } = await write("Kind words", "private");
@@ -345,15 +339,7 @@ describe("the screen on shared writing", () => {
     expect(await d.select().from(schema.activityEvents)).toHaveLength(0);
 
     // The admin's queue has it as the screen's own, and a no sends it back to the writer's private diary.
-    const { items } = await json<{ items: { id: string; held: number; targetType: string }[] }>(
-      call("/admin/reports", { user: "admin" }),
-    );
-    expect(items).toMatchObject([{ targetType: "book_review", held: 1 }]);
-    await call(`/admin/reports/${items[0].id}`, {
-      method: "POST",
-      user: "admin",
-      body: { status: "actioned" },
-    });
+    expect(await adminAnswers("actioned")).toMatchObject([{ targetType: "book_review", held: 1 }]);
     expect(await review()).toMatchObject({ visibility: "private", heldAt: null });
 
     const note = (id: string, visibility: string) =>
