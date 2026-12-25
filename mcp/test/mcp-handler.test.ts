@@ -72,7 +72,7 @@ describe("handleMcp", () => {
     assert.equal(foxing.calls.length, 0);
   });
 
-  test("PLANT: both grants' tools/list pass the family's list check (T1-T4, T9), and the read list is pinned (T12)", async () => {
+  test("both grants' tools/list pass the family's list check, and the read list is pinned", async () => {
     for (const caller of [WRITER, READER]) {
       const { tools } = (await rpc("tools/list", {}, caller)).result;
       assert.ok(tools.length > 0);
@@ -114,7 +114,7 @@ describe("handleMcp", () => {
     );
   });
 
-  test("PLANT 12.3: a read-only grant is not listed the write tools, is refused one, and sends nothing (T7)", async () => {
+  test("a read-only grant is not listed the write tools, is refused one, and sends nothing", async () => {
     const listed = (await rpc("tools/list", {}, READER)).result.tools.map(
       (t: { name: string }) => t.name,
     );

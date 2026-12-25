@@ -44,7 +44,7 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
       async function* unused() {
         throw new Error("not used in this suite");
       },
-    // Every test caller signed in just now.
+    // Every test caller signed in just now; account-fresh.integration.test.ts runs the real check.
     isFresh: async () => true,
     // The real one is Better Auth's deleteUser (security-notice.integration.test.ts).
     deleteUser: async (_req, e, { userId, successors, billing }) => {
@@ -62,10 +62,14 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
 
 export type Req = { method?: string; user?: string; body?: unknown };
 
-/** One request to the API, answered once the work it left for after its answer is done. No rate limit: a suite is one busy minute. */
-export async function fetchApi(api: ReturnType<typeof testApi>, request: Request) {
+/** One request to the API, answered once the work it left for after its answer is done. No rate limit unless a suite brings a `limiter` (rate-limit.integration.test.ts): a suite is one busy minute. */
+export async function fetchApi(
+  api: ReturnType<typeof testApi>,
+  request: Request,
+  limiter?: unknown,
+) {
   const ctx = createExecutionContext();
-  const res = await api.fetch(request, { ...env, RATE_LIMITER: undefined } as never, ctx);
+  const res = await api.fetch(request, { ...env, RATE_LIMITER: limiter } as never, ctx);
   await waitOnExecutionContext(ctx);
   return res;
 }

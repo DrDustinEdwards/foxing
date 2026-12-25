@@ -10,9 +10,9 @@ import {
 import type { BookChapters, ReaderChapter } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import JSZip from "jszip";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { explodeBuffer } from "./explode-buffer";
-import { callApi, seedUser, testApi, uploadBook, db } from "./test-api";
+import { callApi, seedUser, testApi, uploadBook, db, wipe } from "./test-api";
 
 const api = testApi({ checkAdminAccess: async () => true });
 const words = (n: number, w: string) => Array.from({ length: n }, () => w).join(" ");
@@ -90,7 +90,9 @@ const save = async (user: string, href: string, progression: number) => {
   };
 };
 
-beforeAll(async () => {
+// Every test starts from the same two uploads and nothing else.
+beforeEach(async () => {
+  await wipe();
   for (const id of ["ch-owner", "ch-other", "ch-jumper", "ch-lister", "ch-copier"])
     await seedUser(id);
   ({ bookId, slug } = await uploadBook("ch-owner", await epub()));
@@ -336,7 +338,7 @@ describe("the book as one file", () => {
 });
 
 describe("a catalog book", () => {
-  beforeAll(async () => {
+  beforeEach(async () => {
     await seedUser("admin");
     const { files } = await explodeBuffer(await epub());
     for (const s of ["cat-one", "cat-two"]) {
@@ -430,7 +432,7 @@ describe("a listing", () => {
   const titles = (l: BookChapters) => l.chapters.map((c) => c.title);
   let listing: BookChapters & { book: { id: string } };
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const res = await callApi(api, "/listings", {
       method: "POST",
       user: "ch-lister",

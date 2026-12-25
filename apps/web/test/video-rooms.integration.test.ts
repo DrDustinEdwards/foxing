@@ -3,7 +3,7 @@ import { schema, video, videoRooms, type RoomClient } from "@foxing/core";
 import type { RoomJoin, RoomStatus } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, db } from "./test-api";
+import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -60,7 +60,7 @@ describe("video rooms", () => {
   beforeEach(async () => {
     rooms = fakeRooms();
     const d = db();
-    for (const t of [schema.reports, schema.clubs, schema.profiles, schema.user]) await d.delete(t);
+    await wipe();
     await seedUser("host", "plus", ADULT);
     for (const id of ["mem", "new", "out"]) await seedUser(id, "free", ADULT);
     await seedUser("admin");

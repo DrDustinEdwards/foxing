@@ -2,29 +2,12 @@ import { schema, socialDomain } from "@foxing/core";
 import type { PeoplePage } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 
 describe("social API (web -> api -> core -> D1)", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.reactions,
-      schema.readingListBooks,
-      schema.readingLists,
-      schema.diaryEntries,
-      schema.activityEvents,
-      schema.notifications,
-      schema.closeFriends,
-      schema.follows,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ]) {
-      await d.delete(t);
-    }
-  });
+  beforeEach(wipe);
 
   it("PUT /follows/:id creates the edge and emits one new_follower notification, even when repeated", async () => {
     await seedUser("alice");
@@ -237,7 +220,7 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect(await events()).toHaveLength(0);
   });
 
-  it("the feed gives every row once across its pages, the one at each page's edge too", async () => {
+  it("the feed gives every new follower once across its pages (its events: paging.integration.test.ts)", async () => {
     await seedUser("me");
     for (let i = 0; i < 7; i++) {
       await seedUser(`f${i}`);

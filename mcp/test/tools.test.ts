@@ -53,8 +53,8 @@ describe("every request", () => {
   });
 });
 
-describe("reader data (rule 12.5)", () => {
-  test("12.5: reader-written text is marked as data", async () => {
+describe("reader data", () => {
+  test("reader-written text is marked as data", async () => {
     // A Book of the Month can name a community book, whose title its reader wrote.
     for (const [name, args] of [
       ["foxing_find_user", { query: "x" }],
@@ -367,8 +367,8 @@ describe("health, moderation and catalog health", () => {
   });
 });
 
-describe("confirmation (T11)", () => {
-  test("PLANT: a write tool without confirm sends nothing and returns the preview", async () => {
+describe("confirmation", () => {
+  test("a write tool without confirm sends nothing and returns the preview", async () => {
     for (const [name, args] of [
       ["foxing_edit_book", { book_id: "b1", title: "X" }],
       ["foxing_set_book_of_month", { action: "publish", botm_id: "m1" }],
@@ -381,7 +381,7 @@ describe("confirmation (T11)", () => {
     assert.equal(foxing.calls.length, 0);
   });
 
-  test("PLANT: a token for other arguments or another tool is refused and sends nothing", async () => {
+  test("a token for other arguments or another tool is refused and sends nothing", async () => {
     const preview = await call("foxing_edit_book", { book_id: "b1", title: "X" });
     const token = preview.structuredContent?.confirm;
     const changed = await call("foxing_edit_book", { book_id: "b2", title: "X", confirm: token });
@@ -396,7 +396,7 @@ describe("confirmation (T11)", () => {
   });
 });
 
-describe("cursors (T8)", () => {
+describe("cursors", () => {
   test("a cursor this server did not issue fails validation", () => {
     const schema = tool("foxing_find_user").config.inputSchema;
     assert.equal(schema.safeParse({ cursor: "10" }).success, false);

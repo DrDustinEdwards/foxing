@@ -1,21 +1,17 @@
-import { MONEY_OPEN } from "@foxing/client/not-open";
+import type { ReadPerson } from "@foxing/types";
+import { act } from "react";
+import { describe, expect, it } from "vitest";
+import { keys } from "../src/keys";
+import { type LeaderPage, useLeadPeople, useScheduleDraft } from "../src/lead";
+import { MONEY_OPEN } from "../src/not-open";
 import {
-  type ApiClient,
-  createFoxingQueryClient,
-  FoxingDataProvider,
-  keys,
   useCreateRead,
   useDeleteRead,
   usePauseRead,
   usePublishRead,
   useSetSchedule,
-} from "@foxing/client";
-import { type LeaderPage, useLeadPeople, useScheduleDraft } from "@foxing/client/lead";
-import type { ReadPerson } from "@foxing/types";
-import { createElement } from "react";
-import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { Muted } from "../app/components/reads/posts";
+} from "../src/reads";
+import { renderHookInApp } from "./render-hook";
 
 const due = { cents: 500, inApp: false };
 const moved = { chapters: [{ chapterId: "moved" }] };
@@ -24,19 +20,12 @@ const api = {
   post: async () => moved,
   put: async () => moved,
   delete: async () => ({ ok: true }),
-} as unknown as ApiClient;
+};
 
-/** One render of a hook under the app's own provider: the write it hands back runs against `queryClient`. */
+/** A hook under the app's own provider: the write it hands back runs against `queryClient`. */
 function hook<T>(use: () => T) {
-  const queryClient = createFoxingQueryClient();
-  let got: T | undefined;
-  const Probe = () => {
-    got = use();
-    return null;
-  };
-  const props = { api, queryClient, children: createElement(Probe) };
-  renderToString(createElement(FoxingDataProvider, props));
-  return { queryClient, write: got as T };
+  const { queryClient, now } = renderHookInApp(use, api);
+  return { queryClient, write: now };
 }
 
 const LISTS = [keys.readsIndex, keys.accountClubs];
@@ -51,7 +40,9 @@ describe("the reads hooks", () => {
     for (const make of writes) {
       const { queryClient, write } = make();
       for (const key of LISTS) queryClient.setQueryData(key, { seeded: true });
-      await write.run({ readId: "r1", title: "A read", timezone: "UTC" } as never);
+      await act(async () => {
+        await write.run({ readId: "r1", title: "A read", timezone: "UTC" } as never);
+      });
       for (const key of LISTS) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     }
   });
@@ -61,13 +52,17 @@ describe("the reads hooks", () => {
     const page = { view: "seat", chapters: [{ chapterId: "mine" }] };
     const pause = hook(usePauseRead);
     pause.queryClient.setQueryData(key, page);
-    await pause.write.run({ readId: "r1", days: 7 });
+    await act(async () => {
+      await pause.write.run({ readId: "r1", days: 7 });
+    });
     expect(pause.queryClient.getQueryData(key)).toBe(page);
     expect(pause.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
 
     const schedule = hook(useSetSchedule);
     schedule.queryClient.setQueryData(key, page);
-    await schedule.write.run({ readId: "r1", chapterIds: ["c1"] });
+    await act(async () => {
+      await schedule.write.run({ readId: "r1", chapterIds: ["c1"] });
+    });
     expect(schedule.queryClient.getQueryData(key)).toBe(page);
     expect(schedule.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
@@ -138,14 +133,15 @@ describe("what a leader may do to a person", () => {
         ask: (act, p, at, owed) => asked.push([act, p.userId, at, owed]),
       }),
     );
-    for (const a of write.actions(person("u1", "member")))
-      if (a.label === "Remove" || a.label === "Hand over the read") a.run("button");
-    await expect
-      .poll(() => asked)
-      .toEqual([
-        ["handOver", "u1", "button", null],
-        ["remove", "u1", "button", due],
-      ]);
+    await act(async () => {
+      for (const a of write.actions(person("u1", "member")))
+        if (a.label === "Remove" || a.label === "Hand over the read") a.run("button");
+      await expect.poll(() => asked).toHaveLength(2);
+    });
+    expect(asked).toEqual([
+      ["handOver", "u1", "button", null],
+      ["remove", "u1", "button", due],
+    ]);
   });
 });
 
@@ -195,10 +191,4 @@ describe("the schedule a leader edits", () => {
     expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
     expect(draft({}, chapters).over).toBe(false);
   });
-});
-
-it("the muted notice says nothing to someone not muted, or when an older API leaves the time out", () => {
-  const shown = (until?: number | null) => renderToString(createElement(Muted, { until }));
-  expect([shown(null), shown(undefined)]).toEqual(["", ""]);
-  expect(shown(Date.UTC(2027, 0, 5))).toContain("The leaders muted you");
 });

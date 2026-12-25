@@ -597,6 +597,65 @@ describe("admin operator bearer", () => {
     expect(taken.status).toBe(409);
   });
 
+  it("lets only an admin delete a Book of the Month, and writes it to the audit log", async () => {
+    await db().insert(schema.bookOfTheMonth).values({ id: "m1", year: 2026, month: 1 });
+    const remove = (user?: string, through = api) =>
+      callApi(through, "/admin/botm/m1", { method: "DELETE", user });
+    const picks = () => db().select().from(schema.bookOfTheMonth);
+
+    expect((await remove()).status).toBe(401);
+    expect((await remove("reader")).status).toBe(403);
+    const noAccess = testApi({ checkAdminAccess: async () => false });
+    expect((await remove("admin", noAccess)).status).toBe(403);
+    expect(await picks()).toHaveLength(1);
+    expect(await db().select().from(schema.adminAuditLog)).toEqual([]);
+
+    expect((await remove("admin")).status).toBe(200);
+    expect(await picks()).toEqual([]);
+    const [entry] = await db().select().from(schema.adminAuditLog);
+    expect(entry).toMatchObject({ action: "botm.delete" });
+    expect((await remove("admin")).status).toBe(404);
+  });
+
+  // Every request mcp/src sends (its tests answer them from a fake, so a route renamed here would pass there).
+  it("has every route the admin MCP server calls, open to the operator", async () => {
+    const sends = [
+      "GET /admin/stats",
+      "GET /admin/not-found",
+      "GET /admin/users",
+      "GET /admin/users/:id",
+      "POST /admin/users/:id/suspend",
+      "GET /admin/audit-log",
+      "GET /admin/books",
+      "PATCH /admin/books/:id",
+      "POST /admin/books/:id/staff-pick",
+      "GET /admin/catalog-health",
+      "GET /admin/botm",
+      "GET /admin/botm/:id",
+      "POST /admin/botm",
+      "PATCH /admin/botm/:id",
+      "POST /admin/botm/:id/publish",
+      "GET /admin/pick-clubs",
+      "GET /admin/picks",
+      "PATCH /admin/picks/:id",
+      "POST /admin/picks/:id/publish",
+    ];
+    const routes = new Set(api.routes.map((r) => `${r.method} ${r.path}`));
+    expect(sends.filter((route) => !routes.has(route))).toEqual([]);
+    for (const route of sends) {
+      const [method, path] = route.split(" ");
+      const res = await operatorCall(path.replace(":id", "none"), {
+        token: OPERATOR_TOKEN,
+        actor: "admin",
+        method,
+        body: method === "GET" ? undefined : {},
+      });
+      // Answered by the route: 200, or its own refusal of an empty body or an id that names nothing.
+      expect([200, 404, 422], `${route}: ${res.status}`).toContain(res.status);
+      if (!path.includes(":id") && method === "GET") expect(res.status, route).toBe(200);
+    }
+  });
+
   it("answers 404 for an unknown user and 422 for a bad limit", async () => {
     const missing = await operatorCall("/admin/users/ghost", {
       token: OPERATOR_TOKEN,

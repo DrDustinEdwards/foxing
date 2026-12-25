@@ -1,55 +1,9 @@
-import { env } from "cloudflare:test";
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { deleteUserAccount, getAuth, sessionUserFromRequest } from "../app/lib/auth.server";
-import { cookiesFrom, testApi, db } from "./test-api";
-
-let harnesses = 0;
-
-/** Foxing's auth with its mail caught in `sent`, a POST to /api/auth, and a sign-in by code
- *  that answers the session cookie (the device cookie, sessionDetails, comes with it). Each
- *  harness is its own address (cf-connecting-ip), so the per-IP sign-in limit is its own. */
-async function signInHarness(secret: string) {
-  const ip = `203.0.113.${++harnesses}`;
-  const sent: Array<{ to: string; subject: string; text: string }> = [];
-  const testEnv = {
-    ...env,
-    BETTER_AUTH_URL: "https://foxing.app",
-    BETTER_AUTH_SECRET: secret,
-    EMAIL_FROM: "hello@example.com",
-    EMAIL: { send: async (m: (typeof sent)[number]) => void sent.push(m) },
-  } as unknown as Env;
-  const auth = await getAuth(testEnv);
-  const post = (path: string, body: object, cookie = "") =>
-    auth.handler(
-      new Request(`https://foxing.app/api/auth${path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          origin: "https://foxing.app",
-          "cf-connecting-ip": ip,
-          cookie,
-        },
-        body: JSON.stringify(body),
-      }),
-    );
-  const signIn = async (email: string) => {
-    const ask = await post("/email-otp/send-verification-otp", { email, type: "sign-in" });
-    const otp = sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
-    // The code only works with the cookie the request that mailed it set.
-    const codeCookie = cookiesFrom(ask);
-    const res = await post("/sign-in/email-otp", { email, otp }, codeCookie);
-    expect(res.status).toBe(200);
-    return (
-      res.headers
-        .getSetCookie()
-        .map((c) => c.split(";")[0])
-        .find((c) => c.includes("session_token")) ?? ""
-    );
-  };
-  return { sent, testEnv, auth, post, signIn };
-}
+import { deleteUserAccount, sessionUserFromRequest } from "../app/lib/auth.server";
+import { signInHarness } from "./sign-in-harness";
+import { testApi, db } from "./test-api";
 
 describe("signing out the other devices", () => {
   it("ends them and mails a security notice", async () => {

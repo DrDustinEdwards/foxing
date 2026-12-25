@@ -18,12 +18,15 @@ async function withDraft(
     await steps();
   } finally {
     const headers = { origin: baseURL ?? "" };
+    // Soft, so a clean-up that fails is reported without hiding what the steps themselves found.
     const mine = await page.request.get("/api/v1/reads/mine", { headers });
+    expect.soft(mine.ok(), `listing the drafts to delete answered ${mine.status()}`).toBe(true);
     const { reads } = mine.ok()
       ? ((await mine.json()) as { reads: { id: string; title: string }[] })
       : { reads: [] };
     for (const r of reads.filter((r) => r.title === title)) {
-      await page.request.delete(`/api/v1/reads/${r.id}`, { headers });
+      const gone = await page.request.delete(`/api/v1/reads/${r.id}`, { headers });
+      expect.soft(gone.ok(), `deleting the draft answered ${gone.status()}`).toBe(true);
     }
   }
 }
