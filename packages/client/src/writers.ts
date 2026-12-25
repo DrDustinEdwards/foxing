@@ -6,8 +6,10 @@ import { useSeededQuery } from "capsomer/react/data";
 import { path } from "./http";
 import { keys } from "./keys";
 import { WRITERS_OPEN } from "./not-open";
+import { useRefundOrder } from "./orders";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
+import { money } from "./read-words";
 
 export function useWriterPage<S extends W.WriterPage | undefined = undefined>(
   username: string,
@@ -161,3 +163,23 @@ export const boughtBooks = (orders: W.Order[]) =>
       ? [{ order, book: order.book }]
       : [],
   );
+
+/** Giving a bought ebook back: the write, and the words both apps ask with first; `ask` is null once nothing of it can be refunded. */
+export function useGiveBack({ order, book }: ReturnType<typeof boughtBooks>[number]) {
+  const refund = useRefundOrder();
+  const back = money(order.refundableCents, order.price.currency);
+  return {
+    pending: refund.pending,
+    error: refund.error,
+    run: () => refund.run(order.id),
+    ask:
+      order.refundableCents > 0
+        ? {
+            label: `Give it back for ${back}`,
+            title: `Give ${book.title} back?`,
+            body: `You get ${back} back, and the book leaves your library.`,
+            action: "Give it back",
+          }
+        : null,
+  };
+}

@@ -1,8 +1,7 @@
 // A writer's finished ebook that this reader bought: reading it, taking the file, and giving it back.
-import { useOrders, useRefundOrder } from "@foxing/client";
-import { money } from "@foxing/client/read-words";
-import { boughtBooks } from "@foxing/client/writers";
-import type { BookRef, Order } from "@foxing/types";
+import { useOrders } from "@foxing/client";
+import { boughtBooks, useGiveBack } from "@foxing/client/writers";
+import type { BookRef } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -54,33 +53,32 @@ export function BookLinks({ book }: { book: BookRef }) {
   );
 }
 
-function Bought({ order, book }: { order: Order; book: BookRef }) {
-  const refund = useRefundOrder();
-  const back = money(order.refundableCents, order.price.currency);
+function Bought(held: ReturnType<typeof boughtBooks>[number]) {
+  const { ask, run, pending, error } = useGiveBack(held);
   return (
     <View style={{ gap: 8 }}>
       <Line tone="strong" size={15}>
-        {book.title}
+        {held.book.title}
       </Line>
-      <BookLinks book={book} />
-      {order.refundableCents > 0 ? (
+      <BookLinks book={held.book} />
+      {ask ? (
         <Button
           quiet
-          label={`Give it back for ${back}`}
-          disabled={refund.pending}
+          label={ask.label}
+          disabled={pending}
           onPress={() =>
             confirmAct({
-              title: `Give back ${book.title}?`,
-              body: [`You get ${back} back, and the book no longer opens on Foxing.`],
-              action: "Give it back",
+              title: ask.title,
+              body: [ask.body],
+              action: ask.action,
               cancelLabel: "Keep it",
               destructive: true,
-              perform: () => void refund.run(order.id),
+              perform: () => void run(),
             })
           }
         />
       ) : null}
-      <Problem error={refund.error} />
+      <Problem error={error} />
     </View>
   );
 }

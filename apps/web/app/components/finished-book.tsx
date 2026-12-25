@@ -1,8 +1,8 @@
 // A writer's finished ebook: buying it on their page, and what a buyer has from then on, here and in their library.
-import { useOrders, useRefundOrder } from "@foxing/client";
-import { money, priceWords } from "@foxing/client/read-words";
-import { boughtBooks, useBookCheckout } from "@foxing/client/writers";
-import type { BookRef, Order, WriterBook } from "@foxing/types";
+import { useOrders } from "@foxing/client";
+import { priceWords } from "@foxing/client/read-words";
+import { boughtBooks, useBookCheckout, useGiveBack } from "@foxing/client/writers";
+import type { BookRef, WriterBook } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { useState } from "react";
 import { AdultStep, TO_PAY } from "./adult-step";
@@ -64,26 +64,25 @@ export function BookLinks({ book }: { book: BookRef }) {
   );
 }
 
-function Bought({ order, book }: { order: Order; book: BookRef }) {
-  const refund = useRefundOrder();
-  const back = money(order.refundableCents, order.price.currency);
+function Bought(held: ReturnType<typeof boughtBooks>[number]) {
+  const { ask, run, error } = useGiveBack(held);
   return (
     <li className="cap-stack" data-gap="2" data-align="start">
-      <span className="cap-text">{book.title}</span>
-      <BookLinks book={book} />
-      {order.refundableCents > 0 ? (
+      <span className="cap-text">{held.book.title}</span>
+      <BookLinks book={held.book} />
+      {ask ? (
         <RemoveButton
           className="cap-btn"
           data-size="sm"
-          title={`Give ${book.title} back?`}
-          body={`You get ${back} back, and the book leaves your library.`}
-          action="Give it back"
-          remove={() => refund.run(order.id)}
+          title={ask.title}
+          body={ask.body}
+          action={ask.action}
+          remove={run}
         >
-          Give it back for {back}
+          {ask.label}
         </RemoveButton>
       ) : null}
-      <FormError error={refund.error} />
+      <FormError error={error} />
     </li>
   );
 }
