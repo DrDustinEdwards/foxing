@@ -1,7 +1,6 @@
 import { PROFILE_MAX, USERNAME_RE } from "@foxing/types";
 import { z } from "zod";
 import { diaryVisibility } from "../enums";
-import { webUrl } from "./web-url";
 
 export const username = z
   .string()
@@ -34,8 +33,6 @@ export const updateMeInput = z
   .object({
     displayName: z.string().trim().max(80).nullable(),
     bio: z.string().max(PROFILE_MAX.bio).nullable(),
-    avatarUrl: webUrl().nullable(),
-    backdropUrl: webUrl().nullable(),
     favoriteGenres: z.array(z.string().max(PROFILE_MAX.genre)).max(PROFILE_MAX.genres).nullable(),
     timezone: timezone.nullable(),
   })

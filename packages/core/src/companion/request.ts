@@ -36,6 +36,11 @@ export type ReadingRequest = {
 
 export type ReadingDeps = Omit<DigestDeps, "readText"> & { bucket: R2Bucket };
 
+/** The stores' rule, and ours: nothing of a reader's goes to the model until they have agreed to it once (POST /companion/consent). */
+export function agreedToAi(profile: { aiConsentAt: Date | null } | null | undefined): boolean {
+  return !!profile?.aiConsentAt;
+}
+
 /** Null means yes for a classic and no for an upload, a release or a listing, until its uploader or writer says otherwise. */
 export function aiAllowed(book: Pick<Book, "aiAllowed" | "sourceType">): boolean {
   return book.aiAllowed ?? book.sourceType === "catalog";

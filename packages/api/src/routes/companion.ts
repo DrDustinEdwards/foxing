@@ -24,8 +24,7 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
   if (profile?.subscriptionTier !== "plus" && input.action !== "discussion_starter") {
     throw errors.planRequired();
   }
-  // The stores' rule, and ours: nothing of a reader's goes to the model until they have agreed to it once.
-  if (!profile?.aiConsentAt) {
+  if (!companion.agreedToAi(profile)) {
     throw new AppError(
       403,
       "ai_consent",

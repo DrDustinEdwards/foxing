@@ -1,9 +1,10 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons and a Refresh that replaces them (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { bookDate } from "@foxing/client/book-date";
+import { AI_PICKS_CONSENT } from "@foxing/client/sharing";
 import { useEffect, useState } from "react";
 import { Link } from "capsomer/react/link";
-import { useFetcher } from "react-router";
+import { Form, useFetcher } from "react-router";
 import { BookStatusControl } from "~/components/book-status-control";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
@@ -30,20 +31,23 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     canAsk: picks.canAsk && hasAi,
     // Only the AI's picks can be asked for again; the ranking of a reader's own shelves answers the same until the shelves change.
     canRefresh: (picks.canAsk || picks.aiPersonalized) && hasAi,
+    consentRequired: picks.consentRequired && hasAi,
   };
 }
 
 // Only a POST asks the AI, so a prefetch, a reload or a link from another site cannot spend a reader's budget. The page sends one
-// itself for a Plus reader with no picks kept; Refresh replaces the ones kept.
+// itself for a Plus reader with no picks kept; Refresh replaces the ones kept. A reader who has not agreed to AI help is shown that
+// step first, as in the Ask panel, and `agree` is their yes.
 export async function action({ context, request }: Route.ActionArgs) {
   const { env, user } = await requireProfile(context, request);
-  const refresh = (await request.formData()).get("refresh") === "1";
-  await askRecommendations(env, user.id, refresh);
+  const form = await request.formData();
+  const agree = form.get("agree") === "1";
+  await askRecommendations(env, user.id, { refresh: agree || form.get("refresh") === "1", agree });
   return { asked: true };
 }
 
 export default function FindNextBook({ loaderData }: Route.ComponentProps) {
-  const { recommendations, canUpgrade, canAsk, canRefresh } = loaderData;
+  const { recommendations, canUpgrade, canAsk, canRefresh, consentRequired } = loaderData;
   const [paywallOpen, setPaywallOpen] = useState(false);
   const ask = useFetcher();
   // Once a visit: an answer that did not come is not asked for again until the reader presses Refresh.
@@ -82,6 +86,18 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
               See Plus
             </button>
           </div>
+        ) : null}
+
+        {consentRequired ? (
+          <Form method="post" className="cap-stack" data-gap="2">
+            <input type="hidden" name="agree" value="1" />
+            <p className="cap-text" data-size="small" data-face="ui">
+              {AI_PICKS_CONSENT}
+            </p>
+            <div>
+              <Button type="submit">Agree and continue</Button>
+            </div>
+          </Form>
         ) : null}
 
         {ask.state === "idle" ? null : (

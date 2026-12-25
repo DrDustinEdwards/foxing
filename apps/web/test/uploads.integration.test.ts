@@ -295,7 +295,7 @@ describe("uploaded books", () => {
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()
       .update(schema.profiles)
-      .set({ subscriptionTier: "plus" })
+      .set({ subscriptionTier: "plus", aiConsentAt: new Date() })
       .where(eq(schema.profiles.id, owner));
     let prompt = "";
     const caller = async (asked: unknown) => {
@@ -502,7 +502,7 @@ describe("uploaded books", () => {
     const own = await add("up-self", await epub());
     await unpackUpload(db(), env.MEDIA, own.bookId);
     const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
-    await eraseAccountData(db(), "up-self", {}, noMoney());
+    await eraseAccountData(db(), "up-self", {}, noMoney(), []);
     expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
     await removeFiles();
     expect(await keys(own.slug)).toEqual([]);

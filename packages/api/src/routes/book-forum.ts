@@ -18,7 +18,7 @@ bookForumRoutes.get("/books/:id/forum", async (c) => {
       session.id,
       await bookOf(c),
       adminEmails(c.env),
-      c.req.query("q")?.trim().slice(0, 120) || undefined,
+      queryText(c, "q", 120)?.trim() || undefined,
     ),
   );
 });

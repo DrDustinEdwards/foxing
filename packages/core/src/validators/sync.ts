@@ -1,5 +1,5 @@
 // Offline sync contract: the mobile client queues single-owner writes (annotations, user_books/progress, sessions, vocabulary, diary, reader chapters) and
-// flushes them to POST /api/v1/sync; GET ?since= pulls changes. Clubs/social are online-only. The server scopes to the session user and
+// flushes them to POST /api/v1/sync. Clubs/social are online-only. The server scopes to the session user and
 // never trusts payload.user_id.
 import { z } from "zod";
 import { userBookStatus } from "../enums";

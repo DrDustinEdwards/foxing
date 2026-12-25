@@ -102,10 +102,19 @@ describe("a bought book", () => {
   it("is a file for its buyer, never for a member who has not bought it", async () => {
     const { book } = await bought();
     const page = (await db().select().from(schema.clubs))[0];
+    const publishedAt = new Date();
     await buySeat(f, page.id, "mem");
     expect(await opens("mem", book)).toEqual([true, true, true]);
     expect((await as("mem", `/releases/${book.id}/epub`)).status).toBe(404);
     expect((await as("ann", `/releases/${book.id}/epub`)).status).toBe(200);
+    // Nor for a seat in a read of the book that is not its writer's: the member's own read gives them no file.
+    await db()
+      .insert(schema.clubs)
+      .values({ id: "own", name: "Mine", creatorId: "mem", currentBookId: book.id, publishedAt });
+    await db()
+      .insert(schema.clubMembers)
+      .values({ clubId: "own", userId: "mem", role: "owner", status: "active" });
+    expect((await as("mem", `/releases/${book.id}/epub`)).status).toBe(404);
   });
 });
 

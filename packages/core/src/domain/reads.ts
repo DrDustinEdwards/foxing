@@ -1,7 +1,7 @@
 // A read's own life: draft, published, finished or canceled, with its schedule and its leader. A read is a row of `clubs`. Its
 // state is worked out from its dates and never stored. Seats are in seats.ts; who may see what is read-gate.ts.
 import type { ReadState, UpdateBookClubInput, UpdateReadInput } from "@foxing/types";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
@@ -84,7 +84,6 @@ function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const set: Partial<typeof clubs.$inferInsert> = {
     name: input.title,
     description: input.about,
-    coverUrl: input.coverUrl,
     currentBookId: input.bookId,
     visibility: input.visibility,
     memberApproval: input.memberApproval,
@@ -170,6 +169,9 @@ export async function updateRead(
   if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
     requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
   }
+  // Stripe first, as on a writer's page: a monthly or yearly seat it could not stop charging for has not ended, and is asked again.
+  if (read.publishedAt && read.priceCents && set.priceCents === null)
+    await billing.closeReadBilling(readId, "ending");
   const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
   const moved = SCHEDULE_FIELDS.some(
     (key) => key in set && JSON.stringify(set[key]) !== JSON.stringify(read[key]),
@@ -243,7 +245,13 @@ export async function publishRead(
   const read = await requireLeader(db, readId, actor.userId);
   if (read.publishedAt) return read;
   requirePublishable(await publishNeeds(db, read, billing));
-  const published = (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
+  // Two presses at once: the second finds it published, and tells nobody again.
+  const [published] = await db
+    .update(clubs)
+    .set({ publishedAt: now, updatedAt: now })
+    .where(and(eq(clubs.id, readId), isNull(clubs.publishedAt)))
+    .returning();
+  if (!published) return requireRead(db, readId);
   // A book club's read seats its members as it is made, and the next read invites the last one's: publishing is when they hear of it.
   const about = { readId, readTitle: read.name };
   const seated = await clubsRepo.listActiveMemberIds(db, readId, actor.userId);

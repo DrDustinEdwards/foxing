@@ -1,3 +1,4 @@
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { Hono } from "hono";
 import {
   accountReads,
@@ -61,7 +62,13 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseOptionalJson(c, deleteAccountInput);
   // A bad pick is refused before anything is deleted.
-  await checkSuccessors(c.get("db"), session.id, input.successors, readBilling(c));
+  await checkSuccessors(
+    c.get("db"),
+    session.id,
+    input.successors,
+    readBilling(c),
+    adminEmails(c.env),
+  );
   // Nothing may go on charging a card whose owner is gone; checked fresh first, so a refused deletion stops nothing.
   if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("delete your account");
   await ordersDomain.endBuyerBilling(

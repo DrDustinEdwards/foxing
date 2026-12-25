@@ -3,7 +3,7 @@ import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { and, count, eq, isNotNull, lte, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { insertChunks, type Db } from "../db";
+import { chunked, insertChunks, type Db } from "../db";
 import { bookOrders } from "../repositories/bought";
 import { annotations, bookChapters, books, chapterDigests, clubs, readChapters } from "../schema";
 import { CHAPTER_LIMIT, fileKey, toBookChapter } from "./chapters";
@@ -72,7 +72,9 @@ async function reanchorNotes(db: Db, chapterId: string, text: string): Promise<v
       .set({ locator: moved, updatedAt: new Date() })
       .where(eq(annotations.id, id));
   });
-  if (moves.length > 0) await db.batch(moves as [(typeof moves)[number], ...typeof moves]);
+  // A much-quoted chapter has thousands of notes: a hundred statements a trip.
+  for (const some of chunked(moves, 100))
+    await db.batch(some as [(typeof moves)[number], ...typeof moves]);
 }
 
 export interface PutReleaseChapter {

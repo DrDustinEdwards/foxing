@@ -1,4 +1,4 @@
-import { schema } from "@foxing/core";
+import { schema, views } from "@foxing/core";
 import { beforeAll, expect, it } from "vitest";
 import { markChapter, seedRelease } from "./read-fixture";
 import { api } from "./reads-seed";
@@ -133,4 +133,10 @@ it.each([
   expect(pages).toBeGreaterThan(1);
   const others = ["writer", "co", "reader", "talk", "read"];
   expect(seen.filter((id) => !others.includes(id)).sort()).toEqual([...ids].sort());
+});
+
+it("offers no further page of notifications when the last one was exactly full", async () => {
+  const page = await views.notifications(db(), "reader", { limit: IDS.length });
+  expect(page.notifications).toHaveLength(IDS.length);
+  expect(page.nextCursor).toBeNull();
 });

@@ -177,7 +177,9 @@ describe("sync API (web -> api -> core -> D1)", () => {
       clientTs: 5000,
       payload: { bookId: "b1", review: text, visibility: "public" },
     });
-    await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    const { results } = await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    // The phone is told why the one it meant to share was not.
+    expect(results.map((r) => r.keptPrivate ?? null)).toEqual([null, "not_allowed"]);
     // Sent again, it is the same entry.
     await push("alice", [review("d-fine", "Loved it")]);
     const rows = await db().select().from(schema.diaryEntries).orderBy(schema.diaryEntries.id);
@@ -185,6 +187,15 @@ describe("sync API (web -> api -> core -> D1)", () => {
       ["d-bad", "kys", "private"],
       ["d-fine", "Loved it", "public"],
     ]);
+  });
+
+  it("a queued shelf change for a book the reader may not see is refused for good", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1", { sourceType: "upload", addedBy: "bob" });
+    const res = await push("alice", [shelfOp("ub-hidden", 1000, "want")]);
+    expect(res.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+    expect(await userBookRow("alice")).toBeUndefined();
   });
 
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {

@@ -273,7 +273,14 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
     if (!relId) return "";
     const rel = targets.get(relId);
     if (rel?.external) throw refuse(REMOTE_PICTURE);
-    const path = rel?.target.startsWith("/") ? rel.target.slice(1) : `word/${rel?.target}`;
+    // A target is a place in the file, from its root or beside the document, and may step up with "../".
+    const steps: string[] = [];
+    for (const step of (rel?.target.startsWith("/") ? rel.target : `word/${rel?.target}`).split(
+      "/",
+    ))
+      if (step === "..") steps.pop();
+      else if (step && step !== ".") steps.push(step);
+    const path = steps.join("/");
     const data = (await file(path))?.toString("base64");
     if (!data) throw refuse(MISSING_PICTURE);
     const type = PICTURE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""];

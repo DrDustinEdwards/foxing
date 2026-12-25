@@ -47,7 +47,9 @@ pushRoutes.post("/notifications/read", rateLimit("write"), async (c) => {
 pushRoutes.patch("/me/notification-prefs", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { quietHours, ...changed } = await parseJson(c, notificationPrefsInput);
-  const stored = c.get("profile")?.notificationPrefs ?? {};
+  const profile = c.get("profile");
+  if (!profile) throw errors.notFound("Onboard before editing your settings.");
+  const stored = profile.notificationPrefs ?? {};
   await profilesRepo.setNotificationPrefs(c.get("db"), session.id, {
     ...stored,
     ...changed,

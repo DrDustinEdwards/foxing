@@ -342,7 +342,7 @@ export function setSeatStmt(
   db: Db,
   clubId: string,
   userId: string,
-  to: "active" | "past_due" | "ended",
+  to: "active" | "past_due" | "ended" | "invited",
   from: string[],
   when?: SQL,
 ): Stmt {

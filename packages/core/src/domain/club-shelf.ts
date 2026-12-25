@@ -86,17 +86,23 @@ export async function addWanted(
     listId = (await requireBookClub(db, clubId)).wantListId!;
   }
   const have = await wanted(db, listId);
-  if (have.some((row) => row.bookId === input.bookId))
-    throw domainErrors.conflict("That book is already on the list.");
+  const taken = () => domainErrors.conflict("That book is already on the list.");
+  if (have.some((row) => row.bookId === input.bookId)) throw taken();
   if (have.length >= WANT_LIMIT)
     throw domainErrors.quota(`The list holds ${WANT_LIMIT} books. Take one off first.`);
-  await db.insert(readingListBooks).values({
-    listId,
-    bookId: input.bookId,
-    note: input.pitch || null,
-    addedBy: actor.userId,
-    addedAt: new Date(),
-  });
+  // Two members adding the same book at once: the second finds it there.
+  const added = await db
+    .insert(readingListBooks)
+    .values({
+      listId,
+      bookId: input.bookId,
+      note: input.pitch || null,
+      addedBy: actor.userId,
+      addedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: readingListBooks.id });
+  if (added.length === 0) throw taken();
 }
 
 /** Whoever put a book on the list takes it off, and so do the club's leaders. */

@@ -134,7 +134,6 @@ export async function createList(
   input: {
     title: string;
     description?: string | null;
-    coverUrl?: string | null;
     isPublic?: boolean;
   },
 ): Promise<ReadingList> {
@@ -145,7 +144,6 @@ export async function createList(
       title: input.title,
       slug: await uniqueSlug(input.title, { fallback: "list" }),
       description: input.description ?? null,
-      coverUrl: input.coverUrl ?? null,
       isPublic: input.isPublic ?? false,
     })
     .returning();
@@ -158,7 +156,6 @@ export async function updateList(
   patch: {
     title?: string;
     description?: string | null;
-    coverUrl?: string | null;
     isPublic?: boolean;
   },
 ): Promise<ReadingList | null> {

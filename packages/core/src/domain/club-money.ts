@@ -2,10 +2,9 @@
 // order like any other, opened by checkout.ts, paid by Stripe's event (order-events.ts), split and sent by the five-minute job
 // (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts. book-sale.ts uses `sell` too.
 import type * as W from "@foxing/types";
-import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, eq, inArray } from "drizzle-orm";
 import { MIN_CHARGE_CENTS, STORE_STEPS, taxCode } from "../billing";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import { clubsRepo, ordersRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";

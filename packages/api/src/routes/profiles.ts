@@ -64,7 +64,7 @@ profileRoutes.patch("/me", rateLimit("write"), async (c) => {
 });
 
 // Session-gated so it is not an open enumeration endpoint; the user's own username counts as available.
-profileRoutes.get("/me/username-available", async (c) => {
+profileRoutes.get("/me/username-available", rateLimit("read"), async (c) => {
   requireSession(c);
   const parsed = usernameSchema.safeParse(c.req.query("username") ?? "");
   if (!parsed.success || !isAllowed(parsed.data)) return c.json({ available: false });
@@ -86,6 +86,7 @@ profileRoutes.patch("/me/username", rateLimit("write"), async (c) => {
 
 /** The reader's one-time yes to an AI model reading what they share before others see it (core domain/screen.ts). */
 profileRoutes.post("/me/share-consent", rateLimit("write"), async (c) => {
+  if (!c.get("profile")) throw errors.notFound("Onboard before editing your settings.");
   await profilesRepo.recordShareConsent(c.get("db"), requireSession(c).id);
   return c.json({ ok: true });
 });

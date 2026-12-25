@@ -156,6 +156,10 @@ export interface Recommendations {
   recommendations: Recommendation[];
   aiPersonalized: boolean;
   isPlus: boolean;
+  /** A Plus reader with no picks kept from the AI: a POST would give them some. */
+  canAsk: boolean;
+  /** A Plus reader who has not agreed to AI help yet: show AI_PICKS_CONSENT, and ask only after their yes. */
+  consentRequired: boolean;
 }
 
 interface PickBook {

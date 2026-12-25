@@ -133,7 +133,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     await send("imp_c", [row]);
     expect((await made()).map((b) => b.addedBy).sort()).toEqual(["imp_b", "imp_c"]);
 
-    await eraseAccountData(db(), "imp_b", {}, noMoney());
+    await eraseAccountData(db(), "imp_b", {}, noMoney(), []);
     expect((await made()).map((b) => b.addedBy)).toEqual(["imp_c"]);
   });
 

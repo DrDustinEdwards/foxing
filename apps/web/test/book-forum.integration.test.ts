@@ -1,9 +1,9 @@
 import type * as W from "@foxing/types";
-import { schema, views } from "@foxing/core";
+import { deleteAccount, exportAccount, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, post, seedChapters } from "./reads-seed";
-import { seedUser, db, wipe } from "./test-api";
+import { seedUser, db, noMoney, wipe } from "./test-api";
 
 const forum = (user: string, q = "") => api<W.BookForumPage>(`/books/book/forum${q}`, { user });
 const chapter = (user: string, n: number) =>
@@ -71,6 +71,27 @@ describe("a book's forum", () => {
         })
       ).status,
     ).toBe(403);
+  });
+
+  it("outlives the account it hangs on: the next admin takes it, and the only admin cannot be deleted", async () => {
+    const id = (await forum("ann")).body.forum.id;
+    const made = await post<{ thread: W.ReadThreadItem }>(`/reads/${id}/threads`, "ann", {
+      title: "Which translation?",
+      body: "I have the Garnett.",
+    });
+    expect((await exportAccount(db(), "admin")).clubs).toEqual([]);
+
+    // DELETE /account refuses before anything is ended or deleted.
+    expect(await api("/account", { method: "DELETE", user: "admin" })).toMatchObject({
+      status: 409,
+      body: { code: "conflict" },
+    });
+    const admins = ["admin@example.com", "bob@example.com"];
+    await deleteAccount(db(), "admin", {}, noMoney(), admins);
+    expect(await db().select().from(schema.user).where(eq(schema.user.id, "admin"))).toEqual([]);
+    expect(await db().select().from(schema.clubs)).toMatchObject([{ id, creatorId: "bob" }]);
+    const page = await api<W.ReadThreadPage>(`/threads/${made.body.thread.id}`, { user: "ann" });
+    expect(page.body.posts.map((p) => p.content)).toEqual(["I have the Garnett."]);
   });
 
   it("carries general threads anyone may start, answer, search and report, with blocks kept", async () => {

@@ -1,7 +1,6 @@
 import type * as W from "@foxing/types";
 import { z } from "zod";
 import { chapterTitle } from "./chapters";
-import { webUrl } from "./web-url";
 import { wire } from "./wire";
 
 const rightsBasisValues = ["own_work", "licensed", "public_domain"] as const;
@@ -17,7 +16,6 @@ export const createReleaseInput = wire<W.CreateReleaseInput>()(
     author: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(4000).optional(),
     language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/),
-    coverUrl: webUrl().optional(),
     aiAllowed: z.boolean(),
     rights: rightsInput,
   }),

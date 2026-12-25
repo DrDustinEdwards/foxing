@@ -1,6 +1,7 @@
 // Admin surface, for a signed-in admin or the admin MCP Worker (operator bearer, middleware/operator.ts): both pass
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
 // deleting a reader or a club, closing a release or a writer's page, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -8,6 +9,8 @@ import {
   catalogRepo,
   clubsRepo,
   deleteAccount,
+  diaryDomain,
+  diaryRepo,
   releasesDomain,
   writersDomain,
   uploadFilesOf,
@@ -199,7 +202,7 @@ adminRoutes.get("/admin/not-found", async (c) => {
   return c.json({ days: query.days, items });
 });
 
-adminRoutes.get("/admin/catalog-health", async (c) => {
+adminRoutes.get("/admin/catalog-health", rateLimit("read"), async (c) => {
   requireAdmin(c);
   const query = validatedQuery(
     c,
@@ -234,7 +237,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
       // Nothing may go on charging a card whose owner is gone.
       await ordersDomain.endBuyerBilling(money(c), id);
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
-      await deleteAccount(c.get("db"), id, {}, readBilling(c));
+      await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();
       return { id };
     },
@@ -383,9 +386,13 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   } else {
     const closed = await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id);
     found(!!closed);
-    // A message let through reaches its reader only now, so now is when they are told.
+    // A message let through reaches its reader only now, so now is when they are told; a review let through reaches the feed now.
     if (closed?.released?.targetType === "message")
       await messagesDomain.tellReleased(c.get("db"), closed.released.targetId);
+    if (closed?.released?.targetType === "book_review") {
+      const entry = await diaryRepo.getEntryById(c.get("db"), closed.released.targetId);
+      await diaryDomain.announce(c.get("db"), entry);
+    }
   }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);

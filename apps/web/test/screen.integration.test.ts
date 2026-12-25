@@ -306,6 +306,35 @@ describe("the screen on shared writing", () => {
     expect(await line()).toBe("public");
   });
 
+  it("gives a review its feed line when it is first shown: let through by a person, or shared later", async () => {
+    const lines = async () =>
+      (await db().select().from(schema.activityEvents)).map((e) => [e.type, e.visibility]);
+    const write = (review: string, visibility: string) =>
+      json<{ entry: { id: string } }>(
+        call("/diary", { method: "POST", user: "bob", body: { bookId: "b1", review, visibility } }),
+      );
+    await write("SELL", "public");
+    expect(await lines()).toEqual([]);
+    const { items } = await json<{ items: { id: string }[] }>(
+      call("/admin/reports", { user: "admin" }),
+    );
+    await call(`/admin/reports/${items[0].id}`, {
+      method: "POST",
+      user: "admin",
+      body: { status: "dismissed" },
+    });
+    expect(await lines()).toEqual([["reviewed", "public"]]);
+
+    const { entry } = await write("Kind words", "private");
+    const patch = (body: object) =>
+      call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body });
+    await patch({ visibility: "public" });
+    expect(await lines()).toHaveLength(2);
+    // An edit after that writes no second line.
+    await patch({ review: "Kinder words" });
+    expect(await lines()).toHaveLength(2);
+  });
+
   it("holds a shared review and a shared note, and never reads a private one", async () => {
     const { entry } = await heldReview();
     const d = db();
