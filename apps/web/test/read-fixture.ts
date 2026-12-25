@@ -1,17 +1,13 @@
 // One read to test the gate, notes and talk against: a writer's release, three one-file chapters, a published read of it.
 import { schema } from "@foxing/core";
-import { seedBook, seedUser, db } from "./test-api";
+import { seedBook, seedUser, db, wipe } from "./test-api";
 
 export const NOW = new Date();
 export const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
 
 /** Empties what a read test writes and makes these people. */
 export async function seedPeople(ids: string[]) {
-  const d = db();
-  await d.delete(schema.clubs);
-  await d.delete(schema.books);
-  await d.delete(schema.profiles);
-  await d.delete(schema.user);
+  await wipe();
   for (const id of ids) await seedUser(id);
 }
 
