@@ -368,10 +368,6 @@ export function useReadLive(readId: string | null) {
         qc.setQueriesData({ queryKey }, update);
         break;
       }
-      case "schedule":
-      case "seat":
-        again(keys.reads);
-        break;
     }
   };
   const { connected } = useLiveRoom(readId, (id) => api.socket(path`/reads/${id}/live`), {

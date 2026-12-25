@@ -54,7 +54,7 @@ export const affiliateOf = (c: Context<Env>) => ({
 });
 
 const pageOptions = (c: Context<Env>) => ({
-  code: c.req.query("code"),
+  code: queryText(c, "code"),
   billing: readBilling(c),
   affiliate: affiliateOf(c),
 });
@@ -247,7 +247,7 @@ readRoutes.post("/reads/:id/invites", rateLimit("write"), async (c) => {
 readRoutes.get("/reads/:id/joining", async (c) => {
   const session = requireSession(c);
   return c.json(
-    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, c.req.query("code")),
+    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, queryText(c, "code")),
   );
 });
 
@@ -411,7 +411,7 @@ async function emailsOf(c: Context<Env>, action: "read.emails.read" | "read.emai
   return emails;
 }
 
-readRoutes.get("/reads/:id/emails", async (c) =>
+readRoutes.get("/reads/:id/emails", rateLimit("read"), async (c) =>
   c.json({ emails: await emailsOf(c, "read.emails.read") }),
 );
 

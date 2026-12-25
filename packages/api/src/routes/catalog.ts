@@ -16,10 +16,10 @@ const EDGE_CACHE = { "Cache-Control": "public, max-age=30, s-maxage=300" };
 
 function catalogQuery(c: Context<Env>): views.CatalogQuery {
   return {
-    subject: c.req.query("subject"),
-    era: c.req.query("era"),
-    length: c.req.query("length"),
-    sort: c.req.query("sort"),
+    subject: queryText(c, "subject"),
+    era: queryText(c, "era"),
+    length: queryText(c, "length"),
+    sort: queryText(c, "sort"),
     page: Math.min(parsePage(c.req.query("page")), 10_000),
   };
 }

@@ -21,7 +21,7 @@ import { syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp } from "../validators/sync";
 import type { readerChapterPayload } from "../validators/chapters";
 import type { z } from "zod";
-import { DomainError } from "./errors";
+import { DomainError, domainErrors } from "./errors";
 import { createEntry, deleteEntry, updateEntry } from "./diary";
 import { isAllowed } from "./word-filter";
 import { getEntryById } from "../repositories/diary";
@@ -253,6 +253,10 @@ export async function applySync(
         continue;
       }
 
+      // A shelf row is written only for a book this reader may see, as PUT /library and PUT /books/:id/progress refuse it.
+      const kept = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
+      const book = kept ? await getBookById(db, kept.bookId as string, userId) : null;
+      if (kept && !book) throw domainErrors.notFound("Book not found.");
       const adapter = syncAdapters[op.resource];
       const existing = await adapter.probe(db, userId, op);
       // A queued shelf change (user_book with a status) writes the same events as PUT /library once it applies.
@@ -275,9 +279,8 @@ export async function applySync(
           continue;
       }
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, before ?? null);
-      const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
-      const book = place?.progress ? await getBookById(db, place.bookId as string, userId) : null;
-      if (book) await recordPlace(db, userId, book, place?.progress, heldToBook(op.clientTs, book));
+      if (book && kept?.progress)
+        await recordPlace(db, userId, book, kept.progress, heldToBook(op.clientTs, book));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       // What the rules refuse (a chapter that is closed, a book that is gone, an id that is another row's) will be refused again: final.

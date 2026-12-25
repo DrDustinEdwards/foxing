@@ -49,12 +49,12 @@ describe("ClubRoom keepalive", () => {
     const kept = await join("writer");
     const removed = await join("ben");
     await db().delete(schema.clubMembers).where(eq(schema.clubMembers.userId, "ben"));
-    await hub.broadcast("read", { t: "seat" });
+    await hub.broadcast("read", { t: "note", chapterId: "c1" });
     expect(await removed.closed).toBe(1008);
-    expect(removed.heard.join()).not.toContain("seat");
-    await vi.waitFor(() => expect(kept.heard.join()).toContain("seat"));
+    expect(removed.heard.join()).not.toContain("note");
+    await vi.waitFor(() => expect(kept.heard.join()).toContain("note"));
     await db().delete(schema.clubs).where(eq(schema.clubs.id, "read"));
-    await hub.broadcast("read", { t: "seat" });
+    await hub.broadcast("read", { t: "note", chapterId: "c1" });
     expect(await kept.closed).toBe(1008);
   });
 });

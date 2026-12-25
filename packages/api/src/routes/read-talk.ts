@@ -122,7 +122,7 @@ readTalkRoutes.get("/reads/:id/threads", async (c) => {
       session.id,
       c.req.param("id"),
       queryText(c, "cursor"),
-      c.req.query("q")?.trim().slice(0, 120) || undefined,
+      queryText(c, "q", 120)?.trim() || undefined,
     ),
   );
 });

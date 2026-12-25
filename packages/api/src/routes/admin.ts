@@ -202,7 +202,7 @@ adminRoutes.get("/admin/not-found", async (c) => {
   return c.json({ days: query.days, items });
 });
 
-adminRoutes.get("/admin/catalog-health", async (c) => {
+adminRoutes.get("/admin/catalog-health", rateLimit("read"), async (c) => {
   requireAdmin(c);
   const query = validatedQuery(
     c,

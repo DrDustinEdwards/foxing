@@ -189,6 +189,15 @@ describe("sync API (web -> api -> core -> D1)", () => {
     ]);
   });
 
+  it("a queued shelf change for a book the reader may not see is refused for good", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1", { sourceType: "upload", addedBy: "bob" });
+    const res = await push("alice", [shelfOp("ub-hidden", 1000, "want")]);
+    expect(res.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+    expect(await userBookRow("alice")).toBeUndefined();
+  });
+
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
     await seedUser("alice");
     await seedBook("b1");

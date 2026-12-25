@@ -42,7 +42,7 @@ writerRoutes.put("/writers/me/recommendations", rateLimit("write"), async (c) =>
 
 writerRoutes.get("/writers/at/:pageId", async (c) => {
   const { id } = requireSession(c);
-  const at = await views.writerAt(c.get("db"), c.req.param("pageId"), id, c.req.query("chapter"));
+  const at = await views.writerAt(c.get("db"), c.req.param("pageId"), id, queryText(c, "chapter"));
   if (!at) throw errors.notFound("Writer not found.");
   return c.json(at);
 });

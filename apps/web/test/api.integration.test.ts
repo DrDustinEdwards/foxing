@@ -15,6 +15,18 @@ describe("profiles API (web -> api -> core -> D1)", () => {
     expect(body.code).toBe("unauthorized");
   });
 
+  it("answers an unknown path as a problem, and saves nothing for a person with no profile yet", async () => {
+    const missing = await callApi(api, "/no-such-route");
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("content-type")).toContain("application/problem+json");
+    await seedAuthUser("u_new");
+    for (const [method, path] of [
+      ["PATCH", "/me/notification-prefs"],
+      ["POST", "/me/share-consent"],
+    ])
+      expect((await callApi(api, path, { method, user: "u_new", body: {} })).status).toBe(404);
+  });
+
   it("round-trips a profile through core to D1", async () => {
     await seedUser("u_round", "free", { username: "roundtrip" });
 

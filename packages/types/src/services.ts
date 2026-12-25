@@ -178,13 +178,13 @@ export interface CheckoutResult {
   orderId: string;
 }
 
+/** The name the phone app gives the store's library for the order being paid, which its report of the sale then carries. */
+export const STORE_ORDER_ATTRIBUTE = "order_id";
+
 /**
  * The answer to the same requests made with `?store=apple` or `?store=google` by a phone app: no page to open, but the store
  * product to buy. The order is paid when the store's report of the sale arrives; the app polls GET /orders/:id as the web does.
  */
-/** The name the phone app gives the store's library for the order being paid, which its report of the sale then carries. */
-export const STORE_ORDER_ATTRIBUTE = "order_id";
-
 export interface StoreCheckoutResult {
   orderId: string;
   productId: string;

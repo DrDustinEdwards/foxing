@@ -155,7 +155,7 @@ releaseRoutes.get("/releases/:id/chapters/:chapterId", async (c) => {
   );
 });
 
-releaseRoutes.get("/releases/:id/text", async (c) => {
+releaseRoutes.get("/releases/:id/text", rateLimit("read"), async (c) => {
   const session = requireSession(c);
   const { body, filename } = await releasesDomain.releaseText(
     c.get("db"),
@@ -169,7 +169,7 @@ releaseRoutes.get("/releases/:id/text", async (c) => {
   });
 });
 
-releaseRoutes.get("/releases/:id/epub", async (c) => {
+releaseRoutes.get("/releases/:id/epub", rateLimit("read"), async (c) => {
   const session = requireSession(c);
   const { body, version, filename } = await releasesDomain.releaseEpub(
     c.get("db"),

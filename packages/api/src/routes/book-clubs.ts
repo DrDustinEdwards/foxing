@@ -60,7 +60,7 @@ bookClubRoutes.post("/clubs/:id/restore", rateLimit("write"), async (c) => {
 bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
   const page = await views.bookClubPage(c.get("db"), c.req.param("idOrSlug"), viewerId, {
-    code: c.req.query("code"),
+    code: queryText(c, "code"),
     affiliate: affiliateOf(c),
     isAdmin: (email) => isAdminEmail(c.env, email),
   });
@@ -122,7 +122,7 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
 });
 
 // The leaders' two files: who is in the club, and what it has read. Neither holds an email.
-bookClubRoutes.get("/clubs/:id/:file{(members|books)\\.csv}", async (c) => {
+bookClubRoutes.get("/clubs/:id/:file{(members|books)\\.csv}", rateLimit("read"), async (c) => {
   const session = requireSession(c);
   const db = c.get("db");
   const id = c.req.param("id");

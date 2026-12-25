@@ -213,6 +213,8 @@ describe("admin write surface gate + audit log", () => {
       callApi(api, path, { method, user: "reader", body });
     expect((await as("POST", "/lists", { title: "Mine" })).status).toBe(403);
     expect((await as("POST", "/blocks/admin")).status).toBe(201);
+    // Signing out of a phone takes its push token off the account.
+    expect((await as("DELETE", "/push/ExponentPushToken[abc]")).status).toBe(200);
     expect((await as("DELETE", "/account", { confirm: "DELETE" })).status).toBe(204);
   });
 });
