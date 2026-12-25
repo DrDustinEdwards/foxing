@@ -1,4 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { type ApiDeps, createApi } from "@foxing/api";
 import {
   addUpload,
@@ -47,7 +48,7 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
     isFresh: async () => true,
     // The real one is Better Auth's deleteUser (security-notice.integration.test.ts).
     deleteUser: async (_req, e, { userId, successors, billing }) => {
-      await deleteAccount(createDb(e.DB), userId, successors, billing);
+      await deleteAccount(createDb(e.DB), userId, successors, billing, adminEmails(e));
       return "deleted";
     },
     resolveBilling: () => ({

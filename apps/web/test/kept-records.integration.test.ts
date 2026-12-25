@@ -70,7 +70,7 @@ describe("reports", () => {
     });
     await keep("for_a_court", true);
     await keep("waiting_kept", true);
-    await deleteAccount(db(), "bob", {}, noMoney());
+    await deleteAccount(db(), "bob", {}, noMoney(), []);
     expect(await left()).toEqual(["about_ann", "waiting", "waiting_kept"]);
     await sweep();
     const reported = { id: "bob", email: "bob@example.com" };
@@ -96,7 +96,7 @@ describe("reports", () => {
     await report({ id: "not_kept", status: "actioned", handledAt: ago(1) });
     await keep("for_a_court", true);
     await keep("still_open", true);
-    await deleteAccount(db(), "ann", {}, noMoney());
+    await deleteAccount(db(), "ann", {}, noMoney(), []);
     expect(await left()).toEqual([]);
     await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + 900 * DAY));
     const copies = async () =>

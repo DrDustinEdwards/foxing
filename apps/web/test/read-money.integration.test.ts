@@ -205,7 +205,7 @@ describe("a read's money", () => {
     const none = await buySeat(f, "r1", "none");
     // Deleted before Foxing counted: nothing says what they had read.
     const before = await buySeat(f, "r1", "before");
-    for (const id of ["some", "none", "before"]) await deleteAccount(db(), id, {}, noMoney());
+    for (const id of ["some", "none", "before"]) await deleteAccount(db(), id, {}, noMoney(), []);
     await db()
       .update(schema.orders)
       .set({ chaptersFinished: null })

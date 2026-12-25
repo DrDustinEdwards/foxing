@@ -2,7 +2,7 @@
 // the first time the page is asked for, so its threads, posts, reports and blocks are the reads' own (read-talk.ts) and the gate
 // decides who sees what (read-gate.ts). The row belongs to Foxing's own account, never to the reader who happened to arrive first.
 import type * as W from "@foxing/types";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { Book } from "../repositories/catalog/books";
 import { clubPosts, clubThreads, clubs, user } from "../schema";
@@ -11,13 +11,22 @@ import { domainErrors } from "./errors";
 import { bookAccess, readGate } from "./read-gate";
 import { openChapterThread, readThreads, threadPage } from "./read-talk";
 
-/** Foxing's own account: the oldest account on the admin list. Null when none has signed up. */
-export async function houseId(db: Db, admins: ReadonlyArray<string>): Promise<string | null> {
+/** Foxing's own account: the oldest account on the admin list, `except` one that is being deleted. Null when none has signed up. */
+export async function houseId(
+  db: Db,
+  admins: ReadonlyArray<string>,
+  except?: string,
+): Promise<string | null> {
   if (admins.length === 0) return null;
   const [row] = await db
     .select({ id: user.id })
     .from(user)
-    .where(inArray(sql`lower(${user.email})`, [...admins]))
+    .where(
+      and(
+        inArray(sql`lower(${user.email})`, [...admins]),
+        except ? ne(user.id, except) : undefined,
+      ),
+    )
     .orderBy(user.createdAt)
     .limit(1);
   return row?.id ?? null;

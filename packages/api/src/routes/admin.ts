@@ -1,6 +1,7 @@
 // Admin surface, for a signed-in admin or the admin MCP Worker (operator bearer, middleware/operator.ts): both pass
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
 // deleting a reader or a club, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -234,7 +235,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
       // Nothing may go on charging a card whose owner is gone.
       await ordersDomain.endBuyerBilling(money(c), id);
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
-      await deleteAccount(c.get("db"), id, {}, readBilling(c));
+      await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();
       return { id };
     },

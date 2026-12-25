@@ -102,6 +102,7 @@ const erase = (f: Fake, userId: string) =>
     userId,
     {},
     seatBilling(f.m, () => false),
+    [],
   );
 
 const meetingMoney = async (f: Fake, user: string) =>

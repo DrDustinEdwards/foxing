@@ -310,7 +310,7 @@ describe("the meeting page", () => {
     const { threadId } = (await post<{ threadId: string }>(`/meetings/${own}/thread`, "cy")).body;
     await post(`/threads/${threadId}/posts`, "cy", { content: "See you there." });
     expect((await api(`/threads/${threadId}`, { method: "DELETE", user: "bob" })).status).toBe(404);
-    await deleteAccount(db(), "bob", {}, noMoney());
+    await deleteAccount(db(), "bob", {}, noMoney(), []);
     const talk = await api<W.ReadThreadPage>(`/threads/${threadId}`, { user: "cy" });
     expect(talk.body.posts).toHaveLength(1);
 
