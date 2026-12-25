@@ -26,7 +26,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics",
     items: [
       {
-        text: `More than ${CLASSICS} public domain books, open to anyone, no account needed`,
+        text: `More than ${CLASSICS} books in the public domain in the United States, open to anyone, no account needed`,
         pages: ["books/:slug", "read/:slug"],
       },
       { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
