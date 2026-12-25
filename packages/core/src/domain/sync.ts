@@ -29,7 +29,7 @@ import type { EventActor } from "../events";
 import type { CreateDiaryInput } from "../validators/social";
 import { getBookById } from "../repositories/catalog";
 import { getUserBook } from "../repositories/library";
-import { recordPlace, syncReaderChapter } from "./reader-chapters";
+import { heldToBook, recordPlace, syncReaderChapter } from "./reader-chapters";
 import { announceStatus, recordReadingSession } from "./library";
 import type { SaveNoteResult } from "@foxing/types";
 import { getProfileById } from "../repositories/profiles";
@@ -173,8 +173,11 @@ async function applyDiaryOp(db: Db, actor: EventActor, op: SyncOp): Promise<Sync
       const review = p.review === undefined ? stored?.review : p.review;
       const wanted = p.visibility ?? stored?.visibility ?? "private";
       const agreed = wanted === "private" || (await mayScreen(db, actor, review));
-      if (!agreed) keptPrivate = "not_agreed";
-      const input = isAllowed(review) && agreed ? p : { ...p, visibility: "private" as const };
+      const allowed = wanted === "private" || isAllowed(review);
+      // The phone is told why, as for a note (read-notes.ts).
+      if (!allowed) keptPrivate = "not_allowed";
+      else if (!agreed) keptPrivate = "not_agreed";
+      const input = allowed && agreed ? p : { ...p, visibility: "private" as const };
       if (stored) await updateEntry(db, actor, op.id, input, now);
       else await createEntry(db, actor, input, { id: op.id, now });
     }
@@ -274,7 +277,8 @@ export async function applySync(
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, before ?? null);
       const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
       const book = place?.progress ? await getBookById(db, place.bookId as string, userId) : null;
-      if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
+      if (book)
+        await recordPlace(db, userId, book, place?.progress, heldToBook(op.clientTs, book));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       // What the rules refuse (a chapter that is closed, a book that is gone, an id that is another row's) will be refused again: final.

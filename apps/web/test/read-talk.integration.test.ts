@@ -354,6 +354,15 @@ describe("a post", () => {
     expect(await told()).toEqual(["co:mention", "reader:mention"]);
   });
 
+  it("hides the posts of someone a reader blocked, and never from the people leading, who answer for them", async () => {
+    const id = await thread();
+    await post("reader", `/threads/${id}/posts`, { content: "Second" });
+    for (const user of ["slow", "writer"]) await call("/blocks/reader", { method: "POST", user });
+    const posts = async (user: string) => (await threadPage(user, id)).posts.map((p) => p.content);
+    expect(await posts("slow")).toEqual(["First"]);
+    expect(await posts("writer")).toEqual(["First", "Second"]);
+  });
+
   it("marks a thread new for a seat until they open it", async () => {
     const id = await thread();
     const unread = async (user: string) =>

@@ -255,7 +255,8 @@ export async function threadPage(
           eq(clubPosts.threadId, thread.id),
           eq(clubPosts.isRemoved, false),
           notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
-          notBlocked(db, viewerId, clubPosts.authorId),
+          // As with a thread: the people leading answer for what is written here, by someone they blocked too.
+          gate.leads ? undefined : notBlocked(db, viewerId, clubPosts.authorId),
           which,
         ),
       )

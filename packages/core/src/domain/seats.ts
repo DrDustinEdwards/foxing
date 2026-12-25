@@ -283,7 +283,15 @@ async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
   for (const note of held) await forgetHeld(db, "annotation", note);
   await db
     .update(annotations)
-    .set({ visibility: "private", clubId: null, parentId: null, isPinned: false, heldAt: null })
+    .set({
+      visibility: "private",
+      clubId: null,
+      parentId: null,
+      isPinned: false,
+      heldAt: null,
+      // So a phone that holds the note takes the change.
+      updatedAt: new Date(),
+    })
     .where(notes);
 }
 

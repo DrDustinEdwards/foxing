@@ -177,7 +177,9 @@ describe("sync API (web -> api -> core -> D1)", () => {
       clientTs: 5000,
       payload: { bookId: "b1", review: text, visibility: "public" },
     });
-    await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    const { results } = await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    // The phone is told why the one it meant to share was not.
+    expect(results.map((r) => r.keptPrivate ?? null)).toEqual([null, "not_allowed"]);
     // Sent again, it is the same entry.
     await push("alice", [review("d-fine", "Loved it")]);
     const rows = await db().select().from(schema.diaryEntries).orderBy(schema.diaryEntries.id);
