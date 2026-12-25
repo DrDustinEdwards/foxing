@@ -1,6 +1,5 @@
 /* The reader's side sheet (contents, search, highlights and settings) and its toolbar. */
-.fx-reader-panels-label,
-.fx-reader-popovers-label-5 {
+.fx-reader-panels-label {
   margin-inline-start: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
@@ -44,15 +43,9 @@
 }
 .fx-reader-panels-btn-5 {
   width: 100%;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
 }
 .fx-reader-panels-btn-6 {
   flex: 1 1 0%;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
 }
 .fx-reader-panels-btn-8 {
   display: flex;
@@ -61,9 +54,9 @@
   border-radius: var(--radius-m);
   padding: var(--space-2-5) var(--space-3);
   text-align: left;
-  &:hover {
-    background-color: var(--fx-hover);
-  }
+}
+:is(.fx-reader-panels-btn-5, .fx-reader-panels-btn-6, .fx-reader-panels-btn-8):hover {
+  background-color: var(--fx-hover);
 }
 .fx-reader-panels-label-5 {
   margin-block-start: var(--space-2);
@@ -94,6 +87,9 @@
   border-radius: var(--radius-m);
   background-color: color-mix(in srgb, var(--surface) 95%, transparent);
   padding: var(--space-2-5) var(--space-4);
+  &:empty {
+    padding: 0;
+  }
 }
 .fx-reader-panels-card-2 {
   position: fixed;

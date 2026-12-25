@@ -3,6 +3,8 @@ import { useInviteBox } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { FormError } from "../ui";
+import { CopyButton } from "~/components/copy-button";
+import { RemoveButton } from "~/components/remove-button";
 
 /**
  * The ways in, for a read or a book club: the link (copied by anyone leading, replaced by the leader alone), the same link in an
@@ -48,32 +50,19 @@ export function JoinLink({
         {link}
       </p>
       <div className="cap-cluster" data-gap="3" data-align="center">
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={!hydrated}
-          onClick={() =>
-            void navigator.clipboard.writeText(link).then(
-              () => setSaid("Copied."),
-              () => setSaid("Your browser did not allow the copy: select the link and copy it."),
-            )
-          }
-        >
-          Copy
-        </button>
+        <CopyButton text={link} onSaid={setSaid} />
         {isLeader ? (
-          <button
-            type="button"
+          <RemoveButton
             className="cap-btn"
             data-variant="quiet"
-            disabled={rotate.pending}
-            onClick={() => {
+            title="Make a new link?"
+            body="The old link stops working, for everyone you have sent it to."
+            action="Make a new link"
+            remove={() => {
               setSaid(null);
-              rotate.fire({ readId });
+              return rotate.run({ readId });
             }}
-          >
-            Make a new link
-          </button>
+          />
         ) : null}
       </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">

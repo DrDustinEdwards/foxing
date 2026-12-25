@@ -4,7 +4,7 @@ import { releasesDomain, schema } from "@foxing/core";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
 import { carrelKeyOffPrefix, carrelStep } from "../app/lib/carrel/site-api.server";
-import { db, seedUser } from "./test-api";
+import { db, seedUser, wipe } from "./test-api";
 
 // Carrel's chapter intake as workers/app.ts runs it, one of the site API's own routes, writing as the site owner.
 
@@ -63,14 +63,7 @@ async function release(userId = OWNER) {
 const path = (bookId: string, query = "") => `/api/carrel/v1/releases/${bookId}/chapters${query}`;
 
 beforeEach(async () => {
-  for (const t of [
-    schema.bookChapters,
-    schema.bookRights,
-    schema.books,
-    schema.profiles,
-    schema.user,
-  ])
-    await db().delete(t);
+  await wipe();
   await env.DB.prepare("DELETE FROM site_api_writes").run();
   const kept = await env.MEDIA.list({ prefix: "reader/" });
   if (kept.objects.length) await env.MEDIA.delete(kept.objects.map((o) => o.key));

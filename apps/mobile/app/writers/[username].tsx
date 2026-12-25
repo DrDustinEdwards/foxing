@@ -48,7 +48,9 @@ function Chapter({
       accessibilityLabel={[chapter.title, when].filter(Boolean).join(", ")}
       accessibilityState={{ disabled: !chapter.isOpen }}
       disabled={!chapter.isOpen}
-      onPress={() => router.push(`/reader/${book.book.id}?chapter=${chapter.chapterId}`)}
+      onPress={() =>
+        router.push(`/reader/${book.book.id}?chapter=${encodeURIComponent(chapter.chapterId)}`)
+      }
       className="flex-row items-center justify-between"
       style={{ gap: 12, paddingVertical: 10 }}
     >
@@ -179,7 +181,7 @@ function Page({ page }: { page: WriterPage }) {
                 {personName(w)}
               </Line>
               {w.about ? (
-                <Line>{w.about.length > 140 ? `${w.about.slice(0, 140)}...` : w.about}</Line>
+                <Line>{w.about.length > 140 ? `${w.about.slice(0, 140)}…` : w.about}</Line>
               ) : null}
             </Pressable>
           ))}

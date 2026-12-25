@@ -50,11 +50,8 @@ function PollOptionRow({
         accessibilityState={{ checked: on, disabled }}
         disabled={disabled}
         onPress={onPress}
-        className="flex-1 rounded-lg px-3 py-2"
-        style={{
-          borderColor: on ? colors.textPrimary : "transparent",
-          backgroundColor: on ? colors.bgSunken : colors.bgBase,
-        }}
+        className="flex-1 rounded-lg px-3 py-2 justify-center"
+        style={{ minHeight: 44, backgroundColor: on ? colors.bgSunken : colors.bgBase }}
       >
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Line tone="strong" size={14} style={{ flex: 1 }}>

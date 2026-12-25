@@ -43,11 +43,9 @@ export function VideoRoom({
   return (
     <div className="cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="2">
-        <p>
-          <Link to={home} className="fx-ui-accent">
-            &larr; Back
-          </Link>
-        </p>
+        <Link to={home} className="fx-back">
+          Back
+        </Link>
         <h1 className="fx-club-thread-title">{status.title}</h1>
         <p className="cap-text" data-size="small" data-face="ui">
           {ROOM_KIND_LABEL[status.kind]}

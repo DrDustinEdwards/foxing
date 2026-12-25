@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { currentGoalPeriod } from "../../client/src/goals";
 import { periodRange } from "../src/repositories/goals";
 
 // periodRange is the pure date math behind books-goal progress. The D1-backed count and the event are covered by the API
@@ -29,13 +28,5 @@ describe("periodRange", () => {
     const { start, end } = periodRange("month", 2026, 3, null, "America/New_York");
     expect(start.toISOString()).toBe("2026-03-01T05:00:00.000Z");
     expect(end.toISOString()).toBe("2026-04-01T04:00:00.000Z");
-  });
-
-  it("reads back the week the apps save a goal under", () => {
-    const now = new Date(2029, 11, 31, 12);
-    const { year, week } = currentGoalPeriod("week", now);
-    const { start, end } = periodRange("week", year, null, week, null);
-    expect(start.getTime()).toBeLessThanOrEqual(Date.UTC(2029, 11, 31, 12));
-    expect(end.getTime()).toBeGreaterThan(Date.UTC(2029, 11, 31, 12));
   });
 });

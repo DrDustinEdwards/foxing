@@ -47,6 +47,14 @@ test.describe("public catalog flows", () => {
     await expectNoSeriousViolations(page);
   });
 
+  // 135 chapters: one bar each in the Chapters chart, which must give way rather than widen the page.
+  test("a long book's page fits a phone @live", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/books/moby-dick-melville");
+    await expect(page.locator("h1")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+
   test("browse page has no serious accessibility violations (WCAG AA)", async ({ page }) => {
     await page.goto("/books");
     await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();

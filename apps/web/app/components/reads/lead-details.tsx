@@ -191,11 +191,19 @@ function Endings({ page }: { page: LeaderPage }) {
   const refunds = useAskRefunds();
   const confirm = useConfirmAction<{ kind: ReadEnding; due: RefundsDue | null }>();
 
+  // "working" while the refunds are worked out, "failed" when the answer did not come.
+  const [preview, setPreview] = useState<"working" | "failed" | null>(null);
+
   async function ask(kind: ReadEnding, button: HTMLElement) {
-    const due =
-      kind === "delete"
-        ? null
-        : await refunds(read.id, kind === "cancel" ? "canceled" : "finished");
+    if (preview === "working") return;
+    let due: RefundsDue | null = null;
+    if (kind !== "delete") {
+      setPreview("working");
+      due = await refunds(read.id, kind === "cancel" ? "canceled" : "finished");
+      // No answer reads the same as "nothing goes back", so a read with a price is not ended on it.
+      setPreview(!due && read.price ? "failed" : null);
+      if (!due && read.price) return;
+    }
     confirm.ask({ kind, due }, button);
   }
 
@@ -223,13 +231,22 @@ function Endings({ page }: { page: LeaderPage }) {
             type="button"
             className="cap-btn"
             data-variant={kind === "finish" ? undefined : "danger"}
+            // Not `disabled`, which drops focus: the dialog hands focus back to this button.
+            aria-disabled={preview === "working"}
             onClick={(e) => void ask(kind, e.currentTarget)}
           >
             {ENDING_LABELS[kind]}
           </button>
         ))}
       </div>
-      <FormError error={finish.error ?? cancel.error ?? remove.error} />
+      <FormError
+        error={
+          finish.error ??
+          cancel.error ??
+          remove.error ??
+          (preview === "failed" ? "Could not work out the refunds. Try again." : null)
+        }
+      />
       <ConfirmDialog
         open={ending !== null}
         {...endingWords(ending?.kind ?? "finish", read, ending?.due ?? null)}

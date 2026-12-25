@@ -31,7 +31,6 @@ export const createThreadInput = z.object({
   title: z.string().trim().min(1).max(240),
   bookId: z.string().min(1).optional(),
   hasSpoilers: z.boolean().optional(),
-  expiresAt: z.number().int().optional(), // epoch ms, announcements
   body: z.string().trim().min(1).max(20000).optional(),
 });
 

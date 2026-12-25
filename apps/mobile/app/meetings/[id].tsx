@@ -1,3 +1,4 @@
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { keys, useReadLive, useReadPage, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
@@ -83,7 +84,7 @@ function Facts({ page }: { page: MeetingPrep }) {
             answer={(status) => rsvp.fire({ meetingId: m.id, status })}
           />
           <Line tone="dim">{placesLine(m)}</Line>
-          <MeetingMoney m={m} owner={page.owner} />
+          {MONEY_OPEN ? <MeetingMoney m={m} owner={page.owner} /> : null}
           <Problem error={rsvp.error} />
         </>
       )}

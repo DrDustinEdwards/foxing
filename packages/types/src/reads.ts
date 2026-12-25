@@ -75,7 +75,6 @@ export interface CreateListingInput {
   title: string;
   author: string;
   isbn13?: string;
-  coverUrl?: string;
   chapters: { title: string }[];
 }
 
@@ -271,7 +270,6 @@ export interface ReadLeading {
 export interface CreateReadInput {
   title: string;
   about?: string;
-  coverUrl?: string;
   bookId?: string;
   visibility?: "public" | "private";
   memberApproval?: boolean;
@@ -290,15 +288,11 @@ export interface CreateReadInput {
 
 /** Null clears a field. The book cannot change once the read is published. */
 export type UpdateReadInput = Partial<
-  Omit<
-    CreateReadInput,
-    "about" | "coverUrl" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome"
-  >
+  Omit<CreateReadInput, "about" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome">
 > & {
   rules?: string | null;
   welcome?: string | null;
   about?: string | null;
-  coverUrl?: string | null;
   seatLimit?: number | null;
   startsOn?: string | null;
   pace?: ReadPace | null;

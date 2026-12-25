@@ -43,9 +43,9 @@ test.describe("reader", { tag: "@live" }, () => {
   test("opens, renders, paginates, and jumps via the TOC", async ({ page }) => {
     await page.goto(`/read/${SLUG}`);
 
-    // Engine mounts client-side; loading overlay clears and book text renders.
+    // Engine mounts client-side; loading overlay clears and book text renders. The empty "Saving..." status line stays.
     await waitForRenderedText(page);
-    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Opening book" })).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
 
     // The book's pages are set in Literata, and the page's policy lets the file in.

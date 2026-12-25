@@ -1,5 +1,6 @@
 import type { BookRow } from "@/components/library/library-types";
 import { useColors } from "@/constants/colors";
+import { CoverRadius } from "@/constants/shape";
 import { Pressable, Text, View } from "react-native";
 import { uploadWaiting, uploadWords } from "@foxing/client/uploads";
 import { Check, Pause } from "phosphor-react-native";
@@ -63,8 +64,8 @@ export function LibraryTile({
           <CoverBox uri={row.coverUrl} width="100%" title={row.title} />
           {row.status === "paused" ? (
             <View
-              className="absolute inset-0 items-center justify-center rounded-lg"
-              style={{ backgroundColor: colors.scrimLight }}
+              className="absolute inset-0 items-center justify-center"
+              style={{ backgroundColor: colors.scrimLight, borderRadius: CoverRadius }}
             >
               <Pause color={colors.textOnDark} size={28} weight="fill" />
             </View>

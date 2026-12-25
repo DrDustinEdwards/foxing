@@ -35,7 +35,7 @@ export function FeedRow({
         <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
           {row.actorLabel}
         </Text>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
           {relativeTime(row.createdAt)}
         </Text>
       </View>
@@ -48,6 +48,8 @@ export function FeedRow({
     <View className={`${CARD} flex-row p-3`}>
       <Pressable
         onPress={() => actor && onOpenActor(actor.username)}
+        disabled={!actor}
+        accessible={!!actor}
         hitSlop={4}
         accessibilityRole="link"
         accessibilityLabel={name}
@@ -61,7 +63,7 @@ export function FeedRow({
           <Text
             style={{
               fontFamily: Fonts.ui,
-              fontSize: 11,
+              fontSize: 12,
               color: colors.textSecondary,
               marginLeft: 6,
             }}
@@ -108,8 +110,6 @@ export function FeedRow({
 
 function iconForType(type: string) {
   switch (type) {
-    case "started_book":
-      return BookOpen;
     case "finished_book":
       return CheckCircle;
     case "highlighted":

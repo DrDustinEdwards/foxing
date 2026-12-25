@@ -123,6 +123,18 @@ describe("the leader changes", () => {
     expect(of(id)?.candidates.map((c) => c.userId)).toEqual(["co", "ann"]);
     expect(of(draft)).toMatchObject({ outcome: "cancel", candidates: [] });
     expect(of(alone)).toMatchObject({ outcome: "cancel", candidates: [] });
+    // A finished read of the leader's own release is kept as it is, with or without anyone else in it.
+    await db()
+      .update(schema.books)
+      .set({ sourceType: "release", addedBy: "lead" })
+      .where(eq(schema.books.id, "book"));
+    await setRead(alone, { finishedAt: new Date() });
+    const own = await api<{ clubs: W.ClubHandover[] }>("/account/clubs", { user: "lead" });
+    expect(own.body.clubs.find((r) => r.clubId === alone)).toMatchObject({ outcome: "keep" });
+    await db()
+      .update(schema.books)
+      .set({ sourceType: "catalog", addedBy: null })
+      .where(eq(schema.books.id, "book"));
 
     const del = (successors: Record<string, string | null>) =>
       api("/account", { method: "DELETE", user: "lead", body: { successors } });

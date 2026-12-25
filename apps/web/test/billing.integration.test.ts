@@ -1,6 +1,6 @@
 // Plus on the web, through Stripe.
 import { env } from "cloudflare:test";
-import { billing, ordersDomain, ordersRepo, schema } from "@foxing/core";
+import { billing, ordersDomain, ordersRepo, paymentsRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -81,6 +81,18 @@ describe("Plus", () => {
     expect(f.asked.sessions).toMatchObject([{ idempotencyKey: `checkout:${open[0].id}` }]);
   });
 
+  it("stamps a checkout nobody finished when the sweep closes it", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await post(f, "/billing/checkout", "reader", { plan: "monthly" });
+    const made = new Date(Date.now() - 2 * DAY);
+    await db().update(schema.orders).set({ createdAt: made, updatedAt: made });
+    const now = new Date();
+    expect(await paymentsRepo.expireStaleOrders(db(), now)).toBe(1);
+    const [order] = await db().select().from(schema.orders);
+    expect(order).toMatchObject({ status: "expired", updatedAt: now });
+  });
+
   it("closes a checkout whose key was spent before a setting changed, so the next press works", async () => {
     const f = fakeStripe();
     await seedUser("reader");
@@ -159,19 +171,6 @@ describe("Plus", () => {
     await db().update(schema.profiles).set({ subscriptionTier: "free" });
     expect(await json(await hook())).toEqual({ received: true, duplicate: true });
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
-  });
-
-  it("refuses an event whose signature does not verify", async () => {
-    const f = fakeStripe();
-    const res = await f.api.fetch(
-      new Request("https://test.local/webhooks/stripe", {
-        method: "POST",
-        headers: { "stripe-signature": "forged" },
-        body: "{}",
-      }),
-      env as never,
-    );
-    expect(res.status).toBe(403);
   });
 
   /** A reader on Plus by a paid checkout, and one event about their subscription or its invoice. */

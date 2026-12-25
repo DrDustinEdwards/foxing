@@ -117,7 +117,8 @@ export async function lastDailyAt(db: Db, userIds: string[]): Promise<Map<string
     .select({ userId: notifications.userId, at: sql<number>`max(${notifications.createdAt})` })
     .from(notifications)
     .where(
-      and(inList(notifications.userId, userIds), sql`${notifications.dedupeKey} LIKE 'daily:%'`),
+      // GLOB, not LIKE: it is case-sensitive, so the (user_id, dedupe_key) index serves the prefix.
+      and(inList(notifications.userId, userIds), sql`${notifications.dedupeKey} GLOB 'daily:*'`),
     )
     .groupBy(notifications.userId);
   return new Map(rows.map((r) => [r.userId, Number(r.at)]));

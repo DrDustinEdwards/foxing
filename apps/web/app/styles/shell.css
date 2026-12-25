@@ -23,7 +23,7 @@
 .cap-site-header-cta {
   --header-cta: var(--on);
   --header-cta-fg: var(--surface);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 /* Seven centered links meet the tools on a narrow tablet: draw them closer there. */
 @media (min-width: 48rem) and (max-width: 60rem) {
@@ -47,8 +47,9 @@
     padding-inline: var(--space-5);
     color: var(--dim);
     &::after {
-      content: "Search Foxing";
-      font-weight: 400;
+      /* The button's own name, so what is seen is what a voice command says. */
+      content: attr(aria-label);
+      font-weight: var(--weight-regular);
     }
     & > .cap-site-header-tip {
       display: none;
@@ -196,6 +197,10 @@
 .fx-main {
   min-block-size: 60dvh;
   padding-block: var(--space-7-5);
+  /* Focus lands here when what held it is gone (components/swap.tsx); the whole page needs no ring. */
+  &:focus {
+    outline: none;
+  }
 }
 
 .fx-footer {
@@ -220,12 +225,15 @@
   }
 }
 .fx-footer-motto {
-  font-weight: 800;
+  font-weight: var(--weight-heavy);
   color: var(--text);
 }
 .fx-footer-link {
+  /* A target at least 24px tall. */
+  display: inline-block;
+  padding-block: var(--space-1);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text);
 }
 .fx-footer-link:hover {

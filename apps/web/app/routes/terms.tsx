@@ -150,7 +150,7 @@ const SECTIONS: LegalSection[] = [
           the book down, you can no longer open it here and can have your money back at any time.
         </p>
         <p>
-          The writer receives what you pay, less the card fee and Foxing's share of what is left:
+          The writer receives what you pay, less the card fee and Foxing's share of what is left:{" "}
           {100 - BOOK_SHARE_PERCENT}% of a finished ebook, and {100 - LEADER_SHARE_PERCENT}% of a
           membership or a support payment. Prices do not include sales tax. Foxing collects the
           sales tax due on what readers pay through Foxing and sends it to the state, so writers do

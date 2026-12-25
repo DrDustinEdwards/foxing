@@ -140,10 +140,15 @@ export async function removePost(
   postId: string,
   reason?: string,
 ): Promise<Told> {
-  const { post, thread, gate } = await openPost(db, userId, postId);
-  if (post.authorId !== userId && !gate.leads) throw domainErrors.notFound("Post not found.");
-  await clubsRepo.removePost(db, post.id, userId, reason);
-  await forgetHeld(db, "club_post", post);
+  const own = await clubsRepo.getPostById(db, postId);
+  // Their own words are theirs to take down with or without a seat: someone who left the read, or was removed, kept the writing.
+  const mine = own?.authorId === userId && !own.isRemoved;
+  const thread = mine
+    ? await clubsRepo.getThreadById(db, own.threadId)
+    : await openPost(db, userId, postId).then(({ gate, thread }) => (gate.leads ? thread : null));
+  if (!thread) throw domainErrors.notFound("Post not found.");
+  const post = await clubsRepo.removePost(db, postId, userId, reason);
+  if (post) await forgetHeld(db, "club_post", post);
   return {
     readId: thread.clubId,
     live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },

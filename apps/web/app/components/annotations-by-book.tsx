@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader } from "~/components/ui";
+import { Container, EmptyState, PageHeader, Status } from "~/components/ui";
 import { bookHref } from "~/lib/book-href";
 
 /** One of the reader's own notes with its book (a MyNotesPage note). */
@@ -84,9 +84,9 @@ function AnnotationFilters({
         ) : null}
       </div>
       {children}
-      <span className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
+      <Status data-size="tiny">
         {shown} of {total}
-      </span>
+      </Status>
     </div>
   );
 }

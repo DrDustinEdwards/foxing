@@ -4,7 +4,7 @@ import { useGifts } from "@foxing/client";
 import type { ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
-import { Line } from "@/components/ui/form-parts";
+import { dayText, Line } from "@/components/ui/form-parts";
 import { Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -76,12 +76,12 @@ export function GiveSection({
           <Button
             key={order.id}
             quiet
-            label="Send your gift's link"
+            label={`Send the link to your gift of ${dayText(order.createdAt)}`}
             onPress={() => shareText(webPage(`gifts/${code}`))}
           />
         ) : (
           <Line key={order.id} tone="dim">
-            Your gift was claimed.
+            Your gift of {dayText(order.createdAt)} was claimed.
           </Line>
         ),
       )}

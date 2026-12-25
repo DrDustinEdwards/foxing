@@ -45,6 +45,7 @@
 .fx-reader-view-btn,
 .fx-reader-view-btn-2 {
   top: 0;
+  /* Over the page and under the "did not open" notice (--z-raise), whose button must take the press. */
   z-index: 5;
   height: 100%;
   width: 12%;
@@ -81,7 +82,12 @@
   padding-inline: var(--space-5);
 }
 .fx-reader-view-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   color: color-mix(in srgb, currentColor 60%, transparent);
+  font-size: var(--fs-small);
+  line-height: var(--line-box-4);
 }
 .fx-reader-view-input {
   /* The browser draws its thin track in the middle of this box: the box is what a finger hits. */

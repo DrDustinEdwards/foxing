@@ -9,11 +9,13 @@ import { listingPageHeaders } from "~/lib/loader.server";
 import { openShop } from "~/lib/shop.server";
 import { absoluteUrl, buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/shop-item";
+import { requireOpen } from "~/lib/open.server";
 
 // The Buy button is React's (app/root.tsx: hydration is opt-in).
 export const handle = { hydrate: true };
 
 export async function loader({ context, params }: Route.LoaderArgs) {
+  requireOpen("shop/item/:id");
   const { printfulToken } = openShop(context);
   const id = Number(params.id);
   const product = Number.isInteger(id) && id > 0 ? await shop.getProduct(printfulToken, id) : null;

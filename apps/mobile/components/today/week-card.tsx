@@ -1,12 +1,11 @@
 import { CARD } from "@/components/ui/card";
+import { weekdayText } from "@/components/ui/form-parts";
 import { useStats } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
 import { Pressable, Text, View } from "react-native";
 import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-
-const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 /** The last seven days' reading, a circle for each, and under them the reader's streak and goal. */
 export function WeekCard({ record, onPress }: { record: string | null; onPress: () => void }) {
@@ -68,7 +67,7 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
                   color: colors.textSecondary,
                 }}
               >
-                {DAYS[new Date(d.day).getUTCDay()]}
+                {weekdayText(d.day, "narrow")}
               </Text>
             </View>
           );

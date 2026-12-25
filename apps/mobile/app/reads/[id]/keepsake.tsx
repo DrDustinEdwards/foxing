@@ -8,15 +8,16 @@ import { Heading, Line } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 
 /** A read's own copy of its book: everyone's shared notes, chapter by chapter, as far as this reader has read. */
 export default function KeepsakeScreen() {
   const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const quote = {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.book,
     backgroundColor: colors.fill,
-    borderRadius: 8,
+    borderRadius: Radius,
     padding: 10,
   };
   return (

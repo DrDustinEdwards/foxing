@@ -10,9 +10,9 @@ import {
 import type { BookChapters, ReaderChapter } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import JSZip from "jszip";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { explodeBuffer } from "./explode-buffer";
-import { callApi, seedUser, testApi, uploadBook, db } from "./test-api";
+import { callApi, seedUser, testApi, uploadBook, db, wipe } from "./test-api";
 
 const api = testApi({ checkAdminAccess: async () => true });
 const words = (n: number, w: string) => Array.from({ length: n }, () => w).join(" ");
@@ -90,7 +90,9 @@ const save = async (user: string, href: string, progression: number) => {
   };
 };
 
-beforeAll(async () => {
+// Every test starts from the same two uploads and nothing else.
+beforeEach(async () => {
+  await wipe();
   for (const id of ["ch-owner", "ch-other", "ch-jumper", "ch-lister", "ch-copier"])
     await seedUser(id);
   ({ bookId, slug } = await uploadBook("ch-owner", await epub()));
@@ -336,7 +338,7 @@ describe("the book as one file", () => {
 });
 
 describe("a catalog book", () => {
-  beforeAll(async () => {
+  beforeEach(async () => {
     await seedUser("admin");
     const { files } = await explodeBuffer(await epub());
     for (const s of ["cat-one", "cat-two"]) {
@@ -430,7 +432,7 @@ describe("a listing", () => {
   const titles = (l: BookChapters) => l.chapters.map((c) => c.title);
   let listing: BookChapters & { book: { id: string } };
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const res = await callApi(api, "/listings", {
       method: "POST",
       user: "ch-lister",
@@ -604,11 +606,12 @@ describe("merging a chapter that reads are talking about", () => {
       body: "x",
       chapterId: a.id,
     });
-    // ch-other finished A long ago and B just now; ch-copier has only reached A.
+    // ch-other finished A long ago and B just now; ch-copier has only reached A; ch-lister finished A and is part way through B.
     const trip = (id: string, userId: string) =>
       d.insert(schema.readThroughs).values({ id, userId, bookId: book, startedAt: new Date(1) });
     await trip("trip-other", "ch-other");
     await trip("trip-copier", "ch-copier");
+    await trip("trip-lister", "ch-lister");
     const record = { bookId: book, source: "done" };
     await d.insert(schema.readerChapters).values([
       {
@@ -633,6 +636,21 @@ describe("merging a chapter that reads are talking about", () => {
         userId: "ch-copier",
         chapterId: a.id,
         reachedAt: new Date(50),
+      },
+      {
+        ...record,
+        readThroughId: "trip-lister",
+        userId: "ch-lister",
+        chapterId: a.id,
+        reachedAt: new Date(60),
+        finishedAt: new Date(70),
+      },
+      {
+        ...record,
+        readThroughId: "trip-lister",
+        userId: "ch-lister",
+        chapterId: b.id,
+        reachedAt: new Date(80),
       },
     ]);
 
@@ -689,7 +707,9 @@ describe("merging a chapter that reads are talking about", () => {
         .sort(),
     ).toEqual([
       ["ch-copier", b.id, 50, null],
-      ["ch-other", b.id, 10, 20],
+      // Half of the merged chapter read is not the chapter finished.
+      ["ch-lister", b.id, 60, null],
+      ["ch-other", b.id, 10, 40],
     ]);
   });
 });

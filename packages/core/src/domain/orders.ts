@@ -300,9 +300,9 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 
 /**
  * A read is canceled or finished: every order gets back what the refund rule allows, monthly seats stop, and open checkouts close.
- * Ending, a writer's page stops selling its membership: each stops at the end of what is paid for, with no refund. Returns how many
- * orders were refunded. Every order is tried, so one Stripe refuses never keeps the rest from their money; the first failure is then
- * thrown, and asking again finishes the job.
+ * Ending, its price is taken away (a read's, a club's dues or a writer's membership): each stops at the end of what is paid for, with
+ * no refund. Returns how many orders were refunded. Every order is tried, so one Stripe refuses never keeps the rest from their
+ * money; the first failure is then thrown, and asking again finishes the job.
  */
 export async function closeReadBilling(
   m: Money,
@@ -316,10 +316,8 @@ export async function closeReadBilling(
     try {
       // A page whose membership ends still takes support: only its seats close.
       if (why === "ending" && order.kind !== "seat") continue;
-      if (order.status === "pending") {
-        if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
-        await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-      } else if (why !== "ending") {
+      if (order.status === "pending") await closeCheckout(m, order);
+      else if (why !== "ending") {
         if ((await refund(m, order, why, now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
         await m.client.endSubscription(order.stripeSubscriptionId, "period_end");

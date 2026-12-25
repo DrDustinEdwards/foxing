@@ -324,19 +324,19 @@ export async function setJournalTrashed(
   return updated.length > 0;
 }
 
-/** Deletes for good, history with it by cascade. Guarded first, so a stale delete leaves the redirects too. */
+/** Deletes for good, history with it by cascade. One batch, each statement guarded, so a stale delete leaves the redirects too. */
 export async function deleteJournalPost(
   db: Db,
   id: string,
   guard: JournalWriteGuard = {},
 ): Promise<boolean> {
-  const [removed] = await db
-    .delete(journalPosts)
-    .where(journalRow(id, guard))
-    .returning({ slug: journalPosts.slug });
-  if (!removed) return false;
-  await db.delete(journalSlugRedirects).where(eq(journalSlugRedirects.toSlug, removed.slug));
-  return true;
+  const row = journalRow(id, guard);
+  const slug = db.select({ slug: journalPosts.slug }).from(journalPosts).where(row);
+  const [, removed] = await db.batch([
+    db.delete(journalSlugRedirects).where(eq(journalSlugRedirects.toSlug, slug)),
+    db.delete(journalPosts).where(row).returning({ id: journalPosts.id }),
+  ]);
+  return removed.length > 0;
 }
 
 /**

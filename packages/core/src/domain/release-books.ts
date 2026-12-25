@@ -256,7 +256,6 @@ export async function createRelease(
       author,
       description: input.description ?? null,
       language: input.language,
-      coverUrl: input.coverUrl ?? null,
       source: "release",
       sourceType: "release",
       addedBy: actor.userId,

@@ -12,7 +12,8 @@ import { ChapterText, chapterTextHtml } from "~/components/chapter-text";
 import { FileButton } from "~/components/file-button";
 import { Check, Field } from "~/components/form-fields";
 import { RemoveButton } from "~/components/remove-button";
-import { FormError } from "~/components/ui";
+import { Swap } from "~/components/swap";
+import { FormError, Status } from "~/components/ui";
 
 export function ChapterRow({
   releaseId,
@@ -28,6 +29,7 @@ export function ChapterRow({
 }) {
   const chapter = chapters[at];
   const [open, setOpen] = useState(false);
+  const [moved, setMoved] = useState(false);
   const { run, pending, error } = useSetBookChapters();
   const others = chapters.filter((c) => c.id !== chapter.id);
   const keep = (list: BookChapter[], remove?: string) =>
@@ -39,15 +41,18 @@ export function ChapterRow({
       data-size="sm"
       disabled={pending}
       onClick={() =>
-        void keep([...others.slice(0, at + step), chapter, ...others.slice(at + step)])
+        void keep([...others.slice(0, at + step), chapter, ...others.slice(at + step)]).then(
+          (done) => setMoved(!!done),
+        )
       }
     >
       {step < 0 ? "Move up" : "Move down"}
       <span className="cap-sr-only"> {chapter.title}</span>
     </button>
   );
+  // The editor takes the row's buttons away and gives them back: `Swap` moves the focus with them.
   return (
-    <li className="cap-stack py-2" data-gap="3">
+    <Swap as="li" step={open} className="cap-stack py-2" data-gap="3">
       <div className="cap-cluster" data-gap="3">
         <span className="cap-text" data-face="ui">
           {chapter.title}
@@ -79,11 +84,12 @@ export function ChapterRow({
           </>
         )}
       </div>
+      <Status>{moved ? `${chapter.title} is now number ${at + 1}.` : null}</Status>
       <FormError error={error} />
       {open ? (
         <ChapterEditor releaseId={releaseId} chapter={chapter} onDone={() => setOpen(false)} />
       ) : null}
-    </li>
+    </Swap>
   );
 }
 
@@ -126,11 +132,23 @@ export function ChapterEditor({
     if (saved) onDone();
   }
 
+  // A text that has not come, or will not, still has a way out.
   if (loading)
     return (
-      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {stored.error ? "Could not load this chapter." : "Loading..."}
-      </p>
+      <div className="cap-stack" data-gap="3">
+        <Status>{stored.error ? null : "Loading..."}</Status>
+        <FormError error={stored.error ? "Could not load this chapter." : null} />
+        <div className="cap-cluster" data-gap="3">
+          {stored.error ? (
+            <button type="button" className="cap-btn" onClick={() => void stored.refetch()}>
+              Try again
+            </button>
+          ) : null}
+          <button type="button" className="cap-btn" onClick={onDone}>
+            Cancel
+          </button>
+        </div>
+      </div>
     );
 
   const prefix = chapter?.id ?? "new";

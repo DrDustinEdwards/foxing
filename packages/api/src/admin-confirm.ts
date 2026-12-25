@@ -11,7 +11,14 @@ import { AppError } from "./error";
 export type AdminChange = {
   actor: string;
   target: string;
-  kind: "tier" | "suspend" | "delete-user" | "delete-club" | "broadcast";
+  kind:
+    | "tier"
+    | "suspend"
+    | "delete-user"
+    | "delete-club"
+    | "broadcast"
+    | "withdraw-release"
+    | "close-page";
   from: boolean | string;
   to: boolean | string;
 };

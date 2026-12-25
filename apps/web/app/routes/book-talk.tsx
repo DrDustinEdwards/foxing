@@ -59,11 +59,9 @@ export default function BookTalk({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="3">
-          <p>
-            <Link to={home} className="fx-ui-accent">
-              &larr; {book.title}
-            </Link>
-          </p>
+          <Link to={home} className="fx-back">
+            {book.title}
+          </Link>
           <h1 className="cap-title" data-size="1">
             Talk about {book.title}
           </h1>

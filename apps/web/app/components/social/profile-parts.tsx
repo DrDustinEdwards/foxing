@@ -88,7 +88,7 @@ export function ProfileHighlights({ highlights }: { highlights: OpenProfile["pub
           {h.bookTitle ? (
             <p className="fx-small-dim">
               {h.bookSlug ? (
-                <Link to={`/books/${h.bookSlug}`} className="hover-accent">
+                <Link to={bookHref(h.bookSlug)} className="hover-accent">
                   {h.bookTitle}
                 </Link>
               ) : (

@@ -1,3 +1,4 @@
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { keys, useReadLive } from "@foxing/client";
 import { useBookClubPage, useMutedUntil } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
@@ -186,10 +187,10 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       <ClubRecord clubId={club.id} />
       <Reads label="Read before" reads={page.readBefore} />
 
-      {seat.role === "owner" ? null : (
+      {seat.role === "owner" || !MONEY_OPEN ? null : (
         <GiveSection readId={club.id} price={club.price} memberApproval={club.memberApproval} />
       )}
-      {seat.role === "owner" || seat.seesMoney ? (
+      {MONEY_OPEN && (seat.role === "owner" || seat.seesMoney) ? (
         <>
           <SectionTitle>Earnings</SectionTitle>
           <LeadEarnings readId={club.id} helper={seat.role !== "owner"} />

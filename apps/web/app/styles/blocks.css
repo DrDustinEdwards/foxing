@@ -6,10 +6,17 @@
   align-items: flex-end;
   gap: 3px;
   block-size: 5rem;
-  overflow: hidden;
+  /* A long book gives up the gaps, then the bar's own width, so 500 chapters still fit a phone. */
+  min-inline-size: 0;
+  &:has(> :nth-child(49)) {
+    gap: 1px;
+  }
+  &:has(> :nth-child(141)) {
+    gap: 0;
+  }
   & i {
     flex: 1;
-    min-inline-size: 1px;
+    min-inline-size: 0;
     background: var(--line-strong);
   }
   & i[data-state="read"] {

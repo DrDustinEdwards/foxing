@@ -102,10 +102,19 @@ describe("a bought book", () => {
   it("is a file for its buyer, never for a member who has not bought it", async () => {
     const { book } = await bought();
     const page = (await db().select().from(schema.clubs))[0];
+    const publishedAt = new Date();
     await buySeat(f, page.id, "mem");
     expect(await opens("mem", book)).toEqual([true, true, true]);
     expect((await as("mem", `/releases/${book.id}/epub`)).status).toBe(404);
     expect((await as("ann", `/releases/${book.id}/epub`)).status).toBe(200);
+    // Nor for a seat in a read of the book that is not its writer's: the member's own read gives them no file.
+    await db()
+      .insert(schema.clubs)
+      .values({ id: "own", name: "Mine", creatorId: "mem", currentBookId: book.id, publishedAt });
+    await db()
+      .insert(schema.clubMembers)
+      .values({ clubId: "own", userId: "mem", role: "owner", status: "active" });
+    expect((await as("mem", `/releases/${book.id}/epub`)).status).toBe(404);
   });
 });
 
@@ -155,7 +164,10 @@ describe("a membership", () => {
       .set({ periodEnd: new Date(Date.now() + 15 * DAY + 60_000) });
     expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 250 }]);
-    expect(await orderOf(orderId)).toBeTruthy();
+    // Part was given back, so the order stays paid, with the refund written on it and on its payment.
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 250 });
+    expect(await paymentsOf(orderId)).toMatchObject([{ refundedCents: 250 }]);
+    expect(await seatOf(id, "mem")).toMatchObject({ status: "banned" });
   });
 
   it("announces no chapter of a book taken off the page", async () => {
@@ -193,8 +205,19 @@ describe("a membership", () => {
     await putOn(book, { priceCents: 499 });
     await buySeat(f, id, "mem");
     await adult("admin");
-    const res = await as("admin", `/admin/releases/${book.id}/close-page`, "POST", {});
-    expect(res.status).toBe(200);
+    const close = (body: object) =>
+      as("admin", `/admin/releases/${book.id}/close-page`, "POST", body);
+    const reason = "Sold what it did not own.";
+    const preview = await close({ reason });
+    expect(preview.status).toBe(200);
+    expect(f.asked.refunds).toHaveLength(0);
+    const { confirm } = await json<{ confirm: { token: string } }>(preview);
+    expect((await close({ reason, confirm: confirm.token })).status).toBe(200);
+    const [audit] = await db()
+      .select()
+      .from(schema.adminAuditLog)
+      .where(eq(schema.adminAuditLog.action, "writer.close"));
+    expect(audit.params).toMatchObject({ id: book.id, reason });
     expect(await opens("mem", book)).toEqual([false, false, false]);
     expect(f.asked.refunds).toHaveLength(1);
   });

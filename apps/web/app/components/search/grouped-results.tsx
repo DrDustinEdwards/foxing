@@ -23,7 +23,7 @@ export function GroupedResults({
 
   return (
     <div className="cap-stack" data-gap="6">
-      <p role="status" aria-live="polite" className="fx-ui-dim">
+      <p role="status" className="fx-ui-dim">
         {fuzzy ? (
           <>
             No exact match for{" "}
@@ -33,7 +33,7 @@ export function GroupedResults({
             . Showing the closest results.
           </>
         ) : nothing ? (
-          <span className="cap-sr-only">No results for {q}.</span>
+          <span className="cap-sr-only">Nothing found for &ldquo;{q}&rdquo;.</span>
         ) : (
           <>
             {plural(bookTotal, "book", undefined, { grouped: true })}
@@ -46,7 +46,7 @@ export function GroupedResults({
         )}
       </p>
 
-      {nothing ? <EmptyState title={`Nothing found for "${q}"`} /> : null}
+      {nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null}
 
       {nothing ? null : (
         <div className="cap-stack" data-gap="7">

@@ -6,7 +6,7 @@ import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
 import { Button } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
-import { isOpen } from "~/lib/features";
+import { isOpen } from "@foxing/client/not-open";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
@@ -74,7 +74,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </li>
           ))}
         </ul>
-        {pick?.source === "botm" ? (
+        {pick?.source === "botm" && isOpen("book-of-the-month") ? (
           <p className="fx-small-dim">
             Book of the Month: {pick.book.title}.{" "}
             <Link to="/book-of-the-month" className="link">

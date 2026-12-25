@@ -136,6 +136,13 @@ export async function chapterAtLocator(
 }
 
 /**
+ * A phone's own time for something read. The earliest time wins for good, and a refund counts what was read since the payment, so a
+ * phone with a wrong clock is held between the day Foxing had the book and now.
+ */
+export const heldToBook = (ms: number, book: { createdAt: Date }, now = new Date()): Date =>
+  new Date(Math.min(Math.max(ms, book.createdAt.getTime()), now.getTime()));
+
+/**
  * A saved position: its chapter is reached, and finished when the position is in the chapter's last twentieth. The chapter before
  * it is finished too if this trip had reached it. Returns the chapters whose record this position touched.
  */
@@ -255,11 +262,7 @@ export async function syncReaderChapter(
     .where(and(eq(bookChapters.id, payload.chapterId), eq(bookChapters.bookId, payload.bookId)));
   if (!found || !(await maySeeBook(db, userId, found.book)))
     throw domainErrors.notFound("Chapter not found.");
-  // The earliest time wins for good, so a phone with a wrong clock is held between the day Foxing had the book and now.
-  const at = (ms?: number) =>
-    ms === undefined
-      ? undefined
-      : new Date(Math.min(Math.max(ms, found.book.createdAt.getTime()), now.getTime()));
+  const at = (ms?: number) => (ms === undefined ? undefined : heldToBook(ms, found.book, now));
   const tripId = await currentTrip(db, userId, payload.bookId, now);
   await mark(
     db,

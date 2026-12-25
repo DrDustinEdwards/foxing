@@ -168,12 +168,8 @@ export async function followUser(db: Db, actor: EventActor, targetUserId: string
   if (targetUserId === actor.userId) throw domainErrors.validation("You cannot follow yourself.");
   await requireUnblocked(db, actor.userId, targetUserId);
 
-  const already = await socialRepo.isFollowing(db, actor.userId, targetUserId);
   await socialRepo.follow(db, actor.userId, targetUserId);
-  // Notify only on a NEW edge, so re-follows do not spam the target.
-  if (!already) {
-    await emit(db, "follow.created", actor, { followingId: targetUserId });
-  }
+  await emit(db, "follow.created", actor, { followingId: targetUserId });
 }
 
 export async function unfollowUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {

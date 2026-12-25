@@ -34,6 +34,7 @@ import {
   readingLists,
   reports,
 } from "../schema";
+import { runBatch } from "./orders";
 import { dropCopy, sendCopy, sendReport } from "./report-copies";
 import { takeDownStmts, type Target } from "./take-down";
 
@@ -275,7 +276,7 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  * screen's own child safety report on it is open: only an admin answers that.
  */
 export async function release(db: Db, target: Target) {
-  for (const stmt of releaseStmts(db, target)) await stmt;
+  await runBatch(db, releaseStmts(db, target));
 }
 
 function releaseStmts(db: Db, target: Target) {
@@ -372,7 +373,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, ${reported.bio})`,
+      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, CASE WHEN ${reports.targetType} = 'profile' THEN ${reported.bio} END)`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))

@@ -1,6 +1,7 @@
 // Better Auth with the family's one sign-in (site-runtime ./sign-in). `appCode` opens the six-digit code request the
 // phone uses (a link would open in the phone's browser), held to three a minute; the Expo plugin hands a Google or
 // Apple sign-in back through foxing://.
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { expo } from "@better-auth/expo";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
@@ -30,7 +31,7 @@ import {
   sendSignInCodeEmail,
   sendVerificationEmail,
 } from "./email.server";
-import { PREVIEW_ORIGIN, SITE_ORIGIN } from "./origins";
+import { SITE_ORIGIN } from "./origins";
 import { recommendationKeys } from "./recommendations.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
@@ -62,7 +63,7 @@ async function buildAuth(env: Env) {
     ...signIn,
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [...signIn.trustedOrigins, SITE_ORIGIN, PREVIEW_ORIGIN, APP_ORIGIN],
+    trustedOrigins: [...signIn.trustedOrigins, SITE_ORIGIN, APP_ORIGIN],
     database: drizzleAdapter(db, {
       provider: "sqlite",
       schema,
@@ -110,7 +111,7 @@ async function buildAuth(env: Env) {
           const left = leaving.getStore();
           if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
-          await eraseAccountData(db, user.id, left.successors, left.billing);
+          await eraseAccountData(db, user.id, left.successors, left.billing, adminEmails(env));
           await removeFiles();
           await Promise.all(recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)));
         },

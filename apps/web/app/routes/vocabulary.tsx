@@ -7,12 +7,14 @@ import { Container, EmptyState, FilterTab, FormError, PageHeader } from "~/compo
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/vocabulary";
 import { noindexPageMeta } from "~/lib/seo";
+import { requireOpen } from "~/lib/open.server";
 
 export function meta() {
   return noindexPageMeta("Vocabulary | Foxing");
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("vocabulary");
   const { db, user } = await requireProfile(context, request);
   return { words: await views.vocabulary(db, user.id) };
 }

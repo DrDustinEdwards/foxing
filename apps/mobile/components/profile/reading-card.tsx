@@ -31,7 +31,7 @@ export function ReadingCard({
           {book.author}
         </Line>
         <ProgressBar ratio={book.progressPct / 100} />
-        <Line tone="dim" size={11} style={{ fontFamily: Fonts.ui }}>
+        <Line tone="dim" size={12} style={{ fontFamily: Fonts.ui }}>
           {percent}%
         </Line>
       </View>

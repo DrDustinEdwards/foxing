@@ -31,11 +31,9 @@ export default function ClubYear({ loaderData: page }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="4">
-          <p data-print="hide">
-            <Link to={home} className="fx-ui-accent">
-              &larr; {page.club.name}
-            </Link>
-          </p>
+          <Link to={home} className="fx-back" data-print="hide">
+            {page.club.name}
+          </Link>
           <h1 className="fx-club-thread-title">
             {page.club.name} in {page.year}
           </h1>

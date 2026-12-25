@@ -183,6 +183,17 @@ describe("general threads", () => {
       .from(schema.clubPosts)
       .where(eq(schema.clubPosts.id, reply.id));
     expect([gone.isRemoved, gone.removedBy, gone.removedReason]).toEqual([true, "co", "Off topic"]);
+    // Someone who left and kept their writing can still take a post of theirs down, and nobody else's.
+    const kept = await json<Made>(
+      await post("reader", `/threads/${thread.id}/posts`, { content: "Mine" }),
+    );
+    await call("/reads/read/seats/me?keepWriting=1", { method: "DELETE", user: "reader" });
+    const [first] = await db()
+      .select()
+      .from(schema.clubPosts)
+      .where(eq(schema.clubPosts.content, "First"));
+    expect((await post("reader", `/posts/${first.id}`, {}, "DELETE")).status).toBe(404);
+    expect((await post("reader", `/posts/${kept.post.id}`, {}, "DELETE")).status).toBe(200);
     expect((await post("reader", `/threads/${thread.id}`, {}, "DELETE")).status).toBe(404);
     expect((await post("slow", `/threads/${thread.id}`, {}, "DELETE")).status).toBe(200);
     expect((await call(`/threads/${thread.id}`, { user: "slow" })).status).toBe(404);
@@ -352,6 +363,15 @@ describe("a post", () => {
       content: "@club and @slow",
     });
     expect(await told()).toEqual(["co:mention", "reader:mention"]);
+  });
+
+  it("hides the posts of someone a reader blocked, and never from the people leading, who answer for them", async () => {
+    const id = await thread();
+    await post("reader", `/threads/${id}/posts`, { content: "Second" });
+    for (const user of ["slow", "writer"]) await call("/blocks/reader", { method: "POST", user });
+    const posts = async (user: string) => (await threadPage(user, id)).posts.map((p) => p.content);
+    expect(await posts("slow")).toEqual(["First"]);
+    expect(await posts("writer")).toEqual(["First", "Second"]);
   });
 
   it("marks a thread new for a seat until they open it", async () => {

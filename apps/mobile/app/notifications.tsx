@@ -143,9 +143,6 @@ export default function NotificationsScreen() {
             />
           }
           ListFooterComponent={<ShowMore list={query} />}
-          onEndReached={() => {
-            if (query.hasNextPage && !query.isFetching) void query.fetchNextPage();
-          }}
           refreshControl={pull}
         />
       )}

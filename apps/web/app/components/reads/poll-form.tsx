@@ -12,6 +12,8 @@ import {
 } from "@foxing/client/talk-forms";
 import { formatDate } from "capsomer/behavior/time";
 import { useId, useState } from "react";
+import { NativeSelect } from "capsomer/react/select-native";
+import { Field, INPUT } from "~/components/form-fields";
 import { FormError } from "~/components/ui";
 import { fromDateField, typedIn } from "~/lib/read-form";
 import { BookCombobox, type SuggestedBook } from "../book-combobox";
@@ -32,7 +34,9 @@ export default function PollForm({
   const [kind, setKind] = useState<PollKind>(club ? "books" : "text");
   const [voting, setVoting] = useState<PollVoting>("single");
   const [books, setBooks] = useState<SuggestedBook[]>([]);
-  const [count, setCount] = useState(2);
+  // The typed or dated choices, two at least; another kind of choice starts them again.
+  const [options, setOptions] = useState(["", ""]);
+  const count = options.length;
   const [problem, setProblem] = useState<string | null>(null);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
@@ -60,25 +64,20 @@ export default function PollForm({
 
   return (
     <form onSubmit={(e) => void create(e)} className="cap-card cap-stack" data-gap="4">
-      <div className="cap-field">
-        <label htmlFor={`${id}-title`}>Poll question</label>
-        <input id={`${id}-title`} name="title" required maxLength={240} className="cap-input" />
-      </div>
-      <div className="cap-field">
-        <label htmlFor={`${id}-kind`}>What are the choices?</label>
-        <select
+      <Field id={`${id}-title`} label="Poll question">
+        <input id={`${id}-title`} name="title" required maxLength={240} className={INPUT} />
+      </Field>
+      <Field id={`${id}-kind`} label="What are the choices?">
+        <NativeSelect
           id={`${id}-kind`}
-          className="cap-input"
           value={kind}
-          onChange={(e) => setKind(e.target.value as PollKind)}
-        >
-          {POLL_KINDS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={(e) => {
+            setKind(e.target.value as PollKind);
+            setOptions(["", ""]);
+          }}
+          options={[...POLL_KINDS]}
+        />
+      </Field>
 
       {kind === "books" ? (
         <div className="cap-stack" data-gap="3">
@@ -113,22 +112,44 @@ export default function PollForm({
         </div>
       ) : kind === "yesno" ? null : (
         <div className="cap-stack" data-gap="3">
-          {Array.from({ length: count }, (_, i) => (
-            <input
-              // An index key: choices are only appended, and the field name opt{i} is positional too.
-              key={`${kind}-${i}`}
-              name={`opt${i}`}
-              type={kind === "dates" ? "datetime-local" : "text"}
-              required={i < 2}
-              maxLength={240}
-              aria-label={kind === "dates" ? `Date ${i + 1}` : `Option ${i + 1}`}
-              placeholder={kind === "dates" ? undefined : `Option ${i + 1}`}
-              className="cap-input"
-            />
-          ))}
+          {options.map((value, i) => {
+            const name = `${kind === "dates" ? "Date" : "Option"} ${i + 1}`;
+            return (
+              // By place: the field name opt{i} is positional too, and each box holds what `options` says.
+              <Field key={i} id={`${id}-opt${i}`} label={name}>
+                <div className="cap-cluster" data-gap="3">
+                  <input
+                    id={`${id}-opt${i}`}
+                    name={`opt${i}`}
+                    type={kind === "dates" ? "datetime-local" : "text"}
+                    required={i < 2}
+                    maxLength={240}
+                    value={value}
+                    onChange={(e) =>
+                      setOptions((list) => list.map((was, at) => (at === i ? e.target.value : was)))
+                    }
+                    className="cap-input cap-grow"
+                  />
+                  {count > 2 ? (
+                    <button
+                      type="button"
+                      className="fx-text-btn"
+                      onClick={() => setOptions((list) => list.filter((_, at) => at !== i))}
+                    >
+                      Remove<span className="cap-sr-only"> {name}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </Field>
+            );
+          })}
           {count < MAX_POLL_OPTIONS ? (
             <div>
-              <button type="button" onClick={() => setCount((n) => n + 1)} className="fx-text-btn">
+              <button
+                type="button"
+                onClick={() => setOptions((list) => [...list, ""])}
+                className="fx-text-btn"
+              >
                 {kind === "dates" ? "Add date" : "Add option"}
               </button>
             </div>
@@ -137,30 +158,22 @@ export default function PollForm({
       )}
 
       {kind === "yesno" ? null : (
-        <div className="cap-field">
-          <label htmlFor={`${id}-voting`}>How do people vote?</label>
-          <select
+        <Field
+          id={`${id}-voting`}
+          label="How do people vote?"
+          help={voting === "irv" ? POLL_HELP.ranked : undefined}
+        >
+          <NativeSelect
             id={`${id}-voting`}
-            className="cap-input"
             value={voting}
             onChange={(e) => setVoting(e.target.value as PollVoting)}
-          >
-            {POLL_VOTING.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          {voting === "irv" ? (
-            <p className="cap-text" data-size="small" data-tone="muted">
-              {POLL_HELP.ranked}
-            </p>
-          ) : null}
-        </div>
+            aria-describedby={voting === "irv" ? `${id}-voting-help` : undefined}
+            options={[...POLL_VOTING]}
+          />
+        </Field>
       )}
       {kind !== "yesno" && voting === "several" ? (
-        <div className="cap-field">
-          <label htmlFor={`${id}-max`}>How many can each person pick?</label>
+        <Field id={`${id}-max`} label="How many can each person pick?">
           <input
             id={`${id}-max`}
             name="max"
@@ -169,17 +182,19 @@ export default function PollForm({
             max={Math.max(2, kind === "books" ? books.length : count)}
             defaultValue={2}
             required
-            className="cap-input"
+            className={INPUT}
           />
-        </div>
+        </Field>
       ) : null}
-      <div className="cap-field">
-        <label htmlFor={`${id}-closes`}>Closes (optional)</label>
-        <input id={`${id}-closes`} name="closes" type="datetime-local" className="cap-input" />
-        <p className="cap-text" data-size="small" data-tone="muted">
-          {POLL_HELP.closes}
-        </p>
-      </div>
+      <Field id={`${id}-closes`} label="Closes (optional)" help={POLL_HELP.closes}>
+        <input
+          id={`${id}-closes`}
+          name="closes"
+          type="datetime-local"
+          aria-describedby={`${id}-closes-help`}
+          className={INPUT}
+        />
+      </Field>
       <div>
         <button
           type="submit"

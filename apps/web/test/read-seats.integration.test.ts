@@ -7,6 +7,7 @@ import {
   confirmAdult,
   freshReads,
   leaveRead,
+  notes,
   patchRead,
   post,
   readPage,
@@ -40,6 +41,10 @@ describe("seat moves", () => {
         "requested",
       );
     }
+    // The leader is told of each request, with the read so a tap can open it.
+    const asked = (await notes("lead")).filter((n) => n.type === "club_request");
+    expect(asked).toHaveLength(2);
+    for (const n of asked) expect(n.data).toMatchObject({ clubId: id });
     expect((await post(`/reads/${id}/seats/ann/approve`, "bob")).status).toBe(403);
     const approved = await post<{ person: W.ReadPerson }>(`/reads/${id}/seats/ann/approve`, "lead");
     expect(approved.body.person).toMatchObject({ userId: "ann", leading: { status: "active" } });
@@ -58,6 +63,12 @@ describe("seat moves", () => {
         and(eq(schema.notifications.userId, "ann"), eq(schema.notifications.type, "club_approval")),
       );
     expect(told.data).toMatchObject({ clubId: id });
+    // Joining is in the feed once the seat is real, not when it was asked for.
+    const joined = await db()
+      .select()
+      .from(schema.activityEvents)
+      .where(eq(schema.activityEvents.type, "joined_club"));
+    expect(joined.map((e) => e.userId)).toEqual(["ann"]);
   });
 
   it("full: waitlisted, and approved only when a seat frees", async () => {

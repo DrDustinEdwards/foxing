@@ -157,6 +157,13 @@ export async function endSeats(
     );
 }
 
+/** The ids of the reads and clubs a person has a seat in, for a list that leaves their own out. */
+export const seatedIn = (db: Db, userId: string) =>
+  db
+    .select({ id: clubMembers.clubId })
+    .from(clubMembers)
+    .where(and(eq(clubMembers.userId, userId), notInArray(clubMembers.status, [...OVER])));
+
 /** A person's seats that are not over, newest first, each with its read. */
 export function listSeatsForUser(db: Db, userId: string) {
   return db

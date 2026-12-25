@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "capsomer/react/dialog";
 import { opensInReader } from "@foxing/client/book-links";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import type { TocEntry } from "~/lib/reader/engine.client";
 import { type Locator, tintFor } from "~/lib/reader/locator";
 import {
@@ -255,8 +255,9 @@ export function ContentsList({
     <div className="cap-stack" data-gap="7">
       <nav aria-label="Table of contents">
         <ul className="fx-reader-panels-stack">
-          {toc.map((t) => (
-            <li key={t.href}>
+          {/* By place: a part and its first chapter may share one address. */}
+          {toc.map((t, i) => (
+            <li key={i}>
               <button
                 type="button"
                 className="fx-reader-panels-btn-5"
@@ -285,7 +286,7 @@ export function ContentsList({
                   type="button"
                   className="fx-text-btn"
                   onClick={() => onDelete(b.id)}
-                  aria-label="Remove bookmark"
+                  aria-label={`Remove bookmark: ${typeof b.locator?.title === "string" ? b.locator.title : "Bookmark"}`}
                 >
                   Remove
                 </button>
@@ -361,9 +362,9 @@ export function SignInPrompt({
       </DialogHeader>
       <DialogFooter>
         <DialogClose part="cancel">Keep reading</DialogClose>
-        <Link to={loginHref} className="cap-btn" data-variant="primary">
+        <ButtonLink to={loginHref} variant="primary">
           Sign in
-        </Link>
+        </ButtonLink>
       </DialogFooter>
     </Dialog>
   );
@@ -380,11 +381,10 @@ export function WriteStatus({
 }) {
   return (
     <>
-      {saving ? (
-        <p className="fx-small-dim fx-reader-panels-text" role="status">
-          Saving...
-        </p>
-      ) : null}
+      {/* Always on the page, so its words are read out when they come (styles/reader-panels.css hides it empty). */}
+      <p className="fx-small-dim fx-reader-panels-text" role="status">
+        {saving ? "Saving..." : null}
+      </p>
 
       {writeError ? (
         <div className="py-2 fx-small-dim fx-reader-panels-card-2" role="alert">
@@ -445,7 +445,7 @@ export function ReaderTopBar({
       >
         Close
       </Link>
-      <div className="cap-text cap-clamp fx-reader-panels-box-2" data-align="center" data-lines="1">
+      <h1 className="cap-text cap-clamp fx-reader-panels-box-2" data-align="center" data-lines="1">
         <span className="fx-reader-panels-title-3">{book.title}</span>
         {chapter ? (
           <span className="fx-reader-panels-label-11">
@@ -453,7 +453,7 @@ export function ReaderTopBar({
             {"·"} {chapter}
           </span>
         ) : null}
-      </div>
+      </h1>
       <ChromeButton onClick={() => onTogglePanel("toc")} pressed={panel === "toc"}>
         Contents
       </ChromeButton>

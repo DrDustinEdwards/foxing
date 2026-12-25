@@ -128,6 +128,15 @@ export async function getCatalogHealth(
   };
 }
 
+/** The title of a writer's release, or null when the id names no release. */
+export async function releaseTitleAdmin(db: Db, id: string): Promise<string | null> {
+  const [row] = await db
+    .select({ title: books.title })
+    .from(books)
+    .where(and(eq(books.id, id), eq(books.sourceType, "release")));
+  return row?.title ?? null;
+}
+
 export type BookMetaPatch = {
   title?: string;
   author?: string;

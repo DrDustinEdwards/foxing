@@ -12,7 +12,7 @@ import {
 import { View } from "react-native";
 import type { HighlightColor } from "@foxing/core/enums";
 import { useFlushOnUnmount } from "./use-flush-on-unmount";
-import { ensureBookFile } from "@/lib/book-file";
+import { BookFileProblem, ensureBookFile } from "@/lib/book-file";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   ReadiumView,
@@ -45,6 +45,7 @@ import {
   sameFile,
   settingsToReadiumPreferences,
   tocFromLinks,
+  isOneWord,
   toSoftTint,
 } from "./readium-helpers";
 
@@ -244,7 +245,12 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
         } catch (e) {
           if (canceled) return;
           Sentry.captureException(e);
-          host.current.onError(e instanceof Error ? e.message : "EPUB download failed");
+          // Only the words written for the reader are shown; any other failure is the phone's own.
+          host.current.onError(
+            e instanceof BookFileProblem
+              ? e.message
+              : "The book could not be opened. Try again in a moment.",
+          );
         }
       })();
       return () => {
@@ -263,7 +269,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
       const text = event.selectedText?.trim();
       if (!text || !event.locator) return;
       const spot = encodeLocator(event.locator);
-      if (/\s/.test(text) || text.length > 50) {
+      if (!isOneWord(text)) {
         host.current.onPassageSelected({ text, spot });
         return;
       }

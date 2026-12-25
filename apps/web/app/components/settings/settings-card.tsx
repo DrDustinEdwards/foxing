@@ -1,5 +1,6 @@
 import { useHydrated } from "capsomer/react/hooks";
-import { FormError } from "~/components/ui";
+import { useId } from "react";
+import { FormError, Status } from "~/components/ui";
 import "~/styles/account.css";
 
 export function ToggleRow({
@@ -21,7 +22,10 @@ export function ToggleRow({
   };
   caption?: string;
 }) {
+  // Each switch is named by the row's words, then its own: the row's label flips the first one when pressed.
+  const id = useId();
   const toggle = (
+    at: "first" | "second",
     name: string | undefined,
     on: boolean,
     set: (next: boolean) => void,
@@ -29,15 +33,22 @@ export function ToggleRow({
   ) => (
     <label className="cap-switch">
       {name ? (
-        <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+        <span
+          id={`${id}-${at}-name`}
+          className="cap-text"
+          data-size="small"
+          data-tone="muted"
+          data-face="ui"
+        >
           {name}
         </span>
       ) : null}
       <input
+        id={`${id}-${at}`}
         type="checkbox"
         role="switch"
         aria-checked={on}
-        aria-label={name ? `${label}: ${name}` : label}
+        aria-labelledby={name ? `${id}-label ${id}-${at}-name` : `${id}-label`}
         checked={on}
         disabled={off}
         onChange={(e) => set(e.target.checked)}
@@ -47,7 +58,9 @@ export function ToggleRow({
   return (
     <div className="items-start fx-settings-card-card">
       <div>
-        <span
+        <label
+          id={`${id}-label`}
+          htmlFor={`${id}-first`}
           className="cap-text"
           data-size="small"
           data-tone="ink"
@@ -55,12 +68,14 @@ export function ToggleRow({
           data-face="ui"
         >
           {label}
-        </span>
+        </label>
       </div>
       {/* Capsomer's switch, sky blue when on. */}
       <div className="cap-cluster" data-gap="4">
-        {toggle(caption, checked, onChange)}
-        {second ? toggle(second.caption, second.checked, second.onChange, second.disabled) : null}
+        {toggle("first", caption, checked, onChange)}
+        {second
+          ? toggle("second", second.caption, second.checked, second.onChange, second.disabled)
+          : null}
       </div>
     </div>
   );
@@ -102,11 +117,7 @@ export function SubmitRow({
         <button type="submit" disabled={disabled || !hydrated} className="cap-btn">
           {pending ? pendingLabel : label}
         </button>
-        {done ? (
-          <span className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-            {done}
-          </span>
-        ) : null}
+        <Status>{done}</Status>
       </div>
       <FormError error={error} />
     </>

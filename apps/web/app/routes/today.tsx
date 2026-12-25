@@ -1,7 +1,7 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { fromFollowed, useSavedTimezone, useToday } from "@foxing/client";
 import { count, fromLeader, opensLine, personName, timeOfDay } from "@foxing/client/read-words";
-import { libraryRepo, localYear, views } from "@foxing/core";
+import { libraryRepo, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
@@ -11,7 +11,7 @@ import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { FeedRows } from "~/components/social/feed-rows";
 import { Button, Container } from "~/components/ui";
-import type { GoalWithProgress, ReadingStats, Streak, TodayRead } from "@foxing/types";
+import type { ReadingStats, Streak, TodayRead } from "@foxing/types";
 import { TonightCard, TonightHeading } from "~/components/tonight";
 import { tonightFor } from "~/lib/tonight.server";
 import { requireProfile } from "~/lib/profile.server";
@@ -44,11 +44,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, db, user, profile } = await requireProfile(context, request);
   const page = views.today(db, user.id, Date.now());
   // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
-  const [today, alone, goals, shelved, suggested, feed, stats, wanted] = await Promise.all([
+  const [today, alone, shelved, suggested, feed, stats, wanted] = await Promise.all([
     page,
     // One more than the reads they are in, so the newest that is in none of them is among these.
     page.then((t) => libraryRepo.listCurrentlyReading(db, user.id, user.id, t.reads.length + 1)),
-    views.goals(db, user.id),
     libraryRepo.libraryStatuses(db, user.id),
     suggestedBooks(env, user.id),
     views.feed(db, user.id, null).then(
@@ -58,7 +57,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         return [];
       },
     ),
-    views.stats(db, user.id),
+    views.stats(db, user.id, Date.now(), profile),
     libraryRepo.listLibrary(db, user.id, { status: "want", sort: "updated" }, 3, 0),
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
@@ -70,8 +69,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   const firstName = personName(profile).split(/\s+/)[0];
   const tzHour = hourInZone(profile.timezone);
-  // The year on the reader's own calendar, as their goal counts it.
-  const year = localYear(Date.now(), profile.timezone);
   const reading = alone.find((e) => !inReads.has(e.bookId)) ?? null;
   return {
     tonight: await tonightFor(db, env.MEDIA, user.id, reading, today.reads[0] ?? null),
@@ -81,11 +78,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     greeting: timeOfDay(tzHour ?? new Date().getUTCHours()),
     timezone: tzHour === null ? null : profile.timezone,
     streak: stats.streak,
-    // This year's books goal, the one a reader sets first.
+    // This year's books goal, the one a reader sets first, on the reader's own calendar.
     goal:
-      goals.find(
-        (g) => g.goal.type === "books" && g.goal.periodType === "year" && g.goal.year === year,
-      ) ?? null,
+      stats.booksYearGoalTarget === null
+        ? null
+        : { year: stats.year, target: stats.booksYearGoalTarget, progress: stats.finishedThisYear },
     // Kept for hours, so checked against now: a book since shelved, or one they have a seat for, is not news to them.
     suggestions: suggested.filter((book) => !known.has(book.bookId)).slice(0, SUGGESTIONS),
     friends: fromFollowed(feed),
@@ -114,11 +111,9 @@ export default function Today({ loaderData }: Route.ComponentProps) {
         {tonight ? (
           <TonightHeading tonight={tonight} when={when} />
         ) : (
-          <>
-            <h1 className="fx-head" data-size="poster">
-              {firstName}, pick a book.
-            </h1>
-          </>
+          <h1 className="fx-head" data-size="poster">
+            {firstName}, pick a book.
+          </h1>
         )}
 
         <div className="fx-home-grid">
@@ -293,14 +288,14 @@ function Week({
 }: {
   week: ReadingStats["week"];
   streak: Streak;
-  goal: GoalWithProgress | null;
+  goal: { year: number; target: number; progress: number } | null;
 }) {
   const total = week.reduce((sum, d) => sum + d.minutes, 0);
   const days = week.filter((d) => d.minutes > 0).length;
   return (
     <aside className="fx-block">
       <h2 className="fx-head" data-size="block">
-        {total} {total === 1 ? "minute" : "minutes"} this week.
+        {count(total, "minute")} this week.
       </h2>
       <ol className="fx-week">
         {week.map((d, i) => (
@@ -308,7 +303,7 @@ function Week({
             <span
               className="fx-week-dot"
               data-read={d.minutes > 0 || undefined}
-              aria-label={`${new Date(d.day).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}: ${d.minutes} minutes`}
+              aria-label={`${new Date(d.day).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}: ${count(d.minutes, "minute")}`}
               role="img"
             >
               {d.minutes > 0 ? d.minutes : ""}
@@ -323,11 +318,11 @@ function Week({
       </p>
       {goal ? (
         <Meter
-          label={`${goal.goal.year} goal`}
-          value={Math.min(goal.progress, goal.goal.target)}
-          max={goal.goal.target}
-          display={`${goal.progress} of ${goal.goal.target} ${goal.goal.target === 1 ? "book" : "books"}`}
-          valueText={`${goal.progress} of ${goal.goal.target} books read toward the ${goal.goal.year} goal`}
+          label={`${goal.year} goal`}
+          value={Math.min(goal.progress, goal.target)}
+          max={goal.target}
+          display={`${goal.progress} of ${count(goal.target, "book")}`}
+          valueText={`${goal.progress} of ${count(goal.target, "book")} read toward the ${goal.year} goal`}
         />
       ) : (
         <p className="cap-text" data-size="small">

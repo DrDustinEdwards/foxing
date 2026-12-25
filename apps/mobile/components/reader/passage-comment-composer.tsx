@@ -1,6 +1,6 @@
 import { View, TextInput } from "react-native";
 import { Button } from "@/components/ui/button";
-import { Check, inputStyle, Line, Problem } from "@/components/ui/form-parts";
+import { Check, inputStyle, Line, Problem, WRITING_MAX } from "@/components/ui/form-parts";
 import { SPOILER_SWITCH } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
 
@@ -53,6 +53,7 @@ export function PassageCommentComposer({
           placeholder={`${label}…`}
           placeholderTextColor={colors.textSecondary}
           multiline
+          maxLength={WRITING_MAX}
           style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
         />
         <Button

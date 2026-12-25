@@ -6,7 +6,7 @@ export { accountReads, type ClubSuccessors } from "./read-handover";
 export * from "./onboarding";
 export * from "./text";
 export * from "./word-filter";
-export { changeBookStatus, localDay, localYear } from "./library";
+export { changeBookStatus, localDate, localDay, localYear } from "./library";
 
 export * from "./errors";
 export { addUpload, removeUpload, sweepUploads, unpackUpload, uploadFilesOf } from "./uploads";

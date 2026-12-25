@@ -1,3 +1,4 @@
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { useCreateBookClub, useUpdateBookClub } from "@foxing/client/book-clubs";
 import {
   CLUB_DUES,
@@ -111,22 +112,27 @@ export function ClubSheet({
               {CLUB_HELP.genres}
             </Line>
           </View>
-          <Choice
-            label="Dues"
-            value={fields.priceKind}
-            onChange={(priceKind) => edit({ priceKind })}
-            options={CLUB_DUES}
-          />
-          {fields.priceKind === "free" ? null : (
-            <TextField
-              label="Amount in US dollars"
-              help={`Dues need your payouts set up first. ${REFUND_FEE}`}
-              keyboardType="decimal-pad"
-              maxLength={8}
-              value={fields.priceDollars}
-              onChangeText={(priceDollars) => edit({ priceDollars })}
-            />
-          )}
+          {/* Offered once dues are open; a club that already has dues keeps its fields. */}
+          {MONEY_OPEN || fields.priceKind !== "free" ? (
+            <>
+              <Choice
+                label="Dues"
+                value={fields.priceKind}
+                onChange={(priceKind) => edit({ priceKind })}
+                options={CLUB_DUES}
+              />
+              {fields.priceKind === "free" ? null : (
+                <TextField
+                  label="Amount in US dollars"
+                  help={`Dues need your payouts set up first. ${REFUND_FEE}`}
+                  keyboardType="decimal-pad"
+                  maxLength={8}
+                  value={fields.priceDollars}
+                  onChangeText={(priceDollars) => edit({ priceDollars })}
+                />
+              )}
+            </>
+          ) : null}
           <Check
             label="Approve each person before they join"
             on={fields.memberApproval}

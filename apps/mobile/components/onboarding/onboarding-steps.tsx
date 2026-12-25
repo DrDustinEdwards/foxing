@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
+import { DeleteAccountSheet } from "@/components/settings/account-sheets";
+import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
-import { Heading as PageHeading, Line } from "@/components/ui/form-parts";
-import { clearDevice, signOutAndClear } from "@/lib/sign-out";
+import { Heading as PageHeading, Line, TextField } from "@/components/ui/form-parts";
+import { signOut } from "@/lib/sign-out";
 import { Check } from "phosphor-react-native";
 import { USERNAME_HINT, type UsernameStatus, type useOnboarding } from "@foxing/client";
 import { Colors, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { CoverBox } from "@/components/book/cover-box";
 import { ErrorState } from "@/components/ui/error-state";
 
@@ -18,12 +21,13 @@ export function isValidGoal(value: string): boolean {
 const C = Colors.dark;
 
 export function Welcome({ onStart }: { onStart: () => void }) {
+  const [deleting, setDeleting] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: C.bgBase }}>
       <Screen style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
         <Text
           style={{
-            fontFamily: Fonts.strong,
+            fontFamily: Fonts.wordmark,
             fontSize: 56,
             color: C.brandUi,
             marginBottom: 12,
@@ -43,30 +47,18 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         >
           reading, together.
         </Text>
-        <Pressable
-          onPress={onStart}
-          accessibilityRole="button"
-          accessibilityLabel="Start"
-          style={{
-            backgroundColor: C.brandUi,
-            paddingHorizontal: 28,
-            paddingVertical: 14,
-            borderRadius: 999,
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: C.textOnBrand }}>
-            Start
-          </Text>
-        </Pressable>
-        {/* Nothing else opens until there is a profile, so the wrong account is left from here. */}
-        <Line
-          accessibilityRole="button"
-          onPress={() => void signOutAndClear().catch(() => clearDevice())}
-          style={{ color: C.textSecondary, marginTop: 24, paddingVertical: 8 }}
-        >
-          Sign out
-        </Line>
+        <View style={{ gap: 24 }}>
+          <View className="flex-row justify-center">
+            <Button label="Start" onPress={onStart} />
+          </View>
+          {/* Nothing else opens until there is a profile, so the wrong account is left, or deleted, from here. */}
+          <View className="flex-row" style={{ gap: 8 }}>
+            <Button onDark label="Sign out" onPress={() => void signOut()} />
+            <Button onDark label="Delete account" onPress={() => setDeleting(true)} />
+          </View>
+        </View>
       </Screen>
+      {deleting ? <DeleteAccountSheet onClose={() => setDeleting(false)} /> : null}
     </View>
   );
 }
@@ -149,7 +141,7 @@ export function TasteStep({
               backgroundColor: colors.bgSurface,
               borderColor: isValidGoal(goalBooks) ? "transparent" : colors.error,
               borderWidth: 1,
-              borderRadius: 10,
+              borderRadius: Radius,
               paddingHorizontal: 12,
               paddingVertical: 8,
               minWidth: 70,
@@ -179,8 +171,6 @@ export function ProfileStep({
   status: UsernameStatus | null;
 }) {
   const colors = useColors();
-  const input =
-    "font-ui rounded-lg px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark";
   const note =
     status === "invalid"
       ? USERNAME_HINT
@@ -198,41 +188,38 @@ export function ProfileStep({
       <Heading>Make your profile</Heading>
       <View className="gap-4">
         <View className="gap-1">
-          <TextInput
+          <TextField
+            label="Username"
             value={username}
             onChangeText={setUsername}
-            placeholder="Username"
-            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
             autoComplete="username"
-            autoCorrect={false}
             maxLength={30}
-            accessibilityLabel="Username"
-            className={input}
           />
           {note ? (
             <Text
               accessibilityLiveRegion="polite"
-              className={`font-ui text-xs px-2 ${
-                status === "available"
-                  ? "text-success-light dark:text-success-dark"
-                  : status === "checking" || status === "unchecked"
-                    ? "text-text-secondary-light dark:text-text-secondary-dark"
-                    : "text-error-light dark:text-error-dark"
-              }`}
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 12,
+                paddingHorizontal: 8,
+                color:
+                  status === "available"
+                    ? colors.success
+                    : status === "checking" || status === "unchecked"
+                      ? colors.textSecondary
+                      : colors.error,
+              }}
             >
               {note}
             </Text>
           ) : null}
         </View>
-        <TextInput
+        <TextField
+          label="Display name"
           value={displayName}
           onChangeText={setDisplayName}
-          placeholder="Display name"
-          placeholderTextColor={colors.textSecondary}
           maxLength={80}
-          accessibilityLabel="Display name"
-          className={input}
         />
       </View>
     </View>
@@ -296,14 +283,18 @@ export function FirstBookStep({
                     style={{
                       fontFamily: Fonts.uiMedium,
                       fontSize: 12,
-                      color: colors.textPrimary,
+                      color: active ? colors.bgSurface : colors.textPrimary,
                     }}
                     numberOfLines={2}
                   >
                     {b.title}
                   </Text>
                   <Text
-                    style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textSecondary }}
+                    style={{
+                      fontFamily: Fonts.ui,
+                      fontSize: 12,
+                      color: active ? colors.bgSurface : colors.textSecondary,
+                    }}
                     numberOfLines={1}
                   >
                     {b.author}

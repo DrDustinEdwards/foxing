@@ -1,7 +1,7 @@
 // dictionary_words: read by the lookup only. The rows come from scripts/dictionary.
 import type { DictionaryEntry } from "@foxing/types";
-import { and, eq, inArray } from "drizzle-orm";
-import type { Db } from "../db";
+import { and, eq } from "drizzle-orm";
+import { type Db, inList } from "../db";
 import {
   baseWords,
   dictionaryEntry,
@@ -20,7 +20,7 @@ async function findWords(
   const rows = await db
     .select({ word: dictionaryWords.word, senses: dictionaryWords.senses })
     .from(dictionaryWords)
-    .where(and(eq(dictionaryWords.language, language), inArray(dictionaryWords.word, words)));
+    .where(and(eq(dictionaryWords.language, language), inList(dictionaryWords.word, words)));
   return new Map(rows.map((r) => [r.word, r.senses]));
 }
 

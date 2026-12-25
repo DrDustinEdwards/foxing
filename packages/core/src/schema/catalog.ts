@@ -1,4 +1,5 @@
-// Community books are first-class; readability is derived (source_type='catalog' AND epub_url present), not a column.
+// Community books are first-class; readability is derived, not a column: a book with a file (epub_url) can be read by whoever may
+// see it, and the public book page offers only a catalog one (repositories/catalog/books.ts toCard, isReadable).
 import { sql } from "drizzle-orm";
 import {
   integer,

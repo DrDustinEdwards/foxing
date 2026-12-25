@@ -36,7 +36,8 @@ export function BookCard({
         <CoverImage
           className="cap-card-media"
           src={book.coverUrl}
-          alt={`${book.title} by ${book.author}`}
+          // The title and the author are in the link's own words below.
+          alt=""
           fallbackLabel={book.title}
           priority={position === 0}
           eager={position !== undefined && position < EAGER_COVERS}

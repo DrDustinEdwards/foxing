@@ -1,7 +1,7 @@
 // Lists are of catalog books alone; the reads of one book (getBookByIdOrSlug, getBookById) return any kind its viewer may see, and
-// the caller decides. Readability is derived (catalog AND epub_url), never a column.
+// the caller decides. Readability is derived, never a column: a card is readable when its book has a file (toCard), and the public
+// book page asks that it be a catalog book too (isReadable).
 import { and, asc, type Column, desc, eq, gt, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
-import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { clampPageSize } from "./page-size";
 import { type Db, inList, notInList } from "../../db";
@@ -226,13 +226,12 @@ export async function listBooksByAuthorSlug(db: Db, authorSlug: string): Promise
 }
 
 /**
- * Other catalog books sharing the first genre, a different handful each time. Starts at a random id inside the subject's
- * index and wraps once; ORDER BY RANDOM() read every book of the subject on each page view.
+ * Other catalog books sharing the first genre: the ones after this book in the subject's index, wrapping once. Ids are random, so each
+ * book gets its own handful, and the same one on every render: a stored page, its Markdown copy, and a crawler's copy then agree.
  */
 export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<BookCard[]> {
   const subject = toGenres(book.subjects)[0];
   if (!subject) return [];
-  const pivot = nanoid();
   const found: Array<RelatedRow> = [];
   const take = async (withCover: boolean, forward: boolean) => {
     const want = limit - found.length;
@@ -243,8 +242,8 @@ export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<Bo
       FROM book_subjects bs
       JOIN books b ON b.id = bs.book_id
       WHERE bs.subject = ${subject}
-        AND ${forward ? sql`bs.book_id >= ${pivot}` : sql`bs.book_id < ${pivot}`}
-        AND b.source_type = 'catalog' AND b.id != ${book.id}
+        AND ${forward ? sql`bs.book_id > ${book.id}` : sql`bs.book_id < ${book.id}`}
+        AND b.source_type = 'catalog'
         AND ${withCover ? sql`b.cover_url IS NOT NULL` : sql`b.cover_url IS NULL`}
       ORDER BY bs.book_id
       LIMIT ${want}

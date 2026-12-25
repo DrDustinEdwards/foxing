@@ -194,10 +194,7 @@ export function useInvitePreview(code: string) {
 
 export function useJoinByCode() {
   const api = useApi();
-  return useWrite<
-    { code: string } & W.JoinReadInput,
-    W.JoinResult & { club: { id: string; slug: string | null } }
-  >({
+  return useWrite<{ code: string } & W.JoinReadInput, W.JoinResult>({
     write: ({ code, ...input }) => api.post(path`/join/${code}`, input),
     invalidates: () => [keys.reads],
   });

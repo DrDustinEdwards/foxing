@@ -4,14 +4,12 @@ import { readerKey } from "@/lib/api";
 
 /** The reader's own settings that live on the phone, and the pace it has measured. */
 export interface UserPrefs {
-  speedUnit: "wpm" | "pages_per_hour";
   /** The screen stays on while a book is open. */
   keepAwake: boolean;
   calibratedWpm: number | null;
 }
 
 export const DEFAULT_USER_PREFS: UserPrefs = {
-  speedUnit: "wpm",
   keepAwake: false,
   calibratedWpm: null,
 };

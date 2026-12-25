@@ -137,6 +137,14 @@ a:hover > .fx-entity {
 .fx-full {
   width: 100%;
 }
+/* A status line with nothing to say takes no room, and no gap, in the stack it sits in. */
+.fx-status:empty {
+  position: absolute;
+}
+/* Only there to find the control focus moves to (components/swap.tsx): its children lay out as its parent's. */
+.fx-swap {
+  display: contents;
+}
 /* A row ruled off from what is above it. */
 .fx-ruled {
   gap: var(--space-4);

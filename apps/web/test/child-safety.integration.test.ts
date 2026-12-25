@@ -51,7 +51,7 @@ const heldPost = async () => {
   });
   return ((await res.json()) as { post: { id: string } }).post.id;
 };
-const erase = (user: string) => deleteAccount(db(), user, {}, noMoney());
+const erase = (user: string) => deleteAccount(db(), user, {}, noMoney(), []);
 
 describe("child safety reports", () => {
   beforeEach(async () => {

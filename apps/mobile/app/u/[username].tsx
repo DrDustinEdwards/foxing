@@ -1,3 +1,4 @@
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { useLeave } from "@/lib/use-leave";
 import { Button } from "@/components/ui/button";
 import { useCloseFriend, useProfilePage } from "@foxing/client";
@@ -89,7 +90,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
   return (
     <>
       <ProfileHeader profile={profile}>
-        {page.hasWriterPage ? (
+        {WRITERS_OPEN && page.hasWriterPage ? (
           <Line
             tone="link"
             size={14}
@@ -176,13 +177,13 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                 }}
                 numberOfLines={4}
               >
-                "{h.selectedText}"
+                “{h.selectedText}”
               </Text>
               {h.bookTitle ? (
                 <Text
                   style={{
                     fontFamily: Fonts.ui,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: colors.textSecondary,
                     marginTop: 6,
                   }}

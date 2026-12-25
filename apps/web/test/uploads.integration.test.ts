@@ -24,7 +24,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { loader as ogBook } from "../app/routes/og-book";
-import { callApi, db, json, noMoney, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, db, fetchApi, json, noMoney, seedBook, seedUser, testApi } from "./test-api";
 
 // The card's drawing is WebAssembly this pool cannot load; what is tested is whose book gets one.
 vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response("card") }));
@@ -295,7 +295,7 @@ describe("uploaded books", () => {
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()
       .update(schema.profiles)
-      .set({ subscriptionTier: "plus" })
+      .set({ subscriptionTier: "plus", aiConsentAt: new Date() })
       .where(eq(schema.profiles.id, owner));
     let prompt = "";
     const caller = async (asked: unknown) => {
@@ -457,6 +457,86 @@ describe("uploaded books", () => {
     expect((await over.response).status).toBe(413);
   });
 
+  describe("over the API", () => {
+    const send = (init: {
+      method: string;
+      path: string;
+      user?: string;
+      body?: Uint8Array<ArrayBuffer>;
+      length?: number;
+    }) => {
+      const headers: Record<string, string> = {};
+      if (init.user) headers["x-test-user"] = init.user;
+      if (init.length !== undefined) headers["Content-Length"] = String(init.length);
+      return fetchApi(
+        testApi(),
+        new Request(`https://test.local${init.path}`, {
+          method: init.method,
+          headers,
+          body: init.body && new Blob([init.body]),
+        }),
+      );
+    };
+    const uploadsOf = (userId: string) =>
+      db().select().from(schema.books).where(eq(schema.books.addedBy, userId));
+    const stored = async () => (await env.MEDIA.list({ prefix: "reader/" })).objects.length;
+
+    it("refuses an upload that is signed out, has no length, or is longer than it said", async () => {
+      await seedUser("up-refused");
+      const bytes = await epub();
+      const before = await stored();
+      const post = { method: "POST", path: "/uploads", body: bytes };
+
+      expect((await send({ ...post, length: bytes.length })).status).toBe(401);
+      const noLength = await send({ ...post, user: "up-refused", length: 0 });
+      expect(noLength.status).toBe(411);
+      expect((await json<{ code: string }>(noLength)).code).toBe("length_required");
+      const noBody = await send({ method: "POST", path: "/uploads", user: "up-refused" });
+      expect(noBody.status).toBe(411);
+      // Ten bytes were declared and a whole book sent: none of it is kept.
+      const longer = await send({ ...post, user: "up-refused", length: 10 });
+      expect(longer.ok).toBe(false);
+
+      expect(await uploadsOf("up-refused")).toEqual([]);
+      expect(await stored()).toBe(before);
+    });
+
+    it("removes an upload for its owner only", async () => {
+      const [owner, other] = ["up-remover", "up-not-owner"];
+      await seedUser(owner);
+      await seedUser(other);
+      const { bookId, slug } = await add(owner, await epub());
+      await unpackUpload(db(), env.MEDIA, bookId);
+      const files = await keys(slug);
+      expect(files).toContain("book.epub");
+      const remove = (user?: string, id = bookId) =>
+        send({ method: "DELETE", path: `/uploads/${id}`, user });
+
+      expect((await remove()).status).toBe(401);
+      // Another reader's upload is not there to remove.
+      expect((await remove(other)).status).toBe(404);
+      expect(await row(bookId)).toMatchObject({ addedBy: owner });
+      expect(await keys(slug)).toEqual(files);
+
+      expect((await remove(owner)).status).toBe(200);
+      expect(await row(bookId)).toBeUndefined();
+      expect(await keys(slug)).toEqual([]);
+      expect((await remove(owner)).status).toBe(404);
+    });
+
+    it("never removes a catalog book", async () => {
+      await seedUser("up-admin");
+      await seedBook("up-not-an-upload", { addedBy: "up-admin" });
+      const res = await send({
+        method: "DELETE",
+        path: "/uploads/up-not-an-upload",
+        user: "up-admin",
+      });
+      expect(res.status).toBe(404);
+      expect(await row("up-not-an-upload")).toBeDefined();
+    });
+  });
+
   it("keeps to 40 MB and 50 books a reader", async () => {
     await seedUser("up-limit");
     const body = new Blob([]).stream();
@@ -502,7 +582,7 @@ describe("uploaded books", () => {
     const own = await add("up-self", await epub());
     await unpackUpload(db(), env.MEDIA, own.bookId);
     const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
-    await eraseAccountData(db(), "up-self", {}, noMoney());
+    await eraseAccountData(db(), "up-self", {}, noMoney(), []);
     expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
     await removeFiles();
     expect(await keys(own.slug)).toEqual([]);

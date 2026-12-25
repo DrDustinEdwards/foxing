@@ -196,11 +196,48 @@ describe("shop", () => {
     expect(sent.filter((s) => s.method === "POST")).toHaveLength(1);
   });
 
+  it("refuses an event Stripe did not sign: a made-up signature, another secret, or an old timestamp", async () => {
+    const body = JSON.stringify({
+      id: "evt_forged",
+      type: "checkout.session.completed",
+      data: { object: session },
+    });
+    const sign = async (secret: string, t = Math.floor(Date.now() / 1000)) =>
+      `t=${t},v1=${await hmacSha256Hex(secret, `${t}.${body}`)}`;
+    const sent = fakeVendors({ "POST /orders": { result: {} } });
+    const secrets = { ...open, STRIPE_PRICE_MONTHLY: "price_m", STRIPE_PRICE_ANNUAL: "price_y" };
+    const deliver = (signature?: string) =>
+      postJson(
+        "/webhooks/stripe",
+        body,
+        secrets,
+        signature ? { "stripe-signature": signature } : {},
+      );
+
+    for (const signature of [
+      undefined,
+      "forged",
+      await sign("another-secret"),
+      await sign(open.STRIPE_WEBHOOK_SECRET, Math.floor(Date.now() / 1000) - 3600),
+    ]) {
+      const res = await deliver(signature);
+      expect(res.status, String(signature)).toBeGreaterThanOrEqual(400);
+      expect(res.status, String(signature)).toBeLessThan(500);
+    }
+    // Nothing was ordered for any of them; the same body with Stripe's own signature is.
+    expect(sent).toEqual([]);
+    expect((await deliver(await sign(open.STRIPE_WEBHOOK_SECRET))).status).toBe(200);
+    expect(sent.filter((s) => s.method === "POST")).toHaveLength(1);
+  });
+
   it("sends nothing for an unpaid checkout, and leaves Foxing's own checkouts alone", async () => {
     const sent = fakeVendors({});
     await shop.fulfill("pf", { ...session, payment_status: "unpaid" });
     expect(sent).toEqual([]);
     expect(shop.isShopEvent({ type: "checkout.session.completed", object: session })).toBe(true);
+    // A leader's connected account cannot order from the shop at Foxing's cost.
+    const theirs = { type: "checkout.session.completed", object: session, account: "acct_1" };
+    expect(shop.isShopEvent(theirs)).toBe(false);
     expect(
       shop.isShopEvent({
         type: "checkout.session.completed",

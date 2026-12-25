@@ -75,7 +75,7 @@ const placeKey = (c: { href: string | null; fragment: string | null }) =>
 
 /**
  * Works a book's chapters out from its files (one read at a time) and stores them. A chapter already stored at the same place keeps
- * its id, title and body mark and has only its pieces set again, so running this twice changes nothing. Returns how many the file has.
+ * its id, title and body mark and has only its place and pieces set again, so running this twice changes nothing. Returns how many the file has.
  */
 export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): Promise<number> {
   const { chapters, readingOrder, lengths } = await extractChapters(read);
@@ -110,7 +110,7 @@ export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): 
         ? [
             db
               .update(bookChapters)
-              .set({ startProgression: c.startProgression, spans: spans[i] })
+              .set({ position: i, startProgression: c.startProgression, spans: spans[i] })
               .where(eq(bookChapters.id, id)),
           ]
         : [];
@@ -368,7 +368,10 @@ export async function mergeChapter(
   if (Math.abs(from - into) !== 1)
     throw domainErrors.validation("A chapter merges into the one just before or after it.");
   // A release keeps one file per chapter, so a merge would leave the folded one's text in none.
-  if (bookKind(book) === "release" && (await bookOrders(db, book.id)).length) throw boughtText();
+  if (bookKind(book) === "release")
+    throw domainErrors.conflict(
+      "A release's chapters are not merged. Move the text, then delete the chapter.",
+    );
 
   // The merged chapter starts where the earlier of the two did and covers what both covered.
   const [first, second] =
@@ -389,6 +392,8 @@ export async function mergeChapter(
       WHERE gone.read_through_id = reader_chapters.read_through_id AND gone.chapter_id = `);
   const earliest = (column: string) =>
     sql`min(coalesce(${sql.raw(column)}, ${twin(column)}${src})), coalesce(${twin(column)}${src}), ${sql.raw(column)}))`;
+  // SQLite's max of two is null when either is: the merged chapter is finished only by a reader who finished both.
+  const bothFinished = sql`max(finished_at, ${twin("finished_at")}${src}))`;
   const bothInRead = (table: string) =>
     sql`chapter_id = ${src} AND club_id IN (SELECT t.club_id FROM ${sql.raw(table)} t WHERE t.chapter_id = ${dst})`;
   await db.batch([
@@ -405,12 +410,13 @@ export async function mergeChapter(
       .update(clubMeetings)
       .set({ toChapterId: intoChapterId })
       .where(eq(clubMeetings.toChapterId, chapterId)),
-    // A reader with a record of both chapters keeps the earliest of each time, and a reveal; a record of this one alone moves over.
+    // A reader with a record of both chapters keeps the earlier time they reached or revealed either, and the later of the two
+    // finishes; a record of this one alone moves over.
     db
       .update(readerChapters)
       .set({
         reachedAt: earliest("reached_at"),
-        finishedAt: earliest("finished_at"),
+        finishedAt: bothFinished,
         revealedAt: earliest("revealed_at"),
       })
       .where(

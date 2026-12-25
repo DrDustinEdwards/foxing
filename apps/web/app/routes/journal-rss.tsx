@@ -22,7 +22,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       title: p.title,
       html: null,
       description: p.excerpt,
-      publishAt: p.publishedAt ?? p.createdAt,
+      publishAt: p.publishedAt,
       tags: p.tags ?? [],
     })),
   });

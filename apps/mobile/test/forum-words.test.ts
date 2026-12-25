@@ -43,7 +43,7 @@ describe("a book's talk page", () => {
 
   it("words an empty list of discussions", () => {
     expect(noThreadsLine(null)).toBe("No discussions yet.");
-    expect(noThreadsLine({ isPending: true, isError: false })).toBe("Searching...");
+    expect(noThreadsLine({ isPending: true, isError: false })).toBe("Searching…");
     expect(noThreadsLine({ isPending: false, isError: true })).toBe(
       "The search did not work. Try again.",
     );

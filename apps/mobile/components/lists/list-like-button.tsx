@@ -22,7 +22,7 @@ export function ListLikeButton({ listId, liked, count }: Props) {
         hitSlop={10}
         accessibilityRole="button"
         accessibilityState={{ selected: liked }}
-        accessibilityLabel={liked ? "Unlike this list" : "Like this list"}
+        accessibilityLabel={`${liked ? "Unlike this list" : "Like this list"}, ${count} ${count === 1 ? "like" : "likes"}`}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -33,7 +33,7 @@ export function ListLikeButton({ listId, liked, count }: Props) {
       >
         <Heart color={color} size={16} weight={liked ? "fill" : "regular"} />
         {count > 0 ? (
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color }}>{count}</Text>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color }}>{count}</Text>
         ) : null}
       </Pressable>
       <Problem error={reaction.error} />

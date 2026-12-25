@@ -43,16 +43,25 @@ describe("cleanBookMarkup", () => {
     expect(await clean(declared)).toBe(declared);
   });
 
-  it("keeps entities, empty elements and comments as written, and CDATA as text", async () => {
-    const input = '<p class="x">a&nbsp;b<br/><span></span><!--c--></p>';
+  it("keeps entities and empty elements as written, and CDATA as text", async () => {
+    const input = '<p class="x">a&nbsp;b<br/><span></span></p>';
     expect(await clean(input)).toBe(input);
     expect(await clean("<p><![CDATA[<script>x</script>]]></p>")).not.toContain("<script");
+  });
+
+  it("drops comments, which a browser reading the page as HTML ends sooner than this parser does", async () => {
+    expect(await clean("<p>a<!--c-->b</p>")).toBe("<p>ab</p>");
+    for (const open of ["<!-->", "<!--->"])
+      expect(
+        await clean(`<p>${open}<script>alert(1)</script><img src="x" onerror="y"/>--></p>`),
+      ).toBe("<p></p>");
   });
 
   it("fetches nothing from elsewhere: no remote picture, stylesheet or entity, while a link stays", async () => {
     const out = await clean(
       '<?xml-stylesheet href="https://x.example/a.css"?><!DOCTYPE html [<!ENTITY a SYSTEM "https://x.example/b">]>' +
         '<html><head><meta name="title" content="A refreshing read"/></head><body><img src="https://x.example/p.png"/>' +
+        '<link rel="preload" as="image" imagesrcset="https://x.example/p.png 2x"/>' +
         '<img src="//x.example/p.png"/><a href="https://x.example/">e</a></body></html>',
     );
     expect(out.match(/x\.example/g)).toHaveLength(1);

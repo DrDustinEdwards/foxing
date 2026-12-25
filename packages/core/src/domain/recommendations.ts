@@ -6,6 +6,7 @@ import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anth
 import { checkProse } from "@dustinedwards/site-runtime/prose";
 import {
   MODELS,
+  agreedToAi,
   aiAllowed,
   estimateCostCents,
   reserveCents,
@@ -32,6 +33,8 @@ export interface RecommendationSet {
   isPlus: boolean;
   /** A Plus reader with no answer kept from the AI: asking it now would give them one. */
   canAsk: boolean;
+  /** A Plus reader with no answer kept who has not agreed to AI help: the screen shows that step, and nothing of theirs is sent. */
+  consentRequired: boolean;
 }
 
 interface RecKv {
@@ -461,17 +464,23 @@ export async function getRecommendations(
     rated,
     new Set(Object.keys(statuses)),
   );
-  if (dataRanked.length === 0) {
-    return { recommendations: [], aiPersonalized: false, isPlus, canAsk: false };
-  }
+  const none = {
+    recommendations: [],
+    aiPersonalized: false,
+    isPlus,
+    canAsk: false,
+    consentRequired: false,
+  };
+  if (dataRanked.length === 0) return none;
   const dataTop = dataRanked.slice(0, TARGET).map(toRec);
 
   const { caller, kv } = deps;
-  const data = { recommendations: dataTop, aiPersonalized: false, isPlus, canAsk: false };
+  const data = { ...none, recommendations: dataTop };
   if (!isPlus || !kv) return data;
   try {
     const cached = deps.refresh ? null : await kv.get(recsKey(userId));
     let ai = cached ? resolveCached(cached, dataRanked) : null;
+    if (!ai && !agreedToAi(profile)) return { ...data, consentRequired: true };
     if (!ai && !caller) return { ...data, canAsk: true };
     if (!ai && caller) {
       // The model is told only of books whose writer or uploader lets AI near them.

@@ -4,12 +4,11 @@ import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { and, eq } from "drizzle-orm";
 import { ownsBook } from "../repositories/bought";
 import { type Db } from "../db";
-import { bookRights, books, clubMembers, clubs } from "../schema";
+import { bookRights, books } from "../schema";
 import { epubStream } from "./book-file";
 import { fileKey, listChapters } from "./chapters";
 import { domainErrors } from "./errors";
-import { isActiveMember } from "./membership";
-import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter } from "./read-gate";
+import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter, writerSeats } from "./read-gate";
 import {
   releaseEpubFiles,
   releaseFileVersion,
@@ -73,16 +72,9 @@ async function packed(db: Db, bucket: R2Bucket, book: Book, chapters: Chapter[])
   };
 }
 
-/** Whether this person bought the book, or holds a seat in a read of it. */
-async function hasFile(db: Db, bookId: string, userId: string): Promise<boolean> {
-  if (await ownsBook(db, bookId, userId)) return true;
-  const seats = await db
-    .select({ status: clubMembers.status })
-    .from(clubMembers)
-    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(and(eq(clubMembers.userId, userId), eq(clubs.currentBookId, bookId)));
-  return seats.some((s) => isActiveMember(s.status));
-}
+/** Whether this person bought the book, or holds a seat in a read of it that its writer leads: the seats the gate counts (bookAccess). */
+const hasFile = async (db: Db, book: Book, userId: string): Promise<boolean> =>
+  (await ownsBook(db, book.id, userId)) || (await writerSeats(db, book, userId)).length > 0;
 
 /**
  * The finished book as one EPUB: for its writer at any time, and for a seat once every chapter of their read has opened. It is also the
@@ -104,7 +96,7 @@ export async function releaseEpub(
   if (!book || !access || !chapters.every((c) => mayOpenChapter(access, c.id)))
     throw domainErrors.notFound("Release not found.");
   // What a writer's page opens, to members or to anyone, is read here: the file is what the writer sells.
-  if (book.addedBy !== viewerId && !(await hasFile(db, book.id, viewerId)))
+  if (book.addedBy !== viewerId && !(await hasFile(db, book, viewerId)))
     throw domainErrors.notFound("Release not found.");
   if (chapters.length === 0)
     throw domainErrors.conflict(

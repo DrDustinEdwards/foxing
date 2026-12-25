@@ -85,7 +85,7 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
 export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
   await db
     .update(orders)
-    .set({ transfer })
+    .set({ transfer, updatedAt: new Date() })
     .where(
       and(
         eq(orders.clubId, clubId),
@@ -138,7 +138,7 @@ export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
 export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
   const rows = await db
     .update(orders)
-    .set({ status: "expired" })
+    .set({ status: "expired", updatedAt: now })
     .where(
       and(
         eq(orders.status, "pending"),

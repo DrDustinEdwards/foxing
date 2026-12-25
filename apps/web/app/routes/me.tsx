@@ -1,14 +1,14 @@
 import { catalogRepo, views } from "@foxing/core";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { personName } from "@foxing/client/read-words";
-import { formatDate } from "capsomer/behavior/time";
+import { formatDate, knownZone } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
-import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINKS } from "~/lib/record-links";
 import type { Route } from "./+types/me";
 import "~/styles/stats.css";
 import { noindexPageMeta } from "~/lib/seo";
@@ -19,7 +19,7 @@ export function meta() {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, user, profile } = await requireProfile(context, request);
-  const stats = await views.stats(db, user.id);
+  const stats = await views.stats(db, user.id, Date.now(), profile);
   return {
     profile: {
       username: profile.username,
@@ -28,7 +28,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       bio: profile.bio,
       favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
     },
-    joined: formatDate(profile.createdAt, { style: "monthYear" }),
+    joined: formatDate(profile.createdAt, {
+      style: "monthYear",
+      zone: knownZone(profile.timezone),
+    }),
     year: stats.year,
     finished: stats.finishedThisYear,
     target: stats.booksYearGoalTarget,
@@ -46,14 +49,15 @@ const ROWS = [
   },
   {
     title: "What you kept",
-    links: [...COLLECTION_LINKS.slice(2), VOCABULARY_LINK],
+    links: [...COLLECTION_LINKS.slice(2), ...VOCABULARY_LINKS],
   },
   {
     title: "People",
     links: [
       { to: "/messages", label: "Messages" },
       { to: "/notifications", label: "Notifications" },
-      { to: "/feed", label: "Friends and following" },
+      { to: "/feed", label: "Friends" },
+      { to: "/people", label: "People" },
     ],
   },
 ];

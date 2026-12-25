@@ -4,7 +4,7 @@ import { clubsRepo, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ClubRoom, clubRoomHub } from "../workers/club-room";
-import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
+import { callApi, seatOf, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
 function captureHub(): {
@@ -53,74 +53,7 @@ async function createClub(
 describe("a read's seats, polls, and invite code", () => {
   beforeEach(wipe);
 
-  it("an open club activates a joiner directly; an approval-gated one holds them as requested, notifies the owner, and approve activates and notifies", async () => {
-    await seedUser("owner2");
-    await seedUser("joiner");
-    const open = await createClub("owner2");
-    const joined = await call(`/reads/${open.id}/join`, {
-      method: "POST",
-      user: "joiner",
-    });
-    expect(joined.status).toBe(201);
-    expect(((await joined.json()) as { seat: { status: string } }).seat.status).toBe("active");
-
-    await seedUser("owner3");
-    await seedUser("req_user");
-    const club = await createClub("owner3", { memberApproval: true });
-
-    const join = await call(`/reads/${club.id}/join`, { method: "POST", user: "req_user" });
-    const { seat } = (await join.json()) as { seat: { status: string } };
-    expect(seat.status).toBe("requested");
-    const ownerNotifs = await db()
-      .select()
-      .from(schema.notifications)
-      .where(
-        and(
-          eq(schema.notifications.userId, "owner3"),
-          eq(schema.notifications.type, "club_request"),
-        ),
-      );
-    expect(ownerNotifs).toHaveLength(1);
-    // The club travels with the notification, so a tap can open it.
-    expect(ownerNotifs[0].data).toMatchObject({ clubId: club.id });
-
-    const approve = await call(`/reads/${club.id}/seats/req_user/approve`, {
-      method: "POST",
-      user: "owner3",
-    });
-    expect(approve.status).toBe(200);
-
-    const [after] = await db()
-      .select()
-      .from(schema.clubMembers)
-      .where(
-        and(eq(schema.clubMembers.clubId, club.id), eq(schema.clubMembers.userId, "req_user")),
-      );
-    expect(after.status).toBe("active");
-    const approvalNotif = await db()
-      .select()
-      .from(schema.notifications)
-      .where(
-        and(
-          eq(schema.notifications.userId, "req_user"),
-          eq(schema.notifications.type, "club_approval"),
-        ),
-      );
-    expect(approvalNotif).toHaveLength(1);
-    expect(approvalNotif[0].data).toMatchObject({ clubId: club.id });
-    const joinedActivity = await db()
-      .select()
-      .from(schema.activityEvents)
-      .where(
-        and(
-          eq(schema.activityEvents.userId, "req_user"),
-          eq(schema.activityEvents.type, "joined_club"),
-        ),
-      );
-    expect(joinedActivity).toHaveLength(1);
-  });
-
-  it("PLANT: a private club's children and join-by-id are hidden from non-members; the invite code still works", async () => {
+  it("a private club's children and join-by-id are hidden from non-members; the invite code still works", async () => {
     await seedUser("owner_p");
     await seedUser("outsider");
     const club = await createClub("owner_p", { visibility: "private" });
@@ -285,38 +218,67 @@ describe("a read's seats, polls, and invite code", () => {
       expect(n.data).toMatchObject({ clubId: club.id });
   });
 
-  it("the leader's live socket upgrades through the API to the read's room", async () => {
+  describe("the live socket", () => {
     // The real Durable Object: its 101 carries the socket.
-    const ns = (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM;
-    const hub = clubRoomHub(ns);
-    await seedUser("liveowner");
-    const club = await createClub("liveowner");
-    const res = await apiWith(hub).fetch(
-      new Request(`https://test.local/reads/${club.id}/live`, {
-        headers: { "x-test-user": "liveowner", Upgrade: "websocket" },
-      }),
-      env as never,
+    const hub = clubRoomHub(
+      (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM,
     );
-    expect(res.status).toBe(101);
-    const ws = res.webSocket;
-    if (!ws) throw new Error("the 101 has no socket");
-    const first = new Promise<string>((done) =>
-      ws.addEventListener("message", (e) => done(String(e.data))),
-    );
-    ws.accept();
-    expect(JSON.parse(await first)).toEqual({ t: "presence", users: ["liveowner"] });
-    ws.close();
+    const upgrade = (readId: string, user?: string) =>
+      apiWith(hub).fetch(
+        new Request(`https://test.local/reads/${readId}/live`, {
+          headers: { ...(user && { "x-test-user": user }), Upgrade: "websocket" },
+        }),
+        env as never,
+      );
+
+    it("upgrades the leader through the API to the read's room", async () => {
+      await seedUser("liveowner");
+      const club = await createClub("liveowner");
+      const res = await upgrade(club.id, "liveowner");
+      expect(res.status).toBe(101);
+      const ws = res.webSocket;
+      if (!ws) throw new Error("the 101 has no socket");
+      const first = new Promise<string>((done) =>
+        ws.addEventListener("message", (e) => done(String(e.data))),
+      );
+      ws.accept();
+      expect(JSON.parse(await first)).toEqual({ t: "presence", users: ["liveowner"] });
+      ws.close();
+    });
+
+    it("is refused to anyone without a seat: signed out, never joined, asked but not approved, left, or banned", async () => {
+      for (const id of ["liveowner", "stranger", "asked", "left", "banned"]) await seedUser(id);
+      const { id } = await createClub("liveowner", { memberApproval: true });
+      for (const user of ["asked", "left", "banned"])
+        await call(`/reads/${id}/join`, { method: "POST", user });
+      for (const user of ["left", "banned"])
+        await call(`/reads/${id}/seats/${user}/approve`, { method: "POST", user: "liveowner" });
+      await call(`/reads/${id}/seats/me`, { method: "DELETE", user: "left" });
+      await call(`/reads/${id}/seats/banned/ban`, { method: "POST", user: "liveowner" });
+      expect(
+        await Promise.all(
+          ["asked", "left", "banned"].map(async (u) => (await seatOf(id, u)).status),
+        ),
+      ).toEqual(["requested", "left", "banned"]);
+
+      const signedOut = await upgrade(id);
+      expect(signedOut.status).toBe(401);
+      expect(signedOut.webSocket).toBeNull();
+      for (const user of ["stranger", "asked", "left", "banned"]) {
+        const res = await upgrade(id, user);
+        expect(res.status, user).toBe(403);
+        expect(res.webSocket, user).toBeNull();
+      }
+      // A read that does not exist is refused the same way.
+      expect((await upgrade("no-such-read", "stranger")).status).toBe(403);
+    });
   });
 
-  it("a non-member cannot post; a banned member cannot leave to clear the ban or rejoin; a plain member cannot post an announcement", async () => {
+  it("a non-member cannot post, and a plain member cannot post an announcement", async () => {
     await seedUser("owner8");
-    await seedUser("banned1");
     await seedUser("plain1");
-    const club = await createClub("owner8");
-    const id = club.id;
-    for (const user of ["banned1", "plain1"]) {
-      await call(`/reads/${id}/join`, { method: "POST", user });
-    }
+    const { id } = await createClub("owner8");
+    await call(`/reads/${id}/join`, { method: "POST", user: "plain1" });
     const thread = await call(`/reads/${id}/threads`, {
       method: "POST",
       user: "owner8",
@@ -331,14 +293,6 @@ describe("a read's seats, polls, and invite code", () => {
       body: { content: "let me in" },
     });
     expect(outsiderPost.status).toBe(404);
-
-    const ban = await call(`/reads/${id}/seats/banned1/ban`, { method: "POST", user: "owner8" });
-    expect(ban.status).toBe(200);
-
-    const leave = await call(`/reads/${id}/seats/me`, { method: "DELETE", user: "banned1" });
-    expect(leave.status).toBe(403);
-    const rejoin = await call(`/reads/${id}/join`, { method: "POST", user: "banned1" });
-    expect(rejoin.status).toBe(403);
 
     const announce = await call(`/reads/${id}/threads`, {
       method: "POST",

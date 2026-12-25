@@ -48,14 +48,14 @@ export const readRoutes = new Hono<Env>();
 export const readBilling = (c: Context<Env>) =>
   seatBilling(money(c), (email) => isAdminEmail(c.env, email));
 
-export const affiliateOf = (c: Context<Env>) => ({
+const affiliateOf = (c: Context<Env>) => ({
   bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
   amazonTag: c.env.AMAZON_ASSOC_TAG || null,
 });
 
-const pageOptions = (c: Context<Env>) => ({
-  code: c.req.query("code"),
-  billing: readBilling(c),
+/** What a read's or a club's page is asked with: the invite code in the address, and where its book links go. */
+export const pageOptions = (c: Context<Env>) => ({
+  code: queryText(c, "code"),
   affiliate: affiliateOf(c),
 });
 
@@ -88,7 +88,10 @@ readRoutes.get("/reads/mine", async (c) => {
 
 readRoutes.get("/reads/:idOrSlug", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
-  const page = await views.readPage(c.get("db"), c.req.param("idOrSlug"), viewerId, pageOptions(c));
+  const page = await views.readPage(c.get("db"), c.req.param("idOrSlug"), viewerId, {
+    ...pageOptions(c),
+    billing: readBilling(c),
+  });
   if (!page) throw errors.notFound("Read not found.");
   return c.json(page);
 });
@@ -247,7 +250,7 @@ readRoutes.post("/reads/:id/invites", rateLimit("write"), async (c) => {
 readRoutes.get("/reads/:id/joining", async (c) => {
   const session = requireSession(c);
   return c.json(
-    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, c.req.query("code")),
+    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, queryText(c, "code")),
   );
 });
 
@@ -411,7 +414,7 @@ async function emailsOf(c: Context<Env>, action: "read.emails.read" | "read.emai
   return emails;
 }
 
-readRoutes.get("/reads/:id/emails", async (c) =>
+readRoutes.get("/reads/:id/emails", rateLimit("read"), async (c) =>
   c.json({ emails: await emailsOf(c, "read.emails.read") }),
 );
 

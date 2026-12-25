@@ -1,7 +1,7 @@
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
   callApi(testApi({ checkAdminAccess: async () => true }), path, req);
@@ -21,26 +21,8 @@ async function annotation(id: string, userId: string, fields: Record<string, unk
 
 describe("blocks and reports", () => {
   beforeEach(async () => {
+    await wipe();
     const d = db();
-    for (const t of [
-      schema.reports,
-      schema.blocks,
-      schema.adminAuditLog,
-      schema.annotations,
-      schema.diaryEntries,
-      schema.readingLists,
-      schema.closeFriends,
-      schema.follows,
-      schema.clubPosts,
-      schema.clubThreads,
-      schema.clubMembers,
-      schema.clubs,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ]) {
-      await d.delete(t);
-    }
     for (const id of ["ana", "bob", "cy"]) await seedUser(id);
     await seedBook("b1");
     await d.insert(schema.clubs).values({
@@ -140,6 +122,22 @@ describe("blocks and reports", () => {
       ).items;
     const [item] = await open();
     expect(item).toMatchObject({ content: "from bob", reported: "bob", reporter: "cy" });
+
+    // What a profile's report says is the profile; a report whose own text is gone never shows the person's bio in its place.
+    await db()
+      .update(schema.profiles)
+      .set({ bio: "About bob" })
+      .where(eq(schema.profiles.id, "bob"));
+    const about = { reporterId: "cy", reportedUserId: "bob", reason: "spam" };
+    await db()
+      .insert(schema.reports)
+      .values([
+        { ...about, id: "r-profile", targetType: "profile", targetId: "bob" },
+        { ...about, id: "r-message", targetType: "message", targetId: "gone" },
+      ]);
+    const shown = Object.fromEntries((await open()).map((r) => [r.id, r.content]));
+    expect(shown).toMatchObject({ "r-profile": "About bob", "r-message": null });
+    await db().delete(schema.reports).where(eq(schema.reports.reason, "spam"));
 
     const close = () =>
       call(`/admin/reports/${item.id}`, {

@@ -176,6 +176,9 @@ function Swatch({ color, size }: { color: HighlightColor; size: number }) {
         height: size,
         borderRadius: size / 2,
         backgroundColor: highlightSwatch(colors, color),
+        // Yellow and amber are too light to be told from the card without one.
+        borderWidth: 1,
+        borderColor: colors.textSecondary,
       }}
     />
   );

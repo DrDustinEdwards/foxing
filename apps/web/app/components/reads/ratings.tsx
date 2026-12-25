@@ -5,12 +5,13 @@ import { starsWords } from "@foxing/client/talk-words";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";
 import { useState } from "react";
-import { FormError } from "~/components/ui";
+import { FormError, Status } from "~/components/ui";
 
 export function Ratings({ readId }: { readId: string }) {
   const ratings = useRatings(readId);
   const share = useShareRating();
   const [none, setNone] = useState(false);
+  const [saved, setSaved] = useState(false);
   if (!ratings) return null;
   const { mine, shared, rates, words, open, reveal } = ratings;
 
@@ -28,8 +29,11 @@ export function Ratings({ readId }: { readId: string }) {
             const form = new FormData(e.currentTarget);
             const ratingHalf = Math.round(Number(form.get("ratingHalf")) * 2);
             setNone(ratingHalf < 1);
+            setSaved(false);
             if (ratingHalf >= 1)
-              share.fire({ readId, ratingHalf, share: form.get("share") === "on" });
+              void share
+                .run({ readId, ratingHalf, share: form.get("share") === "on" })
+                .then((done) => setSaved(!!done));
           }}
         >
           <RatingInput name="ratingHalf" label="Your rating" defaultValue={(mine ?? 0) / 2} />
@@ -42,6 +46,7 @@ export function Ratings({ readId }: { readId: string }) {
           <button type="submit" className="cap-btn" data-size="sm" disabled={share.pending}>
             {share.pending ? "Saving..." : "Save rating"}
           </button>
+          <Status>{saved ? "Saved." : null}</Status>
           <FormError error={none ? "Choose your stars first." : share.error} />
         </form>
       ) : null}

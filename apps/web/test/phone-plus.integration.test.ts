@@ -1,9 +1,9 @@
 // Plus bought in a phone app, through its store and RevenueCat.
 import { env } from "cloudflare:test";
-import { orderEvents, ordersRepo, schema } from "@foxing/core";
+import { deleteAccount, orderEvents, ordersRepo, schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type Call, type Fake, fakeStripe, post, profileOf } from "./money";
-import { callApi, seedUser, DAY, db, json, wipe } from "./test-api";
+import { callApi, seedUser, DAY, db, json, noMoney, wipe } from "./test-api";
 
 beforeEach(wipe);
 
@@ -148,7 +148,8 @@ describe("Plus bought in the phone app", () => {
     await seedUser("reader");
     await hook(f, event("rc_1", "INITIAL_PURCHASE"));
     // Deleting the account keeps the order without its buyer; the store goes on charging.
-    await db().update(schema.orders).set({ userId: null });
+    await deleteAccount(db(), "reader", {}, noMoney(), []);
+    expect(await db().select().from(schema.orders)).toMatchObject([{ userId: null }]);
     await seedUser("again");
     await hook(
       f,

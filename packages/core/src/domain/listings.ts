@@ -31,7 +31,7 @@ const bookRef = {
 async function addListing(
   db: Db,
   userId: string,
-  book: { title: string; author: string; isbn13?: string | null; coverUrl?: string | null },
+  book: { title: string; author: string; isbn13?: string | null },
   chapters: { title: string; isBody?: boolean }[],
 ): Promise<BookChapters & { book: BookRef }> {
   const [{ n }] = await db
@@ -59,7 +59,6 @@ async function addListing(
       author: book.author,
       slug: bookSlug("l"),
       isbn13: book.isbn13 ?? null,
-      coverUrl: book.coverUrl ?? null,
       source: "listing",
       sourceType: "community",
       language: "en",

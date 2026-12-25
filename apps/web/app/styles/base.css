@@ -80,7 +80,7 @@
 .cover-img-fallback > span,
 .cap-legal .cap-legal-title {
   font-family: var(--display);
-  font-weight: 800;
+  font-weight: var(--weight-heavy);
   font-stretch: var(--title-stretch);
   text-transform: var(--title-case);
   line-height: var(--title-leading);
@@ -92,7 +92,6 @@
   font-size: clamp(3.5rem, 2rem + 7vw, 9rem);
   line-height: 0.92;
 }
-.fx-head[data-size="page"],
 .fx-page-title,
 .fx-title-1,
 .fx-journal-post-title {
@@ -239,7 +238,7 @@ a.fx-row:hover {
 }
 .group-label {
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--dim);
 }
 /* A see-through gray, which stands off a block and off the page's ground alike. */
@@ -256,7 +255,7 @@ a.fx-row:hover {
   border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--text);
   white-space: nowrap;
 }
@@ -342,7 +341,7 @@ textarea.cap-input {
   --cap-btn-bg: var(--surface);
   --cap-btn-line: transparent;
   --cap-btn-hover: var(--fx-hover);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .cap-btn[data-variant="primary"] {
   --cap-btn-bg: var(--primary);
@@ -381,7 +380,7 @@ textarea.cap-input {
 }
 .cap-chip {
   border-color: transparent;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 /* In forced colors Capsomer's own highlight says it. */
 @media (forced-colors: none) {
@@ -419,7 +418,7 @@ textarea.cap-input {
 }
 section > h2.cap-title[data-size="4"],
 section > .cap-spread > h2.cap-title[data-size="4"] {
-  font-weight: 800;
+  font-weight: var(--weight-heavy);
   font-stretch: var(--title-stretch);
   text-transform: var(--title-case);
 }

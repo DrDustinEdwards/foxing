@@ -36,7 +36,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
               fontFamily: Fonts.ui,
               fontSize: 12,
               color: colors.textSecondary,
-              marginLeft: 10,
+              marginLeft: book.rating ? 10 : 0,
             }}
           >
             {book.ratingCount > 0 ? `${count(book.ratingCount, "rating")}, ` : ""}
@@ -59,7 +59,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
                 <Text
                   style={{
                     fontFamily: Fonts.uiMedium,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: colors.textPrimary,
                   }}
                   numberOfLines={1}

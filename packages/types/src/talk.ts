@@ -280,8 +280,6 @@ export type ReadLiveMessage =
   | { t: "thread"; threadId: string; chapterId: string | null }
   | { t: "post"; threadId: string; chapterId: string | null }
   | { t: "note"; chapterId: string }
-  | { t: "schedule" }
-  | { t: "seat" }
   | { t: "tally"; pollId: string; tallies: Record<string, number>; closed?: boolean }
   | { t: "pong" };
 

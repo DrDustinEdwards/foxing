@@ -18,12 +18,15 @@ export function BookDone({
   title,
   coverUrl,
   days,
+  next,
   onShare,
 }: {
   bookId: string;
   title: string;
   coverUrl: string | null;
   days: number | null;
+  /** The next book of its series, when it has one. */
+  next: { slug: string; title: string } | null;
   onShare: () => void;
 }) {
   const colors = useColors();
@@ -120,8 +123,8 @@ export function BookDone({
         <Button
           wide
           tone="white"
-          label="Pick the next one"
-          onPress={() => router.replace("/(tabs)/browse")}
+          label={next ? `Next in the series: ${next.title}` : "Pick the next one"}
+          onPress={() => router.replace(next ? `/book/${next.slug}` : "/(tabs)/browse")}
         />
       </View>
     </Screen>

@@ -13,8 +13,10 @@ import { gated } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-release";
 import "~/styles/clubs.css";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
+  requireOpen("write/:id");
   const { db, user } = await requireProfile(context, request);
   // Not found for anyone but the writer: core answers with a 404 DomainError.
   return { release: await gated(() => releasesDomain.getRelease(db, user.id, params.id)) };

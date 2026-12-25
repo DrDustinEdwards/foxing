@@ -39,6 +39,8 @@ async function textHtml(body: string | null): Promise<string | null> {
     file: "book-text",
     body,
     resolveImage: async () => null,
+    // The same output scan the Journal's render turns on: some of this text is a model's.
+    options: { assertSafe: true },
   });
   return html;
 }
@@ -58,20 +60,20 @@ async function chapterBars(
   db: Db,
   bucket: R2Bucket | undefined,
   userId: string | null,
-  bookId: string,
+  row: catalogRepo.Book,
 ) {
-  const row = await catalogRepo.getBookById(db, bookId, userId);
-  const chapters = row ? await bodyBars(db, bucket, userId, row) : [];
+  const chapters = await bodyBars(db, bucket, userId, row);
   return {
     chapters,
-    read: userId && chapters.length ? await finishedChapterIds(db, userId, bookId) : [],
+    read: userId && chapters.length ? await finishedChapterIds(db, userId, row.id) : [],
   };
 }
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
-  const page = await views.bookFacts(db, params.slug, affiliateConfig(env));
-  if (!page) throw new Response("Not found", { status: 404 });
+  const row = await catalogRepo.getPublicBook(db, params.slug);
+  if (!row) throw new Response("Not found", { status: 404 });
+  const page = await views.bookFacts(db, row, affiliateConfig(env));
   if (page.book.slug !== params.slug) {
     // One 301 to the book's own address (renameRedirect), so each book keeps one URL.
     const canonical = page.book.slug;
@@ -94,7 +96,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 
   // The chapters, their minutes, and the ones this reader has finished. A book with no text to count has none, and its page
   // says its length in words; so does one whose chapters could not be read.
-  const { chapters, read } = await chapterBars(db, env.MEDIA, userId, book.id).catch(
+  const { chapters, read } = await chapterBars(db, env.MEDIA, userId, row).catch(
     (error: unknown) => {
       logEvent("book_chapters_failed", { bookId: book.id, error }, { level: "error" });
       return { chapters: [], read: [] };

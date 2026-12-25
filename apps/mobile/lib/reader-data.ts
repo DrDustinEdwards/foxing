@@ -1,9 +1,9 @@
 import { keys, useBookNotes, useMyAnnotations } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { encodeLocator } from "@/components/reader/readium-helpers";
-import { queueWrite } from "./api";
+import { queryClient, queueWrite } from "./api";
 import { clientId } from "./sync-queue";
 
 export type NewMine = Pick<
@@ -40,6 +40,52 @@ export function queuedNote(id: string, a: Omit<W.SaveNoteInput, "id">): W.ReadNo
   };
 }
 
+/**
+ * Changes one of the reader's own notes, or with no fields deletes it. It goes through the queue, so it holds with no connection,
+ * and shows at once in the lists under Me and in the book's margin. False, and the reader is told, when the phone could not keep it.
+ */
+export async function changeNote(
+  { id, bookId }: { id: string; bookId: string | null },
+  fields: W.UpdateNoteInput | null,
+): Promise<boolean> {
+  const kept = await queueWrite(
+    fields
+      ? { id, resource: "annotation", verb: "update", payload: fields }
+      : { id, resource: "annotation", verb: "delete" },
+  );
+  if (!kept) return false;
+  const apply = <N extends W.ReadNote>(notes: N[]): N[] =>
+    fields
+      ? notes.map((n) => (n.id === id ? { ...n, ...fields } : n))
+      : notes.filter((n) => n.id !== id);
+  queryClient.setQueriesData<InfiniteData<W.MyNotesPage>>(
+    { queryKey: keys.allMyAnnotations },
+    (all) => all && { ...all, pages: all.pages.map((p) => ({ ...p, notes: apply(p.notes) })) },
+  );
+  // Every read's answer for this book holds the reader's own notes.
+  if (bookId)
+    queryClient.setQueriesData<W.BookNotes>(
+      { queryKey: keys.annotations(bookId) },
+      (l) => l && { ...l, mine: apply(l.mine) },
+    );
+  return true;
+}
+
+/** Marks a saved word mastered or not, through the queue like the save that made it. The server reads a word's op whole. */
+export async function setMastered(w: W.VocabularyWord, mastered: boolean): Promise<void> {
+  const { id, word, definition } = w;
+  const kept = await queueWrite({
+    id,
+    resource: "vocabulary",
+    verb: "update",
+    payload: { word, definition, mastered },
+  });
+  if (kept)
+    queryClient.setQueryData<W.VocabularyWord[]>(keys.vocabulary, (words) =>
+      words?.map((each) => (each.id === id ? { ...each, mastered } : each)),
+    );
+}
+
 export function useReaderWrites(bookId: string | null) {
   const qc = useQueryClient();
   return useMemo(() => {
@@ -61,8 +107,7 @@ export function useReaderWrites(bookId: string | null) {
         return id;
       },
       removeAnnotation(id: string) {
-        patchMine((mine) => mine.filter((m) => m.id !== id));
-        void queueWrite({ id, resource: "annotation", verb: "delete" });
+        void changeNote({ id, bookId }, null);
       },
       saveBook(fields: {
         status?: W.ShelfStatus;

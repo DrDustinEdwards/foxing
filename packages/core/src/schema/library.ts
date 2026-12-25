@@ -204,7 +204,7 @@ export const readingGoals = sqliteTable(
   {
     id: idPk(),
     userId: cascadeFk("user_id", () => user.id),
-    type: text("type").notNull(), // books | pages | minutes
+    type: text("type").notNull(), // books (enums.ts goalType)
     target: integer("target").notNull(),
     periodType: text("period_type").notNull(), // year | month | week
     year: integer("year").notNull(),
@@ -234,7 +234,7 @@ export const vocabulary = sqliteTable(
     lookedUpAt: ts("looked_up_at").notNull(),
     createdAt: createdAt(),
     // Nullable so the additive migration needs no backfill default (SQLite forbids a
-    // NOT NULL ADD COLUMN without one). Sync coalesces null -> created_at for LWW/pull.
+    // NOT NULL ADD COLUMN without one). Sync coalesces null -> created_at for LWW.
     updatedAt: ts("updated_at"),
   },
   (t) => [index("vocabulary_updated_idx").on(t.userId, t.updatedAt)],

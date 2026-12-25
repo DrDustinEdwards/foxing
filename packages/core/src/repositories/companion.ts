@@ -173,7 +173,7 @@ export async function findBooksNeedingFactCheck(
       and(
         eq(books.sourceType, "catalog"),
         sql`EXISTS (SELECT 1 FROM book_ai_cache WHERE book_ai_cache.book_id = ${books.id} AND book_ai_cache.checked_at IS NULL AND (book_ai_cache.check_failed_at IS NULL OR book_ai_cache.check_failed_at < ${retryCutoff}))`,
-        only ? inArray(books.id, only) : undefined,
+        only ? inList(books.id, only) : undefined,
       ),
     )
     .orderBy(asc(books.id))

@@ -1,7 +1,7 @@
 // Extracts chapter text from the EPUB in JS, since Readium exposes none: jszip opens the archive once per opening and chapter HTML is tag-stripped.
 
 import { decodeHTML } from "entities/decode";
-import * as FileSystem from "expo-file-system/legacy";
+import { File } from "expo-file-system";
 import JSZip from "jszip";
 
 import { bookFileOnPhone } from "@/lib/book-file";
@@ -23,7 +23,9 @@ export function forgetBook(): void {
 
 const attribute = (tag: string, name: string) => {
   const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]+)"|'([^']+)')`, "i").exec(tag);
-  return found?.[1] ?? found?.[2];
+  const value = found?.[1] ?? found?.[2];
+  // An attribute is XML text: a path with an ampersand in it is written `&amp;`.
+  return value === undefined ? undefined : decodeHTML(value);
 };
 
 /** Every `<name ...>` tag's attributes, whatever prefix the file gives the name. */
@@ -31,11 +33,9 @@ const tags = (xml: string, name: string) =>
   Array.from(xml.matchAll(new RegExp(`<(?:[\\w-]+:)?${name}\\s+([^>]+)>`, "gi")), (m) => m[1]!);
 
 async function unpack(bookKey: string): Promise<OpenedEpub> {
-  // The reader has already fetched the file; this reads that same copy and asks the server nothing.
-  const base64 = await FileSystem.readAsStringAsync(bookFileOnPhone(bookKey), {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  const zip = await JSZip.loadAsync(base64, { base64: true });
+  // The reader has already fetched the file; this reads that same copy and asks the server nothing. As bytes: a book can be
+  // 40 MB, and as base64 text it would be held a third larger, and twice.
+  const zip = await JSZip.loadAsync(await new File(bookFileOnPhone(bookKey)).arrayBuffer());
   const text = async (path: string | undefined) => {
     const file = path ? zip.file(path) : null;
     if (!file) throw new Error(`The book has no ${path ?? "package file"}.`);

@@ -8,6 +8,7 @@ import { inputStyle, Line } from "@/components/ui/form-parts";
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -107,11 +108,10 @@ export function CompanionChat({
           >
             <Text
               selectable
-              className={
-                mine
-                  ? "font-ui text-text-on-brand-light dark:text-text-on-brand-dark"
-                  : "font-ui text-text-primary-light dark:text-text-primary-dark"
-              }
+              style={{
+                fontFamily: Fonts.ui,
+                color: mine ? colors.textOnBrand : colors.textPrimary,
+              }}
             >
               {m.content}
             </Text>

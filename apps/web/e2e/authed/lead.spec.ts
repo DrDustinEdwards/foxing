@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { MONEY_OPEN } from "../../../../packages/client/src/not-open";
 
 // The leader's screens through the visible controls: a draft is started, looked over and deleted, so the shared account keeps nothing.
 const DRAFT = "Browser test draft";
@@ -17,12 +18,15 @@ async function withDraft(
     await steps();
   } finally {
     const headers = { origin: baseURL ?? "" };
+    // Soft, so a clean-up that fails is reported without hiding what the steps themselves found.
     const mine = await page.request.get("/api/v1/reads/mine", { headers });
+    expect.soft(mine.ok(), `listing the drafts to delete answered ${mine.status()}`).toBe(true);
     const { reads } = mine.ok()
       ? ((await mine.json()) as { reads: { id: string; title: string }[] })
       : { reads: [] };
     for (const r of reads.filter((r) => r.title === title)) {
-      await page.request.delete(`/api/v1/reads/${r.id}`, { headers });
+      const gone = await page.request.delete(`/api/v1/reads/${r.id}`, { headers });
+      expect.soft(gone.ok(), `deleting the draft answered ${gone.status()}`).toBe(true);
     }
   }
 }
@@ -65,6 +69,8 @@ test.describe("leading a read (signed in)", () => {
   });
 
   test("the payouts page says what a leader keeps", async ({ page }) => {
+    // Until paid reads open (NOT_OPEN), the page answers 404, which e2e/shell.spec.ts checks.
+    test.skip(!MONEY_OPEN, "Payouts are not open yet");
     await page.goto("/payouts", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: /^payouts$/i })).toBeVisible();
     await expect(page.getByText(/you keep 90%/i)).toBeVisible();

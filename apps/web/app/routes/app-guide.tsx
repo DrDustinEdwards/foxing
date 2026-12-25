@@ -3,8 +3,15 @@ import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideNav, Prose, Section } from "~/components/guide-page";
 import { Container, PageHeader } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
+import { requireOpen } from "~/lib/open.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/app-guide";
+
+/** The guide to the phone app, which is not in the stores yet: the page opens with it. */
+export function loader() {
+  requireOpen("app-guide");
+  return null;
+}
 
 export const headers = staticPageHeaders;
 
@@ -45,7 +52,7 @@ export default function AppGuide() {
           </Prose>
           <FeatureList
             items={[
-              "Reading themes: warm white, sepia, dark, and true black",
+              "Reading themes: Warm, Sepia, Dark, and OLED",
               "Adjustable font size",
               "A chapter list for jumping between chapters",
               "Turn pages by swiping or tapping the screen edges",

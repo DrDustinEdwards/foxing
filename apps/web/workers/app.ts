@@ -40,6 +40,7 @@ import {
   videoRooms,
 } from "@foxing/core";
 import type { ServerBuild } from "react-router";
+import { FOX, GROUND } from "../app/lib/brand";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
   carrelKeyOffPrefix,
@@ -257,7 +258,7 @@ const site = defineSite<Env>({
     disallow: ROBOTS_DISALLOW,
     indexNowKey: INDEXNOW_KEY,
     ai: { name: "Foxing", contact: HELLO_EMAIL },
-    manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#e8e8e6" },
+    manifest: { name: SITE_NAME, themeColor: FOX, backgroundColor: GROUND },
   }),
   speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),

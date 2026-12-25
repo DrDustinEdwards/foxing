@@ -45,24 +45,43 @@ export async function createEntry(
     text: entry.review ?? "",
   });
   await diaryRepo.recomputeBookRating(db, input.bookId);
+  await announce(db, entry, title);
+  return entry;
+}
 
-  // A held review reaches no feed.
-  if (visibility !== "private" && !hold) {
-    const payload = {
-      bookId: input.bookId,
+/**
+ * The feed's line about an entry, written once, when the entry is first shown to anyone: as it is made, on its way out of private, or
+ * when a person lets a held one through (POST /admin/reports/:id). A private or held entry reaches no feed, and an edit writes no
+ * second line.
+ */
+export async function announce(
+  db: Db,
+  entry: diaryRepo.DiaryEntry | null,
+  bookTitle?: string,
+): Promise<void> {
+  if (!entry || entry.visibility === "private" || entry.heldAt) return;
+  const type = hasText(entry.review) ? "diary.reviewed" : entry.ratingHalf != null && "diary.rated";
+  if (!type) return;
+  const [line] = await db
+    .select({ id: activityEvents.id })
+    .from(activityEvents)
+    .where(feedLine(entry))
+    .limit(1);
+  if (line) return;
+  const title = bookTitle ?? (await getBookById(db, entry.bookId, entry.userId))?.title;
+  if (title === undefined) return;
+  await emit(
+    db,
+    type,
+    { userId: entry.userId },
+    {
+      bookId: entry.bookId,
       title,
       ratingHalf: entry.ratingHalf,
-      visibility,
+      visibility: entry.visibility,
       diaryId: entry.id,
-    };
-    if (hasText(entry.review)) {
-      await emit(db, "diary.reviewed", actor, payload);
-    } else if (entry.ratingHalf != null) {
-      await emit(db, "diary.rated", actor, payload);
-    }
-  }
-
-  return entry;
+    },
+  );
 }
 
 async function requireOwnedEntry(
@@ -80,7 +99,8 @@ async function requireOwnedEntry(
 export const feedLine = (thing: { id: string; userId: string }) =>
   and(eq(activityEvents.userId, thing.userId), eq(activityEvents.targetId, thing.id));
 
-// Editing does NOT re-emit a feed event (it would spam the feed); the rating aggregate is recomputed because the rating may have changed.
+// Editing changes the feed's line and writes no second one (it would spam the feed); the rating aggregate is recomputed because the
+// rating may have changed.
 export async function updateEntry(
   db: Db,
   actor: EventActor,
@@ -118,6 +138,7 @@ export async function updateEntry(
       data: sql`json_set(${activityEvents.data}, '$.ratingHalf', ${updated.ratingHalf})`,
     })
     .where(feedLine(updated));
+  await announce(db, updated);
   await diaryRepo.recomputeBookRating(db, entry.bookId);
   return updated;
 }

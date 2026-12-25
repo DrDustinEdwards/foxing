@@ -1,6 +1,5 @@
 // The strip under the page of a release on its writer's page. At the end of a chapter it offers the writer: follow, membership, the finished
 // book, and the writers they recommend. Its row is always there, so showing it never moves the text.
-import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { useFollow } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
 import type { AfterChapter } from "@foxing/types";
@@ -10,11 +9,12 @@ import { useState } from "react";
 export function ChapterEnd({
   after,
   show,
-  signedIn,
+  loginHref,
 }: {
   after: AfterChapter;
   show: boolean;
-  signedIn: boolean;
+  /** Sign-in with the way back to this page; null for a signed-in reader. */
+  loginHref: string | null;
 }) {
   const { writer, recommends } = after;
   const [following, setFollowing] = useState(after.isFollowing);
@@ -31,7 +31,7 @@ export function ChapterEnd({
     >
       {following ? (
         <Link to={page}>{name}</Link>
-      ) : signedIn ? (
+      ) : !loginHref ? (
         <button
           type="button"
           className="cap-btn"
@@ -44,7 +44,7 @@ export function ChapterEnd({
           Follow {name}
         </button>
       ) : (
-        <Link to={SIGN_IN_PATH}>Sign in to follow {name}</Link>
+        <Link to={loginHref}>Sign in to follow {name}</Link>
       )}
       {after.hasMembership && !after.isMember ? <Link to={page}>Become a member</Link> : null}
       {after.canBuy ? <Link to={page}>Buy the book</Link> : null}

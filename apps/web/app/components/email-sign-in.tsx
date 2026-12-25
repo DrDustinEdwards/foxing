@@ -5,6 +5,7 @@ import { mountTurnstile } from "@dustinedwards/site-runtime/turnstile";
 import { useHydrated } from "capsomer/react/hooks";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, InputHTMLAttributes } from "react";
+import { Swap } from "~/components/swap";
 import { FormError } from "~/components/ui";
 import { afterLink, afterLinkNew, signIn } from "~/lib/auth-client";
 import "~/styles/account.css";
@@ -55,9 +56,6 @@ export function MagicLinkForm({
     return mountTurnstile(widget.current, turnstileSiteKey);
   }, [turnstileSiteKey, attempt]);
 
-  if (sentTo)
-    return <SignInCodeForm email={sentTo} next={next} onRestart={() => setSentTo(null)} />;
-
   const sendLink = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setPending(true);
@@ -83,28 +81,35 @@ export function MagicLinkForm({
     else setSentTo(email);
   };
 
+  // Each form takes the other's place, and the focus its button had: the Code field, then the Email field again.
   return (
-    <form className="cap-stack" data-gap="4" onSubmit={(event) => void sendLink(event)}>
-      <Field
-        label="Email"
-        name="email"
-        type="email"
-        required
-        autoComplete="username webauthn"
-        spellCheck={false}
-        enterKeyHint="send"
-      />
-      {turnstileSiteKey ? <div ref={widget} /> : null}
-      <FormError error={refusal} />
-      <button
-        type="submit"
-        disabled={pending || !hydrated}
-        className="cap-btn cap-full"
-        data-size="lg"
-      >
-        {pending ? "Sending..." : "Email me a sign-in link"}
-      </button>
-    </form>
+    <Swap step={sentTo}>
+      {sentTo ? (
+        <SignInCodeForm email={sentTo} next={next} onRestart={() => setSentTo(null)} />
+      ) : (
+        <form className="cap-stack" data-gap="4" onSubmit={(event) => void sendLink(event)}>
+          <Field
+            label="Email"
+            name="email"
+            type="email"
+            required
+            autoComplete="username webauthn"
+            spellCheck={false}
+            enterKeyHint="send"
+          />
+          {turnstileSiteKey ? <div ref={widget} /> : null}
+          <FormError error={refusal} />
+          <button
+            type="submit"
+            disabled={pending || !hydrated}
+            className="cap-btn cap-full"
+            data-size="lg"
+          >
+            {pending ? "Sending..." : "Email me a sign-in link"}
+          </button>
+        </form>
+      )}
+    </Swap>
   );
 }
 
@@ -158,12 +163,14 @@ function SignInCodeForm({
 
   return (
     <form className="cap-stack" data-gap="4" onSubmit={(event) => void submitCode(event)}>
-      <p role="status" className="fx-ui-muted fx-auth-shell-text-2">
+      {/* Read out as the Code field takes the focus: it is that field's description. */}
+      <p id="sign-in-code-sent" className="fx-ui-muted fx-auth-shell-text-2">
         Check your email for a link and a code. Valid for {SIGN_IN_EXPIRES_IN_WORDS}.
       </p>
       <Field
         label="Code"
         name="code"
+        aria-describedby="sign-in-code-sent"
         required
         inputMode="numeric"
         autoComplete="one-time-code"

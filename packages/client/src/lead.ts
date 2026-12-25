@@ -10,6 +10,7 @@ import type {
   RefundsDue,
 } from "@foxing/types";
 import { useState } from "react";
+import { MONEY_OPEN } from "./not-open";
 import { REFUND_FEE } from "./read-form";
 import { money, personName } from "./read-words";
 import { REPORTED, reportReason } from "./social";
@@ -224,12 +225,16 @@ export function useLeadPeople<At = void>({
                   label: "Make co-leader",
                   run: fresh(() => role.fire({ ...seat, role: "moderator" })),
                 },
-            {
-              label: p.leading?.seesMoney ? "Stop showing the earnings" : "Show the earnings",
-              run: fresh(() =>
-                seesMoney.fire({ userId: p.userId, seesMoney: !p.leading?.seesMoney }),
-              ),
-            },
+            ...(MONEY_OPEN
+              ? [
+                  {
+                    label: p.leading?.seesMoney ? "Stop showing the earnings" : "Show the earnings",
+                    run: fresh(() =>
+                      seesMoney.fire({ userId: p.userId, seesMoney: !p.leading?.seesMoney }),
+                    ),
+                  },
+                ]
+              : []),
             {
               label: club ? "Hand over the club" : "Hand over the read",
               run: fresh((at) => ask("handOver", p, at, null)),
@@ -346,7 +351,7 @@ export function leadFacts(page: LeaderPage) {
     ends: isLeader && !over,
     continues: isLeader && !!read.publishedAt,
     // Not asked of read.price: a read made free keeps its paid orders.
-    earns: isLeader && !!read.publishedAt,
+    earns: MONEY_OPEN && isLeader && !!read.publishedAt,
     undated: read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length,
   };
 }

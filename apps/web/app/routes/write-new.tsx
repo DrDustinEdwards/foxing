@@ -14,8 +14,10 @@ import { Container, FormError } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-new";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("write/new");
   const { profile } = await requireProfile(context, request);
   return { name: profile.displayName ?? "" };
 }

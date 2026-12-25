@@ -25,10 +25,14 @@ export const ADMIN_GROUPS = [
   {
     title: "Runs on its own",
     items: [
-      "Push notifications",
+      "Push notifications, daily messages, and meeting reminders",
+      "The waiting list: the next reader is seated when a place opens",
+      "Polls close when they are due",
       "Payment checks against Stripe and leader payouts",
-      "Clean-up of uploads, video rooms, withdrawn releases, and old records",
-      "Book club picks and the AI reading-help cache",
+      "Clean-up of uploads, video rooms, withdrawn releases, old records, and old sign-in and 404 records",
+      "Book club picks, the AI reading-help cache, and its fact check",
+      "The sitemap's page dates",
+      "Carrel's upkeep: failed hooks and the 30-day trash",
       "Nightly backups of the database, media, covers, and readers' files",
     ],
   },

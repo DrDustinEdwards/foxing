@@ -157,6 +157,23 @@ describe("leaving, closing and coming back", () => {
     expect((await db().select().from(schema.clubThreads))[0].isRemoved).toBe(false);
   });
 
+  it("confirms a seat in what the club is reading only to a person it seats", async () => {
+    const read = (
+      await post<{ read: W.ReadInfo }>(`/clubs/${id}/reads`, "lead", { bookId: "book" })
+    ).body.read.id;
+    // The read's leader removed Bob before he joined the club.
+    await db().insert(schema.clubMembers).values({ clubId: read, userId: "bob", status: "banned" });
+    const join = (user: string) =>
+      post(`/reads/${id}/join`, user, { agreeRules: true, answers: ["Novels", "A friend"] });
+    expect((await join("ann")).status).toBe(201);
+    expect((await join("bob")).status).toBe(201);
+    expect((await seatOf(read, "bob"))?.status).toBe("banned");
+    const told = (await db().select().from(schema.notifications)).filter(
+      (n) => n.type === "seat_confirmed" && n.data?.readId === read,
+    );
+    expect(told.map((n) => n.userId)).toEqual(["ann"]);
+  });
+
   it("closes out of sight, comes back as it was within 30 days, and is cleared after", async () => {
     const closed = () => api<{ clubs: W.ClosedClub[] }>("/clubs/closed", { user: "lead" });
     const mine = async (user: string) =>
@@ -165,6 +182,8 @@ describe("leaving, closing and coming back", () => {
       await post<{ read: W.ReadInfo }>(`/clubs/${id}/reads`, "lead", { bookId: "book" })
     ).body.read.id;
     await post(`/reads/${read}/finish`, "lead");
+    expect((await post(`/clubs/${id}/want`, "ann", { bookId: "book" })).status).toBe(204);
+    expect(await db().select().from(schema.readingLists)).toHaveLength(1);
     expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(200);
     expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
     expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);
@@ -197,6 +216,8 @@ describe("leaving, closing and coming back", () => {
       .where(eq(schema.clubs.id, id));
     expect((await post(`/clubs/${id}/restore`, "lead")).status).toBe(404);
     expect(await bookClubsDomain.clearClosedClubs(db())).toBe(1);
+    // Its want list goes with it, never left as the leader's own list.
+    expect(await db().select().from(schema.readingLists)).toEqual([]);
     // Its read is left, on its own, with its seats.
     expect(await db().select().from(schema.clubs)).toMatchObject([{ id: read, clubId: null }]);
     expect(await mine("ann")).toMatchObject([{ id: read, club: null }]);

@@ -44,11 +44,15 @@ export async function enqueueCompanionCache(env: Env): Promise<void> {
       `the last batch of ${last.length} books is still uncached: see companion_cache_failed, companion_not_configured and anthropic_call in the logs`,
     );
   }
-  const failed = await env.APP_KV.list({ prefix: CACHE_FAILED_PREFIX });
-  const books = await uncached({
-    limit: Number(env.COMPANION_CACHE_BATCH_SIZE) || 200,
-    skip: failed.keys.map((key) => key.name.slice(CACHE_FAILED_PREFIX.length)),
-  });
+  // Every page of the list: one call names 1,000 keys at most, and a book left off it is sent and billed again.
+  const skip: string[] = [];
+  for (let cursor: string | undefined; ;) {
+    const page = await env.APP_KV.list({ prefix: CACHE_FAILED_PREFIX, cursor });
+    skip.push(...page.keys.map((key) => key.name.slice(CACHE_FAILED_PREFIX.length)));
+    if (page.list_complete) break;
+    cursor = page.cursor;
+  }
+  const books = await uncached({ limit: Number(env.COMPANION_CACHE_BATCH_SIZE) || 200, skip });
   await enqueue(
     env,
     books.map((book) => ({ bookId: book.id })),

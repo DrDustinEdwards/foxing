@@ -12,13 +12,13 @@ export function useColors(): ColorTokens {
 
 export function highlightPalette(colors: ColorTokens) {
   return {
-    amber: colors.hlAmberT,
-    auburn: colors.hlAuburnT,
-    yellow: colors.hlYellowT,
-    sage: colors.hlSageT,
-    cobalt: colors.hlCobaltT,
-    crimson: colors.hlCrimsonT,
-    purple: colors.hlPurpleT,
+    amber: colors.hlAmber,
+    auburn: colors.hlAuburn,
+    yellow: colors.hlYellow,
+    sage: colors.hlSage,
+    cobalt: colors.hlCobalt,
+    crimson: colors.hlCrimson,
+    purple: colors.hlPurple,
   };
 }
 

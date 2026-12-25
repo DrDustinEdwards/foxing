@@ -87,7 +87,7 @@ function Settings({ page }: Pick<MyWriterPage, "page">) {
         <AdultStep words={paid ? "Taking payment" : "A page for adults"} />
       ) : (
         <Button
-          label={save.pending ? "Saving..." : page ? "Save" : "Make my page"}
+          label={save.pending ? "Saving…" : page ? "Save" : "Make my page"}
           disabled={save.pending}
           onPress={() => void submit()}
         />

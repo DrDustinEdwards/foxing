@@ -35,7 +35,7 @@ export function BulkActionButton({
       <Text
         style={{
           fontFamily: Fonts.uiMedium,
-          fontSize: 11,
+          fontSize: 12,
           color: tint,
           marginTop: 2,
           textAlign: "center",

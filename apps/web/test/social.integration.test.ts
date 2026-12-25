@@ -2,29 +2,12 @@ import { schema, socialDomain } from "@foxing/core";
 import type { PeoplePage } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 
 describe("social API (web -> api -> core -> D1)", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.reactions,
-      schema.readingListBooks,
-      schema.readingLists,
-      schema.diaryEntries,
-      schema.activityEvents,
-      schema.notifications,
-      schema.closeFriends,
-      schema.follows,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ]) {
-      await d.delete(t);
-    }
-  });
+  beforeEach(wipe);
 
   it("PUT /follows/:id creates the edge and emits one new_follower notification, even when repeated", async () => {
     await seedUser("alice");
@@ -48,6 +31,9 @@ describe("social API (web -> api -> core -> D1)", () => {
       );
     expect(notifs).toHaveLength(1);
 
+    await call("/follows/bob", { method: "PUT", user: "alice" });
+    // Unfollowing and following again is still the one follower.
+    await call("/follows/bob", { method: "DELETE", user: "alice" });
     await call("/follows/bob", { method: "PUT", user: "alice" });
     const again = await db()
       .select()
@@ -176,6 +162,28 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect((await like("reading_list", list.id)).status).toBe(404);
   });
 
+  it("a list keeps its books in the order they were added", async () => {
+    await seedUser("alice");
+    const created = await call("/lists", {
+      method: "POST",
+      user: "alice",
+      body: { title: "Mine" },
+    });
+    const { list } = (await created.json()) as { list: { id: string } };
+    // Ids that sort against the order of adding, so only added_at can put them right.
+    for (const bookId of ["b-z", "b-m", "b-a"]) {
+      await seedBook(bookId);
+      await call(`/lists/${list.id}/books`, { method: "PUT", user: "alice", body: { bookId } });
+      await new Promise((later) => setTimeout(later, 2));
+    }
+    const rows = await db()
+      .select()
+      .from(schema.readingListBooks)
+      .orderBy(schema.readingListBooks.position, schema.readingListBooks.addedAt);
+    expect(rows.map((r) => r.bookId)).toEqual(["b-z", "b-m", "b-a"]);
+    expect(rows.every((r) => r.addedAt)).toBe(true);
+  });
+
   it("a public list emits a list_created activity event; a private list does not", async () => {
     await seedUser("alice");
     await call("/lists", {
@@ -212,7 +220,7 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect(await events()).toHaveLength(0);
   });
 
-  it("the feed gives every row once across its pages, the one at each page's edge too", async () => {
+  it("the feed gives every new follower once across its pages (its events: paging.integration.test.ts)", async () => {
     await seedUser("me");
     for (let i = 0; i < 7; i++) {
       await seedUser(`f${i}`);

@@ -72,6 +72,9 @@ async function makeFolder(folder: string): Promise<void> {
   await backup?.exclude(ROOT).catch((error: unknown) => void Sentry.captureException(error));
 }
 
+/** Why a book could not be had, in words written for the reader. */
+export class BookFileProblem extends Error {}
+
 /** Where that copy sits once `ensureBookFile` has answered. */
 export function bookFileOnPhone(key: string): string {
   return `${ROOT}${key}.epub`;
@@ -166,7 +169,7 @@ async function fetchBookFile(key: string): Promise<string> {
   }
   // A download can hang without failing (a body cut off on Android never settles), so the wait has an end.
   if ((await Promise.race([download(key), wait(120_000)])) === null)
-    throw new Error("The book took too long to download.");
+    throw new BookFileProblem("The book took too long to download.");
   return file;
 }
 
@@ -186,7 +189,7 @@ async function download(key: string): Promise<void> {
       part,
       { headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) } },
     );
-    if (!running.has(part)) throw new Error("The download was stopped.");
+    if (!running.has(part)) throw new BookFileProblem("The download was stopped.");
     // Header names arrive in whatever case the phone's network layer gives them.
     const header = (wanted: string) =>
       Object.entries(result.headers).find(([name]) => name.toLowerCase() === wanted)?.[1];
@@ -197,9 +200,9 @@ async function download(key: string): Promise<void> {
     // The server says this reader may not open it any more.
     if (result.status === 403 || result.status === 404) {
       if (await have()) await FileSystem.writeAsStringAsync(`${file}.gone`, "");
-      throw new Error("This book is not on your shelf any more.");
+      throw new BookFileProblem("This book is not on your shelf any more.");
     }
-    throw new Error("The book could not be downloaded. Try again in a moment.");
+    throw new BookFileProblem("The book could not be downloaded. Try again in a moment.");
   } finally {
     running.delete(part);
     await remove(part);

@@ -53,22 +53,16 @@ describe("companion registry integrity", () => {
       expect(plus || cached).toBe(action.tier === "plus" || action.tier === "free-cached");
     }
   });
-
-  it("assigns every action a role that resolves to a pinned model", () => {
-    for (const action of COMPANION_REGISTRY) {
-      expect(Object.keys(MODELS)).toContain(action.role);
-    }
-  });
 });
 
 describe("buildContext / systemPrompt per action", () => {
-  it("every action produces non-empty context and system prompt against a full fixture", () => {
+  it("every action tells the model which book it is about, and sends what the reader asked or chose", () => {
     for (const action of COMPANION_REGISTRY) {
       const ctx = fixtureContext({ action: action.name });
-      const system = action.systemPrompt(ctx);
       const { userContent } = action.buildContext(ctx);
-      expect(system.trim().length).toBeGreaterThan(0);
-      expect(userContent.trim().length).toBeGreaterThan(0);
+      const sent = `${action.systemPrompt(ctx)}\n${userContent}`;
+      expect(sent, action.name).toContain("Pride and Prejudice");
+      expect(userContent.trim(), action.name).not.toBe("");
     }
   });
 

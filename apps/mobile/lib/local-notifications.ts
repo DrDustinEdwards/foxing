@@ -8,11 +8,11 @@ import { readerKey } from "@/lib/api";
 
 export const PUSH_ASKED_KEY = "push_permission_asked";
 
-// Shown while the app is open too: a reminder that waits is no reminder.
+// Shown while the app is open too: a reminder that waits is no reminder. No badge: the app keeps no count to clear one by.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldPlaySound: false,
-    shouldSetBadge: true,
+    shouldSetBadge: false,
     shouldShowBanner: true,
     shouldShowList: true,
   }),

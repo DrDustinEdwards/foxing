@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
@@ -48,10 +48,12 @@ const storeFails = (table: string) =>
   env.DB.prepare(
     `CREATE TRIGGER store_down BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'down'); END`,
   ).run();
-const storeWorks = () => env.DB.prepare("DROP TRIGGER store_down").run();
+const storeWorks = () => env.DB.prepare("DROP TRIGGER IF EXISTS store_down").run();
 
 describe("sync API (web -> api -> core -> D1)", () => {
   beforeEach(wipe);
+  // A test that fails while the store is down must not leave it down for the tests after it.
+  afterEach(storeWorks);
 
   it("create is applied, and a replayed create is an idempotent no-op", async () => {
     await seedUser("alice");
@@ -177,7 +179,9 @@ describe("sync API (web -> api -> core -> D1)", () => {
       clientTs: 5000,
       payload: { bookId: "b1", review: text, visibility: "public" },
     });
-    await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    const { results } = await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    // The phone is told why the one it meant to share was not.
+    expect(results.map((r) => r.keptPrivate ?? null)).toEqual([null, "not_allowed"]);
     // Sent again, it is the same entry.
     await push("alice", [review("d-fine", "Loved it")]);
     const rows = await db().select().from(schema.diaryEntries).orderBy(schema.diaryEntries.id);
@@ -185,6 +189,36 @@ describe("sync API (web -> api -> core -> D1)", () => {
       ["d-bad", "kys", "private"],
       ["d-fine", "Loved it", "public"],
     ]);
+  });
+
+  it("a queued shelf change for a book the reader may not see is refused for good", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1", { sourceType: "upload", addedBy: "bob" });
+    const res = await push("alice", [shelfOp("ub-hidden", 1000, "want")]);
+    expect(res.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+    expect(await userBookRow("alice")).toBeUndefined();
+  });
+
+  it("a place saved in a book not on the shelf starts it, as saving online does", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const place = (clientTs: number, progressPct: number) => ({
+      id: `ub-${clientTs}`,
+      resource: "user_book",
+      verb: "update",
+      clientTs,
+      payload: { bookId: "b1", progressPct },
+    });
+    await push("alice", [place(5000, 10)]);
+    await push("alice", [place(6000, 30)]);
+    const [row] = await db().select().from(schema.userBooks);
+    expect(row).toMatchObject({ status: "reading", progressPct: 30 });
+    expect(row.startedAt?.getTime()).toBe(5000);
+    // One trip through the book, at the place last saved.
+    const trips = await db().select().from(schema.readThroughs);
+    expect(trips).toHaveLength(1);
+    expect(trips[0]).toMatchObject({ progressPct: 30, finishedAt: null });
   });
 
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
@@ -262,6 +296,26 @@ describe("sync API (web -> api -> core -> D1)", () => {
       { id: "v-1", resource: "vocabulary", verb: "delete", clientTs: 300 },
     ]);
     expect(del2.results[0]).toMatchObject({ status: "skipped", reason: "missing_ok" });
+  });
+
+  it("a word marked mastered on the phone is an update of the whole word", async () => {
+    await seedUser("alice");
+    const word = { word: "foxing", definition: "n." };
+    await push("alice", [
+      { id: "v-1", resource: "vocabulary", verb: "create", clientTs: 100, payload: word },
+    ]);
+    const marked = await push("alice", [
+      {
+        id: "v-1",
+        resource: "vocabulary",
+        verb: "update",
+        clientTs: 200,
+        payload: { ...word, mastered: true },
+      },
+    ]);
+    expect(marked.results[0]).toMatchObject({ status: "applied", action: "update" });
+    const [row] = await db().select().from(schema.vocabulary);
+    expect(row).toMatchObject({ word: "foxing", mastered: true });
   });
 
   it("sessions are append-only: a create sticks, an update is a no-op", async () => {

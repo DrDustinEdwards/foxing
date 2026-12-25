@@ -53,11 +53,17 @@ describe("every request", () => {
   });
 });
 
-describe("reader data (rule 12.5)", () => {
-  test("12.5: reader-written text is marked as data", async () => {
-    for (const name of ["foxing_find_user", "foxing_inspect_book"]) {
+describe("reader data", () => {
+  test("reader-written text is marked as data", async () => {
+    // A Book of the Month can name a community book, whose title its reader wrote.
+    for (const [name, args] of [
+      ["foxing_find_user", { query: "x" }],
+      ["foxing_inspect_book", { query: "x" }],
+      ["foxing_read_book_of_month", { action: "list" }],
+      ["foxing_read_book_of_month", { action: "get", botm_id: "b1" }],
+    ] as const) {
       foxing.reply({ body: { items: [], has_more: false, next_offset: null } });
-      const out = await call(name, { query: "x" });
+      const out = await call(name, args);
       assert.ok(out.content[0].text.startsWith(OUTSIDE_DATA_NOTICE));
       assert.match(out.content[0].text, /<data label="foxing-reader-data">/);
     }
@@ -192,6 +198,7 @@ describe("what each tool sends", () => {
     const page = await call("foxing_read_book_of_month", { action: "list", limit: 2 });
     assert.equal(path(3), "GET /api/v1/admin/botm?limit=2");
     assert.deepEqual(page.structuredContent, {
+      notice: OUTSIDE_DATA_NOTICE,
       items: [1, 2],
       has_more: true,
       next_cursor: encodeOffsetCursor(2),
@@ -360,8 +367,8 @@ describe("health, moderation and catalog health", () => {
   });
 });
 
-describe("confirmation (T11)", () => {
-  test("PLANT: a write tool without confirm sends nothing and returns the preview", async () => {
+describe("confirmation", () => {
+  test("a write tool without confirm sends nothing and returns the preview", async () => {
     for (const [name, args] of [
       ["foxing_edit_book", { book_id: "b1", title: "X" }],
       ["foxing_set_book_of_month", { action: "publish", botm_id: "m1" }],
@@ -374,7 +381,7 @@ describe("confirmation (T11)", () => {
     assert.equal(foxing.calls.length, 0);
   });
 
-  test("PLANT: a token for other arguments or another tool is refused and sends nothing", async () => {
+  test("a token for other arguments or another tool is refused and sends nothing", async () => {
     const preview = await call("foxing_edit_book", { book_id: "b1", title: "X" });
     const token = preview.structuredContent?.confirm;
     const changed = await call("foxing_edit_book", { book_id: "b2", title: "X", confirm: token });
@@ -389,7 +396,7 @@ describe("confirmation (T11)", () => {
   });
 });
 
-describe("cursors (T8)", () => {
+describe("cursors", () => {
   test("a cursor this server did not issue fails validation", () => {
     const schema = tool("foxing_find_user").config.inputSchema;
     assert.equal(schema.safeParse({ cursor: "10" }).success, false);

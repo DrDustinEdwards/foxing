@@ -1,28 +1,12 @@
 import type { RoomStatus } from "@foxing/types";
-import { beforeEach, expect, test, vi } from "vitest";
-
-// The hooks' own logic: each write answers what it was given to do, and React's state is a plain cell.
-const cells: unknown[] = [];
-let cell = 0;
-vi.mock("react", () => ({
-  useState: (first: unknown) => {
-    const at = cell++;
-    if (!(at in cells)) cells[at] = first;
-    return [cells[at], (next: unknown) => void (cells[at] = next)];
-  },
-}));
-vi.mock("../src/provider", () => ({ useApi: () => ({}) }));
-let answer: unknown = null;
-vi.mock("../src/query", () => ({
-  useClockedQuery: (_options: unknown, clock: unknown) => clock,
-  useWrite: (spec: unknown) => ({ spec, run: async () => answer, fire: () => {} }),
-}));
+import { act } from "react";
+import { expect, test, vi } from "vitest";
 
 import { ApiError, createApiClient, path, qs } from "../src/http";
+import { keys } from "../src/keys";
 import { useRemovePost } from "../src/read-talk";
-import { useRoomDoor as roomDoor, useRoomStatus as roomClock } from "../src/video-rooms";
-
-beforeEach(() => void (cells.length = 0));
+import { useRoomDoor, useRoomStatus } from "../src/video-rooms";
+import { renderHookInApp } from "./render-hook";
 
 const client = (body: string, status = 200) =>
   createApiClient({ fetch: async () => new Response(status === 204 ? null : body, { status }) });
@@ -103,27 +87,53 @@ test("an address keeps what it is given in one segment, and leaves out what is e
   expect(qs({ q: "", on: false, page: 0, tag: "a b" })).toBe("?page=0&tag=a%20b");
 });
 
-test("a removed post leaves the thread's first page and the further ones", () => {
-  type Patch = { apply?: unknown; update?: unknown };
-  const { spec } = useRemovePost() as unknown as {
-    spec: { optimistic: (v: { postId: string }) => Patch[] };
-  };
-  const [patch] = spec.optimistic({ postId: "p1" });
-  const change = Object.values(patch).find((v) => typeof v === "function") as (
-    d: unknown,
-  ) => unknown;
+test("a removed post leaves the thread's first page and the further ones at once", async () => {
+  let removed = () => {};
+  const asked: string[] = [];
+  const hook = renderHookInApp(useRemovePost, {
+    delete: (at: string) => {
+      asked.push(at);
+      return new Promise((done) => (removed = () => done({ ok: true })));
+    },
+  });
   const page = { posts: [{ id: "p1" }, { id: "p2" }] };
-  expect(change(page)).toEqual({ posts: [{ id: "p2" }] });
-  expect(change({ pages: [page, page], pageParams: [0, 1] })).toEqual({
+  const [first, further] = [
+    [...keys.reads, "thread", "t1"],
+    [...keys.reads, "thread", "t1", "more"],
+  ];
+  hook.queryClient.setQueryData(first, page);
+  hook.queryClient.setQueryData(further, { pages: [page, page], pageParams: [0, 1] });
+
+  let run!: Promise<unknown>;
+  await act(async () => {
+    run = hook.now.run({ readId: "r1", threadId: "t1", postId: "p1" });
+    await Promise.resolve();
+  });
+  // Before the server has answered.
+  expect(asked).toEqual(["/posts/p1"]);
+  expect(hook.queryClient.getQueryData(first)).toEqual({ posts: [{ id: "p2" }] });
+  expect(hook.queryClient.getQueryData(further)).toEqual({
     pages: [{ posts: [{ id: "p2" }] }, { posts: [{ id: "p2" }] }],
     pageParams: [0, 1],
   });
+  await act(async () => {
+    removed();
+    await run;
+  });
+  hook.unmount();
 });
 
 test("a room is asked about while it can still change", () => {
+  /** How long until the room is asked about again, as the query was told (false: never). In a test nothing counts the time down. */
   const every = (over: Partial<RoomStatus>, live = true) => {
-    const clock = roomClock("m1", undefined, live) as unknown as (q: object) => number | false;
-    return clock({ state: { data: { state: "early", opensAt: 0, refusal: null, ...over } } });
+    const status = { state: "early", opensAt: 0, refusal: null, ...over } as RoomStatus;
+    const hook = renderHookInApp(() => useRoomStatus("m1", status, live), {
+      get: async () => status,
+    });
+    const [query] = hook.queryClient.getQueryCache().findAll({ queryKey: [...keys.reads, "room"] });
+    const { refetchInterval } = query.observers[0].options;
+    hook.unmount();
+    return typeof refetchInterval === "function" ? refetchInterval(query) : refetchInterval;
   };
   const inMs = (ms: number) => ({ opensAt: Date.now() + ms });
   expect(every(inMs(5 * 3_600_000))).toBe(3_600_000);
@@ -138,21 +148,23 @@ test("a room is asked about while it can still change", () => {
 });
 
 test("the door lets a person back in after leaving, and not after being put out", async () => {
-  const door = () => {
-    cell = 0;
-    return roomDoor("m1");
-  };
-  expect(door().open).toBe(true);
-  door().enter();
-  await Promise.resolve();
-  expect(door().call).toBeNull();
+  let answer: unknown = null;
+  const door = renderHookInApp(() => useRoomDoor("m1"), { post: async () => answer });
+  const enter = () =>
+    act(async () => {
+      door.now.enter();
+      await Promise.resolve();
+    });
+  expect(door.now.open).toBe(true);
+  await enter();
+  expect(door.now.call).toBeNull();
   answer = { token: "t", host: true };
-  door().enter();
-  await Promise.resolve();
-  expect(door().call).toEqual(answer);
-  expect(door().host).toBeTruthy();
-  door().onOver("left");
-  expect(door()).toMatchObject({ call: null, open: true, over: "You left the call." });
-  door().onOver("kicked");
-  expect(door()).toMatchObject({ call: null, open: false });
+  await enter();
+  await vi.waitFor(() => expect(door.now.call).toEqual(answer));
+  expect(door.now.host).toBeTruthy();
+  act(() => door.now.onOver("left"));
+  expect(door.now).toMatchObject({ call: null, open: true, over: "You left the call." });
+  act(() => door.now.onOver("kicked"));
+  expect(door.now).toMatchObject({ call: null, open: false });
+  door.unmount();
 });

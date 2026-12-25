@@ -10,6 +10,7 @@ import { lazy, Suspense, useState } from "react";
 import { FormError } from "../ui";
 import { fromDateField, must, toField } from "~/lib/read-form";
 import "~/styles/clubs.css";
+import { readPath } from "~/lib/book-href";
 
 const LeadQuestions = lazy(() => import("./lead-questions"));
 
@@ -195,7 +196,13 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
               ) : null}
               {asking === id ? (
                 <Suspense fallback={<p className="cap-text">Opening...</p>}>
-                  <LeadQuestions readId={read.id} bookId={bookId} chapterId={id} title={title} />
+                  <LeadQuestions
+                    readId={read.id}
+                    readHref={readPath(read)}
+                    bookId={bookId}
+                    chapterId={id}
+                    title={title}
+                  />
                 </Suspense>
               ) : null}
             </li>

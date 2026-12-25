@@ -1,3 +1,4 @@
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { parsePage } from "capsomer/behavior/pagination";
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
@@ -16,7 +17,7 @@ import { absoluteUrl, buildMeta } from "~/lib/seo";
 import "~/styles/books.css";
 import type { Route } from "./+types/books";
 
-type Filters = {
+type BookFilters = {
   subject?: string;
   era?: string;
   length?: string;
@@ -24,7 +25,7 @@ type Filters = {
   page: number;
 };
 
-function parseFilters(url: URL): Filters {
+function parseFilters(url: URL): BookFilters {
   const p = url.searchParams;
   const sort = p.get("sort");
   return {
@@ -36,7 +37,7 @@ function parseFilters(url: URL): Filters {
   };
 }
 
-function query(filters: Filters, override: Partial<Record<string, string | null>>): string {
+function query(filters: BookFilters, override: Partial<Record<string, string | null>>): string {
   const base: Record<string, string | undefined> = {
     subject: filters.subject,
     era: filters.era,
@@ -66,17 +67,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 async function discoverRows(db: Db) {
-  const [reads, writers, short] = await Promise.all([
+  const [reads, releases, short] = await Promise.all([
     views.startingReads(db, 2),
     // As a signed-out reader sees it: the page is cached for everyone.
-    views.writersIndex(db, null),
+    WRITERS_OPEN ? views.writersIndex(db, null).then((w) => w.newest.slice(0, 3)) : [],
     shortBooks(db),
   ]);
-  return {
-    reads,
-    releases: writers.newest.slice(0, 3),
-    short,
-  };
+  return { reads, releases, short };
 }
 
 /** Short books (three on a phone, six on a wide screen), a different set each day, with the hours each takes. */

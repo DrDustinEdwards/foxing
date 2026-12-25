@@ -68,6 +68,7 @@ export async function searchProfiles(db: Db, query: string, limit = 4): Promise<
         sql`coalesce(json_extract(${profiles.visibility}, '$.profile'), 'public') = 'public'`,
       ),
     )
+    .orderBy(profiles.username)
     .limit(limit);
 }
 

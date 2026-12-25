@@ -1,7 +1,7 @@
 import { applyHeaderSet } from "@dustinedwards/site-runtime/headers";
 import { video } from "@foxing/core";
 import { Hono } from "hono";
-import { errorHandler } from "./error";
+import { errorHandler, errors } from "./error";
 import { adminAccessMw } from "./middleware/admin-access";
 import { contextMw } from "./middleware/context";
 import { operatorMw } from "./middleware/operator";
@@ -111,6 +111,10 @@ export function createApi(deps: ApiDeps) {
   app.route("/", adminRoutes);
   app.route("/", adminRoleRoutes);
   app.route("/", adminNoticeRoutes);
+  // A path or method the API does not have answers in the API's one shape, not as the site's 404 page.
+  app.all("*", () => {
+    throw errors.notFound("No such API route.");
+  });
 
   return app;
 }

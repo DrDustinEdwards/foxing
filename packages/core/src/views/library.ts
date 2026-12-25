@@ -156,10 +156,15 @@ export async function finishedSpread(
   };
 }
 
-export async function stats(db: Db, userId: string, now = Date.now()): Promise<W.ReadingStats> {
+export async function stats(
+  db: Db,
+  userId: string,
+  now = Date.now(),
+  known?: Pick<profilesRepo.Profile, "timezone"> | null,
+): Promise<W.ReadingStats> {
   // Every bucket is a day in the reader's own timezone, as the streak is: `day` is that calendar day's UTC
   // midnight, so a client reading it as a UTC date gets the reader's date.
-  const profile = await profilesRepo.getProfileById(db, userId);
+  const profile = known ?? (await profilesRepo.getProfileById(db, userId));
   const tz = profile?.timezone ?? null;
   const today = localDay(now, tz) * DAY_MS;
   const year = new Date(today).getUTCFullYear();
@@ -234,11 +239,17 @@ export async function notifications(
 ): Promise<W.NotificationsPage> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 100);
   const [rows, unread] = await Promise.all([
-    notificationsRepo.listForUser(db, userId, { cursor: decodeCursor(opts.cursor), limit }),
+    // One more than the page, to know whether another follows.
+    notificationsRepo.listForUser(db, userId, {
+      cursor: decodeCursor(opts.cursor),
+      limit: limit + 1,
+    }),
     notificationsRepo.unreadCount(db, userId),
   ]);
+  const page = rows.slice(0, limit);
+  const last = rows.length > limit ? page[page.length - 1] : undefined;
   return {
-    notifications: rows.map((n) => ({
+    notifications: page.map((n) => ({
       id: n.id,
       type: n.type,
       title: n.title,
@@ -248,9 +259,6 @@ export async function notifications(
       createdAt: n.createdAt.getTime(),
     })),
     unread,
-    nextCursor:
-      rows.length === limit
-        ? encodeCursor(rows[limit - 1]!.createdAt.getTime(), rows[limit - 1]!.id)
-        : null,
+    nextCursor: last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }

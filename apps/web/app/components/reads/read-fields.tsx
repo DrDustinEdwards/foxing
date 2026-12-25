@@ -1,4 +1,5 @@
 // The fields of a read, shared by "Start a read" and the leader's Details: one set of inputs and one way to read them back.
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import {
   EVERY_DAY,
   fieldsOfRead,
@@ -189,37 +190,40 @@ export function ReadFields({
         </>
       )}
 
-      <div className="cap-cluster" data-gap="5" data-align="end">
-        <Field id="priceKind" label="Price">
-          <NativeSelect
-            id="priceKind"
-            name="priceKind"
-            value={priceKind}
-            onChange={(e) => setPriceKind(e.target.value)}
-            options={[
-              { value: "free", label: "Free" },
-              { value: "once", label: "One payment" },
-              { value: "monthly", label: "Monthly" },
-            ]}
-          />
-        </Field>
-        {priceKind === "free" ? null : (
-          <Field id="priceDollars" label="US dollars" help={REFUND_FEE}>
-            <input
-              id="priceDollars"
-              aria-describedby="priceDollars-help"
-              name="priceDollars"
-              type="number"
-              min={1}
-              max={10000}
-              step="0.01"
-              required
-              defaultValue={was.priceDollars}
-              className="cap-input py-2 fx-lead-short"
+      {/* Offered once paid reads are open; a read that already has a price keeps its fields. */}
+      {MONEY_OPEN || was.priceKind !== "free" ? (
+        <div className="cap-cluster" data-gap="5" data-align="end">
+          <Field id="priceKind" label="Price">
+            <NativeSelect
+              id="priceKind"
+              name="priceKind"
+              value={priceKind}
+              onChange={(e) => setPriceKind(e.target.value)}
+              options={[
+                { value: "free", label: "Free" },
+                { value: "once", label: "One payment" },
+                { value: "monthly", label: "Monthly" },
+              ]}
             />
           </Field>
-        )}
-      </div>
+          {priceKind === "free" ? null : (
+            <Field id="priceDollars" label="US dollars" help={REFUND_FEE}>
+              <input
+                id="priceDollars"
+                aria-describedby="priceDollars-help"
+                name="priceDollars"
+                type="number"
+                min={1}
+                max={10000}
+                step="0.01"
+                required
+                defaultValue={was.priceDollars}
+                className="cap-input py-2 fx-lead-short"
+              />
+            </Field>
+          )}
+        </div>
+      ) : null}
     </>
   );
 

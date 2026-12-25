@@ -1,5 +1,5 @@
 // SEO helpers emitted through React Router's meta(). Canonical, OG and JSON-LD URLs always name https://foxing.app, never
-// the request's origin: the workers.dev preview must not claim to be the page. The JSON-LD builders are Prelum's.
+// the request's origin: a local run or any other host must not claim to be the page. The JSON-LD builders are Prelum's.
 import { defineHead, absoluteUrl as prelumAbsoluteUrl } from "@drdustinedwards/site-helpers/head";
 import {
   article,
@@ -39,7 +39,7 @@ const head = defineHead({
     width: 1200,
     height: 630,
     type: "image/png",
-    alt: "Foxing: read the classics.",
+    alt: "Foxing. Just finish the foxing book. Public-domain books, a reader, and your shelves.",
   },
   suffix: ` | ${SITE_NAME}`,
   description: DEFAULT_DESCRIPTION,

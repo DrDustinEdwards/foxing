@@ -1,6 +1,7 @@
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
-import { FEATURE_SECTIONS, isOpen, NOT_FEATURES, NOT_OPEN } from "../app/lib/features";
+import { isOpen, NOT_OPEN } from "@foxing/client/not-open";
+import { FEATURE_SECTIONS, NOT_FEATURES } from "../app/lib/features";
 import routes from "../app/routes";
 
 function paths(entries: RouteConfigEntry[], prefix = ""): string[] {

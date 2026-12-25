@@ -21,7 +21,7 @@ import { syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp } from "../validators/sync";
 import type { readerChapterPayload } from "../validators/chapters";
 import type { z } from "zod";
-import { DomainError } from "./errors";
+import { DomainError, domainErrors } from "./errors";
 import { createEntry, deleteEntry, updateEntry } from "./diary";
 import { isAllowed } from "./word-filter";
 import { getEntryById } from "../repositories/diary";
@@ -29,7 +29,7 @@ import type { EventActor } from "../events";
 import type { CreateDiaryInput } from "../validators/social";
 import { getBookById } from "../repositories/catalog";
 import { getUserBook } from "../repositories/library";
-import { recordPlace, syncReaderChapter } from "./reader-chapters";
+import { heldToBook, recordPlace, syncReaderChapter } from "./reader-chapters";
 import { announceStatus, recordReadingSession } from "./library";
 import type { SaveNoteResult } from "@foxing/types";
 import { getProfileById } from "../repositories/profiles";
@@ -173,8 +173,11 @@ async function applyDiaryOp(db: Db, actor: EventActor, op: SyncOp): Promise<Sync
       const review = p.review === undefined ? stored?.review : p.review;
       const wanted = p.visibility ?? stored?.visibility ?? "private";
       const agreed = wanted === "private" || (await mayScreen(db, actor, review));
-      if (!agreed) keptPrivate = "not_agreed";
-      const input = isAllowed(review) && agreed ? p : { ...p, visibility: "private" as const };
+      const allowed = wanted === "private" || isAllowed(review);
+      // The phone is told why, as for a note (read-notes.ts).
+      if (!allowed) keptPrivate = "not_allowed";
+      else if (!agreed) keptPrivate = "not_agreed";
+      const input = allowed && agreed ? p : { ...p, visibility: "private" as const };
       if (stored) await updateEntry(db, actor, op.id, input, now);
       else await createEntry(db, actor, input, { id: op.id, now });
     }
@@ -250,6 +253,10 @@ export async function applySync(
         continue;
       }
 
+      // A shelf row is written only for a book this reader may see, as PUT /library and PUT /books/:id/progress refuse it.
+      const kept = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
+      const book = kept ? await getBookById(db, kept.bookId as string, userId) : null;
+      if (kept && !book) throw domainErrors.notFound("Book not found.");
       const adapter = syncAdapters[op.resource];
       const existing = await adapter.probe(db, userId, op);
       // A queued shelf change (user_book with a status) writes the same events as PUT /library once it applies.
@@ -272,9 +279,8 @@ export async function applySync(
           continue;
       }
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, before ?? null);
-      const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
-      const book = place?.progress ? await getBookById(db, place.bookId as string, userId) : null;
-      if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
+      if (book && kept?.progress)
+        await recordPlace(db, userId, book, kept.progress, heldToBook(op.clientTs, book));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       // What the rules refuse (a chapter that is closed, a book that is gone, an id that is another row's) will be refused again: final.

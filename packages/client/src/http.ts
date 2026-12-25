@@ -118,9 +118,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       });
       if (await asking) {
         await request("POST", "/me/share-consent", {});
-        return request<T>(method, path, body);
+        return request<T>(method, path, body, signal);
       }
-      if (alone) return request<T>(method, path, alone);
+      if (alone) return request<T>(method, path, alone, signal);
       throw new ApiError(
         err.status,
         err.code,

@@ -21,7 +21,7 @@ import { cloudflareContext, cspNonceContext } from "../app/context";
 import { testApi, db, wipe } from "./test-api";
 
 // Carrel's site API composed as workers/app.ts composes it: the off-prefix refusal and the site API's step with
-// site-api's D1 store (so the conformance replay checks run), then /api/v1, then a stand-in catch-all. The PLANT
+// site-api's D1 store (so the conformance replay checks run), then /api/v1, then a stand-in catch-all. The "refused"
 // tests send a request a guard must refuse and check that nothing in D1 changed.
 
 // Fake test data only: not a real key.
@@ -169,7 +169,7 @@ describe("Carrel site API: conformance", () => {
   });
 });
 
-describe("PLANT: the key off its prefix", () => {
+describe("refused: the key off its prefix", () => {
   const paths = [
     "/api/carrel/v2/meta",
     "/api/carrel/v1x/meta",
@@ -199,7 +199,7 @@ describe("PLANT: the key off its prefix", () => {
   });
 });
 
-describe("PLANT: the wrong key", () => {
+describe("refused: the wrong key", () => {
   const cases: Array<[string, RequestInit]> = [
     ["no header", {}],
     ["a different key", withKey({}, "z".repeat(KEY.length))],
@@ -241,7 +241,7 @@ describe("PLANT: the wrong key", () => {
   });
 });
 
-describe("PLANT: a stale expectedVersion", () => {
+describe("refused: a stale expectedVersion", () => {
   it("refuses a save, a publish and a create over an existing id, and writes nothing", async () => {
     const post = await seedPost("stale-target");
     const current = String(post.updatedAt.getTime());
@@ -282,7 +282,7 @@ describe("PLANT: a stale expectedVersion", () => {
   });
 });
 
-describe("PLANT: an unknown route", () => {
+describe("refused: an unknown route", () => {
   const cases: Array<[string, string]> = [
     ["GET", `${PREFIX}/no-such-route`],
     ["GET", `${PREFIX}/admin/journal`],

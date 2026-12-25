@@ -21,8 +21,10 @@ import { loaderBase } from "~/lib/loader.server";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/writer";
 import "~/styles/clubs.css";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
+  requireOpen("writers/:username");
   const { db, env } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
   const page = await views.writerPage(db, params.username, user?.id ?? null, (email) =>

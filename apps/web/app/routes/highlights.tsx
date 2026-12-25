@@ -63,7 +63,7 @@ export default function Highlights({ loaderData }: Route.ComponentProps) {
           </ColorChip>
           {colors.map((c) => (
             <ColorChip key={c} active={color === c} onClick={() => setColor(c)} color={c}>
-              {c}
+              {c.charAt(0).toUpperCase() + c.slice(1)}
             </ColorChip>
           ))}
         </div>

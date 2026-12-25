@@ -1,5 +1,5 @@
 import { setStaticHtml } from "capsomer/behavior/trusted-html";
-import { useEffect, type RefObject } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 import "~/styles/prose.css";
 
 const BLOCK = "p";
@@ -70,9 +70,24 @@ export function ChapterText({
     // oxlint-disable-next-line react/exhaustive-deps -- once: the caller mounts this anew for another chapter or version
   }, []);
 
+  // Whether the words under the caret are bold or italic, for the two buttons to say.
+  const [bold, setBold] = useState(false);
+  const [italic, setItalic] = useState(false);
+  const readState = useCallback(() => {
+    const doc = box.current?.ownerDocument;
+    if (!doc || !box.current?.contains(doc.getSelection()?.anchorNode ?? null)) return;
+    setBold(doc.queryCommandState("bold"));
+    setItalic(doc.queryCommandState("italic"));
+  }, [box]);
+  useEffect(() => {
+    document.addEventListener("selectionchange", readState);
+    return () => document.removeEventListener("selectionchange", readState);
+  }, [readState]);
+
   const format = (command: "bold" | "italic") => {
     box.current?.focus();
     box.current?.ownerDocument.execCommand(command);
+    readState();
   };
   // Keeps the selection in the box when the pointer presses a button.
   const keep = (e: React.MouseEvent) => e.preventDefault();
@@ -84,6 +99,7 @@ export function ChapterText({
           type="button"
           className="cap-btn"
           data-size="sm"
+          aria-pressed={bold}
           onMouseDown={keep}
           onClick={() => format("bold")}
         >
@@ -93,6 +109,7 @@ export function ChapterText({
           type="button"
           className="cap-btn"
           data-size="sm"
+          aria-pressed={italic}
           onMouseDown={keep}
           onClick={() => format("italic")}
         >

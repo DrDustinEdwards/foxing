@@ -19,7 +19,9 @@ import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { useJoinable } from "@/lib/store";
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { useWritersIndex } from "@foxing/client/writers";
+import { screenOpen } from "@/lib/closed-screens";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
 import { releaseRow } from "@/lib/club-words";
 import { ListCard } from "@/components/reads/list-card";
@@ -28,21 +30,24 @@ import { Pill } from "@/components/ui/pill";
 import { TabHead } from "@/components/ui/tab-head";
 import { BookRow } from "@/components/book/book-row";
 
-const LINKS: [label: string, href: Href][] = [
-  ["Writers", "/writers"],
-  ["Book of the Month", "/botm"],
-  ["Book club picks", "/picks"],
-  ["Awards", "/awards"],
-  ["Journal", "/journal"],
-];
+const LINKS = (
+  [
+    ["Writers", "/writers"],
+    ["Book of the Month", "/botm"],
+    ["Book club picks", "/picks"],
+    ["Awards", "/awards"],
+    ["Journal", "/journal"],
+  ] satisfies [label: string, href: Href][]
+).filter(([, href]) => screenOpen(href));
 
-const KINDS = [
+const ALL_KINDS = [
   ["all", "Everything"],
   ["classics", "Classics"],
   ["clubs", "Clubs"],
   ["writers", "Writers"],
 ] as const;
-type Kind = (typeof KINDS)[number][0];
+type Kind = (typeof ALL_KINDS)[number][0];
+const KINDS = ALL_KINDS.filter(([kind]) => kind !== "writers" || WRITERS_OPEN);
 
 export default function Discover() {
   const colors = useColors();

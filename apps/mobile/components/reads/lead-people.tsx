@@ -68,6 +68,7 @@ function RemoveSheet({
       <View className="flex-row" style={{ gap: 10 }}>
         <Button
           label="Remove"
+          destructive
           disabled={pending}
           onPress={() => {
             onRemove(reason.trim());
@@ -143,7 +144,7 @@ export function LeadPeople({
 
   return (
     <View style={{ gap: 14 }}>
-      <View accessibilityLabel="Show" className="flex-row flex-wrap" style={{ gap: 8 }}>
+      <View className="flex-row flex-wrap" style={{ gap: 8 }}>
         {SEAT_LISTS.map((l) => (
           <Pill
             key={l.value}
@@ -165,7 +166,7 @@ export function LeadPeople({
         people.map((p, i) => {
           const line = facts(p, i);
           return (
-            <View key={p.userId} className="" style={{ gap: 8, paddingBottom: 12 }}>
+            <View key={p.userId} style={{ gap: 8, paddingBottom: 12 }}>
               <View className="flex-row items-center" style={{ gap: 10 }}>
                 <Avatar profile={p.profile} size={32} />
                 <View style={{ flex: 1 }}>

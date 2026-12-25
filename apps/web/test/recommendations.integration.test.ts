@@ -1,10 +1,11 @@
 import { env } from "cloudflare:test";
 import { companion, getRecommendations, schema } from "@foxing/core";
 import type { StructuredCaller } from "@foxing/core";
+import type * as W from "@foxing/types";
 import { inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { suggestedBooks } from "../app/lib/recommendations.server";
-import { seedBook, seedUser, db, wipe } from "./test-api";
+import { callApi, json, seedBook, seedUser, db, testApi, wipe } from "./test-api";
 
 const stubCaller =
   (value: unknown): StructuredCaller =>
@@ -126,7 +127,7 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
   });
 
   it("uses the AI selection + reasons when the model returns valid JSON, and a data reason for one that fails the prose check", async () => {
-    await seedUser("plus-ok", "plus", { favoriteGenres: ["Gothic"] });
+    await seedUser("plus-ok", "plus", { favoriteGenres: ["Gothic"], aiConsentAt: new Date() });
     const selection = {
       picks: Array.from({ length: 8 }, (_, i) => ({
         book_id: `b${i}`,
@@ -155,7 +156,7 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
   });
 
   it("falls back to the data ranking silently when the model call fails", async () => {
-    await seedUser("plus-bad", "plus", { favoriteGenres: ["Gothic"] });
+    await seedUser("plus-bad", "plus", { favoriteGenres: ["Gothic"], aiConsentAt: new Date() });
     const set = await getRecommendations(db(), "plus-bad", {
       caller: async () => {
         throw new Error("The model call did not finish (invalid_output).");
@@ -166,6 +167,50 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
     expect(set.isPlus).toBe(true);
     expect(set.aiPersonalized).toBe(false);
     expect(set.recommendations.length).toBeGreaterThan(0);
+  });
+});
+
+describe("recommendations and the reader's yes to AI help", () => {
+  const selection = {
+    picks: Array.from({ length: 8 }, (_, i) => ({ book_id: `b${i}`, reason: `AI reason ${i}` })),
+  };
+  let asked = 0;
+  const caller: StructuredCaller = (...args) => {
+    asked++;
+    return stubCaller(selection)(...args);
+  };
+  const app = testApi({ resolveStructuredCaller: () => caller });
+  const ask = async (method: string, path = "/recommendations") =>
+    json<W.Recommendations>(await callApi(app, path, { method, user: "plus-new" }));
+
+  beforeEach(async () => {
+    await wipe();
+    asked = 0;
+    for (let i = 0; i < 10; i++) await seedRated(`b${i}`, 3 + (i % 2), 10 + i);
+    await env.APP_KV.delete("recs:plus-new");
+    await seedUser("plus-new", "plus", { favoriteGenres: ["Gothic"] });
+  });
+
+  it("sends nothing of a Plus reader's to the model until they have agreed, the rule the Ask panel keeps", async () => {
+    for (const [method, path] of [
+      ["GET", "/recommendations"],
+      ["GET", "/recommendations?refresh=1"],
+      ["POST", "/recommendations"],
+    ]) {
+      const set = await ask(method, path);
+      expect(set).toMatchObject({ aiPersonalized: false, canAsk: false, consentRequired: true });
+      expect(set.recommendations.length).toBeGreaterThan(0);
+    }
+    expect(asked).toBe(0);
+
+    await callApi(app, "/companion/consent", { method: "POST", user: "plus-new" });
+    // A GET never asks: it says a POST would.
+    expect(await ask("GET")).toMatchObject({ canAsk: true, consentRequired: false });
+    expect(asked).toBe(0);
+    expect(await ask("POST")).toMatchObject({ aiPersonalized: true, consentRequired: false });
+    expect(asked).toBe(1);
+    expect(await ask("GET")).toMatchObject({ aiPersonalized: true, canAsk: false });
+    expect(asked).toBe(1);
   });
 });
 

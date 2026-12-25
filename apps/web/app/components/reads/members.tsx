@@ -10,7 +10,8 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { useRouteLoaderData } from "react-router";
 import type { loader as RootLoader } from "~/root";
-import { FormError, ShowMore } from "../ui";
+import { Swap } from "../swap";
+import { FormError, ShowMore, Status } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
 export function Members({
@@ -30,9 +31,13 @@ export function Members({
         {title}
       </h2>
       {people.length === 0 ? (
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {list.isError ? "The list did not load. Reload the page." : "Loading..."}
-        </p>
+        <Status>
+          {list.isError
+            ? "The list did not load. Reload the page."
+            : list.isPending
+              ? "Loading..."
+              : "Nobody yet."}
+        </Status>
       ) : (
         <ul className="cap-stack" data-gap="2">
           {people.map((p) => (
@@ -175,51 +180,60 @@ export function Leave({
     if (await leave.run({ readId, keepWriting: !takeDown })) onLeft();
   }
 
+  // The question takes the buttons' place and gives it back: `Swap` moves the focus with them.
   if (!asking)
     return (
-      <div className="cap-stack" data-gap="3" data-align="start">
-        {paid ? <Payment order={paid} onRefund={() => setAsking("refund")} /> : null}
-        {label ? (
-          <button type="button" className="cap-btn" onClick={() => setAsking("leave")}>
-            {label}
-          </button>
-        ) : null}
-      </div>
+      <Swap step={asking}>
+        <div className="cap-stack" data-gap="3" data-align="start">
+          {paid ? <Payment order={paid} onRefund={() => setAsking("refund")} /> : null}
+          {label ? (
+            <button type="button" className="cap-btn" onClick={() => setAsking("leave")}>
+              {label}
+            </button>
+          ) : null}
+        </div>
+      </Swap>
     );
   return (
-    <div className="cap-stack" data-gap="3" data-align="start">
-      <label className="cap-cluster" data-gap="3">
-        <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
-        <span className="cap-text" data-size="small" data-face="ui">
-          {LEAVE_WORDS.ask}
-        </span>
-      </label>
-      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}
-      </p>
-      <div className="cap-cluster" data-gap="3">
-        <button type="button" className="cap-btn" disabled={pending} onClick={() => void go()}>
-          {pending
-            ? "Leaving..."
-            : asking === "refund" && paid
-              ? refundWords(paid)
-              : (label ?? "Leave")}
-        </button>
-        <button
-          type="button"
-          className="cap-btn"
-          data-variant="quiet"
-          onClick={() => setAsking(null)}
-        >
-          Stay
-        </button>
-      </div>
-      {words ? (
+    <Swap step={asking}>
+      <div className="cap-stack" data-gap="3" data-align="start">
+        <label className="cap-cluster" data-gap="3">
+          <input
+            type="checkbox"
+            checked={takeDown}
+            onChange={(e) => setTakeDown(e.target.checked)}
+          />
+          <span className="cap-text" data-size="small" data-face="ui">
+            {LEAVE_WORDS.ask}
+          </span>
+        </label>
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {words}
+          {takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}
         </p>
-      ) : null}
-      <FormError error={refund.error ?? leave.error} />
-    </div>
+        <div className="cap-cluster" data-gap="3">
+          <button type="button" className="cap-btn" disabled={pending} onClick={() => void go()}>
+            {pending
+              ? "Leaving..."
+              : asking === "refund" && paid
+                ? refundWords(paid)
+                : (label ?? "Leave")}
+          </button>
+          <button
+            type="button"
+            className="cap-btn"
+            data-variant="quiet"
+            onClick={() => setAsking(null)}
+          >
+            Stay
+          </button>
+        </div>
+        {words ? (
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            {words}
+          </p>
+        ) : null}
+        <FormError error={refund.error ?? leave.error} />
+      </div>
+    </Swap>
   );
 }

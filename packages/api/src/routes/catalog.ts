@@ -16,10 +16,10 @@ const EDGE_CACHE = { "Cache-Control": "public, max-age=30, s-maxage=300" };
 
 function catalogQuery(c: Context<Env>): views.CatalogQuery {
   return {
-    subject: c.req.query("subject"),
-    era: c.req.query("era"),
-    length: c.req.query("length"),
-    sort: c.req.query("sort"),
+    subject: queryText(c, "subject"),
+    era: queryText(c, "era"),
+    length: queryText(c, "length"),
+    sort: queryText(c, "sort"),
     page: Math.min(parsePage(c.req.query("page")), 10_000),
   };
 }
@@ -136,17 +136,21 @@ catalogRoutes.get("/journal/:slug", async (c) => {
   return c.json(page, 200, EDGE_CACHE);
 });
 
-const recommendations = async (c: Context<Env>, refresh: boolean) =>
+/** Only `ask` reaches the AI tier (Plus only, and only once the reader has agreed to AI help), and it puts aside the picks kept. */
+const recommendations = async (c: Context<Env>, ask: boolean) =>
   c.json(
     await getRecommendations(c.get("db"), requireSession(c).id, {
-      caller: c.get("structuredCompanion"),
+      caller: ask ? c.get("structuredCompanion") : null,
       kv: c.env.APP_KV,
-      refresh,
+      refresh: ask,
     }),
   );
-// `?refresh=1` is how the phones already out ask for what a POST does now.
-catalogRoutes.get("/recommendations", rateLimit("write"), (c) =>
-  recommendations(c, c.req.query("refresh") === "1"),
+const asksOnGet = (c: Context<Env>) => c.req.query("refresh") === "1";
+// A GET shows the picks kept, or the ranking of the reader's own shelves. `?refresh=1` is how the phones already out ask for what a
+// POST does now, so it is counted as one.
+catalogRoutes.get(
+  "/recommendations",
+  (c, next) => rateLimit(asksOnGet(c) ? "companion" : "write")(c, next),
+  (c) => recommendations(c, asksOnGet(c)),
 );
-/** Asks the AI tier for a fresh pick (Plus only). */
-catalogRoutes.post("/recommendations", rateLimit("write"), (c) => recommendations(c, true));
+catalogRoutes.post("/recommendations", rateLimit("companion"), (c) => recommendations(c, true));

@@ -1,6 +1,7 @@
 // Admin surface, for a signed-in admin or the admin MCP Worker (operator bearer, middleware/operator.ts): both pass
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
-// deleting a reader or a club, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
+// deleting a reader or a club, closing a release or a writer's page, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -8,6 +9,8 @@ import {
   catalogRepo,
   clubsRepo,
   deleteAccount,
+  diaryDomain,
+  diaryRepo,
   releasesDomain,
   writersDomain,
   uploadFilesOf,
@@ -199,7 +202,7 @@ adminRoutes.get("/admin/not-found", async (c) => {
   return c.json({ days: query.days, items });
 });
 
-adminRoutes.get("/admin/catalog-health", async (c) => {
+adminRoutes.get("/admin/catalog-health", rateLimit("read"), async (c) => {
   requireAdmin(c);
   const query = validatedQuery(
     c,
@@ -234,7 +237,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
       // Nothing may go on charging a card whose owner is gone.
       await ordersDomain.endBuyerBilling(money(c), id);
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
-      await deleteAccount(c.get("db"), id, {}, readBilling(c));
+      await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();
       return { id };
     },
@@ -383,9 +386,13 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   } else {
     const closed = await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id);
     found(!!closed);
-    // A message let through reaches its reader only now, so now is when they are told.
+    // A message let through reaches its reader only now, so now is when they are told; a review let through reaches the feed now.
     if (closed?.released?.targetType === "message")
       await messagesDomain.tellReleased(c.get("db"), closed.released.targetId);
+    if (closed?.released?.targetType === "book_review") {
+      const entry = await diaryRepo.getEntryById(c.get("db"), closed.released.targetId);
+      await diaryDomain.announce(c.get("db"), entry);
+    }
   }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
@@ -403,26 +410,55 @@ adminRoutes.put("/admin/kept/:id", rateLimit("write"), async (c) => {
   return c.json({ ok: true });
 });
 
-// Closes a release's files to everyone at once: a rights complaint, or text that breaks the terms.
-adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), async (c) => {
+const releaseChange = z.object({ reason: z.string().max(500).optional(), confirm: confirmToken });
+
+/** Both ways an admin closes a writer's work: preview then perform, with the reason kept in the audit log. */
+async function closeRelease(
+  c: Context<Env>,
+  id: string,
+  change: {
+    kind: "withdraw-release" | "close-page";
+    summary: (title: string) => string;
+    auditAction: string;
+    apply: () => Promise<boolean>;
+  },
+) {
   requireAdmin(c);
+  const title = await adminRepo.releaseTitleAdmin(c.get("db"), id);
+  if (title === null) throw errors.notFound("Nothing with that id.");
+  const { reason, confirm } = await parseOptionalJson(c, releaseChange);
+  return previewOrPerform(c, confirm, {
+    kind: change.kind,
+    from: "open",
+    to: "closed",
+    target: { id, name: title },
+    summary: change.summary(title),
+    auditAction: change.auditAction,
+    apply: async () => ((await change.apply()) ? { id, reason } : null),
+  });
+}
+
+// Closes a release's files to everyone at once: a rights complaint, or text that breaks the terms.
+adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), (c) => {
   const id = c.req.param("id");
-  const { reason } = await parseOptionalJson(
-    c,
-    z.object({ reason: z.string().max(500).optional() }),
-  );
-  found(await releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id));
-  await audit(c, "release.withdraw", { id, reason });
-  return c.json({ ok: true });
+  return closeRelease(c, id, {
+    kind: "withdraw-release",
+    summary: (title) => `${title} closes to every reader, those who bought it included.`,
+    auditAction: "release.withdraw",
+    apply: () => releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id),
+  });
 });
 
 // Closes the whole page of this release's writer: memberships end and nothing there is read or sold.
-adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), async (c) => {
-  requireAdmin(c);
+adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), (c) => {
   const id = c.req.param("id");
-  found(await writersDomain.closePageAsAdmin(c.get("db"), id, readBilling(c)));
-  await audit(c, "writer.close", { id });
-  return c.json({ ok: true });
+  return closeRelease(c, id, {
+    kind: "close-page",
+    summary: (title) =>
+      `The whole page of the writer of ${title} closes: memberships end with their unused days refunded, and nothing on it is read or sold until the writer opens it again.`,
+    auditAction: "writer.close",
+    apply: () => writersDomain.closePageAsAdmin(c.get("db"), id, readBilling(c)),
+  });
 });
 
 adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {

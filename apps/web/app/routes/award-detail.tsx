@@ -2,11 +2,11 @@ import { catalogRepo } from "@foxing/core";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
 import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
-import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
+import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { awardBooks } from "~/lib/award-books";
 import { SITE_ORIGIN } from "~/lib/origins";
-import { buildMeta } from "~/lib/seo";
+import { SITE_NAME, buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/award-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -16,7 +16,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return { award };
 }
 
-export const headers = staticPageHeaders;
+export const headers = catalogPageHeaders;
 
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Award not found | Foxing" }];
@@ -27,6 +27,11 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
       description: `${award.name}: ${awardBooks(award.entries.length, award.scope)}, on Foxing.`,
       pathname: location.pathname,
       pageType: "CollectionPage",
+      breadcrumbs: [
+        { name: SITE_NAME, path: "/" },
+        { name: "Awards", path: "/awards" },
+        { name: award.name, path: location.pathname },
+      ],
     }),
     jsonLd(
       itemList(

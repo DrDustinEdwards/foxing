@@ -15,8 +15,10 @@ import { money } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/payouts";
 import "~/styles/clubs.css";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("payouts");
   const { profile } = await requireProfile(context, request);
   // Stripe sends the leader back with ?stripe=refresh when its link ran out before they finished.
   const expired = new URL(request.url).searchParams.get("stripe") === "refresh";

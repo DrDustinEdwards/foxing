@@ -125,6 +125,10 @@ describe("auditCatalog", () => {
       book({ id: "a", title: "A", gutenbergId: 158 }),
       book({ id: "b", title: "B", gutenbergId: 158, bookshopUrl: "http://bookshop.org/x" }),
       book({ id: "c", title: "C", amazonUrl: "https://evil.example/amazon.com" }),
+      book({ id: "e", title: "E", amazonUrl: "https://amazon.evil.example/dp/X" }),
+      book({ id: "f", title: "F", amazonUrl: "https://www.amazon.co.uk/dp/X" }),
+      book({ id: "g", title: "G", amazonUrl: "https://amazon.com.au/dp/X" }),
+      book({ id: "h", title: "H", amazonUrl: "https://www.amazon.de/dp/X" }),
       book({
         id: "d",
         title: "D",
@@ -133,7 +137,7 @@ describe("auditCatalog", () => {
       }),
     ]);
     expect(found.filter((c) => c === "duplicate_gutenberg_id")).toHaveLength(2);
-    expect(found.filter((c) => c === "bad_retailer_link")).toHaveLength(2);
+    expect(found.filter((c) => c === "bad_retailer_link")).toHaveLength(3);
   });
 });
 

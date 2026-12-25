@@ -5,7 +5,9 @@
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { and, eq, getTableName, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { houseId } from "./book-forum";
 import type { SeatBilling } from "./club-guards";
+import { domainErrors } from "./errors";
 import { type ClubSuccessors, handoverPlan } from "./read-handover";
 import { cancelRead } from "./reads";
 import { releasesForExport } from "./release-books";
@@ -184,7 +186,15 @@ const REGISTRY: Entry[] = [
   byColumn("clubPolls", clubPolls, clubPolls.createdBy),
   byColumn("clubMeetings", clubMeetings, clubMeetings.createdBy),
   byColumn("clubMembers", clubMembers, clubMembers.userId),
-  byColumn("clubs", clubs, clubs.creatorId),
+  // A book's forum is Foxing's, not its holder's: it is not theirs to export, and forumsPassOn moves it before this delete runs.
+  {
+    ...byColumn("clubs", clubs, clubs.creatorId),
+    select: (db, userId) =>
+      db
+        .select()
+        .from(clubs)
+        .where(and(eq(clubs.creatorId, userId), eq(clubs.isForum, false))),
+  },
   byColumn("userBooks", userBooks, userBooks.userId),
   byColumn("readerChapters", readerChapters, readerChapters.userId),
   byColumn("readThroughs", readThroughs, readThroughs.userId),
@@ -291,6 +301,27 @@ const stays = (clubId: SQLiteColumn, userId: string) =>
   sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${clubId} AND creator_id != ${userId})`;
 
 /**
+ * Every book's forum hangs on Foxing's own account (book-forum.ts), and a `clubs` row goes with its creator's account, readers' talk
+ * and all. So the forums pass to the next house account first, and the only admin account cannot be deleted while it holds any.
+ */
+async function forumsPassOn(
+  db: Db,
+  userId: string,
+  admins: ReadonlyArray<string>,
+): Promise<BatchItem<"sqlite">[]> {
+  const theirs = and(eq(clubs.creatorId, userId), eq(clubs.isForum, true));
+  const heir = await houseId(db, admins, userId);
+  if (heir) return [db.update(clubs).set({ creatorId: heir }).where(theirs)];
+  const [held] = await db.select({ id: clubs.id }).from(clubs).where(theirs).limit(1);
+  if (held) {
+    throw domainErrors.conflict(
+      "This account holds every book's talk page. Add another admin before deleting it.",
+    );
+  }
+  return [];
+}
+
+/**
  * Rows a deletion removes before Better Auth's: read hand-overs, user-owned rows, then sign-in codes kept under the email. A read
  * nobody takes over is canceled first, as its leader would cancel it, so it stops selling and its paid seats are refunded before it
  * goes with the account. A finished one is refunded the same way, since its seats end too. Also returns the hand-overs, whose
@@ -301,7 +332,9 @@ async function erasureStatements(
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
+  admins: ReadonlyArray<string>,
 ) {
+  const forums = await forumsPassOn(db, userId, admins);
   const plan = await handoverPlan(db, userId, successors, billing);
   const handover = plan.stmts;
   for (const [readId, state] of plan.canceled) {
@@ -312,6 +345,7 @@ async function erasureStatements(
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
+    ...forums,
     ...keepBeforeErasure(db, userId),
     countFinishedStmt(db, userId),
     ...handover,
@@ -383,22 +417,24 @@ async function erase(
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
+  admins: ReadonlyArray<string>,
   more: BatchItem<"sqlite">[] = [],
 ) {
-  const { stmts, handed } = await erasureStatements(db, userId, successors, billing);
+  const { stmts, handed } = await erasureStatements(db, userId, successors, billing, admins);
   const all = [...stmts, ...more];
   if (all.length > 0) await db.batch(all as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   for (const [readId, toUserId] of handed) await billing.leaderChanged(readId, toUserId);
 }
 
-/** The reader's own deletion (Better Auth's deleteUser runs it first). */
+/** The reader's own deletion (Better Auth's deleteUser runs it first). `admins` is the admin list, whose next account takes the forums. */
 export async function eraseAccountData(
   db: Db,
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
+  admins: ReadonlyArray<string>,
 ): Promise<void> {
-  await erase(db, userId, successors, billing);
+  await erase(db, userId, successors, billing, admins);
 }
 
 export async function checkSuccessors(
@@ -406,7 +442,9 @@ export async function checkSuccessors(
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
+  admins: ReadonlyArray<string>,
 ): Promise<void> {
+  await forumsPassOn(db, userId, admins);
   await handoverPlan(db, userId, successors, billing);
 }
 
@@ -416,8 +454,9 @@ export async function deleteAccount(
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
+  admins: ReadonlyArray<string>,
 ): Promise<void> {
-  await erase(db, userId, successors, billing, [
+  await erase(db, userId, successors, billing, admins, [
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(passkey).where(eq(passkey.userId, userId)),

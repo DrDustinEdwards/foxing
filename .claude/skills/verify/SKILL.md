@@ -125,8 +125,9 @@ PLAYWRIGHT_BASE_URL=http://localhost:5173 E2E_EMAIL=e2e@foxing.app E2E_PLUS_OPEN
 
 The specs are `apps/web/e2e/` (public project, no env beyond the base URL) and
 `apps/web/e2e/authed/` (`--project=authed`, signed in); run the spec named for the
-area. Tests tagged `@live` need the real books, dictionary, or edge, and `onboarding-flow.spec.ts` writes to the
-remote D1: never run them here. `authed-plus` and
+area. Tests tagged `@live` need the real books, dictionary, or edge: never run them here.
+`onboarding-flow.spec.ts` (`--project=onboarding`) writes an account of its own into the local D1 and may be run
+here; only `E2E_D1_REMOTE=true` points it at the live one, so never set that. `authed-plus` and
 `authed-social` need more seeded accounts and the real Plus tier; leave them to CI.
 
 For logic below the UI, the web app's integration tests run in a few seconds each:

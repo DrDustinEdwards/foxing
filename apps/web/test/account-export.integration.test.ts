@@ -42,7 +42,7 @@ describe("account export payload", () => {
     for (const key of ["orders", "userBooks", "annotations", "readingGoals"] as const)
       expect(data[key], key).toEqual([expect.objectContaining({ userId: "buyer" })]);
 
-    await deleteAccount(db(), "buyer", {}, noMoney());
+    await deleteAccount(db(), "buyer", {}, noMoney(), []);
     const kept = await db().select().from(schema.orders);
     expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([
       ["order-buyer", null, 799],
@@ -93,7 +93,7 @@ describe("account export payload", () => {
       .values([{ id: "n2", userId: "stays", body: "theirs", parentId: "n1", ...note }]);
     expect((await exportAccount(db(), "gone")).readingLists).toEqual([]);
 
-    await deleteAccount(db(), "gone", {}, noMoney());
+    await deleteAccount(db(), "gone", {}, noMoney(), []);
     const threads = await db().select().from(schema.clubThreads);
     await db().insert(schema.clubMembers).values({ clubId: "c1", userId: "lead", role: "owner" });
     // The leader's to look after, and nobody's name on it.

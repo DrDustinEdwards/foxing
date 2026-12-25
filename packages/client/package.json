@@ -20,6 +20,7 @@
     "./earnings": "./src/earnings.ts",
     "./money-forms": "./src/money-forms.ts",
     "./messages": "./src/messages.ts",
+    "./not-open": "./src/not-open.ts",
     "./post-edits": "./src/post-edits.ts",
     "./book-date": "./src/book-date.ts",
     "./book-links": "./src/book-links.ts",

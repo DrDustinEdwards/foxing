@@ -13,6 +13,7 @@ import {
   type Icon,
 } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Fonts } from "@/constants/fonts";
 import { shareText } from "@/lib/share-file";
 import { LockBadge } from "./floating-pill-parts";
@@ -127,7 +128,7 @@ export function MenuSheet({
               style={{
                 width: 40,
                 height: 40,
-                borderRadius: 14,
+                borderRadius: Radius,
                 backgroundColor: colors.bgSunken,
                 alignItems: "center",
                 justifyContent: "center",

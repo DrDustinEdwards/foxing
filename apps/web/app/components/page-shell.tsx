@@ -1,3 +1,4 @@
+import { linkOpen } from "@foxing/client/not-open";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
@@ -10,7 +11,7 @@ import {
 import { useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
-import { SEARCH_BUTTON_CLASS, SEARCH_BUTTON_LABEL } from "~/lib/search-commands";
+import { PALETTE_LABEL, SEARCH_BUTTON_CLASS } from "~/lib/search-commands";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import { useSignOut } from "~/lib/use-sign-out";
 import type { loader as RootLoader } from "~/root";
@@ -26,9 +27,11 @@ const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
 const ME = { id: "me", href: "/me", label: "Me" };
+const LIBRARY_PATHS = [LIBRARY.href, "/shelves", "/import"];
 const CLUB_PATHS = ["/clubs", "/reads"];
 const ME_PATHS = [
   "/me",
+  "/write",
   "/feed",
   "/people",
   "/stats",
@@ -43,6 +46,8 @@ const ME_PATHS = [
   "/messages",
   "/notifications",
 ];
+/** With the reader's own profile, which only a signed-in page can name. */
+const mePaths = (username: string) => [...ME_PATHS, `/u/${username}`];
 const SPEECH_ICON = "M4 5h16v11H9l-5 4z";
 
 const isCurrent = (pathname: string, href: string) =>
@@ -55,9 +60,9 @@ const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
   { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
-  { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: [LIBRARY.href, "/shelves", "/import"] },
+  { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
-  { ...ME, icon: <Icon d={iconUser} />, paths: ME_PATHS },
+  { ...ME, icon: <Icon d={iconUser} /> },
 ];
 function SiteNav() {
   const data = useRouteLoaderData<typeof RootLoader>("root");
@@ -80,9 +85,9 @@ function SiteNav() {
     ? [
         link(TODAY, [TODAY.href]),
         discover,
-        link(LIBRARY, [LIBRARY.href, "/shelves", "/import"]),
+        link(LIBRARY, LIBRARY_PATHS),
         link(CLUBS, CLUB_PATHS),
-        link(ME, ME_PATHS),
+        link(ME, mePaths(user.username)),
       ]
     : [
         discover,
@@ -93,7 +98,7 @@ function SiteNav() {
   const extras: HeaderExtra[] = [
     {
       id: "search",
-      label: SEARCH_BUTTON_LABEL,
+      label: PALETTE_LABEL,
       className: SEARCH_BUTTON_CLASS,
       icon: SEARCH_ICON,
       keys: "Ctrl K",
@@ -227,13 +232,15 @@ function FooterCol({
     <div className="cap-stack" data-gap="4">
       <p className="group-label">{title}</p>
       <ul className="cap-stack" data-gap="3">
-        {links.map((l) => (
-          <li key={l.to}>
-            <Link to={l.to} className="fx-footer-link">
-              {l.label}
-            </Link>
-          </li>
-        ))}
+        {links
+          .filter((l) => linkOpen(l.to))
+          .map((l) => (
+            <li key={l.to}>
+              <Link to={l.to} className="fx-footer-link">
+                {l.label}
+              </Link>
+            </li>
+          ))}
       </ul>
     </div>
   );
@@ -269,7 +276,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SiteNav />
-      <main id="main" className="fx-main">
+      <main id="main" className="fx-main" tabIndex={-1}>
         <Announcements />
         {children}
       </main>
@@ -282,7 +289,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
             href: t.href,
             label: t.label,
             icon: t.icon,
-            current: inAny(pathname, t.paths),
+            current: inAny(pathname, t.paths ?? mePaths(username)),
           }))}
         />
       ) : null}

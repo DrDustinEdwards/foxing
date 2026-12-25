@@ -12,7 +12,7 @@ import "~/styles/reader-popovers.css";
 import "~/styles/reader-view.css";
 import { bodyChapters } from "~/lib/tonight.server";
 import type { Route } from "./+types/read";
-import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import { signInFrom } from "~/lib/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -47,7 +47,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     manifestUrl: `${origin}/reader-assets/${book.slug}/manifest.json`,
     drawTitles: bookKind(row) === "release",
     signedIn: !!userId,
-    loginHref: signInHref(`/read/${book.slug}`),
+    loginHref: signInFrom(request),
     layers,
     after,
     chapters,

@@ -1,5 +1,6 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
 // catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
@@ -58,7 +59,7 @@ const AttributionPopover = lazy(() => popovers().then((m) => ({ default: m.Attri
 const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
 
 interface ReaderViewProps {
-  book: { id: string; slug: string; title: string; author: string };
+  book: { id: string; slug: string; title: string };
   manifestUrl: string;
   drawTitles: boolean;
   signedIn: boolean;
@@ -344,8 +345,8 @@ export function ReaderView(props: ReaderViewProps) {
         ) : null}
       </div>
 
-      {props.after ? (
-        <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
+      {WRITERS_OPEN && props.after ? (
+        <ChapterEnd after={props.after} show={chapterEnd} loginHref={signedIn ? null : loginHref} />
       ) : null}
 
       <ProgressScrubber

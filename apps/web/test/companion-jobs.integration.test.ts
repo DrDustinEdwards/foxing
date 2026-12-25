@@ -87,6 +87,15 @@ describe("the companion queue", () => {
     expect(sent).toEqual([[{ bookId: "b2" }]]);
   });
 
+  it("leaves out every book given up on, past the 1,000 keys one KV list names", async () => {
+    const failed = (id: string) => env.APP_KV.put(`companion-cache:failed:${id}`, "x");
+    // The book's own key sorts after the other thousand, so it is on the list's second page.
+    await Promise.all(Array.from({ length: 1000 }, (_, i) => failed(`a${i}`)));
+    await failed("b1");
+    await enqueueCompanionCache(workerEnv());
+    expect(sent).toEqual([[{ bookId: "b2" }]]);
+  });
+
   it("gives up at once on a reply cut off at its limit, and marks the fact check", async () => {
     await texts("b1");
     answer = () =>
@@ -107,7 +116,12 @@ describe("the companion queue", () => {
 
   it("drops the batch, with the reason logged, when there is no key", async () => {
     const e = workerEnv({ ANTHROPIC_API_KEY: undefined });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await deliver({ bookId: "b1" }, 1, e)).toEqual(["ackAll"]);
+    const lines = logged.mock.calls.flat().join(" ");
+    logged.mockRestore();
+    expect(lines).toContain("companion_not_configured");
+    expect(lines).toContain("ANTHROPIC_API_KEY");
   });
 });
 

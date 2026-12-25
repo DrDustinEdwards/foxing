@@ -15,6 +15,18 @@ describe("profiles API (web -> api -> core -> D1)", () => {
     expect(body.code).toBe("unauthorized");
   });
 
+  it("answers an unknown path as a problem, and saves nothing for a person with no profile yet", async () => {
+    const missing = await callApi(api, "/no-such-route");
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("content-type")).toContain("application/problem+json");
+    await seedAuthUser("u_new");
+    for (const [method, path] of [
+      ["PATCH", "/me/notification-prefs"],
+      ["POST", "/me/share-consent"],
+    ])
+      expect((await callApi(api, path, { method, user: "u_new", body: {} })).status).toBe(404);
+  });
+
   it("round-trips a profile through core to D1", async () => {
     await seedUser("u_round", "free", { username: "roundtrip" });
 
@@ -22,6 +34,29 @@ describe("profiles API (web -> api -> core -> D1)", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { profile: { username: string } };
     expect(body.profile.username).toBe("roundtrip");
+  });
+
+  it("takes no picture as an address: a profile, a read, a club and a list keep none a request names", async () => {
+    await seedUser("u_pic");
+    const picture = "https://elsewhere.example/pixel.png";
+    const send = (method: string, path: string, body: unknown) =>
+      callApi(api, path, { method, user: "u_pic", body });
+    expect(
+      (await send("PATCH", "/me", { bio: "Hello.", avatarUrl: picture, backdropUrl: picture }))
+        .status,
+    ).toBe(200);
+    expect(
+      (await send("POST", "/reads", { title: "A read", timezone: "UTC", coverUrl: picture }))
+        .status,
+    ).toBe(201);
+    expect((await send("POST", "/clubs", { name: "A club", coverUrl: picture })).status).toBe(201);
+    expect((await send("POST", "/lists", { title: "A list", coverUrl: picture })).status).toBe(201);
+    const d = db();
+    expect(await d.select().from(schema.profiles)).toMatchObject([
+      { bio: "Hello.", avatarUrl: null, backdropUrl: null },
+    ]);
+    expect((await d.select().from(schema.clubs)).map((c) => c.coverUrl)).toEqual([null, null]);
+    expect((await d.select().from(schema.readingLists)).map((l) => l.coverUrl)).toEqual([null]);
   });
 
   it("onboards a user (201) and rejects a duplicate username (409)", async () => {

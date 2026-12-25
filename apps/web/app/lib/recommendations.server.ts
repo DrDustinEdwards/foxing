@@ -1,5 +1,5 @@
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { createDb, getRecommendations, recsKey } from "@foxing/core";
+import { createDb, getRecommendations, profilesRepo, recsKey } from "@foxing/core";
 import type { RecommendationSet } from "@foxing/core";
 import type { Recommendation } from "@foxing/types";
 import { anthropicStructured } from "./anthropic.server";
@@ -9,9 +9,18 @@ export function loadRecommendations(env: Env, userId: string): Promise<Recommend
   return getRecommendations(createDb(env.DB), userId, { caller: null, kv: env.APP_KV ?? null });
 }
 
-/** Asks the AI for a Plus reader's picks and keeps them; `refresh` puts aside the ones kept. */
-export async function askRecommendations(env: Env, userId: string, refresh: boolean) {
-  await getRecommendations(createDb(env.DB), userId, {
+/**
+ * Asks the AI for a Plus reader's picks and keeps them; `refresh` puts aside the ones kept. `agree` first records the reader's
+ * one-time yes to AI help: without one, core sends nothing.
+ */
+export async function askRecommendations(
+  env: Env,
+  userId: string,
+  { refresh, agree }: { refresh: boolean; agree: boolean },
+) {
+  const db = createDb(env.DB);
+  if (agree) await profilesRepo.recordAiConsent(db, userId);
+  await getRecommendations(db, userId, {
     caller: anthropicStructured(env),
     kv: env.APP_KV ?? null,
     refresh,

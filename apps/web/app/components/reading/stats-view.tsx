@@ -6,7 +6,8 @@ import "capsomer/meter.css";
 import type { ReactNode } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
-import { StatTiles, streakTiles } from "./reading-activity";
+import { streakTiles } from "./reading-activity";
+import { StatTiles } from "./stat-tiles";
 import { genresChart, monthsChart } from "~/lib/reading-charts";
 import "~/styles/stats.css";
 

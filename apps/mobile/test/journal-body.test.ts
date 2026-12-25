@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { postBlocks, postLink } from "../lib/journal-body";
+import { pictureUrl, postBlocks, postLink } from "../lib/journal-body";
 
 const text = (spans: object[], more = {}) => ({
   kind: "text",
@@ -76,4 +76,12 @@ test.each([
   ["tel:5550100", null],
 ])("a link to %s", (href, to) => {
   expect(postLink(href)).toEqual(to);
+});
+
+test.each([
+  ["/media/fox.png", "https://foxing.app/media/fox.png"],
+  ["//images.example.org/fox.png", "https://images.example.org/fox.png"],
+  ["https://images.example.org/fox.png", "https://images.example.org/fox.png"],
+])("a picture at %s is asked for at %s", (src, url) => {
+  expect(pictureUrl(src)).toBe(url);
 });

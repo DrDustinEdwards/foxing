@@ -23,9 +23,16 @@ import { CoverRadius, Radius } from "@/constants/shape";
 export const whenText = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+/** A day of the week in the reader's own language; `day` is a UTC midnight. */
+export const weekdayText = (day: number, style: "narrow" | "long") =>
+  new Date(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: style });
+
 /** A day on the phone's own calendar. */
 export const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
+
+/** The most the server takes for a note, a post, or a reply. */
+export const WRITING_MAX = 20_000;
 
 export function Line({
   tone,
@@ -141,7 +148,10 @@ export function TextField({
   const colors = useColors();
   return (
     <View style={short ? { width: "48%" } : undefined}>
-      <FieldLabel marginTop={0}>{label}</FieldLabel>
+      {/* The field carries the same words as its label, so a screen reader hears them once. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <FieldLabel marginTop={0}>{label}</FieldLabel>
+      </View>
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={help}
@@ -151,12 +161,20 @@ export function TextField({
         {...input}
         style={[
           inputStyle(colors),
-          tall === undefined ? null : { height: tall, textAlignVertical: "top" },
+          // At least this tall: larger type makes the box grow, never clip.
+          tall === undefined ? null : { minHeight: tall, textAlignVertical: "top" },
           style,
         ]}
       />
       {help ? (
-        <Line tone="dim" size={12} style={{ marginTop: 4 }}>
+        // The field says it as its hint, so a screen reader is not told twice.
+        <Line
+          tone="dim"
+          size={12}
+          style={{ marginTop: 4 }}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
           {help}
         </Line>
       ) : null}
@@ -210,9 +228,14 @@ function Tick({
       accessibilityState={{ checked: on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={4}
       className="flex-row items-center"
-      style={{ gap: 10, paddingVertical: 6, opacity: disabled ? 0.6 : 1, flexShrink: 1 }}
+      style={{
+        gap: 10,
+        minHeight: 44,
+        paddingVertical: 6,
+        opacity: disabled ? 0.6 : 1,
+        flexShrink: 1,
+      }}
     >
       <Mark on={on} round={kind === "radio"} />
       <Line tone="strong" size={14} style={{ flexShrink: 1 }}>

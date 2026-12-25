@@ -52,7 +52,8 @@ function Reactions({
             accessibilityState={{ selected: mine, disabled }}
             accessibilityLabel={count > 0 ? `${label}, ${count}` : label}
             disabled={disabled}
-            hitSlop={6}
+            // 44 tall to the finger, small to the eye.
+            hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}
             onPress={() => {
               setChoosing(false);
               react.fire({ ...at, postId: post.id, kind, on: !mine });
@@ -131,8 +132,8 @@ export function PostCard({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`More for the post by ${own ? "you" : name}`}
-                  hitSlop={10}
                   onPress={onMore}
+                  className="w-11 h-11 items-center justify-center"
                 >
                   <DotsThree color={colors.textSecondary} size={18} weight="bold" />
                 </Pressable>

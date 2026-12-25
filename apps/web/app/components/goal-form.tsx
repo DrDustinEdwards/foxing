@@ -13,7 +13,7 @@ import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import { type ReactNode, useState } from "react";
 import { RemoveButton } from "~/components/remove-button";
-import { FormError } from "~/components/ui";
+import { FormError, Status } from "~/components/ui";
 import "~/styles/stats.css";
 
 type Period = "year" | "month" | "week";
@@ -170,8 +170,18 @@ export function GoalItem({
           ) : null}
         </span>
         <div className="cap-keep cap-cluster" data-gap="4">
-          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-text-btn">
+          <button
+            type="button"
+            aria-expanded={editing}
+            // The number typed and left is forgotten: the next Edit starts from the goal's own.
+            onClick={() => {
+              setEditing((v) => !v);
+              setTarget(goal.target);
+            }}
+            className="fx-text-btn"
+          >
             {editing ? "Cancel" : "Edit"}
+            <span className="cap-sr-only"> your goal of {goalLine(goal)}</span>
           </button>
           <RemoveButton
             title={`Remove your goal of ${goalLine(goal)}?`}
@@ -192,30 +202,21 @@ export function GoalItem({
       />
 
       {editing ? (
-        <div className="cap-cluster" data-gap="3">
+        <form
+          className="cap-cluster"
+          data-gap="3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
           <TargetInput label="New target" value={target} onChange={setTarget} />
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={update.pending}
-            className="cap-btn"
-            data-size="sm"
-          >
+          <button type="submit" disabled={update.pending} className="cap-btn" data-size="sm">
             Save
           </button>
-          {update.pending ? (
-            <span
-              className="cap-text"
-              data-size="tiny"
-              data-tone="dim"
-              data-face="ui"
-              role="status"
-            >
-              Saving...
-            </span>
-          ) : null}
-        </div>
+        </form>
       ) : null}
+      <Status>{update.pending ? "Saving..." : null}</Status>
 
       <FormError error={error} />
     </li>
@@ -229,12 +230,18 @@ export function CreateGoal() {
     <section className="cap-card cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="3">
         <p className="fx-field-label">Set a new goal, in books</p>
-        <div className="cap-cluster" data-gap="3">
+        <form
+          className="cap-cluster"
+          data-gap="3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
           <TargetInput label="Number of books" value={target} onChange={setTarget} />
           <GoalPeriodSelect value={period} onChange={setPeriod} />
           <button
-            type="button"
-            onClick={add}
+            type="submit"
             disabled={pending}
             className="cap-btn"
             data-variant="primary"
@@ -242,13 +249,9 @@ export function CreateGoal() {
           >
             Set goal
           </button>
-        </div>
+        </form>
       </div>
-      {pending ? (
-        <p className="fx-small-dim" role="status">
-          Saving...
-        </p>
-      ) : null}
+      <Status>{pending ? "Saving..." : null}</Status>
       <FormError error={error} />
     </section>
   );

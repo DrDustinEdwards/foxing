@@ -10,6 +10,7 @@ import { CARD } from "@/components/ui/card";
 import { Line } from "@/components/ui/form-parts";
 import { SpoilerGate } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { relativeTime } from "@/lib/relative-time";
 
 export function CommentCard({
@@ -35,7 +36,7 @@ export function CommentCard({
               gap: 8,
               paddingLeft: 12,
               backgroundColor: colors.fill,
-              borderRadius: 8,
+              borderRadius: Radius,
               padding: 10,
             }}
           >

@@ -1,4 +1,4 @@
-import { keys, useSetMastered, useVocabulary } from "@foxing/client";
+import { keys, useVocabulary } from "@foxing/client";
 import type { VocabularyWord } from "@foxing/types";
 import { useLocalSearchParams } from "expo-router";
 import { Check, TextAa } from "phosphor-react-native";
@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Heading, Line, Problem } from "@/components/ui/form-parts";
+import { Heading, Line } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { SearchField } from "@/components/ui/search-field";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { setMastered } from "@/lib/reader-data";
 
 export default function VocabularyScreen() {
   const colors = useColors();
@@ -96,7 +97,6 @@ function Context({ w }: { w: VocabularyWord }) {
 
 function Word({ w }: { w: VocabularyWord }) {
   const colors = useColors();
-  const setMastered = useSetMastered();
   const [open, setOpen] = useState(false);
   return (
     <View className={`${CARD} p-4`} style={{ gap: 8 }}>
@@ -113,14 +113,14 @@ function Word({ w }: { w: VocabularyWord }) {
           {w.mastered ? (
             <View className="flex-row items-center" style={{ gap: 2 }}>
               <Check color={colors.success} size={12} />
-              <Line size={11} style={{ color: colors.success }}>
+              <Line size={12} style={{ color: colors.success }}>
                 Mastered
               </Line>
             </View>
           ) : null}
         </View>
         {w.bookTitle ? (
-          <Line tone="dim" size={11} numberOfLines={1}>
+          <Line tone="dim" size={12} numberOfLines={1}>
             {w.bookTitle}
           </Line>
         ) : null}
@@ -134,26 +134,23 @@ function Word({ w }: { w: VocabularyWord }) {
           <Button
             label={w.mastered ? "Unmark" : "Mark mastered"}
             quiet
-            disabled={setMastered.pending}
-            onPress={() => setMastered.fire({ id: w.id, mastered: !w.mastered })}
+            onPress={() => void setMastered(w, !w.mastered)}
           />
         </>
       ) : null}
-      <Problem error={setMastered.error} />
     </View>
   );
 }
 
 /** The words not mastered when the cards were opened, one at a time. */
 function Flashcards({ words, onExit }: { words: VocabularyWord[]; onExit: () => void }) {
-  const setMastered = useSetMastered();
   const [cards] = useState(() => words.filter((w) => !w.mastered));
   const [at, setAt] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const card = cards[at];
 
   function next(mastered: boolean) {
-    if (mastered) setMastered.fire({ id: card.id, mastered });
+    if (mastered) void setMastered(card, mastered);
     setFlipped(false);
     setAt(at + 1);
   }
@@ -167,7 +164,6 @@ function Flashcards({ words, onExit }: { words: VocabularyWord[]; onExit: () => 
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 24 }}
       >
-        <Problem error={setMastered.error} />
         {!card ? (
           <View className="items-center" style={{ gap: 24 }}>
             <Heading size={26} style={{ textAlign: "center" }}>

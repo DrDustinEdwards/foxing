@@ -1,8 +1,8 @@
 // Stage 2: explode each readable EPUB to an RWPM and upload to R2 foxing-epubs
 // under reader/<slug>/. Idempotent (skips a book whose manifest.json already
-// exists in R2 unless --force). Core imports its own files without an extension, so node needs the MCP tests' resolve hook.
+// exists in R2 unless --force). Core imports its own files without an extension, so node needs the resolve hook.
 //
-//   node --import ./mcp/test/resolve-ts.mjs scripts/explode-epubs/stage2-explode.ts   # every book, to R2
+//   node --import ./scripts/resolve-ts.mjs scripts/explode-epubs/stage2-explode.ts   # every book, to R2
 //       --local                 write to out/ only
 //       --slug <slug>           one book
 //       --limit <n> --force     the first n, uploaded again
@@ -10,7 +10,7 @@
 // R2 (S3 API) comes from env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
 import { explodeEpub } from "../../packages/core/src/domain/epub-explode.ts";
@@ -18,6 +18,8 @@ import { openZip } from "../../packages/core/src/domain/zip.ts";
 import { existsInR2, KEY_PREFIX, numArg, R2_BUCKET, r2Client, strArg } from "./r2.ts";
 
 const BOOK_CONCURRENCY = 6;
+/** One stalled download must not hold a worker for good. */
+const DOWNLOAD_MS = 120_000;
 
 const args = process.argv.slice(2);
 const LOCAL = args.includes("--local");
@@ -36,6 +38,33 @@ async function putR2(key: string, body: Buffer, type: string): Promise<void> {
   await r2.send(
     new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: body, ContentType: type }),
   );
+}
+
+/**
+ * After a book is uploaded again: the files an earlier run wrote under it and this one did not. They are no part of the book
+ * any more, and would still be served under /reader-assets/<slug>/.
+ */
+async function removeLeftovers(slug: string, kept: Set<string>): Promise<void> {
+  if (!r2) return;
+  let token: string | undefined;
+  do {
+    const page = await r2.send(
+      new ListObjectsV2Command({
+        Bucket: R2_BUCKET,
+        Prefix: `${KEY_PREFIX}/${slug}/`,
+        ContinuationToken: token,
+      }),
+    );
+    const gone = (page.Contents ?? []).flatMap((o) => (o.Key && !kept.has(o.Key) ? [o.Key] : []));
+    if (gone.length)
+      await r2.send(
+        new DeleteObjectsCommand({
+          Bucket: R2_BUCKET,
+          Delete: { Objects: gone.map((Key) => ({ Key })) },
+        }),
+      );
+    token = page.NextContinuationToken;
+  } while (token);
 }
 
 function putLocal(slug: string, relPath: string, body: Buffer): void {
@@ -62,7 +91,7 @@ async function processBook(book: Book): Promise<Result> {
 
   let buf: Buffer;
   try {
-    const res = await fetch(epubUrl);
+    const res = await fetch(epubUrl, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
     if (!res.ok) throw new Error(`download ${res.status}`);
     buf = Buffer.from(await res.arrayBuffer());
   } catch (e) {
@@ -102,8 +131,13 @@ async function processBook(book: Book): Promise<Result> {
           ),
         ),
       );
-      await putR2(`${KEY_PREFIX}/${slug}/position-list.json`, positionBuf, "application/json");
+      const positionKey = `${KEY_PREFIX}/${slug}/position-list.json`;
+      await putR2(positionKey, positionBuf, "application/json");
       await putR2(manifestKey, manifestBuf, "application/webpub+json");
+      if (FORCE) {
+        const written = [...files.keys()].map((path) => `${KEY_PREFIX}/${slug}/${path}`);
+        await removeLeftovers(slug, new Set([...written, positionKey, manifestKey]));
+      }
     }
 
     return { slug, status: "ok", objects: files.size + 2, stats };

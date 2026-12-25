@@ -45,7 +45,8 @@ function pageOpenings(book: PageBook, chapters: ChapterRow[]): PageChapter[] {
     const planned = isOnPage(book) && status === "ready" ? c.opensAt : null;
     // A chapter that was not ready on its day opened when it was.
     const membersAt = planned && readyAt && readyAt > planned ? readyAt : planned;
-    const wait = body <= (book.freeChapters ?? 0) ? 0 : book.freeAfterDays;
+    // A page that is not a chapter counts as the chapter after it.
+    const wait = (c.isBody ? body : body + 1) <= (book.freeChapters ?? 0) ? 0 : book.freeAfterDays;
     const freeAt =
       membersAt && wait !== null ? new Date(membersAt.getTime() + wait * DAY_MS) : null;
     return { ...c, isReady: status === "ready", membersAt, freeAt };

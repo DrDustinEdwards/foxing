@@ -35,7 +35,7 @@ test.describe("search depth", () => {
 
   test("the command palette opens from the header, searches, and closes", async ({ page }) => {
     await page.goto("/books", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /search the catalog/i }).click();
+    await page.getByRole("button", { name: /search foxing/i }).click();
 
     const dialog = page.getByRole("dialog", { name: /command menu/i });
     await expect(dialog).toBeVisible();
@@ -65,7 +65,7 @@ test.describe("search depth", () => {
     page,
   }) => {
     await page.goto("/books", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /search the catalog/i }).click();
+    await page.getByRole("button", { name: /search foxing/i }).click();
     await expect(page.getByRole("dialog", { name: /command menu/i })).toBeVisible();
     await expectNoSeriousViolations(page);
   });

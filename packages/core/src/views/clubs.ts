@@ -8,6 +8,7 @@ import { resultOf, talliesOf } from "../domain/poll-result";
 import { readGate, readGates } from "../domain/read-gate";
 import * as clubsRepo from "../repositories/clubs";
 import * as profilesRepo from "../repositories/profiles";
+import { listBlockedIds } from "../repositories/safety";
 import { bookChapters, clubMeetingRsvps, clubs, clubThreads } from "../schema";
 import { bookRefs, ms } from "./wire";
 
@@ -89,7 +90,7 @@ export async function readMeetings(
   const club = await clubsRepo.getClubById(db, meetings[0].clubId);
   const { clubId } = meetings[0];
   const readIds = meetings.flatMap((m) => m.readId ?? []);
-  const [gates, answers, threads, chapters, reads] = await Promise.all([
+  const [gates, answers, threads, chapters, reads, blocked] = await Promise.all([
     // Who leads the read a meeting discusses drafts its questions; in a book club that read is not the club itself.
     readGates(db, viewerId, [...new Set([clubId, ...readIds])]),
     db
@@ -114,6 +115,7 @@ export async function readMeetings(
       .select({ id: clubs.id, title: clubs.name, bookId: clubs.currentBookId })
       .from(clubs)
       .where(inList(clubs.id, readIds)),
+    viewerId ? listBlockedIds(db, viewerId) : [],
   ]);
   const names = await profilesRepo.getProfileSummaries(db, [
     ...answers.map((r) => r.userId),
@@ -121,6 +123,8 @@ export async function readMeetings(
   ]);
   const nameOf = (id: string) => personName(names.get(id));
   const leads = !!gates.get(clubId)?.leads;
+  // As in the read's list of people (views/seats.ts): someone the viewer blocked is counted and not named, except to a leader.
+  const hidden = new Set(leads ? [] : blocked);
   const titleOf = (rows: { id: string; title: string }[], id: string | null) =>
     rows.find((r) => r.id === id)?.title;
   const money = await meetingMoney(db, meetings, viewerId);
@@ -140,7 +144,7 @@ export async function readMeetings(
       (leads || m.hostId === viewerId || (m.createdBy === viewerId && !!club && isBookClub(club)));
     const people = (status: W.RsvpStatus): W.MeetingPerson[] =>
       rsvps
-        .filter((r) => r.status === status)
+        .filter((r) => r.status === status && !hidden.has(r.userId))
         .map((r) => ({
           id: r.userId,
           name: nameOf(r.userId),
