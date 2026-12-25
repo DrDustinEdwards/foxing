@@ -411,7 +411,7 @@ async function emailsOf(c: Context<Env>, action: "read.emails.read" | "read.emai
   return emails;
 }
 
-readRoutes.get("/reads/:id/emails", async (c) =>
+readRoutes.get("/reads/:id/emails", rateLimit("read"), async (c) =>
   c.json({ emails: await emailsOf(c, "read.emails.read") }),
 );
 

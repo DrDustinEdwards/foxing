@@ -201,6 +201,9 @@ describe("shop", () => {
     await shop.fulfill("pf", { ...session, payment_status: "unpaid" });
     expect(sent).toEqual([]);
     expect(shop.isShopEvent({ type: "checkout.session.completed", object: session })).toBe(true);
+    // A leader's connected account cannot order from the shop at Foxing's cost.
+    const theirs = { type: "checkout.session.completed", object: session, account: "acct_1" };
+    expect(shop.isShopEvent(theirs)).toBe(false);
     expect(
       shop.isShopEvent({
         type: "checkout.session.completed",
