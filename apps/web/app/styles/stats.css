@@ -180,7 +180,7 @@
   font-size: var(--fs-small);
   color: var(--dim);
   & [data-today] {
-    font-weight: 800;
+    font-weight: var(--weight-heavy);
     color: var(--text);
   }
 }
@@ -192,7 +192,7 @@
   max-inline-size: 3.25rem;
   margin: 0 auto var(--space-2);
   border-radius: 50%;
-  font-weight: 800;
+  font-weight: var(--weight-heavy);
   &[data-read] {
     background: var(--on);
     color: var(--surface);
@@ -209,10 +209,10 @@
 }
 
 /* The shelf tabs as blocks on the ground, the chosen one ink. */
-#library-panel {
+.fx-shelf-panel {
   padding-block-start: var(--space-2);
 }
-[aria-label="Reading status"] [role="tab"] {
+.fx-shelf-tabs [role="tab"] {
   background: var(--surface);
   font-weight: var(--weight-semibold);
 
@@ -224,14 +224,14 @@
     }
   }
 }
-[aria-label="Reading status"][role="tablist"] {
+.fx-shelf-tabs {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 0;
   border: 0;
   background: none;
 }
-[aria-label="Reading status"] [role="tab"][aria-selected="true"] .cap-tab-count {
+.fx-shelf-tabs [role="tab"][aria-selected="true"] .cap-tab-count {
   background: none;
   color: inherit;
 }

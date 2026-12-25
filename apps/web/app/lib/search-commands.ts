@@ -6,7 +6,7 @@ import { COLLECTION_LINKS, READING_LINKS } from "./record-links";
 
 /** Marks the header's search button, which the island finds by it. */
 export const SEARCH_BUTTON_CLASS = "fx-search-open";
-export const SEARCH_BUTTON_LABEL = "Search the catalog";
+export const SEARCH_BUTTON_LABEL = "Search Foxing";
 export const PALETTE_LABEL = "Search Foxing";
 export const PALETTE_PLACEHOLDER = "Search books, people, clubs...";
 

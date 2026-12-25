@@ -51,15 +51,12 @@
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
 }
-.fx-reader-popovers-row-2,
-.fx-reader-view-row {
+.fx-reader-popovers-row-2 {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
-}
-.fx-reader-popovers-row-2 {
   color: var(--dim);
 }
 .fx-reader-popovers-stack {

@@ -1,12 +1,13 @@
 import { readLine } from "@foxing/client/read-words";
 import type { ReadCard } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { readPath } from "~/lib/book-href";
 import "~/styles/clubs.css";
 
 /** A read in a list: its title, its book, and the line of who leads it and where it stands. */
 export function ReadRow({ read }: { read: ReadCard }) {
   return (
-    <Link to={`/reads/${read.slug ?? read.id}`}>
+    <Link to={readPath(read)}>
       <div className="cap-card cap-stack" data-gap="2">
         <h3 className="cap-title" data-size="5">
           {read.title}

@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "capsomer/react/dialog";
 import { opensInReader } from "@foxing/client/book-links";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import type { TocEntry } from "~/lib/reader/engine.client";
 import { type Locator, tintFor } from "~/lib/reader/locator";
 import {
@@ -362,9 +362,9 @@ export function SignInPrompt({
       </DialogHeader>
       <DialogFooter>
         <DialogClose part="cancel">Keep reading</DialogClose>
-        <Link to={loginHref} className="cap-btn" data-variant="primary">
+        <ButtonLink to={loginHref} variant="primary">
           Sign in
-        </Link>
+        </ButtonLink>
       </DialogFooter>
     </Dialog>
   );
@@ -445,7 +445,7 @@ export function ReaderTopBar({
       >
         Close
       </Link>
-      <div className="cap-text cap-clamp fx-reader-panels-box-2" data-align="center" data-lines="1">
+      <h1 className="cap-text cap-clamp fx-reader-panels-box-2" data-align="center" data-lines="1">
         <span className="fx-reader-panels-title-3">{book.title}</span>
         {chapter ? (
           <span className="fx-reader-panels-label-11">
@@ -453,7 +453,7 @@ export function ReaderTopBar({
             {"·"} {chapter}
           </span>
         ) : null}
-      </div>
+      </h1>
       <ChromeButton onClick={() => onTogglePanel("toc")} pressed={panel === "toc"}>
         Contents
       </ChromeButton>

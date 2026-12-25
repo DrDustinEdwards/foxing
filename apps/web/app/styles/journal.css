@@ -21,6 +21,10 @@
 .fx-journal-post-head {
   margin-block-end: var(--space-7);
 }
+/* An essay's lines keep a readable measure on a wide screen, as a book's description does. */
+.h-entry > .article-prose {
+  max-inline-size: 70ch;
+}
 .fx-journal-post-img {
   margin-block-end: var(--space-7-5);
   aspect-ratio: 16 / 9;

@@ -84,7 +84,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
         <div className="fx-library-grid">
           <div className="cap-stack" data-gap="6">
             <Tabs value={tab} onValueChange={(v) => setTab(v as ShelfStatus)}>
-              <TabsList aria-label="Reading status">
+              <TabsList aria-label="Reading status" className="fx-shelf-tabs">
                 {STATUS_TABS.map((t) => (
                   <TabsTrigger
                     key={t}
@@ -102,6 +102,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
             <div
               role="tabpanel"
               id="library-panel"
+              className="fx-shelf-panel"
               aria-labelledby={`library-tab-${tab}`}
               tabIndex={0}
             >

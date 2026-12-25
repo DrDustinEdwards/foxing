@@ -2,7 +2,7 @@
 import { personName, priceWords } from "@foxing/client/read-words";
 import { isMember, MEMBERSHIP_WORDS, useShareEmail } from "@foxing/client/writers";
 import type { MySeat, WriterPage } from "@foxing/types";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { useState } from "react";
 import { GiveForm } from "./clubs/club-money";
 import { AdultStep, TO_PAY } from "~/components/adult-step";
@@ -47,9 +47,9 @@ export function Membership({ page, loginHref }: { page: WriterPage; loginHref: s
             {MEMBERSHIP_WORDS.what} {priceWords(page.price)}.
           </p>
           {loginHref ? (
-            <Link to={loginHref} className="cap-btn" data-variant="primary">
+            <ButtonLink to={loginHref} variant="primary">
               Sign in to join
-            </Link>
+            </ButtonLink>
           ) : (
             <Join
               id={page.id}
@@ -76,9 +76,7 @@ export function Support({ page, loginHref }: { page: WriterPage; loginHref: stri
         Support {personName(page.writer)}
       </h2>
       {loginHref ? (
-        <Link to={loginHref} className="cap-btn">
-          Sign in to give
-        </Link>
+        <ButtonLink to={loginHref}>Sign in to give</ButtonLink>
       ) : page.viewer.adult ? (
         <GiveForm readId={page.id} label="Give" />
       ) : (

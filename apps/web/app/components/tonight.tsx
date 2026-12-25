@@ -1,5 +1,6 @@
 // What Today opens on: the chapter to read tonight, or the talk for a reader who has read all that is open.
 import { opensLine } from "@foxing/client/read-words";
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { useState } from "react";
 import { ChapterBars } from "~/components/chapter-bars";
@@ -84,7 +85,7 @@ export function TonightCard({ tonight, live }: { tonight: TonightData; live: boo
                 aria-pressed={count === n}
                 onClick={() => setCount(n)}
               >
-                {n} {n === 1 ? "chapter" : "chapters"}
+                {plural(n, "chapter")}
               </button>
             ))}
           </div>

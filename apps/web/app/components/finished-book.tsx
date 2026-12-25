@@ -3,7 +3,7 @@ import { useOrders, useRefundOrder } from "@foxing/client";
 import { money, priceWords } from "@foxing/client/read-words";
 import { boughtBooks, useBookCheckout } from "@foxing/client/writers";
 import type { BookRef, Order, WriterBook } from "@foxing/types";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { useState } from "react";
 import { AdultStep, TO_PAY } from "./adult-step";
 import { RemoveButton } from "./remove-button";
@@ -23,11 +23,7 @@ export function BuyBook({
   const { run, pending, error } = useCheckoutLeave(useBookCheckout(book.id));
   const [asking, setAsking] = useState(false);
   if (loginHref)
-    return (
-      <Link to={loginHref} className="cap-btn">
-        Sign in to buy the ebook, {priceWords(price)}
-      </Link>
-    );
+    return <ButtonLink to={loginHref}>Sign in to buy the ebook, {priceWords(price)}</ButtonLink>;
 
   function buy() {
     setAsking(false);

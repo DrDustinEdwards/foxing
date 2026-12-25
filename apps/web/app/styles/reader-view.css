@@ -12,6 +12,9 @@
 :root[data-canvas="sepia"] {
   --fx-canvas-bg: #f5edda;
   --fx-canvas-text: #2a1e12;
+  /* The theme stays light on a sepia page, so its white surface is the page's cream here: the reader's buttons, notices,
+     and hover fills (--fx-hover is mixed from the surface) sit on the page, not as white boxes over it. */
+  --surface: var(--fx-canvas-bg);
 }
 .fx-reader-view-stack,
 .fx-reader-pop,
@@ -45,6 +48,7 @@
 .fx-reader-view-btn,
 .fx-reader-view-btn-2 {
   top: 0;
+  /* Over the page and under the "did not open" notice (--z-raise), whose button must take the press. */
   z-index: 5;
   height: 100%;
   width: 12%;
@@ -81,6 +85,11 @@
   padding-inline: var(--space-5);
 }
 .fx-reader-view-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--fs-small);
+  line-height: var(--line-box-4);
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-view-input {
