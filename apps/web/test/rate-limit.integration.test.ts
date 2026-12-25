@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { memoryLimiter } from "@dustinedwards/site-api/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fetchApi, json, seedUser, testApi, wipe } from "./test-api";
 
 // The other suites run with no limiter (test-api.ts fetchApi). Here the API counts on the real RateLimiter Durable Object.
@@ -34,9 +34,16 @@ async function passed(
   return through;
 }
 
+// The limiter's windows are minutes of the clock, so a run of calls that crossed :00 would start a new count. The clock
+// stands still at the middle of a minute for the whole suite.
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-01T00:00:30Z") });
   await wipe();
   for (const id of ["rl-ann", "rl-bob", "rl-cy"]) await seedUser(id);
+});
+
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe("the API's rate limit", () => {
@@ -57,6 +64,14 @@ describe("the API's rate limit", () => {
       expect((await json<{ code: string }>(over)).code).toBe("rate_limited");
     },
   );
+
+  it("starts a new count when the minute turns", async () => {
+    const sync = ["POST", "/sync"] as const;
+    expect(await passed(sync, { user: "rl-cy" }, 21)).toBe(20);
+    vi.setSystemTime(Date.now() + 60_000);
+    expect((await send(sync, { user: "rl-cy" })).status).not.toBe(429);
+    vi.setSystemTime(Date.now() - 60_000);
+  });
 
   it("counts each reader apart, and each kind of call apart", async () => {
     const write = ["DELETE", "/library/no-such-book"] as const;
