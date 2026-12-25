@@ -16,12 +16,12 @@ import { useSignOut } from "~/lib/use-sign-out";
 import type { loader as RootLoader } from "~/root";
 import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
-import { BOOKS_PATHS, BooksPanel, booksGroups, WRITERS_LINKS } from "./nav/header-panels";
+import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
 
 // The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
 // Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
-// Book of the Month, and writers inside Discover. The footer alone links the Journal.
+// and Book of the Month inside Discover. The footer alone links the Journal.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
@@ -72,8 +72,7 @@ function SiteNav() {
   const discover: HeaderSection = {
     id: "books",
     label: user ? "Discover" : "Books",
-    // Signed out, Writers has a place of its own in the header.
-    current: inAny(pathname, user ? BOOKS_PATHS : BOOKS_PATHS.filter((p) => p !== "/writers")),
+    current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
     panel: <BooksPanel signedIn={Boolean(user)} />,
   };
@@ -88,7 +87,6 @@ function SiteNav() {
     : [
         discover,
         link(CLUBS, CLUB_PATHS),
-        ...WRITERS_LINKS.map((w) => link({ id: "writers", ...w }, [w.href])),
         link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 
@@ -159,7 +157,6 @@ function SiteFooter({ username }: { username: string | undefined }) {
           links={[
             { to: "/books", label: "All books" },
             { to: "/awards", label: "Award winners" },
-            ...WRITERS_LINKS.map((w) => ({ to: w.href, label: w.label })),
             { to: "/search", label: "Search" },
           ]}
         />

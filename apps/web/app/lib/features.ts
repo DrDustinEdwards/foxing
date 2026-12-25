@@ -168,7 +168,8 @@ export const NOT_OPEN: (Feature & { needs: string })[] = [
     needs: "A walk through it on the live site",
     pages: ["write", "write/new", "write/:id"],
   },
-  // When this opens, the search palette (search-commands.ts) gets its Writers line back: this list is too big for its bundle.
+  // No link offers these until they open: then put Writers back in the header, the Books panel, the footer, Discover's ways,
+  // and the search palette.
   {
     text: "Writers' pages: followers, memberships, support, and selling the finished ebook",
     needs: "A walk through it on the live site, and a writer's payout proven with Stripe Connect",
