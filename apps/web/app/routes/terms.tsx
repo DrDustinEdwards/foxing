@@ -4,6 +4,7 @@ import {
   LEADER_SHARE_PERCENT,
   MIN_PAYOUT_CENTS,
   FINISH_REFUND_MS,
+  PLUS_REFUND_MS,
   SELF_PACED_REFUND_MS,
   TRIAL_DAYS,
 } from "@foxing/core/billing/config";
@@ -23,6 +24,7 @@ const UPDATED = "2026-12-24";
 const inWords = (n: number) =>
   ["none", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
 const REFUND_DAYS = inWords(SELF_PACED_REFUND_MS / 86_400_000);
+const PLUS_REFUND_DAYS = inWords(PLUS_REFUND_MS / 86_400_000);
 
 const SECTIONS: LegalSection[] = [
   {
@@ -210,7 +212,7 @@ const SECTIONS: LegalSection[] = [
         canceled. Your first Plus subscription starts with a {inWords(TRIAL_DAYS)}-day free trial.
         You are charged when it ends unless you cancel first, and canceling before then costs
         nothing. You can cancel any time from settings. Refunds are at our discretion within{" "}
-        {REFUND_DAYS} days of a charge.
+        {PLUS_REFUND_DAYS} days of a charge.
       </p>
     ),
   },
