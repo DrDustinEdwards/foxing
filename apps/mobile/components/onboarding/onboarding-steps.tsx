@@ -296,14 +296,18 @@ export function FirstBookStep({
                     style={{
                       fontFamily: Fonts.uiMedium,
                       fontSize: 12,
-                      color: colors.textPrimary,
+                      color: active ? colors.bgSurface : colors.textPrimary,
                     }}
                     numberOfLines={2}
                   >
                     {b.title}
                   </Text>
                   <Text
-                    style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textSecondary }}
+                    style={{
+                      fontFamily: Fonts.ui,
+                      fontSize: 12,
+                      color: active ? colors.bgSurface : colors.textSecondary,
+                    }}
                     numberOfLines={1}
                   >
                     {b.author}

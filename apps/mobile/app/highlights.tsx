@@ -1,27 +1,22 @@
-import { keys, useDeleteAnnotation, useMyAnnotations, useUpdateAnnotation } from "@foxing/client";
+import { keys, useMyAnnotations } from "@foxing/client";
 import type { MyNotesPage } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { Highlighter, PencilSimple, ShareNetwork, Trash } from "phosphor-react-native";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, Switch, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import { PrivacySelector } from "@/components/privacy-selector";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import {
-  confirmRemove,
-  dayText,
-  Line,
-  Problem,
-  ShowMore,
-  TextField,
-} from "@/components/ui/form-parts";
+import { confirmRemove, dayText, Line, ShowMore, TextField } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { highlightSwatch, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { changeNote } from "@/lib/reader-data";
 
 type Entry = MyNotesPage["notes"][number];
 
@@ -66,15 +61,13 @@ export default function HighlightsScreen() {
 function Highlight({ h }: { h: Entry }) {
   const colors = useColors();
   const router = useRouter();
-  const update = useUpdateAnnotation();
-  const remove = useDeleteAnnotation();
   const [draft, setDraft] = useState<string | null>(null);
-  const { id, bookId, book } = h;
+  const { bookId, book } = h;
   const quote = h.quote ?? "";
   const start = quote.slice(0, 40);
 
   async function saveNote() {
-    if (await update.run({ bookId, id, body: draft?.trim() || null })) setDraft(null);
+    if (await changeNote(h, { body: draft?.trim() || null })) setDraft(null);
   }
 
   return (
@@ -125,26 +118,24 @@ function Highlight({ h }: { h: Entry }) {
               onChangeText={setDraft}
             />
             <View className="flex-row" style={{ gap: 8 }}>
-              <Button label="Save" disabled={update.pending} onPress={() => void saveNote()} />
+              <Button label="Save" onPress={() => void saveNote()} />
               <Button label="Cancel" quiet onPress={() => setDraft(null)} />
             </View>
           </View>
         )}
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center" style={{ gap: 6 }}>
-            <Switch
-              value={h.visibility === "public"}
-              disabled={update.pending}
-              onValueChange={(on) =>
-                update.fire({ bookId, id, visibility: on ? "public" : "private" })
-              }
-              trackColor={{ false: colors.bgDisabled, true: colors.textPrimary }}
-              accessibilityLabel={`Public: ${start}`}
-            />
-            <Line tone="dim" size={12}>
-              Public
-            </Line>
-          </View>
+        {/* Who sees it, as the reader's own picker shows it: a highlight shared with a read keeps its read. */}
+        <PrivacySelector
+          dense
+          value={h.visibility}
+          readId={h.readId}
+          onChange={(visibility) =>
+            void changeNote(h, {
+              visibility,
+              ...(visibility === "read" && h.readId ? { readId: h.readId } : {}),
+            })
+          }
+        />
+        <View className="flex-row items-center justify-end">
           <View className="flex-row items-center" style={{ gap: 20 }}>
             <Pressable
               onPress={() =>
@@ -165,8 +156,7 @@ function Highlight({ h }: { h: Entry }) {
               <ShareNetwork color={colors.brandText} size={18} />
             </Pressable>
             <Pressable
-              onPress={() => confirmRemove("highlight", true, () => remove.fire({ bookId, id }))}
-              disabled={remove.pending}
+              onPress={() => confirmRemove("highlight", true, () => void changeNote(h, null))}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={`Delete the highlight: ${start}`}
@@ -175,7 +165,6 @@ function Highlight({ h }: { h: Entry }) {
             </Pressable>
           </View>
         </View>
-        <Problem error={update.error ?? remove.error} />
       </View>
     </View>
   );
