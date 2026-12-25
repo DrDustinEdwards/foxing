@@ -1,3 +1,4 @@
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { Screen } from "@/components/ui/screen";
 import { View, Text, type ViewProps } from "react-native";
 import { Moon } from "phosphor-react-native";
@@ -67,7 +68,7 @@ export function ReaderBottomBar({
           paddingBottom: isTablet ? 16 : 12,
         }}
       >
-        <FromWriter bookId={bookId} />
+        {WRITERS_OPEN ? <FromWriter bookId={bookId} /> : null}
         <View className="flex-row items-center" style={{ gap: 12, marginBottom: 4 }}>
           <Text numberOfLines={1} style={[words, { flex: 1 }]}>
             {chapterTitle || "Progress"}

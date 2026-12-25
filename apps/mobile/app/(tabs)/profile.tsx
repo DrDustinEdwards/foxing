@@ -1,3 +1,4 @@
+import { screenOpen } from "@/lib/closed-screens";
 import { Screen } from "@/components/ui/screen";
 import {
   currentGoal,
@@ -45,12 +46,14 @@ const YOUR_READING: [label: string, href: Href][] = [
   ["Timeline", "/reading-timeline"],
   ["Lists", "/lists"],
 ];
-const KEPT: [label: string, href: Href][] = [
-  ["Highlights", "/highlights"],
-  ["Commonplace book", "/commonplace"],
-  ["Vocabulary", "/vocabulary"],
-  ["Your writing", "/writer-page"],
-];
+const KEPT = (
+  [
+    ["Highlights", "/highlights"],
+    ["Commonplace book", "/commonplace"],
+    ["Vocabulary", "/vocabulary"],
+    ["Your writing", "/writer-page"],
+  ] satisfies [label: string, href: Href][]
+).filter(([, href]) => screenOpen(href));
 
 export default function ProfileScreen() {
   const colors = useColors();

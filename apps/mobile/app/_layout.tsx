@@ -21,6 +21,7 @@ import {
 import { Literata_400Regular, Literata_400Regular_Italic } from "@expo-google-fonts/literata";
 import { FoxingDataProvider, useMe, useSavedTimezone, useStreak } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
+import { CLOSED_SCREENS } from "@/lib/closed-screens";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { setReminders } from "@/lib/local-notifications";
 import { usePushSignUp } from "@/lib/push";
@@ -155,7 +156,14 @@ function RootLayout() {
             ) : (
               <>
                 {onboarded ? <Reminders /> : null}
-                <Stack screenOptions={{ headerShown: false }} />
+                <Stack screenOptions={{ headerShown: false }}>
+                  {/* What is not open yet has no screen: a link or a notification that names one opens nothing. */}
+                  <Stack.Protected guard={false}>
+                    {CLOSED_SCREENS.map((name) => (
+                      <Stack.Screen key={name} name={name} />
+                    ))}
+                  </Stack.Protected>
+                </Stack>
               </>
             )}
             <StatusBar style="auto" />

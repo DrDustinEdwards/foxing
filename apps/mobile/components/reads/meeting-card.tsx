@@ -1,5 +1,6 @@
 // One meeting: when and where, who hosts, who is coming and what they bring, the waiting list, and the way into its own thread. The
 // people who run it change it, call it off and tick who came.
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
 import {
   answeredLines,
@@ -178,7 +179,7 @@ export function MeetingCard({
               ))}
             </View>
           ) : null}
-          <MeetingMoney m={m} owner={owner} />
+          {MONEY_OPEN ? <MeetingMoney m={m} owner={owner} /> : null}
           <View className="flex-row flex-wrap" style={{ gap: 8 }}>
             <Button
               quiet

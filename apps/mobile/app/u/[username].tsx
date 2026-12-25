@@ -1,3 +1,4 @@
+import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { useLeave } from "@/lib/use-leave";
 import { Button } from "@/components/ui/button";
 import { useCloseFriend, useProfilePage } from "@foxing/client";
@@ -89,7 +90,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
   return (
     <>
       <ProfileHeader profile={profile}>
-        {page.hasWriterPage ? (
+        {WRITERS_OPEN && page.hasWriterPage ? (
           <Line
             tone="link"
             size={14}

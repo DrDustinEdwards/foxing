@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { path } from "./http";
 import { keys } from "./keys";
+import { WRITERS_OPEN } from "./not-open";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 
@@ -25,7 +26,11 @@ export function useWriterPage<S extends W.WriterPage | undefined = undefined>(
 export function useWritersIndex<S extends W.WritersIndex | undefined = undefined>(seed?: S) {
   const api = useApi();
   return useSeededQuery(
-    { queryKey: keys.writersIndex, queryFn: () => api.get<W.WritersIndex>("/writers") },
+    {
+      queryKey: keys.writersIndex,
+      queryFn: () => api.get<W.WritersIndex>("/writers"),
+      enabled: WRITERS_OPEN,
+    },
     seed,
   );
 }

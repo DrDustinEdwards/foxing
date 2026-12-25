@@ -1,4 +1,5 @@
 // The fields of a read, shared by "Start a read" and the leader's Details.
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import type { ReadInfo } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
@@ -198,27 +199,32 @@ export function ReadFields({
         </>
       )}
 
-      <Choice
-        label="Price"
-        value={fields.priceKind}
-        onChange={(priceKind) => edit({ priceKind })}
-        options={[
-          { value: "free", label: "Free" },
-          { value: "once", label: "One payment" },
-          { value: "monthly", label: "Monthly" },
-        ]}
-      />
-      {fields.priceKind === "free" ? null : (
-        <TextField
-          short
-          label="US dollars"
-          help={REFUND_FEE}
-          keyboardType="decimal-pad"
-          maxLength={8}
-          value={fields.priceDollars}
-          onChangeText={(priceDollars) => edit({ priceDollars })}
-        />
-      )}
+      {/* Offered once paid reads are open; a read that already has a price keeps its fields. */}
+      {MONEY_OPEN || fields.priceKind !== "free" ? (
+        <>
+          <Choice
+            label="Price"
+            value={fields.priceKind}
+            onChange={(priceKind) => edit({ priceKind })}
+            options={[
+              { value: "free", label: "Free" },
+              { value: "once", label: "One payment" },
+              { value: "monthly", label: "Monthly" },
+            ]}
+          />
+          {fields.priceKind === "free" ? null : (
+            <TextField
+              short
+              label="US dollars"
+              help={REFUND_FEE}
+              keyboardType="decimal-pad"
+              maxLength={8}
+              value={fields.priceDollars}
+              onChangeText={(priceDollars) => edit({ priceDollars })}
+            />
+          )}
+        </>
+      ) : null}
       {/* A book club's read is joined through the club, which has its own rules, questions and welcome. */}
       {read?.club ? null : <JoiningFields fields={fields} help={JOINING_HELP} onChange={edit} />}
     </View>

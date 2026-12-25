@@ -39,8 +39,8 @@ const reader: NavUser = {
 
 /** The page's HTML, drawn as the server draws it for this reader. */
 function html(page: ReactNode, navUser: NavUser | null = null) {
-  const data = { api: createApiClient({}), queryClient: createFoxingQueryClient() };
-  const Page = () => createElement(FoxingDataProvider, data, page);
+  const data = { api: createApiClient({}), queryClient: createFoxingQueryClient(), children: page };
+  const Page = () => createElement(FoxingDataProvider, data);
   const router = createMemoryRouter([{ id: "root", path: "/", Component: Page }], {
     hydrationData: { loaderData: { root: { navUser, announcements: [] } } },
   });
