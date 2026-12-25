@@ -1,9 +1,9 @@
-// Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
+// Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons and a Refresh that replaces them (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { bookDate } from "@foxing/client/book-date";
 import { useEffect, useState } from "react";
 import { Link } from "capsomer/react/link";
-import { Form, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import { BookStatusControl } from "~/components/book-status-control";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
@@ -21,9 +21,16 @@ export function meta() {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, user } = await requireProfile(context, request);
-  const { recommendations, isPlus, canAsk } = await loadRecommendations(env, user.id);
-  const canUpgrade = !isPlus && billing.stripeSettings(env) !== null;
-  return { recommendations, canUpgrade, canAsk: canAsk && !!env.ANTHROPIC_API_KEY };
+  const picks = await loadRecommendations(env, user.id);
+  const canUpgrade = !picks.isPlus && billing.stripeSettings(env) !== null;
+  const hasAi = !!env.ANTHROPIC_API_KEY;
+  return {
+    recommendations: picks.recommendations,
+    canUpgrade,
+    canAsk: picks.canAsk && hasAi,
+    // Only the AI's picks can be asked for again; the ranking of a reader's own shelves answers the same until the shelves change.
+    canRefresh: (picks.canAsk || picks.aiPersonalized) && hasAi,
+  };
 }
 
 // Only a POST asks the AI, so a prefetch, a reload or a link from another site cannot spend a reader's budget. The page sends one
@@ -36,7 +43,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 }
 
 export default function FindNextBook({ loaderData }: Route.ComponentProps) {
-  const { recommendations, canUpgrade, canAsk } = loaderData;
+  const { recommendations, canUpgrade, canAsk, canRefresh } = loaderData;
   const [paywallOpen, setPaywallOpen] = useState(false);
   const ask = useFetcher();
   // Once a visit: an answer that did not come is not asked for again until the reader presses Refresh.
@@ -51,12 +58,14 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
         <PageHeader
           title="Find your next book"
           actions={
-            <Form method="post">
-              <input type="hidden" name="refresh" value="1" />
-              <Button type="submit" variant="secondary" className="cap-keep">
-                Refresh
-              </Button>
-            </Form>
+            canRefresh ? (
+              <ask.Form method="post">
+                <input type="hidden" name="refresh" value="1" />
+                <Button type="submit" variant="secondary" className="cap-keep">
+                  Refresh
+                </Button>
+              </ask.Form>
+            ) : null
           }
         />
 
