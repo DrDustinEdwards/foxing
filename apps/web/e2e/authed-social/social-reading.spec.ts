@@ -152,7 +152,9 @@ async function openReader(browser: Browser, storageState: string, chapter: strin
   const page = await ctx.newPage();
   await page.goto(`/read/${SLUG}`);
   // "Opening book…" is the reader's status until the engine is ready.
-  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Opening book" })).toHaveCount(0, {
+    timeout: 30_000,
+  });
   await waitForShownPage(page);
   const from = await readerPosition(page);
   await page.getByRole("button", { name: "Contents" }).click();
@@ -218,7 +220,7 @@ test.describe("social reading: three-reader gate", () => {
     // A triple-click is a real user gesture (not a synthetic Selection): it fires the
     // reader's textSelected, which opens the SelectionToolbar.
     await passage.frame.locator("p").nth(passage.index).click({ clickCount: 3 });
-    const toolbar = a.getByRole("toolbar", { name: /highlight selection/i });
+    const toolbar = a.getByRole("group", { name: /highlight selection/i });
     await expect(toolbar).toBeVisible();
     // "Share with my read" only shows to a reader with a seat in a read of this book: A leads one.
     await toolbar.getByRole("button", { name: /share with my read/i }).click();

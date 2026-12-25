@@ -140,6 +140,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await ranked.getByRole("button", { name: /^cast my vote$/i }).click();
     await expect(ranked.getByRole("button", { name: /^change my vote$/i })).toBeVisible();
     await ranked.getByRole("button", { name: /^close poll$/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Close poll" }).click();
     await expect(ranked.getByText("Romola won.")).toBeVisible();
 
     // A meeting with a place, a video link and room for one: answered, then changed.
