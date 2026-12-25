@@ -56,7 +56,7 @@ export default function BookDetail() {
   const [pauseOpen, setPauseOpen] = useState(false);
 
   const { finish, sheet } = useFinishBook(book, {
-    series: page && { name: page.book.seriesName, next: page.nextInSeries },
+    next: page?.nextInSeries,
   });
 
   function setStatus(status: W.ShelfStatus) {

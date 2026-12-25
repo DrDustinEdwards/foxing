@@ -27,6 +27,9 @@ export const whenText = (at: number) =>
 export const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 
+/** The most the server takes for a note, a post, or a reply. */
+export const WRITING_MAX = 20_000;
+
 export function Line({
   tone,
   size = 13,

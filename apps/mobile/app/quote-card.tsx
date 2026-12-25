@@ -39,6 +39,8 @@ export default function QuoteCardScreen() {
     daysToRead?: string;
     highlightCount?: string;
     progress?: string;
+    nextSlug?: string;
+    nextTitle?: string;
   }>();
   const cardType = params.type === "finished" || params.type === "reading" ? params.type : "quote";
   const [template, setTemplate] = useState(CARDS[cardType].template);
@@ -106,6 +108,7 @@ export default function QuoteCardScreen() {
         title={bookTitle}
         coverUrl={params.coverUrl || null}
         days={count(params.daysToRead)}
+        next={params.nextSlug ? { slug: params.nextSlug, title: params.nextTitle ?? "" } : null}
         onShare={() => setSharing(true)}
       />
     );

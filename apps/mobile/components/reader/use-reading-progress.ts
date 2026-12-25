@@ -62,7 +62,8 @@ export function useReadingProgress({
     const t = setInterval(save, 5 * 60_000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") tallyRef.current = resume(tallyRef.current, Date.now());
-      else save();
+      // iOS says "inactive" and then "background" on the way out: one save, at the second.
+      else if (state === "background") save();
     });
     return () => {
       clearInterval(t);

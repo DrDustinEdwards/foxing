@@ -1,16 +1,15 @@
-// Finishing a book, from its page or its last chapter: the shelf, how it was, then the card to share and the next of its series.
+// Finishing a book, from its page or its last chapter: the shelf, how it was, then the card to share, which offers the next of its series.
 import { useBookNotes, useMyBook, useSetBookStatus } from "@foxing/client";
 import type { BookRef } from "@foxing/types";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { DiarySheet } from "@/components/diary/diary-sheet";
 import { haptic } from "@/lib/haptics";
 
 /** `leave` puts the card in this screen's place. Put `sheet` on the screen. */
 export function useFinishBook(
   book: BookRef | null | undefined,
-  { series, leave }: { series?: { name: string | null; next: BookRef | null }; leave?: boolean },
+  { next, leave }: { next?: BookRef | null; leave?: boolean },
 ) {
   const router = useRouter();
   const startedAt = useMyBook(book?.id ?? "", undefined, !!book).data?.startedAt;
@@ -34,26 +33,12 @@ export function useFinishBook(
           : "",
         highlightCount: String(notes.filter((n) => n.type === "highlight").length),
         ratingHalf: String(ratingHalf ?? ""),
+        // The card's own screen offers the next of the series.
+        ...(next ? { nextSlug: next.slug, nextTitle: next.title } : {}),
       },
     };
     if (leave) router.replace(card);
     else router.push(card);
-    const next = series?.next;
-    if (!next) return;
-    setTimeout(() => {
-      Alert.alert(
-        `Next in ${series.name ?? "the series"}`,
-        `${next.title} is up next. Add it to your library?`,
-        [
-          { text: "Maybe later", style: "cancel" },
-          {
-            text: "Add to Want to read",
-            onPress: () => setStatus.fire({ bookId: next.id, status: "want", book: next }),
-          },
-          { text: "Open", onPress: () => router.push(`/book/${next.slug}`) },
-        ],
-      );
-    }, 600);
   };
 
   return {

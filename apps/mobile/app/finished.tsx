@@ -109,7 +109,7 @@ export default function Finished() {
     coverUrl: page?.book.coverUrl ?? shelved?.coverUrl ?? null,
   };
   const { finish, sheet } = useFinishBook(whole, {
-    series: page && { name: page.book.seriesName, next: page.nextInSeries },
+    next: page?.nextInSeries,
     leave: true,
   });
   const pull = usePull([keys.reads]);

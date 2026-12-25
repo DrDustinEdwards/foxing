@@ -27,6 +27,7 @@ import {
   ShowMore,
   confirmRemove,
   whenText,
+  WRITING_MAX,
 } from "@/components/ui/form-parts";
 import { PostCard } from "@/components/reads/post-card";
 import { Button } from "@/components/ui/button";
@@ -254,7 +255,7 @@ function Composer({
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label ?? "Add a reply"}
             multiline
-            maxLength={20_000}
+            maxLength={WRITING_MAX}
             autoFocus={edited !== null}
             style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
           />

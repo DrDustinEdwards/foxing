@@ -39,16 +39,24 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
   const queries = useQueryClient();
   const [restoring, setRestoring] = useState(false);
   const [paid, setPaid] = useState(false);
+  const [slow, setSlow] = useState(false);
   const isPlus = me?.profile?.subscriptionTier === "plus";
 
-  // The store tells Foxing itself, which takes a moment: the account is read again until it has.
+  // The store tells Foxing itself, which takes a moment: the account is read again until it has, for two minutes. After that
+  // it is read as it always is, whenever the app is opened.
   useEffect(() => {
     if (!paid) return;
     if (isPlus) {
       onBought();
       return;
     }
-    const again = setInterval(() => void queries.invalidateQueries({ queryKey: keys.me }), 3000);
+    let asked = 0;
+    const again = setInterval(() => {
+      if (++asked > 40) {
+        clearInterval(again);
+        setSlow(true);
+      } else void queries.invalidateQueries({ queryKey: keys.me });
+    }, 3000);
     return () => clearInterval(again);
   }, [paid, isPlus, queries, onBought]);
 
@@ -63,7 +71,9 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
   if (paid)
     return (
       <Line accessibilityLiveRegion="polite" style={{ textAlign: "center", marginBottom: 12 }}>
-        {`${STORE_NAME_FIRST} has it. Plus turns on as soon as that reaches Foxing.`}
+        {slow
+          ? `${STORE_NAME_FIRST} has it, but it has not reached Foxing yet. Plus turns on by itself when it does, so you can close this and keep reading.`
+          : `${STORE_NAME_FIRST} has it. Plus turns on as soon as that reaches Foxing.`}
       </Line>
     );
 

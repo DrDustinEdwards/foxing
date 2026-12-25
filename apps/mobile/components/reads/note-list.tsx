@@ -4,7 +4,7 @@ import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { inputStyle, Line, Problem, confirmRemove } from "@/components/ui/form-parts";
+import { inputStyle, Line, Problem, confirmRemove, WRITING_MAX } from "@/components/ui/form-parts";
 import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
@@ -140,7 +140,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
             value={answer}
             onChangeText={setAnswer}
             multiline
-            maxLength={20_000}
+            maxLength={WRITING_MAX}
             accessibilityLabel="Your answer"
             placeholder="Your answer"
             placeholderTextColor={colors.textSecondary}
