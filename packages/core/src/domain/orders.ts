@@ -300,9 +300,9 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 
 /**
  * A read is canceled or finished: every order gets back what the refund rule allows, monthly seats stop, and open checkouts close.
- * Ending, a writer's page stops selling its membership: each stops at the end of what is paid for, with no refund. Returns how many
- * orders were refunded. Every order is tried, so one Stripe refuses never keeps the rest from their money; the first failure is then
- * thrown, and asking again finishes the job.
+ * Ending, its price is taken away (a read's, a club's dues or a writer's membership): each stops at the end of what is paid for, with
+ * no refund. Returns how many orders were refunded. Every order is tried, so one Stripe refuses never keeps the rest from their
+ * money; the first failure is then thrown, and asking again finishes the job.
  */
 export async function closeReadBilling(
   m: Money,

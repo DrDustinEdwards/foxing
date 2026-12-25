@@ -170,6 +170,9 @@ export async function updateRead(
   if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
     requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
   }
+  // Stripe first, as on a writer's page: a monthly or yearly seat it could not stop charging for has not ended, and is asked again.
+  if (read.publishedAt && read.priceCents && set.priceCents === null)
+    await billing.closeReadBilling(readId, "ending");
   const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
   const moved = SCHEDULE_FIELDS.some(
     (key) => key in set && JSON.stringify(set[key]) !== JSON.stringify(read[key]),

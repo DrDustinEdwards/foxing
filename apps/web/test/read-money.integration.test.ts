@@ -359,6 +359,29 @@ describe("a read's money", () => {
     ).toHaveLength(1);
   });
 
+  it("stops the monthly seats of a published read whose leader takes its price away, at the end of what is paid for", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { priceKind: "monthly" });
+    const orderId = await buySeat(f, "r1", "reader");
+    await subscribed(orderId, "sub_1");
+    await adult("open");
+    const open = await startSeat(f, "r1", "open");
+
+    expect((await call(f, "PATCH", "/reads/r1", "leader", { about: "New words." })).status).toBe(
+      200,
+    );
+    expect(f.asked.ended).toEqual([]);
+    // Stripe first: a price it could not stop charging stays.
+    f.set.down = true;
+    expect((await call(f, "PATCH", "/reads/r1", "leader", { price: null })).status).toBe(500);
+    expect((await db().select().from(schema.clubs))[0]).toMatchObject({ priceCents: 1000 });
+    f.set.down = false;
+    expect((await call(f, "PATCH", "/reads/r1", "leader", { price: null })).status).toBe(200);
+    expect(f.asked.ended).toEqual([{ id: "sub_1", when: "period_end" }]);
+    expect(await orderOf(open)).toMatchObject({ status: "expired" });
+    expect(await seatOf("r1", "reader")).toMatchObject({ status: "active" });
+  });
+
   it("stops the monthly seats of a read that finished by itself", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceKind: "monthly" });
