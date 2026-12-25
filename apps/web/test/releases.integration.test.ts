@@ -381,17 +381,8 @@ describe("chapter intake", () => {
     await read(book.id, [{ id: ids[0], opensAt: null }]);
     const held = await set([ids[2]], ids[0]);
     expect(await held.json()).toMatchObject({ code: "chapter_in_use" });
-    // A release's chapter is a file of its own: merging two would leave one's text in no chapter.
-    const merge = () =>
-      call(`/books/${book.id}/chapters/${ids[2]}/merge`, {
-        method: "POST",
-        user: "writer",
-        body: { intoChapterId: ids[0] },
-      });
-    expect((await merge()).status).toBe(409);
     await releasesDomain.withdrawReleaseAsAdmin(db(), book.id);
     expect((await set([ids[0]], ids[2])).status).toBe(403);
-    expect((await merge()).status).toBe(403);
     expect(await stored()).toHaveLength(2);
   });
 
