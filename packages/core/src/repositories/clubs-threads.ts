@@ -63,6 +63,7 @@ export async function createPost(
     hasSpoiler?: boolean;
     heldAt?: Date | null;
     imageKey?: string;
+    imageAlt?: string | null;
   },
 ): Promise<ClubPost> {
   const [row] = await db
@@ -75,6 +76,7 @@ export async function createPost(
       hasSpoiler: input.hasSpoiler ?? false,
       heldAt: input.heldAt ?? null,
       imageKey: input.imageKey ?? null,
+      imageAlt: input.imageAlt ?? null,
     })
     .returning();
   return row;

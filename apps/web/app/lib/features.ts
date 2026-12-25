@@ -33,7 +33,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Your own DRM-free ebooks, EPUB or Kindle, private to you", pages: [] },
-      { text: "Definitions for any word you select", pages: [] },
+      { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },
     ],
@@ -109,7 +109,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "See which chapter everyone in a group read has reached", pages: [] },
       { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
-      { text: "Replies, reactions, and pictures in the talk", pages: [] },
+      {
+        text: "Replies, reactions, and pictures in the talk, with a description for readers who cannot see them",
+        pages: [],
+      },
       {
         text: "A discussion page for every book, locked by chapter",
         pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],

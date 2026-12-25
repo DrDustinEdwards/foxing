@@ -149,7 +149,9 @@ export function PostCard({
         />
 
         <SpoilerGate covers={post.hasSpoiler && !own} body={post.content}>
-          {post.hasPhoto ? <PostPhoto postId={post.id} by={name} /> : null}
+          {post.hasPhoto ? (
+            <PostPhoto postId={post.id} alt={post.imageAlt ?? `Picture posted by ${name}`} />
+          ) : null}
         </SpoilerGate>
         {post.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
 

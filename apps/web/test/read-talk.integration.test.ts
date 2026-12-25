@@ -440,6 +440,34 @@ describe("a post's picture", () => {
     expect((await call(`/posts/${made.post.id}/photo`, { user: "stranger" })).status).toBe(404);
   });
 
+  it("carries what its poster says it shows, which the word filter reads and a report keeps", async () => {
+    const id = await thread();
+    const add = async (fields: { imageKey?: string; imageAlt?: string }) =>
+      post("reader", `/threads/${id}/posts`, { content: "My copy", ...fields });
+    const last = async () => (await threadPage("slow", id)).posts.at(-1);
+
+    const made = await json<Made>(
+      await add({ imageKey: await sendJpeg("reader"), imageAlt: "  A fox on the title page. " }),
+    );
+    expect(await last()).toMatchObject({ hasPhoto: true, imageAlt: "A fox on the title page." });
+    const report = await call("/reports", {
+      method: "POST",
+      user: "slow",
+      body: { targetType: "club_post", targetId: made.post.id, reason: "spam" },
+    });
+    expect(report.status).toBe(201);
+    const [kept] = await db().select().from(schema.reports);
+    expect(kept.reportedText).toBe("My copy\n\nThe picture: A fox on the title page.");
+
+    // Left empty, or sent with no picture to describe, there is none.
+    await add({ imageKey: await sendJpeg("reader"), imageAlt: " " });
+    expect(await last()).toMatchObject({ hasPhoto: true, imageAlt: null });
+    await add({ imageAlt: "Nothing here" });
+    expect(await last()).toMatchObject({ hasPhoto: false, imageAlt: null });
+    const imageKey = await sendJpeg("reader");
+    expect((await add({ imageKey, imageAlt: "kys" })).status).toBe(422);
+  });
+
   it("goes once it is a day old if nobody posted it", async () => {
     // The tests before this one left their photos in the bucket.
     const nextDay = Date.now() + 25 * 3_600_000;

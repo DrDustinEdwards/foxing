@@ -41,6 +41,7 @@ export const createPostInput = wire<W.CreatePostInput>()(
     hasSpoiler: z.boolean().optional(),
     /** From POST /posts/photos: the one picture the post carries. */
     imageKey: z.string().min(1).max(200).optional(),
+    imageAlt: z.string().trim().max(500).optional(),
   }),
 );
 
@@ -49,7 +50,11 @@ export const shareRatingInput = z.object({
   share: z.boolean(),
 });
 
-export const editPostInput = createPostInput.omit({ parentPostId: true, imageKey: true });
+export const editPostInput = createPostInput.omit({
+  parentPostId: true,
+  imageKey: true,
+  imageAlt: true,
+});
 
 const pollOptionInput = z.object({
   id: z.string().min(1).max(64),
