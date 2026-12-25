@@ -1,4 +1,6 @@
+import { currentGoalPeriod, goalIsCurrent } from "@foxing/client";
 import { schema, views } from "@foxing/core";
+import type { GoalWithProgress } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
@@ -35,6 +37,29 @@ describe("reading goal edit", () => {
       .from(schema.readingGoals)
       .where(eq(schema.readingGoals.id, goal.id));
     expect(row?.target).toBe(24);
+  });
+
+  it("counts a book finished in the week the apps save a weekly goal under, at the turn of the year", async () => {
+    // Monday 31 December 2029 is in ISO week 1 of 2030: the apps and the server must agree on that.
+    const now = new Date(Date.UTC(2029, 11, 31, 12));
+    const period = currentGoalPeriod("week", now);
+    expect(period).toEqual({ year: 2030, week: 1 });
+    const body = { type: "books", target: 1, periodType: "week", ...period };
+    expect((await call("/goals", "reader", { method: "POST", body })).status).toBe(201);
+    await seedBook("b-week");
+    const finished = (id: string, at: Date) =>
+      db()
+        .insert(schema.readThroughs)
+        .values({ id, userId: "reader", bookId: "b-week", startedAt: at, finishedAt: at });
+    await finished("that-week", now);
+    await finished("week-before", new Date(Date.UTC(2029, 11, 30, 12)));
+    await finished("week-after", new Date(Date.UTC(2030, 0, 7, 12)));
+
+    const { goals } = (await (await call("/goals", "reader")).json()) as {
+      goals: GoalWithProgress[];
+    };
+    expect(goals).toMatchObject([{ goal: { year: 2030, week: 1 }, progress: 1 }]);
+    expect(goalIsCurrent(goals[0].goal, now)).toBe(true);
   });
 
   it("keeps one goal to a period: setting it again retargets it", async () => {

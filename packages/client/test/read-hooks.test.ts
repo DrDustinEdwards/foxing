@@ -39,10 +39,9 @@ describe("the reads hooks", () => {
     for (const make of writes) {
       const { queryClient, write } = make();
       for (const key of LISTS) queryClient.setQueryData(key, { seeded: true });
-      await act(
-        async () =>
-          void (await write.run({ readId: "r1", title: "A read", timezone: "UTC" } as never)),
-      );
+      await act(async () => {
+        await write.run({ readId: "r1", title: "A read", timezone: "UTC" } as never);
+      });
       for (const key of LISTS) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     }
   });
@@ -52,13 +51,17 @@ describe("the reads hooks", () => {
     const page = { view: "seat", chapters: [{ chapterId: "mine" }] };
     const pause = hook(usePauseRead);
     pause.queryClient.setQueryData(key, page);
-    await act(async () => void (await pause.write.run({ readId: "r1", days: 7 })));
+    await act(async () => {
+      await pause.write.run({ readId: "r1", days: 7 });
+    });
     expect(pause.queryClient.getQueryData(key)).toBe(page);
     expect(pause.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
 
     const schedule = hook(useSetSchedule);
     schedule.queryClient.setQueryData(key, page);
-    await act(async () => void (await schedule.write.run({ readId: "r1", chapterIds: ["c1"] })));
+    await act(async () => {
+      await schedule.write.run({ readId: "r1", chapterIds: ["c1"] });
+    });
     expect(schedule.queryClient.getQueryData(key)).toBe(page);
     expect(schedule.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
