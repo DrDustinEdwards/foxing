@@ -3,7 +3,18 @@
 // code. What the gate holds back is left out of the answer.
 import type * as W from "@foxing/types";
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { type Db, inList, likeContains, olderThan } from "../db";
 import type { SeatBilling } from "../domain/club-guards";
@@ -185,8 +196,12 @@ export async function startingReads(db: Db, limit: number): Promise<W.ReadCard[]
   return readCards(db, rows);
 }
 
-/** GET /reads: listed reads only, newest first. */
-export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsPage> {
+/** GET /reads: listed reads only, newest first. With `notOf`, the reads that person has a seat in are left out before the page is cut. */
+export async function listedReads(
+  db: Db,
+  query: W.ReadsQuery,
+  notOf?: string,
+): Promise<W.ReadsPage> {
   const after = decodeCursor(query.cursor);
   const rows = await db
     .select()
@@ -204,6 +219,7 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
         query.genre ? inArray(clubs.currentBookId, booksOfGenre(query.genre)) : undefined,
         query.bookId ? eq(clubs.currentBookId, query.bookId) : undefined,
         query.freeOnly ? isNull(clubs.priceCents) : undefined,
+        notOf ? notInArray(clubs.id, readsRepo.seatedIn(db, notOf)) : undefined,
         after ? olderThan(clubs.createdAt, clubs.id, new Date(after.at), after.id) : undefined,
       ),
     )
