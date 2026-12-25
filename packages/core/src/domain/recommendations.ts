@@ -464,25 +464,18 @@ export async function getRecommendations(
     rated,
     new Set(Object.keys(statuses)),
   );
-  if (dataRanked.length === 0) {
-    return {
-      recommendations: [],
-      aiPersonalized: false,
-      isPlus,
-      canAsk: false,
-      consentRequired: false,
-    };
-  }
-  const dataTop = dataRanked.slice(0, TARGET).map(toRec);
-
-  const { caller, kv } = deps;
-  const data = {
-    recommendations: dataTop,
+  const none = {
+    recommendations: [],
     aiPersonalized: false,
     isPlus,
     canAsk: false,
     consentRequired: false,
   };
+  if (dataRanked.length === 0) return none;
+  const dataTop = dataRanked.slice(0, TARGET).map(toRec);
+
+  const { caller, kv } = deps;
+  const data = { ...none, recommendations: dataTop };
   if (!isPlus || !kv) return data;
   try {
     const cached = deps.refresh ? null : await kv.get(recsKey(userId));

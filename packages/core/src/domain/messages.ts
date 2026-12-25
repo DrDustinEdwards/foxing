@@ -380,25 +380,17 @@ export async function sendMessage(
     })
     .where(eq(conversations.id, conversation.id));
   await queueHeld(db, me, hold, { type: "message", id: row.id, readId: null, text: body });
-  if (!hold)
-    await tell(db, actor, conversation.id, toUserId, !!conversation.acceptedAt || answering, now);
+  if (!hold) await tell(db, actor, conversation, !!conversation.acceptedAt || answering, now);
   return { conversationId: conversation.id, message: shown(row, me) };
 }
 
 /** The notice of a message: who wrote, never what (events/message-notices.ts). */
-async function tell(
-  db: Db,
-  actor: EventActor,
-  conversationId: string,
-  toUserId: string,
-  open: boolean,
-  at: Date,
-) {
+async function tell(db: Db, actor: EventActor, to: Conversation, open: boolean, at: Date) {
   const from = await getProfileById(db, actor.userId);
   await emit(db, open ? "message.sent" : "message.requested", actor, {
-    toUserId,
+    toUserId: otherOf(to, actor.userId),
     fromName: from?.displayName ?? from?.username ?? "A reader",
-    conversationId,
+    conversationId: to.id,
     sentAtMs: at.getTime(),
   });
 }
@@ -427,14 +419,7 @@ export async function tellReleased(db: Db, messageId: string): Promise<void> {
       .set({ lastMessageAt: now })
       .where(eq(conversations.id, conversation.id)),
   ]);
-  await tell(
-    db,
-    { userId: message.senderId },
-    conversation.id,
-    otherOf(conversation, message.senderId),
-    !!conversation.acceptedAt,
-    now,
-  );
+  await tell(db, { userId: message.senderId }, conversation, !!conversation.acceptedAt, now);
 }
 
 /** Another message in a conversation the reader is part of. */
