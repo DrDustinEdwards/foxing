@@ -1,4 +1,4 @@
-import { useOnboard, useSetBookStatus } from "@foxing/client";
+import { USERNAME_HINT, useOnboard, useSetBookStatus, useUsernameStatus } from "@foxing/client";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { Link } from "capsomer/react/link";
@@ -56,6 +56,9 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [username, setUsername] = useState("");
+  // The one username rule and its check for a taken name, as Settings has them.
+  const avail = useUsernameStatus(username);
   const onboard = useOnboard();
   const hydrated = useHydrated();
   const setStatus = useSetBookStatus();
@@ -74,7 +77,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
     const form = new FormData(event.currentTarget);
     const displayName = String(form.get("displayName") ?? "").trim();
     const done = await onboard.run({
-      username: String(form.get("username")),
+      username,
       displayName: displayName || undefined,
       favoriteGenres: chosen.length ? chosen : undefined,
     });
@@ -98,15 +101,19 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
           <label className="cap-field">
             <span className="fx-field-label">Username</span>
             <input
-              name="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               required
-              minLength={3}
               maxLength={30}
-              pattern="[a-zA-Z0-9_]+"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="username"
               className="cap-input fx-full"
             />
-            <span className="fx-small-dim">Letters, numbers, and underscores.</span>
+            <span className="fx-small-dim" aria-live="polite">
+              {avail === "taken" ? "That username is taken." : USERNAME_HINT}
+            </span>
           </label>
 
           <label className="cap-field">
@@ -154,7 +161,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
 
           <button
             type="submit"
-            disabled={pending || !hydrated}
+            disabled={pending || !hydrated || avail === "taken" || avail === "invalid"}
             className="cap-btn justify-center fx-onboarding-btn"
             data-variant="primary"
           >
