@@ -272,9 +272,11 @@ test.describe("social reading: three-reader gate", () => {
     }
     // A reader with no seat has no read layer at all.
     await expect(c.getByRole("button", { name: /^my read/i })).toHaveCount(0);
-    // With every layer C has turned on, C still sees nothing of the read.
-    const everyone = c.getByRole("button", { name: /^everyone/i });
-    if ((await everyone.getAttribute("aria-pressed")) !== "true") await everyone.click();
+    // With every layer C is offered turned on, C still sees nothing of the read.
+    const off = c
+      .getByRole("group", { name: "Reading layers" })
+      .getByRole("button", { pressed: false });
+    while ((await off.count()) > 0) await off.first().click();
     // Tapping the very passage A shared opens no attribution popover for C.
     const cPassage = await findParagraph(c, passage.text);
     expect(await isMarked(cPassage)).toBe(false);
