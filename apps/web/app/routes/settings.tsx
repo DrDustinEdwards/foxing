@@ -10,7 +10,7 @@ import {
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
 import { billing, plusRepo, views } from "@foxing/core";
-import { formatDate, UNREADABLE } from "capsomer/behavior/time";
+import { formatDate, knownZone, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
 import { PageShell } from "~/components/page-shell";
@@ -62,6 +62,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     profile,
     plus?.provider ?? null,
   );
+  // Every date here is on the reader's own calendar: the server's is UTC, a day ahead of an American evening.
+  const zone = knownZone(profile.timezone);
   return {
     username: profile.username,
     userId: user.id,
@@ -75,7 +77,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     subscriptionStatus: profile.subscriptionStatus,
     plusFrom,
     plusEnds: plus?.ends ?? false,
-    periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
+    periodEndLabel: formatDate(profile.subscriptionPeriodEnd, { zone }),
     visibility: visibility as Required<typeof visibility>,
     closeFriends,
     notifications: notificationPrefs,
@@ -85,8 +87,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         credentialId: passkeys.find((raw) => raw.id === p.id)?.credentialID ?? "",
         name: p.name,
         provider: p.provider,
-        created: formatDate(p.createdAt),
-        lastUsed: formatDate(p.lastUsedAt),
+        created: formatDate(p.createdAt, { zone }),
+        lastUsed: formatDate(p.lastUsedAt, { zone }),
       })),
       providers: [
         ...(methods.google
@@ -99,7 +101,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     },
     activity: history.map((h) => ({
       what: securityHistoryWords(h),
-      when: formatDate(h.at, { style: "medium", time: true, zoneName: true }) ?? UNREADABLE,
+      when: formatDate(h.at, { style: "medium", time: true, zoneName: true, zone }) ?? UNREADABLE,
       device: h.device,
       location: h.location,
     })),
@@ -109,8 +111,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
           device: row.device ?? "Unknown device",
           location: row.location,
           current: row.current,
-          signedIn: formatDate(row.signedInAt) ?? UNREADABLE,
-          lastActive: formatDate(row.lastActiveAt) ?? UNREADABLE,
+          signedIn: formatDate(row.signedInAt, { zone }) ?? UNREADABLE,
+          lastActive: formatDate(row.lastActiveAt, { zone }) ?? UNREADABLE,
         }))
       : null,
   };
