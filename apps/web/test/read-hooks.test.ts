@@ -1,3 +1,4 @@
+import { MONEY_OPEN } from "@foxing/client/not-open";
 import {
   type ApiClient,
   createFoxingQueryClient,
@@ -98,7 +99,8 @@ describe("what a leader may do to a person", () => {
     const reader = person("u1", "member");
     expect(labels(true, reader)).toEqual([
       "Make co-leader",
-      "Show the earnings",
+      // Offered once paid reads are open (NOT_OPEN).
+      ...(MONEY_OPEN ? ["Show the earnings"] : []),
       "Hand over the read",
       "Mute for a week",
       "Remove",
