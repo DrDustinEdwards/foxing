@@ -72,15 +72,10 @@ export function FeedHeader() {
           onPress={() => router.push("/discover-readers")}
           hitSlop={6}
           accessibilityLabel="Find readers"
-          className="px-3 py-1 rounded-lg"
+          className="px-3 rounded-lg justify-center"
+          style={{ minHeight: 44 }}
         >
-          <Text
-            style={{
-              fontFamily: Fonts.uiMedium,
-              fontSize: 11,
-              color: colors.textPrimary,
-            }}
-          >
+          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
             Find readers
           </Text>
         </Pressable>

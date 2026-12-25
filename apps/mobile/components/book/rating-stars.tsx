@@ -41,7 +41,8 @@ export function RatingStars({
 /** Five stars to press, a half at a time; pressing the rating already given clears it. */
 export function HalfStarRow({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const colors = useColors();
-  const SIZE = 44;
+  // Each half is its own target, 24 by 48: half a star cannot be 44 wide and five stars still fit a phone.
+  const SIZE = 48;
   return (
     <View
       className="flex-row"

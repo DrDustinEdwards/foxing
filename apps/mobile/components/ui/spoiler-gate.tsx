@@ -27,6 +27,7 @@ export function SpoilerGate({
         accessibilityRole="button"
         className="flex-row items-center"
         style={{
+          minHeight: 44,
           paddingVertical: 12,
           paddingHorizontal: 10,
           borderRadius: Radius,
@@ -60,7 +61,7 @@ export function SpoilerGate({
         <Pressable
           accessibilityRole="button"
           onPress={() => setShown(false)}
-          hitSlop={12}
+          hitSlop={15}
           className="flex-row items-center gap-1 mt-2"
         >
           <Eye color={colors.textSecondary} size={12} />

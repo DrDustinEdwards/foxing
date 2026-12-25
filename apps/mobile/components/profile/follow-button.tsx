@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { Plus, Check } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { Problem } from "@/components/ui/form-parts";
 
 export function FollowButton({
@@ -32,7 +33,6 @@ export function FollowButton({
   };
   const labelSize = size === "sm" ? 12 : 13;
   const padX = size === "sm" ? 12 : 16;
-  const padY = size === "sm" ? 6 : 8;
   const iconSize = size === "sm" ? 12 : 14;
   const fg = isFollowing ? colors.textPrimary : colors.textOnBrand;
 
@@ -47,9 +47,9 @@ export function FollowButton({
           flexDirection: "row",
           alignItems: "center",
           gap: 6,
+          minHeight: 44,
           paddingHorizontal: padX,
-          paddingVertical: padY,
-          borderRadius: 8,
+          borderRadius: Radius,
           backgroundColor: isFollowing ? colors.fill : colors.brandUi,
           opacity: follow.pending ? 0.7 : 1,
         }}

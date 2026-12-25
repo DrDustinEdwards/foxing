@@ -264,7 +264,7 @@ function Composer({
               accessibilityLabel="Add a picture"
               hitSlop={6}
               onPress={() => void addPhoto()}
-              className="w-10 h-10 items-center justify-center"
+              className="w-11 h-11 items-center justify-center"
             >
               <ImageSquare color={colors.textSecondary} size={22} />
             </Pressable>
@@ -274,7 +274,7 @@ function Composer({
             onPress={() => void send()}
             disabled={!content || pending}
             accessibilityLabel={edited ? "Save" : "Send"}
-            className="w-10 h-10 rounded-lg items-center justify-center"
+            className="w-11 h-11 rounded-lg items-center justify-center"
             style={{ backgroundColor: content ? colors.brandUi : colors.bgDisabled }}
           >
             {pending ? (

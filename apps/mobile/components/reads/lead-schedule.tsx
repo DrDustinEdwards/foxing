@@ -166,8 +166,10 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
                   style={{
                     fontFamily: Fonts.uiMedium,
                     fontSize: 14,
+                    lineHeight: 18,
                     color: colors.brandText,
-                    paddingVertical: 6,
+                    // 44 tall with its line.
+                    paddingVertical: 13,
                   }}
                 >
                   {hasIntro(id) ? "Edit intro" : "Write intro"}

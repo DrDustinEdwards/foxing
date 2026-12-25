@@ -155,6 +155,7 @@ export function LinkRow({
       accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-center px-3 py-3"
+      style={{ minHeight: 44 }}
     >
       {Icon ? (
         <View style={{ marginRight: 10 }}>

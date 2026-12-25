@@ -9,6 +9,7 @@ import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { clientId } from "@/lib/sync-queue";
 import { CARD } from "@/components/ui/card";
 import { SpoilerGate } from "@/components/ui/spoiler-gate";
@@ -44,8 +45,10 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
       style={{
         fontFamily: Fonts.uiMedium,
         fontSize: 12,
+        lineHeight: 16,
         color: pressed ? colors.brandText : colors.textSecondary,
-        paddingVertical: 8,
+        // 44 tall with its line.
+        paddingVertical: 14,
         paddingRight: 14,
       }}
     >
@@ -80,7 +83,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
               lineHeight: 20,
               color: colors.textSecondary,
               backgroundColor: colors.fill,
-              borderRadius: 8,
+              borderRadius: Radius,
               padding: 10,
               marginBottom: 6,
             }}

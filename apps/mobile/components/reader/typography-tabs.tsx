@@ -59,17 +59,18 @@ export function FontTab({ prefs, onChange }: TabProps) {
               accessibilityState={{ selected: active }}
               key={size}
               onPress={() => onChange({ fontSize: size })}
-              className="flex-1 rounded-lg py-3 items-center"
+              className="flex-1 rounded-lg items-center justify-center"
+              // Selected is the text color, as on every other choice.
               style={{
-                backgroundColor: active ? colors.brandUi : colors.bgSurface,
-                borderColor: active ? colors.textPrimary : "transparent",
+                minHeight: 44,
+                backgroundColor: active ? colors.textPrimary : colors.bgSurface,
               }}
             >
               <Text
                 style={{
                   fontFamily: Fonts.uiMedium,
                   fontSize: 12,
-                  color: active ? colors.textOnBrand : colors.textPrimary,
+                  color: active ? colors.bgSurface : colors.textPrimary,
                 }}
               >
                 {label}

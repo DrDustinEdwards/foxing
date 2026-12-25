@@ -1,6 +1,7 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text } from "react-native";
 import { Lock } from "phosphor-react-native";
 import { BuyPlus } from "@/components/reader/buy-plus";
+import { Button } from "@/components/ui/button";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -60,16 +61,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
           and build character maps.
         </Text>
         <BuyPlus onBought={onClose} />
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Not now"
-          style={{ paddingVertical: 8 }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-            Not now
-          </Text>
-        </Pressable>
+        <Button quiet label="Not now" onPress={onClose} />
       </View>
     </SheetScaffold>
   );

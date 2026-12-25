@@ -1,11 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  PanResponder,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
-} from "react-native";
+import { View, Text, PanResponder, type LayoutChangeEvent } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -24,9 +18,9 @@ export function ProgressSlider({
   const previewRef = useRef(value);
 
   const widthRef = useRef(0);
-  const completeRef = useRef(onSlidingComplete);
+  const host = useRef({ value, onSlidingComplete });
   useLayoutEffect(() => {
-    completeRef.current = onSlidingComplete;
+    host.current = { value, onSlidingComplete };
   });
 
   const handleLayout = (e: LayoutChangeEvent) => {
@@ -36,22 +30,26 @@ export function ProgressSlider({
 
   // oxlint-disable-next-line react/refs -- the handlers read the refs during a gesture, never during render
   const [responder] = useState(() => {
-    const slide = (e: GestureResponderEvent) => {
-      const f = Math.max(0, Math.min(1, e.nativeEvent.locationX / (widthRef.current || 1)));
+    // Where the reader was when the drag began: the place moves by how far the finger does, never to where it came down.
+    let from = 0;
+    const show = (f: number) => {
       previewRef.current = f;
       setPreview(f);
     };
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => {
+      // A touch alone moves nothing, so a brush against the bar does not lose the reader's place: only a drag along it does.
+      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+        Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: () => {
+        from = host.current.value;
         setDragging(true);
-        slide(e);
+        show(from);
       },
-      onPanResponderMove: slide,
+      onPanResponderMove: (_, { dx }) =>
+        show(Math.max(0, Math.min(1, from + dx / (widthRef.current || 1)))),
       onPanResponderRelease: () => {
         setDragging(false);
-        completeRef.current(previewRef.current);
+        host.current.onSlidingComplete(previewRef.current);
       },
       onPanResponderTerminate: () => setDragging(false),
     });
@@ -64,6 +62,8 @@ export function ProgressSlider({
     <View
       onLayout={handleLayout}
       style={{ paddingVertical: 8 }}
+      // 44 tall to the finger: the bar and its padding are 20.
+      hitSlop={{ top: 12, bottom: 12 }}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="Reading progress"
@@ -72,7 +72,7 @@ export function ProgressSlider({
       onAccessibilityAction={(e) => {
         // Screen-reader swipes step the progress by five percent.
         const step = e.nativeEvent.actionName === "increment" ? 0.05 : -0.05;
-        completeRef.current(Math.max(0, Math.min(1, filled + step)));
+        onSlidingComplete(Math.max(0, Math.min(1, filled + step)));
       }}
       {...responder.panHandlers}
     >

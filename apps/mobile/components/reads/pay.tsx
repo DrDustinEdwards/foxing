@@ -5,7 +5,7 @@ import { storeProduct } from "@foxing/core/billing/config";
 import type { Order, ReadPrice } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
-import { Line, Problem } from "@/components/ui/form-parts";
+import { confirmAct, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import {
   appCents,

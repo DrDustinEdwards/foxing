@@ -32,8 +32,8 @@ export function ReportButton({
         accessibilityRole="button"
         accessibilityLabel={`Report or block ${name}`}
         onPress={() => setOpen(true)}
-        hitSlop={10}
-        style={{ paddingHorizontal: 4 }}
+        // Its own 44 square, so it never shares a touch with the button beside it.
+        className="w-11 h-11 items-center justify-center"
       >
         <DotsThree color={colors.textSecondary} size={20} />
       </Pressable>

@@ -210,9 +210,14 @@ function Tick({
       accessibilityState={{ checked: on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={4}
       className="flex-row items-center"
-      style={{ gap: 10, paddingVertical: 6, opacity: disabled ? 0.6 : 1, flexShrink: 1 }}
+      style={{
+        gap: 10,
+        minHeight: 44,
+        paddingVertical: 6,
+        opacity: disabled ? 0.6 : 1,
+        flexShrink: 1,
+      }}
     >
       <Mark on={on} round={kind === "radio"} />
       <Line tone="strong" size={14} style={{ flexShrink: 1 }}>
