@@ -1,16 +1,14 @@
 import { failedRequestMessage, useBookStatuses, useSetBookStatus } from "@foxing/client";
-import { useColors } from "@/constants/colors";
-import { Radius } from "@/constants/shape";
+import { MenuRow } from "@/components/book/bottom-sheet-menu";
 import { useEffect, useRef, useState } from "react";
 import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
 import { useOwnBook } from "@/lib/use-own-book";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { Alert, Pressable, Text, View } from "react-native";
-import { Fonts } from "@/constants/fonts";
+import { Alert, View } from "react-native";
 import { UPLOAD_HINT, UPLOAD_LABEL } from "@foxing/client/uploads";
 import { Compass, LinkSimple, UploadSimple } from "phosphor-react-native";
 import { Button } from "@/components/ui/button";
-import { Line, Problem, TextField } from "@/components/ui/form-parts";
+import { Problem, TextField } from "@/components/ui/form-parts";
 
 /** Three ways to add a book: browse for it, paste a link to it, or upload the reader's own file. Mount it only while it is open. */
 export function AddBookSheet({
@@ -101,9 +99,9 @@ export function AddBookSheet({
         </View>
       ) : (
         <>
-          <AddOption Icon={Compass} label="Browse the catalog" onPress={onBrowse} />
-          <AddOption Icon={LinkSimple} label="Add from a link" onPress={() => setByLink(true)} />
-          <AddOption
+          <MenuRow Icon={Compass} label="Browse the catalog" onPress={onBrowse} />
+          <MenuRow Icon={LinkSimple} label="Add from a link" onPress={() => setByLink(true)} />
+          <MenuRow
             Icon={UploadSimple}
             label={ownBook.pending ? "Uploading…" : UPLOAD_LABEL}
             hint={UPLOAD_HINT}
@@ -116,50 +114,5 @@ export function AddBookSheet({
         </>
       )}
     </SheetScaffold>
-  );
-}
-
-function AddOption({
-  Icon,
-  label,
-  hint,
-  disabled,
-  onPress,
-}: {
-  Icon: React.ComponentType<{ color: string; size: number }>;
-  label: string;
-  hint?: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      className="flex-row items-center px-5 py-4"
-    >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: Radius,
-          backgroundColor: colors.bgSunken,
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: 12,
-        }}
-      >
-        <Icon color={colors.brandUi} size={18} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
-          {label}
-        </Text>
-        {hint ? <Line>{hint}</Line> : null}
-      </View>
-    </Pressable>
   );
 }

@@ -90,7 +90,7 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
           <Text
             style={{
               fontFamily: Fonts.ui,
-              fontSize: 11,
+              fontSize: 12,
               color: colors.textSecondary,
               marginTop: 2,
             }}

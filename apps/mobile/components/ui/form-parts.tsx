@@ -148,7 +148,10 @@ export function TextField({
   const colors = useColors();
   return (
     <View style={short ? { width: "48%" } : undefined}>
-      <FieldLabel marginTop={0}>{label}</FieldLabel>
+      {/* The field carries the same words as its label, so a screen reader hears them once. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <FieldLabel marginTop={0}>{label}</FieldLabel>
+      </View>
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={help}

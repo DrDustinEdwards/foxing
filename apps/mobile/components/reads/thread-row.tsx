@@ -19,7 +19,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
         <View className="flex-row items-center gap-1">
           {t.isPinned ? <PushPin color={colors.textSecondary} size={12} weight="fill" /> : null}
           {t.unread ? (
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
+            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
               New
             </Text>
           ) : null}
@@ -38,7 +38,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
         <Text
           style={{
             fontFamily: Fonts.ui,
-            fontSize: 11,
+            fontSize: 12,
             color: colors.textSecondary,
             marginTop: 4,
           }}

@@ -112,12 +112,7 @@ export function usePosts(
         <View key={post.id}>
           {card(post, false)}
           {replies.length > 0 ? (
-            <View
-              accessibilityLabel={`Replies to ${personName(post.author)}`}
-              style={{ marginLeft: 24 }}
-            >
-              {replies.map((r) => card(r, true))}
-            </View>
+            <View style={{ marginLeft: 24 }}>{replies.map((r) => card(r, true))}</View>
           ) : null}
         </View>
       ))}

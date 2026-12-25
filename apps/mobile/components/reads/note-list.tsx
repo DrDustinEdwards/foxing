@@ -105,7 +105,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
         ) : null}
       </SpoilerGate>
       <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
+        style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary, marginTop: 4 }}
       >
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}

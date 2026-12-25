@@ -167,7 +167,7 @@ function EntryCard({ e }: { e: Entry }) {
             color={e.visibility === "private" ? colors.textSecondary : colors.info}
             size={14}
           />
-          <Line tone="dim" size={11}>
+          <Line tone="dim" size={12}>
             {AUDIENCE[e.visibility]} · {relativeTime(e.createdAt)}
           </Line>
         </View>

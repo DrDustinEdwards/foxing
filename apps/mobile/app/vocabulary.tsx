@@ -113,14 +113,14 @@ function Word({ w }: { w: VocabularyWord }) {
           {w.mastered ? (
             <View className="flex-row items-center" style={{ gap: 2 }}>
               <Check color={colors.success} size={12} />
-              <Line size={11} style={{ color: colors.success }}>
+              <Line size={12} style={{ color: colors.success }}>
                 Mastered
               </Line>
             </View>
           ) : null}
         </View>
         {w.bookTitle ? (
-          <Line tone="dim" size={11} numberOfLines={1}>
+          <Line tone="dim" size={12} numberOfLines={1}>
             {w.bookTitle}
           </Line>
         ) : null}

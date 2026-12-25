@@ -6,6 +6,7 @@ import { Fonts } from "@/constants/fonts";
 import { SectionHeading } from "@/components/book/book-detail-parts";
 import { useJoinable } from "@/lib/store";
 import { CARD } from "@/components/ui/card";
+import { count } from "@foxing/client/read-words";
 
 export function BookReads({ reads: all }: { reads: W.ReadCard[] }) {
   const colors = useColors();
@@ -37,12 +38,12 @@ export function BookReads({ reads: all }: { reads: W.ReadCard[] }) {
               <Text
                 style={{
                   fontFamily: Fonts.ui,
-                  fontSize: 11,
+                  fontSize: 12,
                   color: colors.textSecondary,
                   marginTop: 2,
                 }}
               >
-                {c.seatsTaken} {c.seatsTaken === 1 ? "reader" : "readers"}
+                {count(c.seatsTaken, "reader")}
               </Text>
             </View>
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>

@@ -27,9 +27,9 @@ export function NotificationBell() {
             position: "absolute",
             top: 0,
             right: 0,
-            minWidth: 16,
-            height: 16,
-            borderRadius: 8,
+            minWidth: 18,
+            minHeight: 18,
+            borderRadius: 9,
             backgroundColor: colors.brandUi,
             alignItems: "center",
             justifyContent: "center",
@@ -37,10 +37,10 @@ export function NotificationBell() {
           }}
         >
           <Text
-            maxFontSizeMultiplier={1.3}
             style={{
               fontFamily: Fonts.uiMedium,
-              fontSize: 9,
+              fontSize: 12,
+              lineHeight: 14,
               color: colors.textOnBrand,
             }}
           >

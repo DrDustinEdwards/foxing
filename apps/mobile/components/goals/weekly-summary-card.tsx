@@ -39,10 +39,10 @@ export function WeeklySummaryCard({ days }: { days: { day: number; minutes: numb
         <View className="flex-row justify-between" style={{ marginTop: 2 }}>
           {days.map((d) => (
             <View key={d.day} style={{ flex: 1, alignItems: "center" }}>
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
                 {weekdayText(d.day, "narrow")}
               </Text>
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
                 {d.minutes}
               </Text>
             </View>

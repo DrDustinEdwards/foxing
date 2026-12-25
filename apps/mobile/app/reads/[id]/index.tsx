@@ -126,7 +126,7 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
               {c.title}
             </Text>
             {c.opensAt ? (
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
                 {dayText(c.opensAt)}
               </Text>
             ) : null}
@@ -178,7 +178,7 @@ function ChapterRow({
         </Text>
         {group ? <Line tone="dim">{group}</Line> : null}
       </View>
-      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
         {state}
       </Text>
     </CardRow>

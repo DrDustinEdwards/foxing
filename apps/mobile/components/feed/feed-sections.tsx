@@ -52,7 +52,7 @@ export function FeedListFooter({
   if (!hasMore && count > 0) {
     return (
       <View style={{ paddingVertical: 16, alignItems: "center" }}>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
           You're all caught up.
         </Text>
       </View>

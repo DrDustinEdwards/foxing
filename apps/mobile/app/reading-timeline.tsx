@@ -69,7 +69,7 @@ export default function ReadingTimelineScreen() {
                 <Line tone="strong" numberOfLines={1}>
                   {e.title}
                 </Line>
-                <Line tone="dim" size={11} numberOfLines={1}>
+                <Line tone="dim" size={12} numberOfLines={1}>
                   {e.author}
                   {e.finishedAt ? ` · ${dayText(e.finishedAt)}` : ""}
                 </Line>

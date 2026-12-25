@@ -39,11 +39,14 @@ export function LeadEmails({ readId }: { readId: string }) {
         {shared.isPending
           ? "Loading…"
           : shared.isError
-            ? "The list did not load. Pull down to try again."
+            ? "The list did not load."
             : emails.length === 0
               ? "No reader has chosen to share an email with you."
               : `${emails.length} ${emails.length === 1 ? "reader has" : "readers have"} chosen to share an email with you. Each time you take the list is recorded.`}
       </Line>
+      {shared.isError ? (
+        <Button label="Try again" quiet onPress={() => void shared.refetch()} />
+      ) : null}
       {emails.length > 0 ? (
         <Button
           label={download.pending ? "Getting the list…" : "Share the list as a file"}

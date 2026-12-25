@@ -82,7 +82,7 @@ export function PersonResult({
   const colors = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="link"
       onPress={onPress}
       className="flex-row items-center p-2 mb-1 rounded-lg"
     >
@@ -95,7 +95,7 @@ export function PersonResult({
           {hit.displayName}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
           numberOfLines={1}
         >
           @{hit.username}
@@ -179,7 +179,7 @@ function IconResult({
           {title}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
           numberOfLines={1}
         >
           {subtitle}

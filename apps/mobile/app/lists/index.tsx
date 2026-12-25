@@ -34,7 +34,7 @@ function Row({ l }: { l: MyList }) {
       {l.description ? <Line numberOfLines={1}>{l.description}</Line> : null}
       <View className="flex-row items-center" style={{ gap: 6 }}>
         <Audience color={l.isPublic ? colors.info : colors.textSecondary} size={14} />
-        <Line tone="dim" size={11}>
+        <Line tone="dim" size={12}>
           {l.isPublic ? "Public" : "Private"} · {count(l.bookCount, "book")}
         </Line>
       </View>

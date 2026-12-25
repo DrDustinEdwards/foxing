@@ -5,6 +5,8 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Radius } from "@/constants/shape";
 
+export const SPOILER_PROMPT = "Contains spoilers. Tap to read.";
+
 /** Beside the switch with which a writer marks what they wrote. */
 export const SPOILER_SWITCH = "Gives something away: cover it until a reader asks";
 
@@ -37,7 +39,7 @@ export function SpoilerGate({
       >
         <EyeSlash color={colors.textPrimary} size={14} weight="regular" />
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
-          Contains spoilers. Tap to read.
+          {SPOILER_PROMPT}
         </Text>
       </Pressable>
     );

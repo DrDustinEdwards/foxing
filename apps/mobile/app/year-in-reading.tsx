@@ -199,14 +199,14 @@ export default function YearInReadingScreen() {
                     backgroundColor: n > 0 ? C.brandUi : C.bgSunken,
                   }}
                 />
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 9, color: C.textSecondary }}>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: C.textSecondary }}>
                   {MONTH_NAMES[i][0]}
                 </Text>
               </View>
             ))}
           </View>
           <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 11, color: C.textSecondary, marginTop: 8 }}
+            style={{ fontFamily: Fonts.ui, fontSize: 12, color: C.textSecondary, marginTop: 8 }}
           >
             Books finished each month
           </Text>

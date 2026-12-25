@@ -144,7 +144,7 @@ export function MeetingCard({
           {past ? null : m.videoRoom ? (
             <RoomEntry meetingId={m.id} />
           ) : link ? (
-            <Button label="Join the video call" onPress={() => void Linking.openURL(link)} />
+            <Button label="Join the video call" link onPress={() => void Linking.openURL(link)} />
           ) : null}
           {past ? null : (
             <>

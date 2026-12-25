@@ -90,7 +90,7 @@ function Highlight({ h }: { h: Entry }) {
           <Line tone="strong" size={15} style={{ fontFamily: Fonts.book, lineHeight: 22 }}>
             {quote}
           </Line>
-          <Line tone="dim" size={11}>
+          <Line tone="dim" size={12}>
             {[book?.title ?? h.sourceTitle, book?.author, dayText(h.createdAt)]
               .filter(Boolean)
               .join(" · ")}

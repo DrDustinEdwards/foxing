@@ -83,7 +83,7 @@ export function ReaderTopBar({
             {!chapter && chapterTitle ? (
               <Text
                 numberOfLines={1}
-                style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+                style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
               >
                 {chapterTitle}
               </Text>

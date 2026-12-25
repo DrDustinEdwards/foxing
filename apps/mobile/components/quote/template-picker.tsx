@@ -38,7 +38,7 @@ export function TemplatePicker({ template, setTemplate }: TemplatePickerProps) {
             <Text
               style={{
                 fontFamily: Fonts.uiMedium,
-                fontSize: 10,
+                fontSize: 12,
                 color: t.bodyColor,
               }}
             >

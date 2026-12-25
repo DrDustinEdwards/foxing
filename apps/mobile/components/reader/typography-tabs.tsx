@@ -117,7 +117,7 @@ export function CanvasTab({ prefs, onChange }: TabProps) {
                 <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: text }}>Aa</Text>
                 <View className="flex-row items-center mt-1 gap-1">
                   {active ? <CheckCircle color={text} size={12} /> : null}
-                  <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: text }}>{label}</Text>
+                  <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: text }}>{label}</Text>
                 </View>
               </Pressable>
             );

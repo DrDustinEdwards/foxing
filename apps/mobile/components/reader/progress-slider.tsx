@@ -128,7 +128,7 @@ export function ProgressSlider({
           <Text
             style={{
               fontFamily: Fonts.ui,
-              fontSize: 10,
+              fontSize: 12,
               color: colors.textPrimary,
             }}
           >

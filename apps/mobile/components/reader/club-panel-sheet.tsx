@@ -12,6 +12,7 @@ import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Heading, Line, ShowMore } from "@/components/ui/form-parts";
+import { SPOILER_PROMPT } from "@/components/ui/spoiler-gate";
 import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { useColors } from "@/constants/colors";
 import { passageNotes } from "@/lib/passage-notes";
@@ -99,7 +100,7 @@ export function ClubPanelSheet({
               />
               <Pressable accessibilityRole="button" onPress={() => onOpenComment(c)} hitSlop={4}>
                 <Line tone="strong" size={14} numberOfLines={2}>
-                  {c.containsSpoilers ? "Contains spoilers. Tap to read." : c.body}
+                  {c.containsSpoilers ? SPOILER_PROMPT : c.body}
                 </Line>
               </Pressable>
             </View>

@@ -1,3 +1,4 @@
+import { sentence } from "@/lib/words";
 // A chapter just finished: how far that is, the notes it opened, and whether to read the next one now.
 import {
   keys,
@@ -175,9 +176,7 @@ export default function Finished() {
                 color: colors.textOnField,
               }}
             >
-              {chapter.minutes === null
-                ? ""
-                : `${readingTime(chapter.minutes).replace("about", "About")}. `}
+              {chapter.minutes === null ? "" : `${sentence(readingTime(chapter.minutes))}. `}
               You have finished {count(done, "chapter")} of {book.title}.
             </Text>
             <ChapterBars

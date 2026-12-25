@@ -1,3 +1,4 @@
+import { sentence } from "@/lib/words";
 // The top of a book's page: the cover beside what it is and how long it takes, and its subjects.
 import { useBookChapters } from "@foxing/client";
 import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
@@ -18,10 +19,9 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
   const chapters = bodyChapters(useBookChapters(book.id).data);
   const minutes =
     minutesOf(chapters) || (book.wordCount ? Math.round(book.wordCount / WORDS_PER_MINUTE) : 0);
-  const long = readingTime(minutes);
   const facts = [
     chapters.length > 1 ? `${chapters.length} chapters` : null,
-    minutes ? long.charAt(0).toUpperCase() + long.slice(1) : null,
+    minutes ? sentence(readingTime(minutes)) : null,
   ].filter(Boolean);
   const subjects = (book.subjects ?? []).slice(0, 8);
   const byline = { fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary };
@@ -84,7 +84,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
           {subjects.map((s) => (
             <View key={s} className="px-3 py-2 rounded-lg" style={{ backgroundColor: colors.fill }}>
               <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textPrimary }}>
-                {GENRES.find((g) => g.slug === s)?.label ?? s.charAt(0).toUpperCase() + s.slice(1)}
+                {GENRES.find((g) => g.slug === s)?.label ?? sentence(s)}
               </Text>
             </View>
           ))}
