@@ -21,11 +21,11 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
+import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
-import { affiliateOf, readBilling } from "./reads";
+import { pageOptions, readBilling } from "./reads";
 
 export const bookClubRoutes = new Hono<Env>();
 
@@ -60,8 +60,7 @@ bookClubRoutes.post("/clubs/:id/restore", rateLimit("write"), async (c) => {
 bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
   const page = await views.bookClubPage(c.get("db"), c.req.param("idOrSlug"), viewerId, {
-    code: queryText(c, "code"),
-    affiliate: affiliateOf(c),
+    ...pageOptions(c),
     isAdmin: (email) => isAdminEmail(c.env, email),
   });
   if (!page) throw errors.notFound("Book club not found.");
