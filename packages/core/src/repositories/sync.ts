@@ -4,7 +4,8 @@ import { toDate } from "@dustinedwards/site-runtime/time";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
-import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
+import { getUserBook, removeFromLibrary, statusTimestamp } from "./library";
+import { recordReadThrough } from "./read-throughs";
 import { annotations, diaryEntries, readingSessions, userBooks, vocabulary } from "../schema";
 import type { SyncOp } from "../validators/sync";
 

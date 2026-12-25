@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { libraryRepo, schema } from "@foxing/core";
+import { readThroughsRepo, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
@@ -133,7 +133,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
     const trips = () => db().select().from(schema.readThroughs);
     const at = Date.now() - DAY;
     const save = (when: number) =>
-      libraryRepo.recordReadThrough(db(), "alice", "b1", "reading", new Date(when));
+      readThroughsRepo.recordReadThrough(db(), "alice", "b1", "reading", new Date(when));
     await Promise.all([save(at), save(at)]);
     expect(await trips()).toHaveLength(1);
     // One save takes a slip of Finished back while a later one starts the book again.

@@ -362,7 +362,7 @@ adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
 });
 
 adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
-  const admin = requireAdmin(c);
+  requireAdmin(c);
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setClubVerified(c.get("db"), id, on));

@@ -14,6 +14,7 @@ import {
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
+import { recordReadThrough } from "./read-throughs";
 
 const bookRef = {
   title: books.title,
@@ -58,55 +59,6 @@ export async function getUserBook(
     .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)))
     .limit(1);
   return rows[0] ?? null;
-}
-
-/** Another status this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
-const SLIP_MS = 10 * 60_000;
-
-/** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none; the rest only take back a slip. */
-export async function recordReadThrough(
-  db: Db,
-  userId: string,
-  bookId: string,
-  status: UserBookStatus,
-  now: Date,
-  progressPct?: number,
-): Promise<void> {
-  const [last] = await db
-    .select()
-    .from(readThroughs)
-    .where(and(eq(readThroughs.userId, userId), eq(readThroughs.bookId, bookId)))
-    .orderBy(desc(readThroughs.startedAt))
-    .limit(1);
-  const done = status === "finished";
-  const pct = done ? 100 : progressPct;
-  const finished = last?.finishedAt;
-  const slip = !done && !!finished && now.getTime() - finished.getTime() < SLIP_MS;
-
-  if (last && (!finished || slip)) {
-    // A slip reopens the trip, unless another write opened one meanwhile: only one may be open.
-    const noOther = sql`NOT EXISTS (SELECT 1 FROM read_throughs o WHERE o.user_id = ${userId} AND o.book_id = ${bookId}
-      AND o.finished_at IS NULL AND o.id != ${last.id})`;
-    const finishedAt = done ? (now < last.startedAt ? last.startedAt : now) : null;
-    if (pct !== undefined || slip) {
-      await db
-        .update(readThroughs)
-        .set({ progressPct: pct, finishedAt })
-        .where(and(eq(readThroughs.id, last.id), slip ? noOther : undefined));
-    }
-  } else if (status === "reading" || (done && !last)) {
-    // Two saves at once open one trip: the second finds it open and leaves it.
-    await db
-      .insert(readThroughs)
-      .values({
-        userId,
-        bookId,
-        startedAt: now,
-        finishedAt: done ? now : null,
-        progressPct: pct,
-      })
-      .onConflictDoNothing();
-  }
 }
 
 /** First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade status. */
