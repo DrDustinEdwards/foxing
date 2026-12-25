@@ -61,10 +61,14 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
 
 export type Req = { method?: string; user?: string; body?: unknown };
 
-/** One request to the API, answered once the work it left for after its answer is done. No rate limit: a suite is one busy minute. */
-export async function fetchApi(api: ReturnType<typeof testApi>, request: Request) {
+/** One request to the API, answered once the work it left for after its answer is done. No rate limit unless a suite brings a `limiter` (rate-limit.integration.test.ts): a suite is one busy minute. */
+export async function fetchApi(
+  api: ReturnType<typeof testApi>,
+  request: Request,
+  limiter?: unknown,
+) {
   const ctx = createExecutionContext();
-  const res = await api.fetch(request, { ...env, RATE_LIMITER: undefined } as never, ctx);
+  const res = await api.fetch(request, { ...env, RATE_LIMITER: limiter } as never, ctx);
   await waitOnExecutionContext(ctx);
   return res;
 }
