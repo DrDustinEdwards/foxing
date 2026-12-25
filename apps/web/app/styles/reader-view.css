@@ -12,9 +12,6 @@
 :root[data-canvas="sepia"] {
   --fx-canvas-bg: #f5edda;
   --fx-canvas-text: #2a1e12;
-  /* The theme stays light on a sepia page, so its white surface is the page's cream here: the reader's buttons, notices,
-     and hover fills (--fx-hover is mixed from the surface) sit on the page, not as white boxes over it. */
-  --surface: var(--fx-canvas-bg);
 }
 .fx-reader-view-stack,
 .fx-reader-pop,
