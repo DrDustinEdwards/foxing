@@ -140,10 +140,10 @@ export interface ImportShelfRow {
   review?: string;
 }
 
-/** POST /library/import: what became of the rows sent. */
 /** The most books Foxing does not carry that one reader may import: far past any real shelf. */
 export const IMPORT_LIMIT = 10_000;
 
+/** POST /library/import: what became of the rows sent. */
 export interface ImportShelfResult {
   /** Shelved as a book Foxing has. */
   matched: number;

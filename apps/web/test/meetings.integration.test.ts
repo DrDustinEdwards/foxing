@@ -118,6 +118,12 @@ describe("the meeting page", () => {
     expect(full).toMatchObject({ rsvps: { going: 1, waitlisted: 2 }, myRsvp: "waitlisted" });
     expect(full.waiting.map((p) => p.id)).toEqual(["bob", "cy"]);
 
+    // A smaller limit takes no one's place, and saving the answer again keeps it.
+    const two = (await meet({ rsvpLimit: 2 })).body.meeting.id;
+    for (const who of ["ann", "bob"]) await answer(two, who, "going");
+    await change(two, "lead", { rsvpLimit: 1 });
+    expect((await answer(two, "ann", "going")).body.status).toBe("going");
+
     await answer(id, "ann", "not_going");
     expect((await shown(id, "bob")).myRsvp).toBe("going");
     expect((await shown(id, "cy")).myRsvp).toBe("waitlisted");

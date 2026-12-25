@@ -144,6 +144,10 @@ test("a room is asked about while it can still change", () => {
   expect(every({ state: "ended" })).toBe(false);
   // A place may come free in a full room; a person who may not come in stays out.
   expect(every({ state: "open", refusal: { code: "conflict", message: "Full." } })).toBe(15_000);
+  // A leader without Plus waits for another host to open it.
+  expect(
+    every({ state: "waiting_for_host", refusal: { code: "plus_required", message: "" } }),
+  ).toBe(15_000);
   expect(every({ refusal: { code: "forbidden", message: "No." } })).toBe(false);
 });
 

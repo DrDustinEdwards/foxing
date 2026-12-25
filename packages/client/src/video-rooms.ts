@@ -34,8 +34,9 @@ export function useRoomStatus<S extends W.RoomStatus | undefined = undefined>(
     },
     ({ state: { data } }) => {
       if (!live || !data || data.state === "ended") return false;
-      // A full room may free a place; any other refusal is about the person or the club, and stands.
-      if (data.refusal && data.refusal.code !== "conflict") return false;
+      // A full room may free a place, and a leader without Plus comes in once another host opens it. Any other refusal is about
+      // the person or the club, and stands.
+      if (data.refusal && !["conflict", "plus_required"].includes(data.refusal.code)) return false;
       if (data.state !== "early") return AGAIN_MS;
       return Math.min(Math.max(data.opensAt - Date.now(), AGAIN_MS), 3_600_000);
     },

@@ -250,7 +250,7 @@ export async function updateMeeting(
 }
 
 /**
- * An answer. With a limit, "going" past it becomes "waitlisted", decided inside the one statement so two people cannot take the
+ * An answer. With a limit, "going" past it becomes "waitlisted" (someone already going keeps the place), decided inside the one statement so two people cannot take the
  * last place. `updatedAt` moves only when the status does, so the waiting list is in the order people joined it.
  */
 export async function upsertRsvp(
@@ -266,9 +266,10 @@ export async function upsertRsvp(
     SELECT r.user_id FROM club_meeting_rsvps r WHERE r.meeting_id = ${meetingId} AND r.status = 'going'
     UNION SELECT o.user_id FROM orders o WHERE o.meeting_id = ${meetingId} AND o.price_kind = 'once' AND o.status IN ('paid', 'past_due', 'disputed')
   ) WHERE user_id != ${userId})`;
+  const seated = sql`EXISTS (SELECT 1 FROM club_meeting_rsvps r WHERE r.meeting_id = ${meetingId} AND r.user_id = ${userId} AND r.status = 'going')`;
   const status =
     set.status === "going" && limit != null
-      ? sql<string>`CASE WHEN ${taken} >= ${limit} THEN 'waitlisted' ELSE 'going' END`
+      ? sql<string>`CASE WHEN ${taken} >= ${limit} AND NOT ${seated} THEN 'waitlisted' ELSE 'going' END`
       : sql<string>`${set.status}`;
   const [row] = await db
     .insert(clubMeetingRsvps)
