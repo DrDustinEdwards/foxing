@@ -18,4 +18,9 @@ describe("auth config", () => {
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
   });
+
+  it("trusts the site and the app, and no workers.dev address", async () => {
+    const auth = await getAuth(env as unknown as Env);
+    expect(auth.options.trustedOrigins).toEqual(["https://foxing.app", "foxing://"]);
+  });
 });

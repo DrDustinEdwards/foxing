@@ -11,6 +11,15 @@
   // from there instead of tens of ms or more from the visitor's colo. Static assets and stored pages are still served
   // from the visitor's colo; the Renderer and the cron read the nearest copy instead (site-runtime ./d1-session).
   "placement": { "region": "aws:us-east-1" },
+  // ADDRESS: foxing.app and www.foxing.app, Custom Domains, and nowhere else. Cloudflare Access stands in front of
+  // /admin and /api/v1/admin on foxing.app only, so the Worker has no workers.dev address and no preview URLs: there
+  // the operator bearer alone would open the admin API from the internet.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "foxing.app", "custom_domain": true },
+    { "pattern": "www.foxing.app", "custom_domain": true }
+  ],
   "assets": { "directory": "./build/client" },
   // Logs and traces: every invocation (head_sampling_rate 1 for each, the default), stated so a
   // change to either is a reviewed one.

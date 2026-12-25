@@ -30,7 +30,7 @@ import {
   sendSignInCodeEmail,
   sendVerificationEmail,
 } from "./email.server";
-import { PREVIEW_ORIGIN, SITE_ORIGIN } from "./origins";
+import { SITE_ORIGIN } from "./origins";
 import { recommendationKeys } from "./recommendations.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
@@ -62,7 +62,7 @@ async function buildAuth(env: Env) {
     ...signIn,
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [...signIn.trustedOrigins, SITE_ORIGIN, PREVIEW_ORIGIN, APP_ORIGIN],
+    trustedOrigins: [...signIn.trustedOrigins, SITE_ORIGIN, APP_ORIGIN],
     database: drizzleAdapter(db, {
       provider: "sqlite",
       schema,
