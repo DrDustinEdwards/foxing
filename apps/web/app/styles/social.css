@@ -47,16 +47,14 @@
   }
 }
 
-.fx-highlights-label {
-  height: 0.625rem;
-  width: 0.625rem;
-  border-radius: var(--radius-full);
-  background-color: var(--line-strong);
-}
+.fx-highlights-label,
 .fx-highlights-label-2 {
   height: 0.625rem;
   width: 0.625rem;
   border-radius: var(--radius-full);
+}
+.fx-highlights-label {
+  background-color: var(--line-strong);
 }
 .fx-highlights-input {
   min-width: 12rem;
@@ -77,12 +75,9 @@
 }
 
 .fx-list-detail-link {
-  gap: var(--space-3);
-}
-
-.fx-list-detail-link {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-3);
   &:hover {
     color: var(--accent-text);
   }

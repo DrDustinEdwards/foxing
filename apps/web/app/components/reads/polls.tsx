@@ -10,7 +10,9 @@ import { Poll } from "capsomer/react/poll";
 import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
+import { RemoveButton } from "~/components/remove-button";
 import { FormError } from "~/components/ui";
+import { bookHref } from "~/lib/book-href";
 import { pollChart } from "~/lib/reading-charts";
 import "~/styles/clubs.css";
 
@@ -153,9 +155,9 @@ function PollCard({ poll, readId, leads, member }: Leading & { poll: ReadPoll })
     <div className="cap-card cap-stack" data-gap="5">
       <div className="cap-spread" data-gap="4" data-align="center">
         <div className="cap-stack" data-gap="1">
-          <p className="cap-text" data-tone="ink" data-weight="strong" data-face="ui">
+          <h3 className="cap-text" data-tone="ink" data-weight="strong" data-face="ui">
             {poll.title}
-          </p>
+          </h3>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {pollLine(poll)}
             {poll.closesAt && !poll.isClosed ? (
@@ -169,14 +171,14 @@ function PollCard({ poll, readId, leads, member }: Leading & { poll: ReadPoll })
         {poll.isClosed ? (
           <span className="fx-small-dim">Closed</span>
         ) : leads || poll.createdBy === member ? (
-          <button
-            type="button"
-            onClick={() => close.fire({ readId, pollId: poll.id })}
-            disabled={pending}
+          <RemoveButton
             className="fx-text-btn"
-          >
-            Close poll
-          </button>
+            disabled={pending}
+            title="Close this poll?"
+            body="Nobody can vote once it is closed, and it cannot be opened again."
+            action="Close poll"
+            remove={() => close.run({ readId, pollId: poll.id })}
+          />
         ) : null}
       </div>
       {books.length > 0 ? (
@@ -185,7 +187,7 @@ function PollCard({ poll, readId, leads, member }: Leading & { poll: ReadPoll })
           {books.map((o, i) => (
             <span key={o.id}>
               {i > 0 ? " · " : ""}
-              <Link to={`/books/${o.book?.slug ?? ""}`} className="fx-ui-accent">
+              <Link to={bookHref(o.book?.slug ?? "")} className="fx-ui-accent">
                 {o.label}
               </Link>
             </span>

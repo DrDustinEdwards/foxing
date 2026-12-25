@@ -6,6 +6,7 @@ import { newId } from "capsomer/behavior/state-hooks";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useState } from "react";
+import { LikeButton } from "~/components/like-button";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError, Waiting } from "~/components/ui";
 import { personName } from "@foxing/client/read-words";
@@ -63,16 +64,12 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         {own ? "You" : personName(note.author)}
       </p>
       <div className="cap-cluster" data-gap="4">
-        <button
-          type="button"
-          className="cap-chip"
-          data-size="sm"
-          aria-pressed={note.likedByMe}
+        <LikeButton
+          liked={note.likedByMe}
+          count={note.likeCount}
           disabled={own || like.pending}
-          onClick={() => like.fire({ bookId, id: note.id, on: !note.likedByMe })}
-        >
-          {note.likeCount > 0 ? `Like · ${note.likeCount}` : "Like"}
-        </button>
+          onToggle={() => like.fire({ bookId, id: note.id, on: !note.likedByMe })}
+        />
         {place.canReply ? (
           <button type="button" className="fx-text-btn" onClick={() => setAnswering((v) => !v)}>
             {answering ? "Cancel" : "Answer"}

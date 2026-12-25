@@ -6,6 +6,7 @@ import { ButtonLink } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { inputClass } from "./settings-card";
 import { signOutToHome } from "~/lib/auth-client";
+import { Field } from "~/components/form-fields";
 import { FormError } from "~/components/ui";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import "~/styles/account.css";
@@ -35,13 +36,16 @@ function ClubHandoverFields({
         const picked = choice[club.clubId] ?? club.suggested ?? DELETE_CLUB;
         const ends = endsWithAccount(club, picked);
         return (
-          <label key={club.clubId} className="cap-stack fx-ui" data-gap="2">
+          // The name is text, since a club with nobody to take it has no control to label.
+          <div key={club.clubId} className="cap-stack fx-ui" data-gap="2">
             <span className="cap-text" data-tone="ink" data-weight="strong">
               {club.name}
             </span>
             {club.candidates.length > 0 ? (
               <NativeSelect
                 data-fill="ground"
+                aria-label={`Who takes over ${club.name}`}
+                aria-describedby={ends ? `ends-${club.clubId}` : undefined}
                 value={picked}
                 onChange={(e) => onChoose(club.clubId, e.target.value)}
                 options={[
@@ -54,11 +58,17 @@ function ClubHandoverFields({
               />
             ) : null}
             {ends ? (
-              <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+              <span
+                id={`ends-${club.clubId}`}
+                className="cap-text"
+                data-size="small"
+                data-tone="muted"
+                data-face="ui"
+              >
                 {ends}
               </span>
             ) : null}
-          </label>
+          </div>
         );
       })}
     </fieldset>
@@ -106,25 +116,23 @@ export function DangerSection({ fresh }: { fresh: boolean }) {
     <section className="cap-stack fx-account-sections-card">
       <h2 className="fx-account-sections-title">Delete account</h2>
       <p className="fx-ui-muted">
-        This permanently removes your account and all of your data. It cannot be undone. Type
-        <span className="cap-text" data-tone="ink" data-weight="strong">
-          {" "}
-          {CONFIRM_PHRASE}{" "}
-        </span>
-        to confirm.
+        This permanently removes your account and all of your data. It cannot be undone.
       </p>
       <ClubHandoverFields
         clubs={clubs ?? []}
         choice={choice}
         onChoose={(clubId, userId) => setChoice((c) => ({ ...c, [clubId]: userId }))}
       />
-      <input
-        value={confirm}
-        onChange={(e) => setConfirm(e.target.value)}
-        aria-label={`Type ${CONFIRM_PHRASE} to confirm`}
-        placeholder={CONFIRM_PHRASE}
-        className={inputClass}
-      />
+      <Field id="delete-confirm" label={`Type ${CONFIRM_PHRASE} to confirm`}>
+        <input
+          id="delete-confirm"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          autoCapitalize="none"
+          autoComplete="off"
+          className={inputClass}
+        />
+      </Field>
       <div className="cap-stack" data-gap="4">
         <button
           type="button"

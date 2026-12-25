@@ -5,7 +5,7 @@ import { Segmented } from "capsomer/react/segmented";
 import { NativeSelect } from "capsomer/react/select-native";
 import "capsomer/segmented.css";
 import { ButtonLink } from "capsomer/react/link";
-import { FormError } from "./ui";
+import { FormError, Status } from "./ui";
 
 /** The shelves the book page shows at once, in the control's shorter words. */
 const EVERYDAY = new Map([
@@ -100,11 +100,7 @@ export function BookStatusControl({
           ]}
         />
       </label>
-      {setStatus.pending ? (
-        <p className="fx-small-dim" role="status">
-          Saving...
-        </p>
-      ) : null}
+      <Status>{setStatus.pending ? "Saving..." : null}</Status>
       <FormError error={setStatus.error} />
     </div>
   );

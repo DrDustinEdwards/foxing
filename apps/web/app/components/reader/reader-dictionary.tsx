@@ -14,6 +14,8 @@ export function isDefinable(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(t) && t.length <= 80 && t.split(/\s+/).length <= 4;
 }
 
+const NewTab = () => <span className="cap-sr-only"> (opens in a new tab)</span>;
+
 function Senses({ senses }: { senses: DictionarySense[] }) {
   const [all, setAll] = useState(false);
   const shown = all ? senses : senses.slice(0, SENSES_SHOWN);
@@ -21,7 +23,8 @@ function Senses({ senses }: { senses: DictionarySense[] }) {
     <div className="cap-stack" data-gap="2">
       <ol className="cap-stack fx-reader-senses" data-gap="2">
         {shown.map((s, i) => (
-          <li key={`${s.partOfSpeech}:${s.definition}`} className="cap-text">
+          // By place: the list only grows at its end, and a word may repeat a definition.
+          <li key={i} className="cap-text">
             {s.partOfSpeech !== shown[i - 1]?.partOfSpeech ? (
               <span className="fx-small-dim">{s.partOfSpeech} </span>
             ) : null}
@@ -53,9 +56,7 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
       {isPending ? <p className="cap-text">Looking up...</p> : null}
       {isError ? (
         <div className="cap-stack" data-gap="2">
-          <p className="cap-text" role="alert">
-            Could not look that up.
-          </p>
+          <p className="cap-text">Could not look that up.</p>
           <button type="button" className="cap-btn self-start" onClick={() => void refetch()}>
             Try again
           </button>
@@ -73,6 +74,7 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
               <h3 className="cap-title" data-size="5">
                 <a href={other.url} target="_blank" rel="noreferrer">
                   {other.word}
+                  <NewTab />
                 </a>
               </h3>
               <Senses senses={other.senses} />
@@ -82,10 +84,12 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
             From{" "}
             <a href={entry.credit.url} target="_blank" rel="noreferrer">
               {entry.credit.source}
+              <NewTab />
             </a>
             , shortened.{" "}
             <a href={entry.credit.licenseUrl} target="_blank" rel="noreferrer">
               {entry.credit.license}
+              <NewTab />
             </a>
             .
           </p>

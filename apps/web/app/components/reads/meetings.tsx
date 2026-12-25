@@ -23,7 +23,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { MONEY_OPEN, VIDEO_OPEN } from "@foxing/client/not-open";
 import { MeetingMoney } from "~/components/clubs/club-money";
 import { RoomCard } from "~/components/video/room-card";
-import { FormError } from "~/components/ui";
+import { Field, INPUT } from "~/components/form-fields";
+import { Swap } from "~/components/swap";
+import { FormError, Status } from "~/components/ui";
 import { must, toField } from "~/lib/read-form";
 import "~/styles/clubs.css";
 
@@ -56,6 +58,7 @@ function Meeting({
   const calling = useConfirmAction<"one" | "following">();
   const [editing, setEditing] = useState(false);
   const [drafting, setDrafting] = useState(false);
+  const [saidBringing, setSaidBringing] = useState(false);
   const where = meetingPlace(m);
 
   async function talk() {
@@ -65,19 +68,25 @@ function Meeting({
     if (made) void navigate(`${base}/t/${made.threadId}`);
   }
 
+  // The form takes the card's place and gives it back: `Swap` moves the focus with them.
   if (editing)
     return (
-      <li>
-        <Suspense fallback={null}>
+      <Swap as="li" step={editing}>
+        <Suspense fallback={<Status>Loading...</Status>}>
           <MeetingForm readId={readId} meeting={m} onDone={() => setEditing(false)} />
         </Suspense>
-      </li>
+      </Swap>
     );
 
   return (
-    <li className="cap-card cap-stack fx-club-schedule-card-2" data-gap="4">
+    <Swap
+      as="li"
+      step={editing}
+      className="cap-card cap-stack fx-club-schedule-card-2"
+      data-gap="4"
+    >
       <div className="cap-stack" data-gap="2">
-        <p className="fx-ui-text">{m.title}</p>
+        <h3 className="fx-ui-text">{m.title}</h3>
         {/* The viewer's zone, named, with UTC beside it, so members in other zones read the same moment. */}
         <p className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
           <Time at={m.meetingDate} format="exact" />
@@ -99,7 +108,7 @@ function Meeting({
         {m.locationUrl && !m.isCancelled && !past ? (
           <p>
             <a href={m.locationUrl} rel="noreferrer" target="_blank" className="fx-ui-accent">
-              Join the video call
+              Join the video call<span className="cap-sr-only"> (opens in a new tab)</span>
             </a>
           </p>
         ) : null}
@@ -144,23 +153,29 @@ function Meeting({
                 <form
                   className="cap-cluster"
                   data-gap="3"
+                  data-align="end"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const bringing = String(new FormData(e.currentTarget).get("bringing") ?? "");
-                    void rsvp.run({ meetingId: m.id, status: "going", bringing });
+                    setSaidBringing(false);
+                    void rsvp
+                      .run({ meetingId: m.id, status: "going", bringing })
+                      .then((done) => setSaidBringing(!!done));
                   }}
                 >
-                  <input
-                    name="bringing"
-                    maxLength={200}
-                    defaultValue={m.myBringing ?? ""}
-                    aria-label="What are you bringing?"
-                    placeholder="Bringing something?"
-                    className="cap-input"
-                  />
+                  <Field id={`bringing-${m.id}`} label="What are you bringing? (optional)">
+                    <input
+                      id={`bringing-${m.id}`}
+                      name="bringing"
+                      maxLength={200}
+                      defaultValue={m.myBringing ?? ""}
+                      className={INPUT}
+                    />
+                  </Field>
                   <button type="submit" disabled={rsvp.pending} className="fx-ui-accent">
                     Save
                   </button>
+                  <Status>{saidBringing ? "Saved." : null}</Status>
                 </form>
               ) : null}
             </div>
@@ -291,7 +306,7 @@ function Meeting({
         }
         {...calling.props}
       />
-    </li>
+    </Swap>
   );
 }
 

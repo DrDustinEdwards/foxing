@@ -55,8 +55,9 @@ export const links: Route.LinksFunction = () => [
   ...iconLinks(),
 ];
 
-// Set data-theme before paint so there is no theme flash: the stored preference wins, otherwise the OS.
-const FOLLOW_OS = `try{document.documentElement.setAttribute("data-theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}`;
+// Set data-theme before paint so there is no theme flash: the stored preference wins, otherwise the OS. With no stored
+// preference the page goes on following the OS when it changes, except in the reader, whose page has its own theme.
+const FOLLOW_OS = `try{var m=matchMedia("(prefers-color-scheme: dark)"),d=document.documentElement,f=function(){d.setAttribute("data-theme",m.matches?"dark":"light")};f();m.addEventListener("change",function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_PREF_KEY)});if(t!=="light"&&t!=="dark"&&!d.dataset.canvas)f()}catch(e){}})}catch(e){}`;
 const NO_FLASH = `${FOLLOW_OS}${themeScript(THEME_PREF_KEY)}`;
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -74,10 +75,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     .map((m) => (m.handle as { themeScript?: string } | undefined)?.themeScript ?? "")
     .join("");
   // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
-  // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a client
-  // navigation from a private page to a public one must not make React create the beacon `<script src>`, which the
-  // page's Trusted Types policy refuses (a string assigned to a script URL), and the beacon follows client navigations
-  // itself (`spa: 2`).
+  // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a script
+  // React adds on a client navigation never runs, and one it takes away has already run and follows client navigations
+  // itself (`spa: 2`). So the beacon of a public first page stays for the visit, private pages reached from it included.
   const [privatePage] = useState(() =>
     matches.some((m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true),
   );

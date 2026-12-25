@@ -14,6 +14,7 @@ import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import type { SuggestedBook } from "../book-combobox";
 import { FormError } from "../ui";
+import { bookHref } from "~/lib/book-href";
 
 const BookCombobox = lazy(() =>
   import("../book-combobox").then((m) => ({ default: m.BookCombobox })),
@@ -84,7 +85,7 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
           {want.map((w) => (
             <li key={w.book.id} className="cap-stack" data-gap="1">
               <span className="cap-text" data-face="ui">
-                <Link to={`/books/${w.book.slug}`}>{w.book.title}</Link> by {w.book.author}
+                <Link to={bookHref(w.book.slug)}>{w.book.title}</Link> by {w.book.author}
               </span>
               {w.pitch ? <span className="cap-text">{w.pitch}</span> : null}
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -130,7 +131,7 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
             {suggestions.map((s) => (
               <li key={s.book.id} className="cap-stack" data-gap="1">
                 <span className="cap-text" data-face="ui">
-                  <Link to={`/books/${s.book.slug}`}>{s.book.title}</Link> by {s.book.author}
+                  <Link to={bookHref(s.book.slug)}>{s.book.title}</Link> by {s.book.author}
                 </span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                   {s.reason}

@@ -63,9 +63,17 @@ function Call({ call, actions, hidden, onRemove, onFault, onOver, onEnd }: Props
         {clock}
       </p>
 
+      {/* Told to the host as each person arrives; the list below is the same people, with the buttons. */}
+      {call.host ? (
+        <p className="cap-sr-only" role="status">
+          {waiting.length > 0
+            ? `Waiting to come in: ${waiting.map((p) => p.name).join(", ")}.`
+            : null}
+        </p>
+      ) : null}
       {call.host && waiting.length > 0 ? (
-        <section className="cap-stack" data-gap="2" aria-label="Waiting room">
-          <h2 className="cap-text" data-face="ui">
+        <section className="cap-stack" data-gap="2" aria-labelledby="waiting-room">
+          <h2 id="waiting-room" className="cap-text" data-face="ui">
             Waiting to come in
           </h2>
           <ul className="cap-stack" data-gap="2">

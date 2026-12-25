@@ -5,6 +5,8 @@ import {
   signalUnknownCredential,
 } from "@dustinedwards/site-runtime/sign-in-client";
 import { ButtonLink } from "capsomer/react/link";
+import { RemoveButton } from "~/components/remove-button";
+import { Swap } from "~/components/swap";
 import { FormError } from "~/components/ui";
 import { Card, inputClass } from "./settings-card";
 import { authClient, signInAgainIfStale } from "~/lib/auth-client";
@@ -38,7 +40,6 @@ function useAuthAction() {
       const res = await action();
       if (signInAgainIfStale(res?.error)) return false;
       if (res?.error) {
-        console.warn(failed, res.error);
         setError(`${failed} Try again.`);
         return false;
       }
@@ -83,8 +84,9 @@ export function SignInSection({
         {initial.passkeys.length > 0 ? (
           <ul className="cap-stack" data-gap="4">
             {initial.passkeys.map((p) =>
+              // The name's form takes the row's place and gives it back: `Swap` moves the focus with them.
               renaming === p.id ? (
-                <li key={p.id}>
+                <Swap as="li" key={p.id} step>
                   <form
                     className="cap-cluster"
                     data-gap="4"
@@ -108,8 +110,6 @@ export function SignInSection({
                         defaultValue={p.name}
                         maxLength={60}
                         required
-                        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field the Rename button opened
-                        autoFocus
                         className={inputClass}
                       />
                     </label>
@@ -131,9 +131,9 @@ export function SignInSection({
                       Cancel
                     </button>
                   </form>
-                </li>
+                </Swap>
               ) : (
-                <li key={p.id} className="cap-cluster" data-gap="4">
+                <Swap as="li" key={p.id} step={false} className="cap-cluster" data-gap="4">
                   <span
                     className="cap-text cap-grow"
                     data-size="small"
@@ -158,13 +158,18 @@ export function SignInSection({
                   >
                     Rename<span className="cap-sr-only"> {p.name}</span>
                   </button>
-                  <button
-                    type="button"
+                  <RemoveButton
                     className="cap-btn"
                     data-size="sm"
                     disabled={busy !== null}
-                    onClick={() =>
-                      void run(
+                    title={`Remove the passkey ${p.name}?`}
+                    body={
+                      initial.passkeys.length === 1
+                        ? "It is your only passkey. You will sign in with an email link or another way on the sign-in page."
+                        : "It will no longer sign you in."
+                    }
+                    remove={() =>
+                      run(
                         p.id,
                         async () => {
                           const res = await authClient.passkey.deletePasskey({ id: p.id });
@@ -180,8 +185,8 @@ export function SignInSection({
                     }
                   >
                     Remove<span className="cap-sr-only"> {p.name}</span>
-                  </button>
-                </li>
+                  </RemoveButton>
+                </Swap>
               ),
             )}
           </ul>
@@ -209,13 +214,15 @@ export function SignInSection({
               {provider.label}: {provider.accountId ? "connected" : "not connected"}
             </span>
             {provider.accountId ? (
-              <button
-                type="button"
+              <RemoveButton
                 className="cap-btn"
                 data-size="sm"
                 disabled={busy !== null}
-                onClick={() =>
-                  void run(
+                title={`Disconnect ${provider.label}?`}
+                body={`You will no longer sign in to Foxing with ${provider.label}. You can connect it again here.`}
+                action="Disconnect"
+                remove={() =>
+                  run(
                     provider.id,
                     () => authClient.unlinkAccount({ accountId: provider.accountId ?? "" }),
                     `${provider.label} was not disconnected.`,
@@ -223,7 +230,7 @@ export function SignInSection({
                 }
               >
                 Disconnect {provider.label}
-              </button>
+              </RemoveButton>
             ) : (
               <button
                 type="button"

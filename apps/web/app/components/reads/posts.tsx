@@ -14,6 +14,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
+import { Swap } from "~/components/swap";
 import { FormError, ShowMore, Waiting } from "~/components/ui";
 import { must } from "~/lib/read-form";
 import "~/styles/clubs.css";
@@ -111,9 +112,9 @@ function PostForm({
   const edit = useEditPost();
   const sendPhoto = useSendPostPhoto();
   const hydrated = useHydrated();
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const pending = create.pending || edit.pending || sendPhoto.pending;
-  const error = (post ? edit : create).error ?? sendPhoto.error ?? photoError;
+  const error = (post ? edit : create).error ?? sendPhoto.error ?? problem;
   const id = `post-${post?.id ?? parent?.id ?? at.threadId}`;
   const label = post
     ? "Change your post"
@@ -126,14 +127,14 @@ function PostForm({
     const form = e.currentTarget;
     const data = new FormData(form);
     const content = String(data.get("content") ?? "").trim();
-    if (!content) return;
+    setProblem(null);
+    if (!content) return setProblem("Write something first.");
     const hasSpoiler = data.get("spoiler") === "on";
     const file = data.get("photo");
     let imageKey: string | undefined;
-    setPhotoError(null);
     if (file instanceof File && file.size > 0) {
       const small = await shrunk(file).catch(() => null);
-      if (!small) return setPhotoError("That file is not a picture Foxing can read.");
+      if (!small) return setProblem("That file is not a picture Foxing can read.");
       imageKey = (await sendPhoto.run(small))?.imageKey;
       if (!imageKey) return;
     }
@@ -233,30 +234,33 @@ function Post({
   return (
     <li className="cap-stack" data-gap="3">
       <div className="cap-card cap-stack" data-gap="3">
-        {shown ? (
-          <>
-            <p id={`post-text-${p.id}`} className="fx-club-thread-text">
-              {p.content}
+        {/* The words shown take the focus their button had. */}
+        <Swap step={shown}>
+          {shown ? (
+            <>
+              <p id={`post-text-${p.id}`} className="fx-club-thread-text" tabIndex={-1}>
+                {p.content}
+              </p>
+              <Waiting held={p.held} />
+              {p.hasPhoto ? (
+                <img
+                  src={`/api/v1/posts/${p.id}/photo`}
+                  alt={`Posted by ${personName(p.author)}`}
+                  aria-describedby={`post-text-${p.id}`}
+                  loading="lazy"
+                  className="fx-post-photo"
+                />
+              ) : null}
+            </>
+          ) : (
+            <p className="cap-text" data-tone="dim" data-face="ui">
+              This gives something away.{" "}
+              <button type="button" className="fx-text-btn" onClick={() => setShown(true)}>
+                Show it
+              </button>
             </p>
-            <Waiting held={p.held} />
-            {p.hasPhoto ? (
-              <img
-                src={`/api/v1/posts/${p.id}/photo`}
-                alt={`Posted by ${personName(p.author)}`}
-                aria-describedby={`post-text-${p.id}`}
-                loading="lazy"
-                className="fx-post-photo"
-              />
-            ) : null}
-          </>
-        ) : (
-          <p className="cap-text" data-tone="dim" data-face="ui">
-            This gives something away.{" "}
-            <button type="button" className="fx-text-btn" onClick={() => setShown(true)}>
-              Show it
-            </button>
-          </p>
-        )}
+          )}
+        </Swap>
         <p className="fx-small-dim">
           {p.isPinned ? "Pinned · " : ""}
           {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />

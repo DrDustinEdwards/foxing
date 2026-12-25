@@ -27,9 +27,11 @@ const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
 const ME = { id: "me", href: "/me", label: "Me" };
+const LIBRARY_PATHS = [LIBRARY.href, "/shelves", "/import"];
 const CLUB_PATHS = ["/clubs", "/reads"];
 const ME_PATHS = [
   "/me",
+  "/write",
   "/feed",
   "/people",
   "/stats",
@@ -44,6 +46,8 @@ const ME_PATHS = [
   "/messages",
   "/notifications",
 ];
+/** With the reader's own profile, which only a signed-in page can name. */
+const mePaths = (username: string) => [...ME_PATHS, `/u/${username}`];
 const SPEECH_ICON = "M4 5h16v11H9l-5 4z";
 
 const isCurrent = (pathname: string, href: string) =>
@@ -56,9 +60,9 @@ const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
   { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
-  { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: [LIBRARY.href, "/shelves", "/import"] },
+  { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
-  { ...ME, icon: <Icon d={iconUser} />, paths: ME_PATHS },
+  { ...ME, icon: <Icon d={iconUser} /> },
 ];
 function SiteNav() {
   const data = useRouteLoaderData<typeof RootLoader>("root");
@@ -81,9 +85,9 @@ function SiteNav() {
     ? [
         link(TODAY, [TODAY.href]),
         discover,
-        link(LIBRARY, [LIBRARY.href, "/shelves", "/import"]),
+        link(LIBRARY, LIBRARY_PATHS),
         link(CLUBS, CLUB_PATHS),
-        link(ME, ME_PATHS),
+        link(ME, mePaths(user.username)),
       ]
     : [
         discover,
@@ -272,7 +276,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SiteNav />
-      <main id="main" className="fx-main">
+      <main id="main" className="fx-main" tabIndex={-1}>
         <Announcements />
         {children}
       </main>
@@ -285,7 +289,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
             href: t.href,
             label: t.label,
             icon: t.icon,
-            current: inAny(pathname, t.paths),
+            current: inAny(pathname, t.paths ?? mePaths(username)),
           }))}
         />
       ) : null}

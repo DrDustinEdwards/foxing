@@ -4,6 +4,8 @@ import type { ReadThreadsPage } from "@foxing/types";
 import { useDebounced } from "capsomer/react/form-hooks";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { Field, INPUT } from "~/components/form-fields";
 import { FormError, ShowMore, Waiting } from "~/components/ui";
 import "~/styles/clubs.css";
 
@@ -63,21 +65,12 @@ export function ThreadsSection({
 
       {open ? (
         <form onSubmit={(e) => void create(e)} className="cap-card fx-club-sections-card-2">
-          <input
-            name="title"
-            required
-            maxLength={240}
-            placeholder="Thread title"
-            aria-label="Thread title"
-            className="cap-input"
-          />
-          <textarea
-            name="body"
-            rows={2}
-            placeholder="Start the discussion (optional)"
-            aria-label="First message"
-            className="cap-input"
-          />
+          <Field id="thread-title" label="Thread title">
+            <input id="thread-title" name="title" required maxLength={240} className={INPUT} />
+          </Field>
+          <Field id="thread-body" label="First message (optional)">
+            <textarea id="thread-body" name="body" rows={2} className={INPUT} />
+          </Field>
           <label className="cap-cluster" data-gap="3">
             <input type="checkbox" name="spoilers" />
             <span className="cap-text" data-size="small" data-face="ui">
@@ -106,15 +99,16 @@ export function ThreadsSection({
       ) : null}
 
       {threads.length > 0 || asked ? (
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          maxLength={120}
-          placeholder="Search the discussions"
-          aria-label="Search the discussions"
-          className="cap-input"
-        />
+        <Field id="thread-search" label="Search the discussions">
+          <input
+            id="thread-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            maxLength={120}
+            className={INPUT}
+          />
+        </Field>
       ) : null}
 
       {shown.length === 0 ? (
@@ -147,7 +141,7 @@ export function ThreadsSection({
                     {t.title}
                   </p>
                   <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                    {t.postCount === 1 ? "1 post" : `${t.postCount} posts`}
+                    {plural(t.postCount, "post")}
                   </p>
                   <Waiting held={t.held} />
                 </div>

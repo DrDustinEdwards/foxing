@@ -3,12 +3,12 @@ import { useOrders, useRefundOrder } from "@foxing/client";
 import { money, priceWords } from "@foxing/client/read-words";
 import { boughtBooks, useBookCheckout } from "@foxing/client/writers";
 import type { BookRef, Order, WriterBook } from "@foxing/types";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { useState } from "react";
-import { leave } from "./clubs/club-money";
-import { AdultStep } from "~/components/adult-step";
-import { TO_PAY } from "./adult-step";
+import { AdultStep, TO_PAY } from "./adult-step";
+import { RemoveButton } from "./remove-button";
 import { FormError } from "./ui";
+import { useCheckoutLeave } from "./update-card";
 
 /** `loginHref` is null for a signed-in reader. */
 export function BuyBook({
@@ -20,20 +20,16 @@ export function BuyBook({
   adult: boolean;
   loginHref: string | null;
 }) {
-  const { run, pending, error } = useBookCheckout(book.id);
+  const { run, pending, error } = useCheckoutLeave(useBookCheckout(book.id));
   const [asking, setAsking] = useState(false);
   if (loginHref)
-    return (
-      <Link to={loginHref} className="cap-btn">
-        Sign in to buy the ebook, {priceWords(price)}
-      </Link>
-    );
+    return <ButtonLink to={loginHref}>Sign in to buy the ebook, {priceWords(price)}</ButtonLink>;
 
-  async function buy() {
+  function buy() {
     setAsking(false);
-    leave(await run());
+    void run();
   }
-  if (asking) return <AdultStep why={TO_PAY} onConfirmed={() => void buy()} />;
+  if (asking) return <AdultStep why={TO_PAY} onConfirmed={buy} />;
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       <button
@@ -41,7 +37,7 @@ export function BuyBook({
         className="cap-btn"
         data-variant="primary"
         disabled={pending}
-        onClick={() => (adult ? void buy() : setAsking(true))}
+        onClick={() => (adult ? buy() : setAsking(true))}
       >
         Buy the ebook, {priceWords(price)}
       </button>
@@ -70,20 +66,22 @@ export function BookLinks({ book }: { book: BookRef }) {
 
 function Bought({ order, book }: { order: Order; book: BookRef }) {
   const refund = useRefundOrder();
+  const back = money(order.refundableCents, order.price.currency);
   return (
     <li className="cap-stack" data-gap="2" data-align="start">
       <span className="cap-text">{book.title}</span>
       <BookLinks book={book} />
       {order.refundableCents > 0 ? (
-        <button
-          type="button"
+        <RemoveButton
           className="cap-btn"
           data-size="sm"
-          disabled={refund.pending}
-          onClick={() => void refund.run(order.id)}
+          title={`Give ${book.title} back?`}
+          body={`You get ${back} back, and the book leaves your library.`}
+          action="Give it back"
+          remove={() => refund.run(order.id)}
         >
-          Give it back for {money(order.refundableCents, order.price.currency)}
-        </button>
+          Give it back for {back}
+        </RemoveButton>
       ) : null}
       <FormError error={refund.error} />
     </li>

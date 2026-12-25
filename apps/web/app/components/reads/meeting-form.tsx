@@ -13,6 +13,7 @@ import {
 } from "@foxing/client/talk-forms";
 import type { MeetingFields, MeetingRepeat, ReadMeeting } from "@foxing/types";
 import { useEffect, useId, useState } from "react";
+import { NativeSelect } from "capsomer/react/select-native";
 import { FormError } from "~/components/ui";
 import { fromDateField, toField, typedIn } from "~/lib/read-form";
 import "~/styles/clubs.css";
@@ -123,32 +124,26 @@ export default function MeetingForm({
       {meeting ? null : (
         <div className="cap-field">
           <label htmlFor={`${id}-repeat`}>Repeats</label>
-          <select id={`${id}-repeat`} name="repeat" className="cap-input" defaultValue="">
-            {MEETING_REPEATS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <p className="cap-text" data-size="small" data-tone="muted">
+          <NativeSelect
+            id={`${id}-repeat`}
+            name="repeat"
+            defaultValue=""
+            aria-describedby={`${id}-repeat-help`}
+            options={[...MEETING_REPEATS]}
+          />
+          <p id={`${id}-repeat-help`} className="cap-text" data-size="small" data-tone="muted">
             {REPEAT_HELP}
           </p>
         </div>
       )}
       <div className="cap-field">
         <label htmlFor={`${id}-kind`}>Where</label>
-        <select
+        <NativeSelect
           id={`${id}-kind`}
-          className="cap-input"
           value={kind}
           onChange={(e) => setKind(e.target.value as MeetingFields["meetingType"])}
-        >
-          {MEETING_KINDS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={[...MEETING_KINDS]}
+        />
       </div>
       {kind === "virtual" ? null : (
         <>
@@ -179,23 +174,20 @@ export default function MeetingForm({
       ) : null}
       <div className="cap-field">
         <label htmlFor={`${id}-host`}>Host (optional)</label>
-        <select
+        <NativeSelect
           id={`${id}-host`}
-          className="cap-input"
           value={host}
           onChange={(e) => setHost(e.target.value)}
-        >
-          <option value="">Nobody in particular</option>
-          {meeting?.host && !people.some((p) => p.userId === meeting.host?.id) ? (
-            <option value={meeting.host.id}>{meeting.host.name}</option>
-          ) : null}
-          {people.map((p) => (
-            <option key={p.userId} value={p.userId}>
-              {personName(p.profile)}
-            </option>
-          ))}
-        </select>
-        <p className="cap-text" data-size="small" data-tone="muted">
+          aria-describedby={`${id}-host-help`}
+          options={[
+            { value: "", label: "Nobody in particular" },
+            ...(meeting?.host && !people.some((p) => p.userId === meeting.host?.id)
+              ? [{ value: meeting.host.id, label: meeting.host.name }]
+              : []),
+            ...people.map((p) => ({ value: p.userId, label: personName(p.profile) })),
+          ]}
+        />
+        <p id={`${id}-host-help`} className="cap-text" data-size="small" data-tone="muted">
           {HOST_HELP}
         </p>
       </div>
@@ -207,40 +199,35 @@ export default function MeetingForm({
       {reads.length > 1 ? (
         <div className="cap-field">
           <label htmlFor={`${id}-read`}>Which read does it discuss? (optional)</label>
-          <select
+          <NativeSelect
             id={`${id}-read`}
-            className="cap-input"
             value={readOf}
             onChange={(e) => setReadOf(e.target.value)}
-          >
-            <option value="">None</option>
-            {reads.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.title}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "None" },
+              ...reads.map((r) => ({ value: r.id, label: r.title })),
+            ]}
+          />
         </div>
       ) : null}
       {read && read.chapters.length > 0 ? (
         <div className="cap-field">
           <label htmlFor={`${id}-from`}>Chapters it discusses (optional)</label>
           {(["from", "to"] as const).map((end) => (
-            <select
+            <NativeSelect
               key={`${end}-${read.id}`}
               id={end === "from" ? `${id}-from` : undefined}
               name={end}
               aria-label={end === "to" ? "Up to chapter" : undefined}
-              className="cap-input"
               defaultValue={was[end]}
-            >
-              <option value="">{end === "from" ? "No chapters" : "Only that chapter"}</option>
-              {read.chapters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {end === "from" ? c.title : `to ${c.title}`}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: end === "from" ? "No chapters" : "Only that chapter" },
+                ...read.chapters.map((c) => ({
+                  value: c.id,
+                  label: end === "from" ? c.title : `to ${c.title}`,
+                })),
+              ]}
+            />
           ))}
         </div>
       ) : null}

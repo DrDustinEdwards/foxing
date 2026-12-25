@@ -2,12 +2,14 @@
 // only for a signed-in reader, after the book is on screen.
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { useFinishChapter } from "@foxing/client";
+import { opensInReader } from "@foxing/client/book-links";
 import { ButtonLink } from "capsomer/react/link";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ReaderChapterRow } from "./chapter-left";
 import { ChapterBars } from "~/components/chapter-bars";
 import { CoverImage } from "~/components/cover-image";
-import { FormError } from "~/components/ui";
+import { FormError, noun } from "~/components/ui";
+import { bookHref } from "~/lib/book-href";
 
 export function ChapterDone({
   bookId,
@@ -176,8 +178,9 @@ function BookDone({
   /** The book's address, to copy by hand where the browser would not. */
   const [byHand, setByHand] = useState<string | null>(null);
   const minutes = chapters.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
+  const hours = Math.round(minutes / 60);
   async function share() {
-    const url = `${window.location.origin}/books/${slug}`;
+    const url = `${window.location.origin}${bookHref(slug)}`;
     if (navigator.share) return navigator.share({ title, url }).catch(() => {});
     try {
       await navigator.clipboard.writeText(url);
@@ -196,25 +199,28 @@ function BookDone({
       </div>
       <dl className="fx-book-done-counts">
         <div className="fx-flip cap-stack" data-gap="1">
-          <dt>chapters</dt>
+          <dt>{noun(chapters.length, "chapter")}</dt>
           <dd className="fx-head">{chapters.length}</dd>
         </div>
         {minutes >= 60 ? (
           <div className="fx-flip cap-stack" data-gap="1">
-            <dt>hours</dt>
-            <dd className="fx-head">{Math.round(minutes / 60)}</dd>
+            <dt>{noun(hours, "hour")}</dt>
+            <dd className="fx-head">{hours}</dd>
           </div>
         ) : null}
       </dl>
       {withRead ? <p>You read it with {withRead}.</p> : null}
-      <button
-        type="button"
-        className="cap-btn fx-wide"
-        data-variant="ink"
-        onClick={() => void share()}
-      >
-        {copied ? "Link copied" : "Share it"}
-      </button>
+      {/* A reader's own upload has no page anyone else can open. */}
+      {opensInReader(slug) ? null : (
+        <button
+          type="button"
+          className="cap-btn fx-wide"
+          data-variant="ink"
+          onClick={() => void share()}
+        >
+          {copied ? "Link copied" : "Share it"}
+        </button>
+      )}
       {byHand ? <p role="alert">The link was not copied. It is {byHand}</p> : null}
       <ButtonLink to="/books" className="fx-wide">
         Pick the next one

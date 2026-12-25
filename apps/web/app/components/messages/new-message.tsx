@@ -9,7 +9,9 @@ import {
 import { personName } from "@foxing/client/read-words";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { FormError } from "~/components/ui";
+import { NativeSelect } from "capsomer/react/select-native";
+import { Field } from "~/components/form-fields";
+import { FormError, Status } from "~/components/ui";
 
 /** A first message. `to` is the reader named by a "Message" link beside their name; without it the reader picks one. */
 export function NewMessage({ to }: { to: string | null }) {
@@ -38,47 +40,42 @@ export function NewMessage({ to }: { to: string | null }) {
         {to && asked.data ? `Message ${personName(asked.data.person)}` : "New message"}
       </h2>
       {to ? null : (
-        <div className="cap-field">
-          <label htmlFor="message-to" className="block fx-field-label">
-            To
-          </label>
-          {list.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {people.isPending
+        <>
+          <Status>
+            {list.length > 0
+              ? null
+              : people.isPending
                 ? "Loading..."
                 : people.isError
                   ? "The list did not load. Check your connection and reload the page."
                   : NOBODY_TO_MESSAGE}
-            </p>
-          ) : (
-            <select
-              id="message-to"
-              className="cap-input"
-              value={picked}
-              onChange={(e) => setPicked(e.target.value)}
-              required
-            >
-              <option value="">Choose a reader</option>
-              {list.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {personName(p)}
-                </option>
-              ))}
-            </select>
+          </Status>
+          {list.length === 0 ? null : (
+            <Field id="message-to" label="To">
+              <NativeSelect
+                id="message-to"
+                value={picked}
+                onChange={(e) => setPicked(e.target.value)}
+                required
+                options={[
+                  { value: "", label: "Choose a reader" },
+                  ...list.map((p) => ({ value: p.id, label: personName(p) })),
+                ]}
+              />
+            </Field>
           )}
-        </div>
+        </>
       )}
-      {asked.isError ? (
-        <p className="cap-text" data-face="ui" role="status">
-          {asked.error instanceof ApiError && asked.error.status === 404
+      <Status data-size={undefined} data-tone={undefined}>
+        {asked.isError
+          ? asked.error instanceof ApiError && asked.error.status === 404
             ? "That reader cannot be messaged."
-            : "That did not load. Check your connection and try again."}
-        </p>
-      ) : bar ? (
-        <p className="cap-text" data-face="ui" role="status">
-          {BAR_WORDS[bar]}
-        </p>
-      ) : picked && asked.data ? (
+            : "That did not load. Check your connection and try again."
+          : bar
+            ? BAR_WORDS[bar]
+            : null}
+      </Status>
+      {asked.isError || bar ? null : picked && asked.data ? (
         <>
           <div className="cap-field">
             <label htmlFor="message-body" className="block fx-field-label">

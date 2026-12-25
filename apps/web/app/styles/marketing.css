@@ -158,6 +158,9 @@
   padding-block-end: var(--space-6);
 }
 .fx-guide-link {
+  /* A target at least 24px tall. */
+  display: inline-block;
+  padding-block: var(--space-1);
   &:hover {
     text-decoration-line: underline;
   }
