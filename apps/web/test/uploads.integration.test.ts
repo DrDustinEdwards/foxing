@@ -24,7 +24,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { loader as ogBook } from "../app/routes/og-book";
-import { callApi, db, json, noMoney, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, db, fetchApi, json, noMoney, seedBook, seedUser, testApi } from "./test-api";
 
 // The card's drawing is WebAssembly this pool cannot load; what is tested is whose book gets one.
 vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response("card") }));
@@ -167,8 +167,8 @@ describe("uploaded books", () => {
       .update(schema.books)
       .set({ title: "Hushed Ledger", author: "Quill Secretary", subjects: ["mystery"] })
       .where(eq(schema.books.id, bookId));
-    await seedBook("up-classic", { title: "Open Classic", subjects: ["mystery"] });
-    await seedBook("up-classic-2", {
+    await seedBook("up-catalog-book", { title: "Open Classic", subjects: ["mystery"] });
+    await seedBook("up-catalog-book-2", {
       title: "By The Same Hand",
       author: "Quill Secretary",
       epubUrl: "https://epub/2",
@@ -180,7 +180,7 @@ describe("uploaded books", () => {
     // The owner does with it everything a reader can do with a book, and with a classic beside it.
     const api = testApi({ checkAdminAccess: async () => true });
     const shelf = await libraryRepo.createShelf(db(), owner, { name: "Mine", isPublic: true });
-    for (const id of [bookId, "up-classic"]) {
+    for (const id of [bookId, "up-catalog-book"]) {
       const body = { status: "finished" };
       const put = await callApi(api, `/library/${id}`, { method: "PUT", user: owner, body });
       expect(put.status).toBe(200);
@@ -216,7 +216,7 @@ describe("uploaded books", () => {
       .insert(schema.readingListBooks)
       .values([
         { listId: list.id, bookId, note: "Hushed Ledger" },
-        { listId: list.id, bookId: "up-classic" },
+        { listId: list.id, bookId: "up-catalog-book" },
       ]);
 
     const year = new Date().getUTCFullYear();
@@ -291,7 +291,7 @@ describe("uploaded books", () => {
 
     // Suggestions: what a group is told, and what the model is.
     const group = await groupRecommendations(db(), [owner], new Set(), 6);
-    expect.soft(group.map((r) => r.bookId)).toContain("up-classic-2");
+    expect.soft(group.map((r) => r.bookId)).toContain("up-catalog-book-2");
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()
       .update(schema.profiles)
@@ -455,6 +455,82 @@ describe("uploaded books", () => {
 
     const over = post({ "Content-Length": String(UPLOAD_MAX_BYTES + 1) });
     expect((await over.response).status).toBe(413);
+  });
+
+  describe("over the API", () => {
+    const send = (init: {
+      method: string;
+      path: string;
+      user?: string;
+      body?: Uint8Array<ArrayBuffer>;
+      length?: number;
+    }) => {
+      const headers: Record<string, string> = {};
+      if (init.user) headers["x-test-user"] = init.user;
+      if (init.length !== undefined) headers["Content-Length"] = String(init.length);
+      return fetchApi(
+        testApi(),
+        new Request(`https://test.local${init.path}`, {
+          method: init.method,
+          headers,
+          body: init.body && new Blob([init.body]),
+        }),
+      );
+    };
+    const uploadsOf = (userId: string) =>
+      db().select().from(schema.books).where(eq(schema.books.addedBy, userId));
+    const stored = async () => (await env.MEDIA.list({ prefix: "reader/" })).objects.length;
+
+    it("refuses an upload that is signed out, has no length, or is longer than it said", async () => {
+      await seedUser("up-refused");
+      const bytes = await epub();
+      const before = await stored();
+      const post = { method: "POST", path: "/uploads", body: bytes };
+
+      expect((await send({ ...post, length: bytes.length })).status).toBe(401);
+      const noLength = await send({ ...post, user: "up-refused", length: 0 });
+      expect(noLength.status).toBe(411);
+      expect((await json<{ code: string }>(noLength)).code).toBe("length_required");
+      const noBody = await send({ method: "POST", path: "/uploads", user: "up-refused" });
+      expect(noBody.status).toBe(411);
+      // Ten bytes were declared and a whole book sent: none of it is kept.
+      const longer = await send({ ...post, user: "up-refused", length: 10 });
+      expect(longer.ok).toBe(false);
+
+      expect(await uploadsOf("up-refused")).toEqual([]);
+      expect(await stored()).toBe(before);
+    });
+
+    it("removes an upload for its owner only", async () => {
+      const [owner, other] = ["up-remover", "up-not-owner"];
+      await seedUser(owner);
+      await seedUser(other);
+      const { bookId, slug } = await add(owner, await epub());
+      await unpackUpload(db(), env.MEDIA, bookId);
+      const files = await keys(slug);
+      expect(files).toContain("book.epub");
+      const remove = (user?: string, id = bookId) =>
+        send({ method: "DELETE", path: `/uploads/${id}`, user });
+
+      expect((await remove()).status).toBe(401);
+      // Another reader's upload is not there to remove.
+      expect((await remove(other)).status).toBe(404);
+      expect(await row(bookId)).toMatchObject({ addedBy: owner });
+      expect(await keys(slug)).toEqual(files);
+
+      expect((await remove(owner)).status).toBe(200);
+      expect(await row(bookId)).toBeUndefined();
+      expect(await keys(slug)).toEqual([]);
+      expect((await remove(owner)).status).toBe(404);
+    });
+
+    it("never removes a catalog book", async () => {
+      await seedUser("up-admin");
+      await seedBook("up-catalog-book", { addedBy: "up-admin" });
+      const res = await send({ method: "DELETE", path: "/uploads/up-catalog-book", user: "up-admin" });
+      expect(res.status).toBe(404);
+      expect(await row("up-catalog-book")).toBeDefined();
+    });
   });
 
   it("keeps to 40 MB and 50 books a reader", async () => {
