@@ -28,19 +28,18 @@
       // setup projects matched by a RegExp testMatch, which Knip does not read.
       // app/site.ts and app/islands/*.ts are devkit siteScript's entries (/site.js
       // and the islands it starts, vite.config.ts), named by convention, not import.
-      // The two test files are named by path in vitest.config.ts: the test Worker's
-      // `main`, and the stand-in for the server build.
       "entry": [
         "workers/app.ts",
         "scripts/*.mjs",
         "e2e/*.setup.ts",
         "app/site.ts",
         "app/islands/*.ts",
-        "test/club-room-entry.ts",
-        "test/server-build.stub.ts",
       ],
+      // .css is in the pattern so `@import "tailwindcss"` in app/app.css counts
+      // (knip.dev/features/compilers: the css compiler runs when tailwindcss is a
+      // dependency, but only on project files).
       "project": [
-        "app/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx,css}",
         "workers/**/*.ts",
         "scripts/**/*.mjs",
         "test/**/*.ts",

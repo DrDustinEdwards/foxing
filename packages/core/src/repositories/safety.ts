@@ -34,6 +34,7 @@ import {
   readingLists,
   reports,
 } from "../schema";
+import { runBatch } from "./orders";
 import { dropCopy, sendCopy, sendReport } from "./report-copies";
 import { takeDownStmts, type Target } from "./take-down";
 
@@ -275,10 +276,7 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  * screen's own child safety report on it is open: only an admin answers that.
  */
 export async function release(db: Db, target: Target) {
-  const stmts = releaseStmts(db, target);
-  if (stmts.length === 0) return;
-  const [first, ...rest] = stmts;
-  await db.batch([first, ...rest]);
+  await runBatch(db, releaseStmts(db, target));
 }
 
 function releaseStmts(db: Db, target: Target) {
