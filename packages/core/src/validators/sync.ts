@@ -33,7 +33,6 @@ const userBookPayload = z.object({
   pausedAt: z.number().int().nullable().optional(),
   pausedNote: z.string().max(2000).nullable().optional(),
   abandonedAt: z.number().int().nullable().optional(),
-  personalNotes: z.string().max(20_000).nullable().optional(),
 });
 
 /** One sitting: it ends after it began, and within a day. */
@@ -53,7 +52,6 @@ const vocabularyPayload = z.object({
   word: z.string().min(1).max(200),
   definition: z.string().min(1).max(20_000),
   contextSentence: z.string().max(20_000).nullable().optional(),
-  aiContext: z.string().max(20_000).nullable().optional(),
   mastered: z.boolean().optional(),
   lookedUpAt: z.number().int().optional(),
 });

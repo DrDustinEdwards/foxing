@@ -460,19 +460,12 @@ export async function listClubsAdmin(
     .offset(opts.offset ?? 0);
 }
 
-export async function setClubVerified(
-  db: Db,
-  id: string,
-  on: boolean,
-  adminId: string,
-): Promise<boolean> {
+export async function setClubVerified(db: Db, id: string, on: boolean): Promise<boolean> {
   return changed(
     db
       .update(clubs)
       .set({
         isVerified: on,
-        verifiedAt: on ? new Date() : null,
-        verifiedBy: on ? adminId : null,
         updatedAt: new Date(),
       })
       .where(eq(clubs.id, id))

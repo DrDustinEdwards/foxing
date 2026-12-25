@@ -52,7 +52,6 @@ function userBookValues(p: Record<string, unknown>, clientTs: number) {
   if ("pausedAt" in p) v.pausedAt = toDate(p.pausedAt as number | null);
   if ("pausedNote" in p) v.pausedNote = p.pausedNote;
   if ("abandonedAt" in p) v.abandonedAt = toDate(p.abandonedAt as number | null);
-  if ("personalNotes" in p) v.personalNotes = p.personalNotes;
   return v;
 }
 
@@ -141,21 +140,13 @@ const vocabularyAdapter: SyncAdapter = {
       word: p.word as string,
       definition: p.definition as string,
       contextSentence: (p.contextSentence as string | null) ?? null,
-      aiContext: (p.aiContext as string | null) ?? null,
       mastered: (p.mastered as boolean) ?? false,
       lookedUpAt: p.lookedUpAt ? new Date(p.lookedUpAt as number) : new Date(op.clientTs),
       updatedAt: new Date(op.clientTs),
     });
   },
   async update(db, userId, op) {
-    const set = changedFields(op, [
-      "bookId",
-      "word",
-      "definition",
-      "contextSentence",
-      "aiContext",
-      "mastered",
-    ]);
+    const set = changedFields(op, ["bookId", "word", "definition", "contextSentence", "mastered"]);
     await db
       .update(vocabulary)
       .set(set)

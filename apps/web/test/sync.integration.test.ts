@@ -245,6 +245,21 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(trips[0]).toMatchObject({ progressPct: 30, finishedAt: null });
   });
 
+  it("takes a queued write that still carries a field Foxing no longer keeps", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const word = { word: "foxing", definition: "n.", aiContext: "old" };
+    const { results } = await push("alice", [
+      {
+        ...shelfOp("s1", 1000, "want"),
+        payload: { bookId: "b1", status: "want", personalNotes: "old" },
+      },
+      { id: "v-1", resource: "vocabulary", verb: "create", clientTs: 1000, payload: word },
+      { id: "v-1", resource: "vocabulary", verb: "update", clientTs: 2000, payload: word },
+    ]);
+    expect(results.map((r) => r.status)).toEqual(["applied", "applied", "applied"]);
+  });
+
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
     await seedUser("alice");
     await seedBook("b1");

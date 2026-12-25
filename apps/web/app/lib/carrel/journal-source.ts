@@ -1,6 +1,6 @@
 // Where a Journal row and Carrel's markdown file meet: front matter for the row's fields (all listed in FIELDS), then the
-// body. The slug and published state are not in the file; columns it does not name (show_*, related_post_ids,
-// reading_time_minutes) are never written through Carrel. site-api's search fields keep its names over the og_* columns.
+// body. The slug and published state are not in the file; columns it does not name (show_*, reading_time_minutes)
+// are never written through Carrel. site-api's search fields keep its names over the og_* columns.
 // Each front matter line is `key: value` as JSON (a plain string is accepted for text fields); a key the file leaves out is
 // cleared, because the file is the whole post. The reader and writer are site-api's jsonSource.
 

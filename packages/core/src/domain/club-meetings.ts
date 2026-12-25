@@ -207,7 +207,7 @@ export async function createMeeting(
       seriesId,
       recurrenceRule: repeat,
     };
-  }).map((row) => ({ ...row, isRecurring: !!seriesId }));
+  });
   const [meeting] = await clubsRepo.createMeetings(db, readId, actor.userId, rows);
   if (!past) {
     await tellHost(db, actor, club, meeting);

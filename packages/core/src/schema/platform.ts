@@ -68,7 +68,6 @@ export const pushTokens = sqliteTable(
     token: text("token").notNull(),
     platform: text("platform").notNull(), // ios | android
     createdAt: createdAt(),
-    lastSeenAt: ts("last_seen_at"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.token] }), index("push_tokens_token_idx").on(t.token)],
 );

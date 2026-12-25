@@ -41,7 +41,6 @@ export function blankPost(slug: string): JournalPost {
     coverImageAlt: null,
     authorId: null,
     tags: null,
-    relatedPostIds: null,
     featured: false,
     isPublished: false,
     publishedAt: null,

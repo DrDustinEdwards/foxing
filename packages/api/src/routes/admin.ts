@@ -365,7 +365,7 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
   const admin = requireAdmin(c);
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
-  found(await adminRepo.setClubVerified(c.get("db"), id, on, admin.id));
+  found(await adminRepo.setClubVerified(c.get("db"), id, on));
   await audit(c, on ? "club.verify" : "club.unverify", { id });
   return c.json({ ok: true });
 });

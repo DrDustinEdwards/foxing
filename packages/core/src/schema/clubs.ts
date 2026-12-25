@@ -37,8 +37,6 @@ export const clubs = sqliteTable(
     genreTags: json<GenreSlug[]>("genre_tags"),
     joinCode: text("join_code"), // replaces per-row invite codes
     isVerified: bool("is_verified").notNull().default(false),
-    verifiedAt: ts("verified_at"),
-    verifiedBy: text("verified_by").references(() => user.id, { onDelete: "set null" }),
     timezone: text("timezone").notNull().default("UTC"),
     startsOn: text("starts_on"), // YYYY-MM-DD in timezone
     openTime: text("open_time").notNull().default("06:00"), // HH:MM in timezone
@@ -113,7 +111,6 @@ export const clubMembers = sqliteTable(
     rulesAgreedAt: ts("rules_agreed_at"),
     notify: text("notify").notNull().default("all"), // all | replies | off
     seesMoney: bool("sees_money").notNull().default(false), // a co-leader who may see what the club earns
-    seenAt: ts("seen_at"), // when the member last opened the group
     threadsSeen: json<Record<string, number>>("threads_seen"), // thread id to when they last read it
   },
   (t) => [
@@ -141,9 +138,7 @@ export const clubThreads = sqliteTable(
     }), // a meeting's own thread
     heldAt: ts("held_at"),
     isPinned: bool("is_pinned").notNull().default(false),
-    isAiStarter: bool("is_ai_starter").notNull().default(false), // AI-generated ONLY
     hasSpoilers: bool("has_spoilers").notNull().default(false),
-    expiresAt: ts("expires_at"),
     isRemoved: bool("is_removed").notNull().default(false),
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedAt: ts("removed_at"),
@@ -275,7 +270,6 @@ export const clubMeetings = sqliteTable(
     locationName: text("location_name"),
     locationAddress: text("location_address"),
     locationUrl: text("location_url"),
-    isRecurring: bool("is_recurring").notNull().default(false),
     recurrenceRule: text("recurrence_rule"),
     rsvpLimit: integer("rsvp_limit"),
     isCancelled: bool("is_cancelled").notNull().default(false),
