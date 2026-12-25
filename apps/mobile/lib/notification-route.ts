@@ -39,7 +39,7 @@ export function notificationRoute(n: { type: string; data: Record<string, unknow
       return "/goals";
     case "reaction": {
       const target = str("targetId");
-      return str("targetType") === "reading_list" && target ? `/lists/${target}` : null;
+      return str("targetType") === "reader_list" && target ? `/lists/${target}` : null;
     }
     default: {
       // Admins have no reports screen on the phone, so the web's opens.

@@ -28,7 +28,7 @@ describe("notificationRoute", () => {
   });
 
   it("opens a liked list, and nothing for another liked thing", () => {
-    const list = { targetType: "reading_list", targetId: "l1" };
+    const list = { targetType: "reader_list", targetId: "l1" };
     expect(notificationRoute({ type: "reaction", data: list })).toBe("/lists/l1");
     expect(notificationRoute({ type: "reaction", data: { targetType: "annotation" } })).toBeNull();
   });

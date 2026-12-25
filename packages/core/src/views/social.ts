@@ -268,8 +268,8 @@ export async function listPage(
   const [entries, owner, likeCount, liked] = await Promise.all([
     socialRepo.listBooks(db, list.id, viewerId),
     profilesRepo.getProfileSummaries(db, [list.userId]),
-    reactionsRepo.countReactions(db, "reading_list", list.id, "like"),
-    viewerId ? reactionsRepo.hasReacted(db, viewerId, "reading_list", list.id, "like") : false,
+    reactionsRepo.countReactions(db, "reader_list", list.id, "like"),
+    viewerId ? reactionsRepo.hasReacted(db, viewerId, "reader_list", list.id, "like") : false,
   ]);
   const books = await catalogRepo.getBooksByIds(
     db,
