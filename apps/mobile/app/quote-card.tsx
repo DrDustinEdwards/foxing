@@ -94,7 +94,7 @@ export default function QuoteCardScreen() {
           "Photos is off for Foxing",
           "Allow it in your phone's settings to save the card.",
         );
-      await MediaLibrary.saveToLibraryAsync(uri);
+      await MediaLibrary.Asset.create(uri);
       setNotice("Saved to Photos.");
     });
 
