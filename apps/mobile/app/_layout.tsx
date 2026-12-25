@@ -9,6 +9,7 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
+import * as Updates from "expo-updates";
 import { IconContext } from "phosphor-react-native";
 import {
   Archivo_400Regular,
@@ -22,7 +23,8 @@ import { Literata_400Regular, Literata_400Regular_Italic } from "@expo-google-fo
 import { FoxingDataProvider, useMe, useSavedTimezone, useStreak } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
-import { setReminders } from "@/lib/local-notifications";
+import { cancelReminders, setReminders } from "@/lib/local-notifications";
+import { safeBreadcrumb } from "@/lib/safe-breadcrumb";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
 import { useStoreAge } from "@/lib/store-age";
@@ -32,9 +34,13 @@ import "../global.css";
 Sentry.init({
   dsn: "https://220c70037742b3e00bbfc646fd0db591@o4511169644986368.ingest.us.sentry.io/4511428406280192",
   tracesSampleRate: 0.1,
-  environment: __DEV__ ? "development" : "production",
-  // Console output is not attached to events: the reader's private text must not reach Sentry by a stray log.
-  beforeBreadcrumb: (breadcrumb) => (breadcrumb.category === "console" ? null : breadcrumb),
+  // A build's update channel is its EAS profile: development, preview, or production.
+  environment: __DEV__ ? "development" : (Updates.channel ?? "production"),
+  // At the send, where the breadcrumbs the native side kept are in the event too.
+  beforeSend: (event) => ({
+    ...event,
+    breadcrumbs: event.breadcrumbs?.flatMap((breadcrumb) => safeBreadcrumb(breadcrumb) ?? []),
+  }),
 });
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -77,6 +83,11 @@ function RootLayout() {
     // The platform's own fonts stand in.
     if (fontsError) Sentry.captureException(fontsError);
   }, [fontsError]);
+
+  useEffect(() => {
+    // A session that ended by itself (it ran out, or was ended elsewhere) leaves no reminder behind for whoever signs in next.
+    if (!authLoading && !signedIn) void cancelReminders();
+  }, [authLoading, signedIn]);
 
   useEffect(() => {
     if (!signedIn) return;
