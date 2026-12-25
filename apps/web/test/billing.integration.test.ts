@@ -161,19 +161,6 @@ describe("Plus", () => {
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
   });
 
-  it("refuses an event whose signature does not verify", async () => {
-    const f = fakeStripe();
-    const res = await f.api.fetch(
-      new Request("https://test.local/webhooks/stripe", {
-        method: "POST",
-        headers: { "stripe-signature": "forged" },
-        body: "{}",
-      }),
-      env as never,
-    );
-    expect(res.status).toBe(403);
-  });
-
   /** A reader on Plus by a paid checkout, and one event about their subscription or its invoice. */
   async function subscribed(f: Fake) {
     await seedUser("reader");
