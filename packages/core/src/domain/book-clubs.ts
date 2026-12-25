@@ -140,8 +140,11 @@ export async function isClubMember(db: Db, read: Pick<Row, "clubId">, userId: st
 
 const isPaid = (read: Row) => !!read.priceCents;
 
-/** Seats people in a club's read: at once when it is free, invited when a seat has a price. Whoever has a seat, or was removed, stays as they are. */
-async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Promise<void> {
+/**
+ * Seats people in a club's read: at once when it is free, invited when a seat has a price. Whoever has a seat, or was removed, stays
+ * as they are. Returns the people whose seat this wrote.
+ */
+async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Promise<string[]> {
   const rows = userIds.map((userId) => ({
     clubId: read.id,
     userId,
@@ -149,6 +152,7 @@ async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Pro
     joinedAt: isPaid(read) ? null : now,
     invitedBy: read.creatorId,
   }));
+  const seated: string[] = [];
   for (const insert of insertChunks(rows, (some) =>
     db
       .insert(clubMembers)
@@ -157,9 +161,11 @@ async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Pro
         target: [clubMembers.clubId, clubMembers.userId],
         set: { status: isPaid(read) ? "invited" : "active", joinedAt: isPaid(read) ? null : now },
         setWhere: inArray(clubMembers.status, ["left", "ended", "invited"]),
-      }),
+      })
+      .returning({ userId: clubMembers.userId }),
   ))
-    await insert;
+    seated.push(...(await insert).map((row) => row.userId));
+  return seated;
 }
 
 /**
@@ -251,8 +257,8 @@ export async function memberJoined(db: Db, club: Row, userId: string, now = new 
   if (!isBookClub(club)) return;
   for (const read of await openReads(db, club.id)) {
     if (read.creatorId === userId) continue;
-    await seatMembers(db, read, [userId], now);
-    if (read.publishedAt && !isPaid(read)) {
+    const [seated] = await seatMembers(db, read, [userId], now);
+    if (seated && read.publishedAt && !isPaid(read)) {
       const about = { recipientIds: [userId], readId: read.id, readTitle: read.name };
       await emit(db, "read.seat.confirmed", { userId }, about);
     }
@@ -354,11 +360,7 @@ export async function restoreBookClub(
 
 /** The nightly job: a club closed more than 30 days ago goes for good. Its reads stay, each on its own. */
 export async function clearClosedClubs(db: Db, nowMs = Date.now()): Promise<number> {
-  const gone = await db
-    .delete(clubs)
-    .where(lt(clubs.deletedAt, new Date(nowMs - RESTORE_MS)))
-    .returning({ id: clubs.id });
-  return gone.length;
+  return clubsRepo.deleteClubs(db, lt(clubs.deletedAt, new Date(nowMs - RESTORE_MS)));
 }
 
 /** The clubs a person is in or waiting on, newest first. */

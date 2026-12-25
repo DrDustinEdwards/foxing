@@ -31,6 +31,7 @@ import {
   type clubPosts,
   type clubThreads,
   clubs,
+  readingLists,
 } from "../schema";
 
 export type Club = typeof clubs.$inferSelect;
@@ -204,9 +205,21 @@ export async function rotateJoinCode(db: Db, id: string): Promise<string> {
 }
 
 /** Deletes for good, by cascade, members, threads, posts, polls and meetings with it. False when there was no such club. */
+/**
+ * Deletes the rows of `clubs` that match, and a book club's want list with it: the list hangs on its leader's account with every
+ * member's words on it, and left behind it would read as the leader's own. Returns how many rows went.
+ */
+export async function deleteClubs(db: Db, which: SQL): Promise<number> {
+  const lists = db.select({ id: clubs.wantListId }).from(clubs).where(which);
+  const [, gone] = await db.batch([
+    db.delete(readingLists).where(inArray(readingLists.id, lists)),
+    db.delete(clubs).where(which).returning({ id: clubs.id }),
+  ]);
+  return gone.length;
+}
+
 export async function deleteClub(db: Db, id: string): Promise<boolean> {
-  const rows = await db.delete(clubs).where(eq(clubs.id, id)).returning({ id: clubs.id });
-  return rows.length > 0;
+  return (await deleteClubs(db, eq(clubs.id, id))) > 0;
 }
 
 export async function getMembership(
