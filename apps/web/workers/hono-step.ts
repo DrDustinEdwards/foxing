@@ -5,6 +5,7 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
+import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import {
   billing,
   BOOK_INDEX_FILES,
@@ -32,6 +33,7 @@ export const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 const api = createApi({
+  open: { money: MONEY_OPEN, writers: WRITERS_OPEN },
   resolveSession: (req, env: Env) => sessionUserFromRequest(req, env),
   isFresh: (req, env: Env) => isFreshSession(req, env),
   deleteUser: (req, env: Env, left) => deleteUserAccount(req, env, left),

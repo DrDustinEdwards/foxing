@@ -337,6 +337,9 @@ async function erasureStatements(
   const forums = await forumsPassOn(db, userId, admins);
   const plan = await handoverPlan(db, userId, successors, billing);
   const handover = plan.stmts;
+  // Nothing may go on charging a card whose owner is gone. Here and not before: a deletion refused as not fresh, or by the two plans
+  // above, has stopped nothing.
+  await billing.buyerLeaves(userId);
   for (const [readId, state] of plan.canceled) {
     if (state === "finished") await billing.closeReadBilling(readId, "canceled");
     else await cancelRead(db, { userId }, readId, billing);

@@ -1,12 +1,6 @@
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { Hono } from "hono";
-import {
-  accountReads,
-  checkSuccessors,
-  deleteAccountInput,
-  exportAccount,
-  ordersDomain,
-} from "@foxing/core";
+import { accountReads, checkSuccessors, deleteAccountInput, exportAccount } from "@foxing/core";
 import { AppError } from "../error";
 import { parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
@@ -69,12 +63,7 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
     readBilling(c),
     adminEmails(c.env),
   );
-  // Nothing may go on charging a card whose owner is gone; checked fresh first, so a refused deletion stops nothing.
   if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("delete your account");
-  await ordersDomain.endBuyerBilling(
-    { db: c.get("db"), client: c.get("billing").client },
-    session.id,
-  );
   const done = await c.get("deleteUser")(c.req.raw, c.env, {
     userId: session.id,
     successors: input.successors,

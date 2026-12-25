@@ -9,7 +9,7 @@ import { useWrite } from "./query";
 
 const paid = () => [keys.orders, keys.reads];
 
-/** The leaders or the host set a ticket price, or a cost to share and what it was for; nulls clear it. */
+/** Whoever may call the meeting off sets a ticket price, or a cost to share and what it was for; nulls clear it. */
 export function useSetMeetingMoney(meetingId: string) {
   const api = useApi();
   return useWrite<W.MeetingMoneyInput, { meeting: W.ReadMeeting }>({

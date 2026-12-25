@@ -5,7 +5,6 @@ import type * as W from "@foxing/types";
 import { and, eq, inArray } from "drizzle-orm";
 import { MIN_CHARGE_CENTS, STORE_STEPS, taxCode } from "../billing";
 import { inList, type Db } from "../db";
-import type { ClubMemberRole } from "../enums";
 import { clubsRepo, ordersRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
@@ -23,11 +22,10 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { requireActive, requireClub } from "./club-guards";
+import { mayEnd, requireActive, requireClub } from "./club-guards";
 import { requireSupporter } from "./writer-page";
 export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
-import { canModerate } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
 
 export * from "./club-gifts";
@@ -109,8 +107,8 @@ function meetingOrders(db: Db, meetings: string | string[], open = false): Promi
 
 /**
  * PUT /meetings/:id/money: a ticket price, or a cost the people coming share: the whole cost, what it was for and what each person
- * pays toward it, so that everyone pays the same. Set by the club's or read's leaders, or the meeting's host. The money goes to the
- * leader, who must be able to take payments. It cannot change once someone has paid, or while someone is paying.
+ * pays toward it, so that everyone pays the same. Set by whoever may call the meeting off: the leaders, and in a book club the
+ * member who made it. The money goes to the leader, who must be able to take payments. It cannot change once someone has paid, or while someone is paying.
  */
 export async function setMeetingMoney(
   db: Db,
@@ -121,9 +119,7 @@ export async function setMeetingMoney(
 ): Promise<ClubMeeting> {
   const meeting = await requireMeeting(db, meetingId);
   const club = await requireClub(db, meeting.clubId);
-  const seat = await requireActive(db, meeting.clubId, userId);
-  if (!canModerate(seat.role as ClubMemberRole) && meeting.hostId !== userId)
-    throw domainErrors.forbidden("Only the leaders or the meeting's host can set its price.");
+  await mayEnd(db, userId, meeting.clubId, meeting.createdBy);
   const priceCents = input.priceCents || null;
   const costCents = input.costCents || null;
   if (costCents && (!priceCents || priceCents > costCents))
@@ -197,14 +193,23 @@ const leftOf = (costCents: number, paid: number) =>
 
 /**
  * What a person pays for a meeting now, given everyone else's orders for it: the ticket, or their share, which is no more than what
- * is left of the cost. Other people's open checkouts count as taken. Refuses a meeting that takes no payment, is full or is covered.
+ * is left of the cost. Other people's open checkouts count as taken, and so does a "going" given without a ticket: the leader's own,
+ * and those from before the price. Refuses a meeting that takes no payment, is full or is covered.
  */
-function dueFor(club: clubsRepo.Club, meeting: ClubMeeting, others: Order[], now: Date): number {
+function dueFor(
+  club: clubsRepo.Club,
+  meeting: ClubMeeting,
+  others: Order[],
+  going: string[],
+  now: Date,
+): number {
   if (!meeting.priceCents || !sells(club) || meeting.isCancelled || meeting.meetingDate <= now)
     throw domainErrors.conflict("This meeting is not taking payments.");
   const taken = others.filter((o) => o.status !== "pending" || payable(o, now));
   if (meeting.costCents === null) {
-    if (meeting.rsvpLimit && taken.length >= meeting.rsvpLimit)
+    const ticketed = new Set(taken.map((o) => o.userId));
+    const held = taken.length + going.filter((id) => !ticketed.has(id)).length;
+    if (meeting.rsvpLimit && held >= meeting.rsvpLimit)
       throw domainErrors.conflict("This meeting is full.");
     return meeting.priceCents;
   }
@@ -236,6 +241,11 @@ export async function startMeetingCheckout(
   if (open && !payable(open, now))
     await ordersRepo.setOrder(m.db, open.id, { status: "expired" }, "pending");
   const share = meeting.costCents !== null;
+  /** Everyone else who said they are going. */
+  const going = async () =>
+    (await clubsRepo.listRsvps(m.db, meetingId)).flatMap((r) =>
+      r.status === "going" && r.userId !== buyer.userId ? [r.userId] : [],
+    );
   // A shared cost, and a ticket to a meeting held in a place, are for things outside the app, which the stores leave to a card.
   const dueCents = priceFor(
     buyer,
@@ -243,6 +253,7 @@ export async function startMeetingCheckout(
       club,
       meeting,
       rows.filter((o) => o.userId !== buyer.userId),
+      await going(),
       now,
     ),
     share || meeting.meetingType !== "virtual",
@@ -268,7 +279,7 @@ export async function startMeetingCheckout(
             (o.createdAt.getTime() === order.createdAt.getTime() && o.id < order.id)),
       );
       try {
-        const due = dueFor(club, await requireMeeting(m.db, meetingId), ahead, now);
+        const due = dueFor(club, await requireMeeting(m.db, meetingId), ahead, await going(), now);
         if (priceFor(buyer, due) < order.amountCents) throw checkoutOpen();
       } catch (err) {
         await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
@@ -375,7 +386,8 @@ export async function listGifts(db: Db, userId: string, clubId: string): Promise
 
 /**
  * Paying is what says "going" to a meeting with a ticket price, so the free answer is refused there, except to the leader, whose
- * meeting it is, and to someone who holds a ticket and is changing their answer back. A shared cost is paid after.
+ * meeting it is, to someone who holds a ticket and is changing their answer back, and to someone going since before the price, who
+ * keeps their place. A shared cost is paid after.
  */
 export async function requireFreeRsvp(
   db: Db,
@@ -386,5 +398,7 @@ export async function requireFreeRsvp(
   if (status !== "going" || !meeting.priceCents || meeting.costCents) return;
   if ((await requireClub(db, meeting.clubId)).creatorId === userId) return;
   if ((await meetingOrders(db, meeting.id)).some((o) => o.userId === userId)) return;
+  const answers = await clubsRepo.listRsvps(db, meeting.id);
+  if (answers.some((r) => r.userId === userId && r.status === "going")) return;
   throw domainErrors.paymentRequired("Pay for this meeting to say you are going.");
 }

@@ -1,5 +1,5 @@
 // A meeting's money as both apps say it and take it: a ticket each person buys, or a cost the people coming share.
-import type { MeetingMoney, MeetingMoneyInput } from "@foxing/types";
+import type { MeetingMoney, MeetingMoneyInput, ReadMeeting } from "@foxing/types";
 import { cents, dollars } from "./read-form";
 import { money } from "./read-words";
 
@@ -9,6 +9,13 @@ export function typedCents(typed: string): number | null {
   if (!digits) return null;
   return cents(digits) || NaN;
 }
+
+/**
+ * Whether this person has a ticket or a share still to pay: not the leader, whom it is paid to, nor whoever has paid, nor for a
+ * ticket someone going since before it had a price, who keeps their place.
+ */
+export const owesForMeeting = ({ money: m, myRsvp }: ReadMeeting, owner: boolean) =>
+  !!m && !owner && !m.myOrderId && m.dueCents > 0 && (!!m.costCents || myRsvp !== "going");
 
 const usd = (n: number | null) => money(n ?? 0, "usd");
 

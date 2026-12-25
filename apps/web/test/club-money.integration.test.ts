@@ -225,8 +225,9 @@ describe("a meeting's ticket", () => {
   it("is paid to say going, and goes back when the buyer is no longer going", async () => {
     const f = await club();
     await joined("ann");
-    // Only the leaders or the host set it.
+    // The leaders set it, and whoever made the meeting; not a member who took the turn to host it.
     const price = { priceCents: 800 };
+    expect((await post(f, "/meetings/m1/host", "ann")).status).toBe(200);
     expect((await call(f, "PUT", "/meetings/m1/money", "ann", price)).status).toBe(403);
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(200);
 
@@ -328,10 +329,34 @@ describe("a meeting's ticket", () => {
     expect((await post(f, "/meetings/m1/checkout", "leader")).status).toBe(409);
     expect((await post(f, "/reads/c1/gift", "leader")).status).toBe(409);
 
+    // Their free answer holds a place too, until they give it up.
+    expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(409);
+    await post(f, "/meetings/m1/rsvp", "leader", { status: "not_going" });
     // Ann's open checkout holds the one place, and the price, until it is paid or runs out.
     expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(200);
     expect((await post(f, "/meetings/m1/checkout", "bob")).status).toBe(409);
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", {})).status).toBe(409);
+  });
+
+  it("leaves a place to whoever was going before the price, and to a ticket whatever its holder answers since", async () => {
+    const f = await club({ priceKind: null, priceCents: null });
+    for (const who of ["ann", "bob", "cy"]) await joined(who);
+    await db().update(schema.clubMeetings).set({ rsvpLimit: 2 });
+    await post(f, "/meetings/m1/rsvp", "ann", { status: "going" });
+    await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 800 });
+    // Ann was promised her place: she keeps it, and says what she brings, without paying.
+    const bringing = { status: "going", bringing: "the wine" };
+    expect((await post(f, "/meetings/m1/rsvp", "ann", bringing)).status).toBe(200);
+    // So one place of the two is for sale.
+    const ticket = await pay(f, "/meetings/m1/checkout", "bob");
+    expect((await post(f, "/meetings/m1/checkout", "cy")).status).toBe(409);
+    // Bob's paid place is his while he says maybe: the leader's own answer waits, and Bob can go again.
+    await post(f, "/meetings/m1/rsvp", "bob", { status: "maybe" });
+    await post(f, "/meetings/m1/rsvp", "leader", { status: "going" });
+    expect(await rsvpOf("leader")).toBe("waitlisted");
+    await post(f, "/meetings/m1/rsvp", "bob", { status: "going" });
+    expect(await rsvpOf("bob")).toBe("going");
+    expect(await orderOf(ticket)).toMatchObject({ status: "paid" });
   });
 
   it("goes back when its payment finds the order closed, and when its holder leaves or is removed", async () => {

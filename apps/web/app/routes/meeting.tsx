@@ -229,7 +229,6 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
           {MONEY_OPEN ? (
             <MeetingMoney
               meeting={meeting}
-              leads={page.owner}
               owner={page.owner}
               viewerId={viewerId}
               mayPay={!meeting.isCancelled && !over}

@@ -68,6 +68,7 @@ type Variables = {
   hub: ClubLiveHub;
   deleteUser: ApiDeps["deleteUser"];
   isFresh: ApiDeps["isFresh"];
+  open: ApiDeps["open"];
   drawJournalPost: ApiDeps["drawJournalPost"];
 };
 
@@ -76,6 +77,8 @@ export type Env = { Bindings: Bindings; Variables: Variables };
 // The Worker injects session resolution, keeping this package free of an auth-provider dependency. Like resolveCompanionCaller it is a
 // per-request function, since secrets are only reachable per request; tests inject stubs.
 export type ApiDeps = {
+  // What is open to readers, from the one list the pages ask (packages/client/src/not-open.ts). See requireOpen in ./http.
+  open: Record<"money" | "writers", boolean>;
   resolveSession(req: Request, env: Bindings): Promise<SessionUser | null>;
   resolveCompanionCaller(env: Bindings): CompanionCaller;
   resolveStructuredCaller?(env: Bindings): StructuredCaller | null;
@@ -96,7 +99,7 @@ export type ApiDeps = {
   // verifies Access's signed token (site-runtime ./access accessAdmin). Absent: refused.
   checkAdminAccess?(req: Request, env: Bindings, email: string): Promise<boolean>;
   // Whether the reader signed in within the last 10 minutes (site-runtime requireFreshSession),
-  // for the account export. Deletion checks its own, in Better Auth's deleteUser.
+  // for the account export and, before anything else is done, the deletion; Better Auth's deleteUser checks again.
   isFresh(req: Request, env: Bindings): Promise<boolean>;
   // The reader's own deletion (DELETE /account): the Worker runs Better Auth's deleteUser, which
   // needs a sign-in from the last 10 minutes and runs core eraseAccountData with `successors`

@@ -84,8 +84,8 @@ async function seated(db: Db, userId: string, meetingId: string) {
       .where(and(eq(clubMeetingRsvps.meetingId, meetingId), eq(clubMeetingRsvps.userId, userId))),
   ]);
   if (!gate?.talk || !club || !profile) throw domainErrors.notFound(NO_MEETING);
-  // The host is whoever made the meeting, for as long as they lead the club.
-  const isHost = gate.leads && meeting.createdBy === userId;
+  // Whoever leads the club now, or whose turn it is to host this meeting.
+  const isHost = gate.leads || meeting.hostId === userId;
   return { meeting, club, profile, gate, isHost, joinedAt: member?.joinedAt ?? null, rsvp };
 }
 

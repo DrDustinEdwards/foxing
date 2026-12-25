@@ -2,7 +2,12 @@
 // bought by the store's billing. A ticket to a place, and a share of a cost, are for things outside the app, which the stores leave
 // to a card: those open the website's checkout.
 import { keys, useMeetingCheckout, useSetMeetingMoney } from "@foxing/client";
-import { meetingMoneyDraft, meetingMoneyFrom, meetingMoneyLine } from "@foxing/client/money-forms";
+import {
+  meetingMoneyDraft,
+  meetingMoneyFrom,
+  meetingMoneyLine,
+  owesForMeeting,
+} from "@foxing/client/money-forms";
 import { REFUND_FEE } from "@foxing/client/read-form";
 import { money } from "@foxing/client/read-words";
 import { storePriceCents } from "@foxing/core/billing/config";
@@ -74,7 +79,7 @@ function MoneySheet({ m, onClose }: { m: ReadMeeting; onClose: () => void }) {
   );
 }
 
-/** `owner` is the leader the money goes to, who never pays. Whoever may change the meeting sets its price. */
+/** `owner` is the leader the money goes to, who never pays. Whoever may call the meeting off sets its price. */
 export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
   const adult = useAdult();
   const card = useMeetingCheckout(m.id);
@@ -84,12 +89,12 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
   const open = m.meetingDate > useNow();
   const { money: price } = m;
   const due = price?.dueCents ?? 0;
-  const owes = open && !owner && !price?.myOrderId && due > 0;
+  const owes = open && owesForMeeting(m, owner);
   const byCard = !!price?.costCents || m.meetingType !== "virtual";
   const country = useStoreCountry();
   const cents = storeSells && !byCard ? storePriceCents(price?.priceCents ?? 0) : null;
   const ticket = cents === null ? undefined : appMoney(cents, country);
-  const sets = open && m.canChange;
+  const sets = open && m.canCallOff;
   if (!price && !sets) return null;
 
   async function payByCard() {

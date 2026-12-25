@@ -19,7 +19,6 @@ import {
   safetyRepo,
   videoRooms,
   webUrl,
-  ordersDomain,
   COVER_ORIGIN,
 } from "@foxing/core";
 import { Hono } from "hono";
@@ -38,7 +37,6 @@ import {
   requireNotAdmin,
   somethingIn,
 } from "./admin-shared";
-import { money } from "./billing";
 import { readBilling } from "./reads";
 
 export const adminRoutes = new Hono<Env>();
@@ -234,8 +232,6 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
     summary: `The account @${username} and all of its data are erased. This cannot be undone.`,
     auditAction: "user.delete",
     async apply() {
-      // Nothing may go on charging a card whose owner is gone.
-      await ordersDomain.endBuyerBilling(money(c), id);
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
       await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();

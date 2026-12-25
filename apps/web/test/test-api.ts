@@ -35,6 +35,8 @@ export async function wipe() {
 // passes only the dependencies it tests.
 export function testApi(deps: Partial<ApiDeps> = {}) {
   return createApi({
+    // The suites prove the features themselves, open to readers or not; money-closed.integration.test.ts tries them closed.
+    open: { money: true, writers: true },
     resolveSession: async (req) => {
       const id = req.headers.get("x-test-user");
       return id ? { id, email: `${id}@example.com` } : null;

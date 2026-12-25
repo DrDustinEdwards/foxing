@@ -10,7 +10,7 @@ import {
   writersDomain,
 } from "@foxing/core";
 import { errors } from "../error";
-import { actorOf, parseJson, queryText, requireSession } from "../http";
+import { actorOf, parseJson, queryText, requireOpen, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
@@ -29,6 +29,8 @@ writerRoutes.get("/writers/me", async (c) =>
 writerRoutes.put("/writers/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, writerPageInput);
+  const page = await writersDomain.writerRow(c.get("db"), actor.userId);
+  requireOpen(c, "writers", input.price ? page?.priceCents : page);
   await writersDomain.savePage(c.get("db"), actor, input, readBilling(c));
   return c.json(await views.myWriterPage(c.get("db"), actor.userId));
 });

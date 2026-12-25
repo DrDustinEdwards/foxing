@@ -6,6 +6,7 @@ import {
   ageSignalInput,
   billingCheckoutInput,
   clubMoneyDomain,
+  clubsRepo,
   ageDomain,
   giveInput,
   meetingMoneyInput,
@@ -19,7 +20,7 @@ import {
 } from "@foxing/core";
 import type { Context } from "hono";
 import { errors } from "../error";
-import { parseJson, parseOptionalJson, requireSession } from "../http";
+import { parseJson, parseOptionalJson, requireOpen, requireSession } from "../http";
 import { z } from "zod";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -92,6 +93,8 @@ billingRoutes.put("/meetings/:id/money", rateLimit("write"), async (c) => {
   const db = c.get("db");
   const userId = requireSession(c).id;
   const input = await parseJson(c, meetingMoneyInput);
+  if (input.priceCents)
+    requireOpen(c, "money", (await clubsRepo.getMeetingById(db, c.req.param("id")))?.priceCents);
   const { isAdmin } = selling(c);
   const set = await clubMoneyDomain.setMeetingMoney(
     db,
@@ -104,17 +107,19 @@ billingRoutes.put("/meetings/:id/money", rateLimit("write"), async (c) => {
   return c.json({ meeting });
 });
 
-billingRoutes.post("/meetings/:id/checkout", rateLimit("write"), async (c) =>
-  c.json(
+billingRoutes.post("/meetings/:id/checkout", rateLimit("write"), async (c) => {
+  requireOpen(c, "money");
+  return c.json(
     await clubMoneyDomain.startMeetingCheckout(money(c), buyer(c), c.req.param("id"), selling(c)),
-  ),
-);
+  );
+});
 
-billingRoutes.post("/reads/:id/gift", rateLimit("write"), async (c) =>
-  c.json(
+billingRoutes.post("/reads/:id/gift", rateLimit("write"), async (c) => {
+  requireOpen(c, "money");
+  return c.json(
     await clubMoneyDomain.startGiftCheckout(money(c), buyer(c), c.req.param("id"), selling(c)),
-  ),
-);
+  );
+});
 
 billingRoutes.get("/reads/:id/gifts", async (c) =>
   c.json({
@@ -129,6 +134,7 @@ billingRoutes.post("/gifts/:code/claim", rateLimit("write"), async (c) => {
 });
 
 billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
+  requireOpen(c, "money");
   const who = buyer(c);
   const { amountCents } = await parseJson(c, giveInput);
   return c.json(
@@ -136,9 +142,10 @@ billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
   );
 });
 
-billingRoutes.post("/releases/:id/checkout", rateLimit("write"), async (c) =>
-  c.json(await startBookCheckout(money(c), buyer(c), c.req.param("id"), selling(c))),
-);
+billingRoutes.post("/releases/:id/checkout", rateLimit("write"), async (c) => {
+  requireOpen(c, "writers");
+  return c.json(await startBookCheckout(money(c), buyer(c), c.req.param("id"), selling(c)));
+});
 
 billingRoutes.put("/reads/:id/members/:userId/sees-money", rateLimit("write"), async (c) => {
   const { seesMoney } = await parseJson(c, seesMoneyInput);

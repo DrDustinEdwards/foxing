@@ -100,8 +100,10 @@ export interface ClubMeetingItem {
   waiting: MeetingPerson[];
   /** The meeting's own thread, once someone has opened it. */
   threadId: string | null;
-  /** The viewer may change it or call it off. */
+  /** The viewer may change its details and tick who came: whoever may call it off, and its host. */
   canChange: boolean;
+  /** The viewer may call it off, set its price, and change the later ones of its repeat. */
+  canCallOff: boolean;
 }
 
 /** The keepalive frames of a club's live socket. The ClubRoom registers this exact

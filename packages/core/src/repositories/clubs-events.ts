@@ -261,7 +261,11 @@ export async function upsertRsvp(
   limit: number | null = null,
 ): Promise<string> {
   const now = new Date();
-  const taken = sql`(SELECT count(*) FROM club_meeting_rsvps r WHERE r.meeting_id = ${meetingId} AND r.status = 'going' AND r.user_id != ${userId})`;
+  // A paid ticket holds its seat whatever its owner has answered since.
+  const taken = sql`(SELECT count(*) FROM (
+    SELECT r.user_id FROM club_meeting_rsvps r WHERE r.meeting_id = ${meetingId} AND r.status = 'going'
+    UNION SELECT o.user_id FROM orders o WHERE o.meeting_id = ${meetingId} AND o.price_kind = 'once' AND o.status IN ('paid', 'past_due', 'disputed')
+  ) WHERE user_id != ${userId})`;
   const status =
     set.status === "going" && limit != null
       ? sql<string>`CASE WHEN ${taken} >= ${limit} THEN 'waitlisted' ELSE 'going' END`

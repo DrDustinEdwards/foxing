@@ -341,7 +341,8 @@ const everPublished = (db: Db, bookId: string) =>
 
 /**
  * A release any published read used, or anyone bought, is withdrawn, never deleted: readers' notes hang off it, and its seats and buyers
- * keep the files (sweepWithdrawnReleases removes them once none is left). Any other is deleted, files and all.
+ * keep the files (sweepWithdrawnReleases removes them once none is left). Any other is deleted, files and all, except one an admin
+ * withdrew, which stays as it is.
  */
 export async function removeRelease(
   db: Db,
@@ -349,7 +350,7 @@ export async function removeRelease(
   userId: string,
   bookId: string,
 ): Promise<{ withdrawn: boolean }> {
-  const book = await ownRelease(db, userId, bookId);
+  const book = await editableRelease(db, userId, bookId);
   // One statement decides and deletes, so a read published at the same moment cannot lose its book. The row goes before the files:
   // a failed delete leaves a release that still opens.
   const [deleted] = await db

@@ -35,7 +35,14 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
+import {
+  actorOf,
+  parseJson,
+  parseOptionalJson,
+  queryText,
+  requireOpen,
+  requireSession,
+} from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit } from "./admin-shared";
@@ -47,6 +54,10 @@ export const readRoutes = new Hono<Env>();
 /** The payment moves a read or seat change sets off. */
 export const readBilling = (c: Context<Env>) =>
   seatBilling(money(c), (email) => isAdminEmail(c.env, email));
+
+/** A read's or a club's price is asked for: only one that has a price already may take one while money is not open. */
+export const requirePriceOpen = async (c: Context<Env>, id: string) =>
+  requireOpen(c, "money", (await clubsRepo.getClubById(c.get("db"), id))?.priceCents);
 
 const affiliateOf = (c: Context<Env>) => ({
   bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
@@ -99,6 +110,7 @@ readRoutes.get("/reads/:idOrSlug", async (c) => {
 readRoutes.post("/reads", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createReadInput);
+  if (input.price) requireOpen(c, "money");
   return c.json(await readOf(c, await readsDomain.createRead(c.get("db"), actor, input)), 201);
 });
 
@@ -106,6 +118,7 @@ readRoutes.patch("/reads/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, updateReadInput);
   const id = c.req.param("id");
+  if (input.price) await requirePriceOpen(c, id);
   const read = await readsDomain.updateRead(c.get("db"), actor, id, input, readBilling(c));
   return c.json(await readOf(c, read));
 });
@@ -118,7 +131,10 @@ readRoutes.delete("/reads/:id", rateLimit("write"), async (c) => {
 
 readRoutes.post("/reads/:id/publish", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const read = await readsDomain.publishRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  const id = c.req.param("id");
+  const draft = await requireLeader(c.get("db"), id, actor.userId);
+  if (draft.priceCents) requireOpen(c, "money", draft.publishedAt);
+  const read = await readsDomain.publishRead(c.get("db"), actor, id, readBilling(c));
   return c.json(await readOf(c, read));
 });
 
