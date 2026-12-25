@@ -1,0 +1,55 @@
+# A real Android build of apps/mobile, and the iOS project (compiling it needs a Mac). Only for a change to what the
+# native build reads: it takes about 15 minutes, and a JavaScript change cannot break it (the debug variant leaves the
+# JavaScript out; ci-mobile.yml bundles it). No required check, so a paths filter cannot block a merge.
+name: Android build
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/app.json"
+      - "apps/mobile/package.json"
+      - "apps/mobile/assets/**"
+      - "apps/mobile/modules/**"
+      - "apps/mobile/plugins/**"
+      - "package-lock.json"
+      - ".nvmrc"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Why it exists: two stale version pins had stopped every Android build while the type checks passed (2026-12-22).
+  android:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Generate the native projects
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform all --no-install
+        env:
+          CI: "1"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/app.config.*') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build
+        working-directory: apps/mobile/android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
