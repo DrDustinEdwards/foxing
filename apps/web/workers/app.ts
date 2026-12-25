@@ -24,6 +24,7 @@ import {
 import {
   billing,
   createDb,
+  adminRepo,
   endPaidTime,
   finishEndedReads,
   leaderDomain,
@@ -97,6 +98,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
       activity: () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
       "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
       "old records": () => keptRecordsRepo.sweepRecords(createDb(env.DB)),
+      "journal versions": () => adminRepo.pruneJournalVersions(createDb(env.DB)),
     }),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
