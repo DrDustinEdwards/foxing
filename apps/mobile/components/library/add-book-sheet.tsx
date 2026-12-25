@@ -104,7 +104,7 @@ export function AddBookSheet({
           <AddOption Icon={LinkSimple} label="Add from a link" onPress={() => setByLink(true)} />
           <AddOption
             Icon={UploadSimple}
-            label={ownBook.pending ? "Uploading..." : UPLOAD_LABEL}
+            label={ownBook.pending ? "Uploading…" : UPLOAD_LABEL}
             hint={UPLOAD_HINT}
             disabled={ownBook.pending}
             onPress={() => void upload()}

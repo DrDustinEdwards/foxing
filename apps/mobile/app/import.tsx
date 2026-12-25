@@ -85,7 +85,7 @@ export default function ImportScreen() {
         />
       ) : null}
       <Button
-        label={progress ? "Importing..." : "Choose the file"}
+        label={progress ? "Importing…" : "Choose the file"}
         disabled={progress !== null}
         onPress={() => void choose()}
       />

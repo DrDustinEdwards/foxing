@@ -181,7 +181,7 @@ function Page({ page }: { page: WriterPage }) {
                 {personName(w)}
               </Line>
               {w.about ? (
-                <Line>{w.about.length > 140 ? `${w.about.slice(0, 140)}...` : w.about}</Line>
+                <Line>{w.about.length > 140 ? `${w.about.slice(0, 140)}…` : w.about}</Line>
               ) : null}
             </Pressable>
           ))}

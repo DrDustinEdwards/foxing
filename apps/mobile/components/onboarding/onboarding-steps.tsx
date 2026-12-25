@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
+import { DeleteAccountSheet } from "@/components/settings/account-sheets";
+import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { Heading as PageHeading, Line } from "@/components/ui/form-parts";
 import { signOut } from "@/lib/sign-out";
@@ -18,12 +20,13 @@ export function isValidGoal(value: string): boolean {
 const C = Colors.dark;
 
 export function Welcome({ onStart }: { onStart: () => void }) {
+  const [deleting, setDeleting] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: C.bgBase }}>
       <Screen style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
         <Text
           style={{
-            fontFamily: Fonts.strong,
+            fontFamily: Fonts.wordmark,
             fontSize: 56,
             color: C.brandUi,
             marginBottom: 12,
@@ -43,30 +46,18 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         >
           reading, together.
         </Text>
-        <Pressable
-          onPress={onStart}
-          accessibilityRole="button"
-          accessibilityLabel="Start"
-          style={{
-            backgroundColor: C.brandUi,
-            paddingHorizontal: 28,
-            paddingVertical: 14,
-            borderRadius: 999,
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: C.textOnBrand }}>
-            Start
-          </Text>
-        </Pressable>
-        {/* Nothing else opens until there is a profile, so the wrong account is left from here. */}
-        <Line
-          accessibilityRole="button"
-          onPress={() => void signOut()}
-          style={{ color: C.textSecondary, marginTop: 24, paddingVertical: 8 }}
-        >
-          Sign out
-        </Line>
+        <View style={{ gap: 24 }}>
+          <View className="flex-row justify-center">
+            <Button label="Start" onPress={onStart} />
+          </View>
+          {/* Nothing else opens until there is a profile, so the wrong account is left, or deleted, from here. */}
+          <View className="flex-row" style={{ gap: 8 }}>
+            <Button onDark label="Sign out" onPress={() => void signOut()} />
+            <Button onDark label="Delete account" onPress={() => setDeleting(true)} />
+          </View>
+        </View>
       </Screen>
+      {deleting ? <DeleteAccountSheet onClose={() => setDeleting(false)} /> : null}
     </View>
   );
 }

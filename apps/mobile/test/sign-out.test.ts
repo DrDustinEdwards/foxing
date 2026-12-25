@@ -22,6 +22,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 const reported = vi.fn();
 vi.mock("@sentry/react-native", () => ({ captureException: reported }));
 const asked: { title: string; buttons?: { text: string; onPress?: () => void }[] }[] = [];
+vi.mock("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock("react-native", () => ({
   Alert: {
     alert: (title: string, _body?: string, buttons?: { text: string; onPress?: () => void }[]) =>

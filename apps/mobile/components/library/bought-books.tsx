@@ -43,7 +43,7 @@ export function BookLinks({ book }: { book: BookRef }) {
         />
         <Button
           quiet
-          label={taking ? "Getting the file..." : "Save the EPUB"}
+          label={taking ? "Getting the file…" : "Save the EPUB"}
           accessibilityLabel={`Save the EPUB of ${book.title}`}
           disabled={taking}
           onPress={() => void take()}

@@ -176,7 +176,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                 }}
                 numberOfLines={4}
               >
-                "{h.selectedText}"
+                “{h.selectedText}”
               </Text>
               {h.bookTitle ? (
                 <Text

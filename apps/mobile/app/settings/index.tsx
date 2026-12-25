@@ -8,7 +8,7 @@ import {
   useSetVisibility,
   useStreak,
 } from "@foxing/client";
-import { WORDS_PER_PAGE } from "@foxing/client/read-words";
+import { count, WORDS_PER_PAGE } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
@@ -160,21 +160,10 @@ function PhoneSettings() {
       </Section>
 
       <Section title="Reading speed">
-        <SegmentedRow
-          label="Unit"
-          value={prefs.speedUnit}
-          options={[
-            { value: "wpm", label: "Words/min" },
-            { value: "pages_per_hour", label: "Pages/hr" },
-          ]}
-          onChange={(speedUnit) => change({ speedUnit })}
-        />
         <FactRow label="Your pace">
-          {!pace
-            ? "Still learning your pace…"
-            : prefs.speedUnit === "wpm"
-              ? `${pace} words a minute`
-              : `${Math.round((pace * 60) / WORDS_PER_PAGE)} pages an hour`}
+          {pace
+            ? `${pace} words a minute, about ${count(Math.round((pace * 60) / WORDS_PER_PAGE), "page")} an hour`
+            : "Still learning your pace…"}
         </FactRow>
       </Section>
 

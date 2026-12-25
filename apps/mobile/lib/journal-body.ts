@@ -177,8 +177,9 @@ export function postBlocks(html: string): Block[] {
   return blocks;
 }
 
-/** A picture's address as the phone asks for it. */
-export const pictureUrl = (src: string) => (/^\/(?!\/)/.test(src) ? `${API_URL}${src}` : src);
+/** A picture's address as the phone asks for it: the site's own path, or an address that leaves the scheme to the page it is on. */
+export const pictureUrl = (src: string) =>
+  src.startsWith("//") ? `https:${src}` : src.startsWith("/") ? `${API_URL}${src}` : src;
 
 /** The site's pages that have a screen here, and that screen's address. */
 const SCREENS: [RegExp, string][] = [

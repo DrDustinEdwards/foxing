@@ -53,11 +53,11 @@ export default function QuoteCardScreen() {
   const link = webPage(
     params.bookSlug ? `books/${encodeURIComponent(params.bookSlug)}` : "",
   ).replace(/\/$/, "");
-  const by = `"${bookTitle}"${author ? ` by ${author}` : ""}`;
+  const by = `“${bookTitle}”${author ? ` by ${author}` : ""}`;
   const message = {
     finished: `I just finished ${by} on Foxing. ${link}`,
     reading: `I'm reading ${by} on Foxing. Join me: ${link}`,
-    quote: `"${passage.trim()}"\n\n${[bookTitle, author].filter(Boolean).join(", ")}\n\nShared from Foxing`,
+    quote: `“${passage.trim()}”\n\n${[bookTitle, author].filter(Boolean).join(", ")}\n\nShared from Foxing`,
   }[cardType];
 
   useEffect(() => {

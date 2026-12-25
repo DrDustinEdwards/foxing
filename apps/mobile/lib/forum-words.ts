@@ -29,6 +29,6 @@ export const isChapterClosed = (error: unknown) =>
 /** What an empty list of discussions says; `search` is the state of the search when one was asked for. */
 export function noThreadsLine(search: { isPending: boolean; isError: boolean } | null) {
   if (!search) return "No discussions yet.";
-  if (search.isPending) return "Searching...";
+  if (search.isPending) return "Searching…";
   return search.isError ? "The search did not work. Try again." : "Nothing mentions that.";
 }

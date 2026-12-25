@@ -87,7 +87,7 @@ function Highlight({ h }: { h: Entry }) {
           }
           style={{ gap: 4 }}
         >
-          <Line tone="strong" size={15} style={{ fontFamily: Fonts.ui, lineHeight: 22 }}>
+          <Line tone="strong" size={15} style={{ fontFamily: Fonts.book, lineHeight: 22 }}>
             {quote}
           </Line>
           <Line tone="dim" size={11}>
