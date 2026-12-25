@@ -60,7 +60,6 @@ import {
   user,
   readThroughs,
   reports,
-  syncChanges,
   userBooks,
   verification,
   vocabulary,
@@ -264,14 +263,13 @@ export const USER_SCOPED_TABLE_NAMES: ReadonlySet<string> = new Set(
   REGISTRY.map((e) => e.tableName),
 );
 
-/** Tables that name a user and are left out on purpose: the offline apps' list of row ids that changed (deleted last, since the other deletes write to it), Better Auth's own rows (its deleteUser removes them), public content whose FK is ON DELETE SET NULL, so attribution is nulled and the content stays, and the payments of other people's orders, which name the read's leader and stay without them (a leader's own money is in their leader account and at Stripe). */
+/** Tables that name a user and are left out on purpose: Better Auth's own rows (its deleteUser removes them), public content whose FK is ON DELETE SET NULL, so attribution is nulled and the content stays, and the payments of other people's orders, which name the read's leader and stay without them (a leader's own money is in their leader account and at Stripe). */
 export const ACCOUNT_EXPORT_EXCLUDED: ReadonlySet<string> = new Set([
   getTableName(user),
   getTableName(session),
   getTableName(account),
   getTableName(verification),
   getTableName(passkey),
-  getTableName(syncChanges),
   getTableName(bookRights),
   getTableName(journalPosts),
   getTableName(journalPostVersions),
@@ -374,7 +372,6 @@ async function erasureStatements(
       .where(
         and(eq(books.addedBy, userId), eq(books.sourceType, "release"), isNull(books.withdrawnAt)),
       ),
-    db.delete(syncChanges).where(eq(syncChanges.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];
   return { stmts, handed: plan.handed };

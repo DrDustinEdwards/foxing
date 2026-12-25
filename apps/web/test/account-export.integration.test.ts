@@ -108,7 +108,5 @@ describe("account export payload", () => {
     expect((await db().select().from(schema.readingLists))[0].userId).toBe("lead");
     const notes = await db().select().from(schema.annotations);
     expect(notes.map((n) => n.id)).toEqual(["n2"]);
-    const changes = await db().select().from(schema.syncChanges);
-    expect(changes.filter((c) => c.userId === "gone")).toEqual([]);
   });
 });
