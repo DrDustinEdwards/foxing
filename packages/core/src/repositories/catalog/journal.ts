@@ -190,9 +190,10 @@ export async function listPublishedSlugs(
   return rows.map((r) => ({ slug: r.slug, updatedAt: r.updatedAt ?? new Date(0) }));
 }
 
-export async function listRssPosts(db: Db, limit = 30): Promise<JournalPost[]> {
+/** The newest posts for the feed, as the Journal's own lists show them: a hidden date stays hidden and a typed "--" is a dash. */
+export async function listRssPosts(db: Db, limit = 30): Promise<JournalCard[]> {
   return db
-    .select()
+    .select(CARD_COLUMNS)
     .from(journalPosts)
     .where(live)
     .orderBy(desc(journalPosts.publishedAt))
