@@ -142,6 +142,7 @@ describe("the API's rate limit", () => {
       "GET /account/export: read",
       "GET /admin/catalog-health: read",
       "GET /books/:id/file: read",
+      "GET /dictionary/:word: suggest",
       "GET /listings: read",
       "GET /me/username-available: read",
       "GET /reads/:id/emails: read",
