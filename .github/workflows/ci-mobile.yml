@@ -1,6 +1,6 @@
 name: CI (mobile)
 
-# apps/mobile: types, tests, both apps' JavaScript bundles, the iOS project, and a real Android build.
+# apps/mobile: types, tests, and both apps' JavaScript bundles. The native build is android.yml.
 # Pull requests only: no deploy reads it, and the merge was checked as a pull request (devkit README, "No second run on
 # main").
 on:
@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit and its first parent (the base), to see what the pull request changes.
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -35,39 +37,13 @@ jobs:
         run: npm run type-check -w mobile
       - name: Test
         run: npm test -w mobile
-
-  # Type checks pass on an app that does not build (2026-12-22: two stale version pins had stopped every Android build).
-  # Gradle compiles the native code, one architecture, in the debug variant, which leaves the JavaScript out; the export
-  # step bundles that for both phones with Hermes, as a release does. iOS gets its project generated, not compiled:
-  # that needs a Mac.
-  android:
-    name: Android build
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      # Type checks pass on an app that does not bundle. Only for a change that can reach the bundle: GitHub bills
+      # private repositories by the minute, and this is over two of them.
       - name: Bundle the JavaScript for both phones
         working-directory: apps/mobile
-        run: npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/expo"
-      - name: Generate the native projects
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform all --no-install
-        env:
-          CI: "1"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/app.config.*') }}
-          restore-keys: gradle-${{ runner.os }}-
-      - name: Build
-        working-directory: apps/mobile/android
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ../../packages/client ../../packages/core ../../packages/types ../../package-lock.json ../../.nvmrc ../../.github/workflows/ci-mobile.yml; then
+            echo "Nothing the phone bundle reads changed."
+          else
+            npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/expo"
+          fi
