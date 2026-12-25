@@ -10,7 +10,7 @@ import {
   writersDomain,
 } from "@foxing/core";
 import { errors } from "../error";
-import { actorOf, parseJson, requireSession } from "../http";
+import { actorOf, parseJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";

@@ -21,7 +21,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { actorOf, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
