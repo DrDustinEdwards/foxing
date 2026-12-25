@@ -52,9 +52,14 @@ describe("club picks from BookNotification", () => {
         if (String(url).includes("booknotification.com")) return new Response(page);
         if (String(url).includes("googleapis.com"))
           return Response.json({
-            items: [{ volumeInfo: { imageLinks: { thumbnail: "https://img.test/c?zoom=1" } } }],
+            items: [
+              { volumeInfo: { imageLinks: { thumbnail: "http://books.google.com/c?zoom=1" } } },
+            ],
           });
-        return new Response(bytes);
+        // Google names its picture over plain http; it is asked for over https.
+        return url === "https://books.google.com/c?zoom=3"
+          ? new Response(bytes)
+          : new Response(null, { status: 404 });
       }),
     );
     const cover = async () =>
@@ -90,6 +95,8 @@ describe("club picks from BookNotification", () => {
     );
     await runClubPicks({ ...env, APP_KV: undefined } as never);
     expect(await env.COVERS.head("tom-lake-patchett.png")).not.toBeNull();
+    // An address on a host that is not a catalog's is never asked for.
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("img.test"))).toBe(false);
   });
 
   it("never attaches the pick to a different book that owns the slug", async () => {
