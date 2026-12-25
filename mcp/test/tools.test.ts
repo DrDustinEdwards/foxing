@@ -55,9 +55,15 @@ describe("every request", () => {
 
 describe("reader data (rule 12.5)", () => {
   test("12.5: reader-written text is marked as data", async () => {
-    for (const name of ["foxing_find_user", "foxing_inspect_book"]) {
+    // A Book of the Month can name a community book, whose title its reader wrote.
+    for (const [name, args] of [
+      ["foxing_find_user", { query: "x" }],
+      ["foxing_inspect_book", { query: "x" }],
+      ["foxing_read_book_of_month", { action: "list" }],
+      ["foxing_read_book_of_month", { action: "get", botm_id: "b1" }],
+    ] as const) {
       foxing.reply({ body: { items: [], has_more: false, next_offset: null } });
-      const out = await call(name, { query: "x" });
+      const out = await call(name, args);
       assert.ok(out.content[0].text.startsWith(OUTSIDE_DATA_NOTICE));
       assert.match(out.content[0].text, /<data label="foxing-reader-data">/);
     }
@@ -192,6 +198,7 @@ describe("what each tool sends", () => {
     const page = await call("foxing_read_book_of_month", { action: "list", limit: 2 });
     assert.equal(path(3), "GET /api/v1/admin/botm?limit=2");
     assert.deepEqual(page.structuredContent, {
+      notice: OUTSIDE_DATA_NOTICE,
       items: [1, 2],
       has_more: true,
       next_cursor: encodeOffsetCursor(2),
