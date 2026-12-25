@@ -16,7 +16,7 @@ import { useSignOut } from "~/lib/use-sign-out";
 import type { loader as RootLoader } from "~/root";
 import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
-import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
+import { BOOKS_PATHS, BooksPanel, booksGroups, WRITERS_LINKS } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
 
 // The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
@@ -25,7 +25,6 @@ import { Container, FormError } from "./ui";
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
-const WRITERS = { id: "writers", href: "/writers", label: "Writers" };
 const ME = { id: "me", href: "/me", label: "Me" };
 const CLUB_PATHS = ["/clubs", "/reads"];
 const ME_PATHS = [
@@ -74,7 +73,7 @@ function SiteNav() {
     id: "books",
     label: user ? "Discover" : "Books",
     // Signed out, Writers has a place of its own in the header.
-    current: inAny(pathname, user ? BOOKS_PATHS : BOOKS_PATHS.filter((p) => p !== WRITERS.href)),
+    current: inAny(pathname, user ? BOOKS_PATHS : BOOKS_PATHS.filter((p) => p !== "/writers")),
     groups: booksGroups(Boolean(user)),
     panel: <BooksPanel signedIn={Boolean(user)} />,
   };
@@ -89,7 +88,7 @@ function SiteNav() {
     : [
         discover,
         link(CLUBS, CLUB_PATHS),
-        link(WRITERS, [WRITERS.href]),
+        ...WRITERS_LINKS.map((w) => link({ id: "writers", ...w }, [w.href])),
         link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 
@@ -160,7 +159,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
           links={[
             { to: "/books", label: "All books" },
             { to: "/awards", label: "Award winners" },
-            { to: "/writers", label: "Writers" },
+            ...WRITERS_LINKS.map((w) => ({ to: w.href, label: w.label })),
             { to: "/search", label: "Search" },
           ]}
         />

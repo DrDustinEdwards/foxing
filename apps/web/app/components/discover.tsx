@@ -4,6 +4,7 @@ import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { CoverImage } from "~/components/cover-image";
+import { WRITERS_LINKS } from "~/components/nav/header-panels";
 import { SearchBox } from "~/components/search-box";
 import { Button } from "~/components/ui";
 import { bookHref, readPath } from "~/lib/book-href";
@@ -16,10 +17,10 @@ export type ShortBook = {
 };
 
 const WAYS = [
-  ["#books", "Everything"],
-  ["/clubs", "Clubs"],
-  ["/writers", "Writers"],
-] as const;
+  { href: "#books", label: "Everything" },
+  { href: "/clubs", label: "Clubs" },
+  ...WRITERS_LINKS,
+];
 
 /** The top of Discover: the search, the three ways in, and what is starting, short, or new. */
 export function Discover({
@@ -36,7 +37,7 @@ export function Discover({
       <div className="cap-stack fx-discover-top" data-gap="4">
         <SearchBox />
         <nav aria-label="What to look for" className="cap-cluster" data-gap="3">
-          {WAYS.map(([href, label]) => (
+          {WAYS.map(({ href, label }) => (
             <Link key={href} to={href} className="cap-chip">
               {label}
             </Link>
