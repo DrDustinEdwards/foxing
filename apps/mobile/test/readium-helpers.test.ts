@@ -11,7 +11,6 @@ import {
   toSoftTint,
 } from "../components/reader/readium-helpers";
 
-vi.mock("@/lib/chapter-start", () => import("../lib/chapter-start"));
 vi.mock("@/lib/epub-content", () => ({
   getChapterText: async () => "one two three four five six",
 }));
