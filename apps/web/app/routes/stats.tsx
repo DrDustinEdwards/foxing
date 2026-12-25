@@ -1,5 +1,5 @@
 import { goalIsCurrent } from "@foxing/client";
-import { goalsRepo, views } from "@foxing/core";
+import { goalsRepo, localDate, views } from "@foxing/core";
 import { StatsView } from "~/components/reading/stats-view";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/stats";
@@ -12,10 +12,11 @@ export function meta() {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, user, profile } = await requireProfile(context, request);
   const [stats, goals] = await Promise.all([
-    views.stats(db, user.id),
+    views.stats(db, user.id, Date.now(), profile),
     goalsRepo.goalsWithProgress(db, user.id, profile.timezone),
   ]);
-  const now = new Date();
+  // The period is the one on the reader's own calendar, as their goals and /today count it, not the server's UTC one.
+  const now = localDate(Date.now(), profile.timezone);
   return {
     ...stats,
     goals: goals

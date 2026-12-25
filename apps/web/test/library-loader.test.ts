@@ -1,4 +1,5 @@
-import { libraryRepo, schema, views } from "@foxing/core";
+import { goalIsCurrent } from "@foxing/client";
+import { libraryRepo, localDate, schema, views } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, seedAuthUser, seedBook, wipe } from "./test-api";
 
@@ -65,5 +66,21 @@ describe("shelf detail", () => {
     await seedAuthUser("u_other");
     const shelf = await libraryRepo.createShelf(db(), "u_owner", { name: "Private" });
     expect(await views.shelfDetail(db(), "u_other", shelf.id)).toBeNull();
+  });
+});
+
+describe("the goals on /stats", () => {
+  it("keeps this year's goal through the reader's own New Year's Eve", () => {
+    // 11:30 pm on December 31 in Chicago is already January 1 in UTC.
+    const at = Date.parse("2027-01-01T05:30:00Z");
+    const goal = { periodType: "year", year: 2026 };
+    expect(goalIsCurrent(goal, new Date(at))).toBe(false);
+    expect(goalIsCurrent(goal, localDate(at, "America/Chicago"))).toBe(true);
+    expect(
+      goalIsCurrent(
+        { periodType: "month", year: 2026, month: 12 },
+        localDate(at, "America/Chicago"),
+      ),
+    ).toBe(true);
   });
 });

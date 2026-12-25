@@ -156,10 +156,15 @@ export async function finishedSpread(
   };
 }
 
-export async function stats(db: Db, userId: string, now = Date.now()): Promise<W.ReadingStats> {
+export async function stats(
+  db: Db,
+  userId: string,
+  now = Date.now(),
+  known?: Pick<profilesRepo.Profile, "timezone"> | null,
+): Promise<W.ReadingStats> {
   // Every bucket is a day in the reader's own timezone, as the streak is: `day` is that calendar day's UTC
   // midnight, so a client reading it as a UTC date gets the reader's date.
-  const profile = await profilesRepo.getProfileById(db, userId);
+  const profile = known ?? (await profilesRepo.getProfileById(db, userId));
   const tz = profile?.timezone ?? null;
   const today = localDay(now, tz) * DAY_MS;
   const year = new Date(today).getUTCFullYear();
