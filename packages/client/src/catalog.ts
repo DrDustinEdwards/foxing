@@ -79,10 +79,14 @@ export function useRecommendations<S extends W.Recommendations | undefined = und
   );
 }
 
+/** Asks the AI for fresh picks. `agree` first records the reader's one-time yes to AI help, the step shown when `consentRequired`. */
 export function useRefreshRecommendations() {
   const api = useApi();
-  return useWrite<void, W.Recommendations>({
-    write: () => api.post<W.Recommendations>("/recommendations"),
+  return useWrite<{ agree: true } | void, W.Recommendations>({
+    write: async (vars) => {
+      if (vars?.agree) await api.post("/companion/consent");
+      return api.post<W.Recommendations>("/recommendations");
+    },
     invalidates: () => [keys.recommendations],
   });
 }

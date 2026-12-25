@@ -6,6 +6,7 @@ import {
   useSetBookStatus,
 } from "@foxing/client";
 import { bookDate } from "@foxing/client/book-date";
+import { AI_PICKS_CONSENT } from "@foxing/client/sharing";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { SHELF_LABELS } from "@foxing/types";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,16 @@ export default function FindNextBookScreen() {
                 <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandText }}>
                   Plus tunes these to you with AI-personalized reasons.
                 </Text>
+              </View>
+            ) : null}
+            {data.consentRequired ? (
+              <View className="mb-4" style={{ gap: 8 }}>
+                <Line>{AI_PICKS_CONSENT}</Line>
+                <Button
+                  label="Agree and continue"
+                  disabled={refresh.pending}
+                  onPress={() => refresh.fire({ agree: true })}
+                />
               </View>
             ) : null}
             <Problem error={refresh.error ?? setBookStatus.error} />
