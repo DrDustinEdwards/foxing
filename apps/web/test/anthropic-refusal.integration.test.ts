@@ -54,3 +54,25 @@ it("holds a piece the model will not read", async () => {
     reason: "other",
   });
 });
+
+it("sends low effort to the fast and the standard model, and turns thinking off only when asked", async () => {
+  const sent: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return Response.json({ id: "m", type: "message", content: [], stop_reason: "refusal", usage });
+  });
+  const ask = anthropicStructured(keyed)!;
+  const schema = { type: "object", properties: {} };
+  await expect(ask(args, schema)).rejects.toThrow();
+  await expect(
+    ask({ ...args, model: companion.resolveModel("standard") }, schema),
+  ).rejects.toThrow();
+  await expect(ask({ ...args, thinking: false }, schema)).rejects.toThrow();
+
+  expect(sent.map((b) => [b.model, (b.output_config as { effort?: string }).effort])).toEqual([
+    ["claude-haiku-5-5", "low"],
+    ["claude-sonnet-5-6", "low"],
+    ["claude-haiku-5-5", "low"],
+  ]);
+  expect(sent.map((b) => b.thinking)).toEqual([undefined, undefined, { type: "disabled" }]);
+});

@@ -1,5 +1,5 @@
 // The Worker's companion model callers, on site-runtime's Anthropic caller. A reply that did not finish throws here, so nothing stores it as complete. Null with no key.
-import { MODEL_IDS, messages, stream, structured } from "@dustinedwards/site-runtime/anthropic";
+import { messages, stream, structured } from "@dustinedwards/site-runtime/anthropic";
 import { recordAiOutcome } from "@dustinedwards/site-runtime/health";
 import { companion } from "@foxing/core";
 
@@ -14,14 +14,15 @@ function outcome(env: Env) {
 }
 
 // Sonnet 5.6 always thinks, and thinking spends output tokens: `low` keeps a reader's answer quick and inside its output cap (the
-// Sonnet 5.6 migration guide's step for code that ran without thinking). Haiku refuses the effort setting with a 400.
+// Sonnet 5.6 migration guide's step for code that ran without thinking). Haiku 5.5 takes `low` too, Anthropic's level for chat
+// and short, high-volume requests (effort docs).
 function request(args: companion.CompanionCallArgs) {
   return {
     model: args.model,
     max_tokens: args.maxTokens,
     system: args.system,
     messages: args.messages,
-    ...(args.model === MODEL_IDS.fast ? {} : { output_config: { effort: "low" } }),
+    output_config: { effort: "low" },
     ...(args.thinking === false ? { thinking: { type: "disabled" as const } } : {}),
   };
 }
