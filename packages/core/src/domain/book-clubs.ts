@@ -93,7 +93,6 @@ export async function createBookClub(
     ...ownColumns(input),
     name: input.name,
     description: input.about,
-    coverUrl: input.coverUrl,
     visibility: input.visibility,
     memberApproval: input.memberApproval,
     publishedAt: new Date(),

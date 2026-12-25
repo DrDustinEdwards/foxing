@@ -1,6 +1,5 @@
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
 import { z } from "zod";
-import { webUrl } from "./web-url";
 import { diaryVisibility, reactionTarget, reportReason, reportTarget } from "../enums";
 
 // diary_entries is THE review + rating home. rating_half is 1-10 halves (0.5-5 stars);
@@ -36,7 +35,6 @@ export type UpdateDiaryInput = z.infer<typeof updateDiaryInput>;
 export const createListInput = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(4000).nullable().optional(),
-  coverUrl: webUrl().nullable().optional(),
   isPublic: z.boolean().optional(),
 });
 
@@ -44,7 +42,6 @@ export const updateListInput = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(4000).nullable().optional(),
-    coverUrl: webUrl().nullable().optional(),
     isPublic: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });

@@ -23,8 +23,6 @@ interface ProfileFields {
   displayName?: string | null;
   bio?: string | null;
   favoriteGenres?: string[];
-  avatarUrl?: string | null;
-  backdropUrl?: string | null;
   timezone?: string | null;
 }
 

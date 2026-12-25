@@ -286,7 +286,6 @@ export interface CreateReleaseInput {
   author?: string;
   description?: string;
   language: string;
-  coverUrl?: string;
   aiAllowed: boolean;
   rights: RightsInput;
 }

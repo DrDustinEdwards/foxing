@@ -7,7 +7,6 @@ export interface MyProfile extends ReadProfileFields {
   username: string;
   displayName: string | null;
   avatarUrl: string | null;
-  backdropUrl: string | null;
   bio: string | null;
   favoriteGenres: string[];
   subscriptionTier: "free" | "plus";

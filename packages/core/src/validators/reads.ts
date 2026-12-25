@@ -30,7 +30,6 @@ const price = z.object({
 const readFields = {
   title: z.string().trim().min(1).max(120),
   about: z.string().max(READ_TEXT_MAX),
-  coverUrl: webUrl(),
   bookId: z.string().min(1),
   visibility: clubVisibility,
   memberApproval: z.boolean(),
@@ -57,7 +56,6 @@ export const updateReadInput = wire<W.UpdateReadInput>()(
     .object({
       ...readFields,
       about: readFields.about.nullable(),
-      coverUrl: readFields.coverUrl.nullable(),
       seatLimit: readFields.seatLimit.nullable(),
       startsOn: ymd.nullable(),
       pace: pace.nullable(),
@@ -75,7 +73,6 @@ const clubFields = {
   price: price.extend({ kind: z.enum(["once", "monthly", "yearly"]) }),
   name: readFields.title,
   about: readFields.about,
-  coverUrl: readFields.coverUrl,
   visibility: readFields.visibility,
   memberApproval: readFields.memberApproval,
   goalBooks: z.number().int().min(1).max(366),
@@ -105,7 +102,6 @@ export const updateBookClubInput = wire<W.UpdateBookClubInput>()(
       ...clubFields,
       price: clubFields.price.nullable(),
       about: clubFields.about.nullable(),
-      coverUrl: clubFields.coverUrl.nullable(),
       goalBooks: clubFields.goalBooks.nullable(),
       rules: clubFields.rules.nullable(),
       welcome: clubFields.welcome.nullable(),

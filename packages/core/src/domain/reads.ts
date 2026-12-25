@@ -84,7 +84,6 @@ function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const set: Partial<typeof clubs.$inferInsert> = {
     name: input.title,
     description: input.about,
-    coverUrl: input.coverUrl,
     currentBookId: input.bookId,
     visibility: input.visibility,
     memberApproval: input.memberApproval,

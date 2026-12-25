@@ -198,7 +198,6 @@ export interface AddWantedInput {
 export interface CreateBookClubInput {
   name: string;
   about?: string;
-  coverUrl?: string;
   visibility?: "public" | "private";
   memberApproval?: boolean;
   /** Books the club means to finish this year. */
@@ -218,12 +217,11 @@ export interface CreateBookClubInput {
 
 /** Null clears a field. */
 export type UpdateBookClubInput = Partial<
-  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks" | "rules" | "welcome" | "price">
+  Omit<CreateBookClubInput, "about" | "goalBooks" | "rules" | "welcome" | "price">
 > & {
   rules?: string | null;
   welcome?: string | null;
   about?: string | null;
-  coverUrl?: string | null;
   goalBooks?: number | null;
   price?: SetPrice<"once" | "monthly" | "yearly"> | null;
   websiteUrl?: string | null;

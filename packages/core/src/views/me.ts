@@ -47,7 +47,6 @@ export function myProfile(p: Profile, plusFrom: string | null): W.MyProfile {
     username: p.username,
     displayName: p.displayName,
     avatarUrl: p.avatarUrl,
-    backdropUrl: p.backdropUrl,
     bio: p.bio,
     favoriteGenres: p.favoriteGenres ?? [],
     subscriptionTier: p.subscriptionTier === "plus" ? "plus" : "free",

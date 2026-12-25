@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { CHAPTER_LIMIT, FILE_CHAPTER_LIMIT } from "../domain/chapters";
-import { webUrl } from "./web-url";
 
 export const chapterTitle = z.string().trim().min(1).max(300);
 
@@ -29,7 +28,6 @@ export const createListingInput = z.object({
     .trim()
     .regex(/^97[89]\d{10}$/)
     .optional(),
-  coverUrl: webUrl(500).optional(),
   chapters: z
     .array(z.object({ title: chapterTitle }))
     .min(1)
