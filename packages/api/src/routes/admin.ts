@@ -9,6 +9,8 @@ import {
   catalogRepo,
   clubsRepo,
   deleteAccount,
+  diaryDomain,
+  diaryRepo,
   releasesDomain,
   writersDomain,
   uploadFilesOf,
@@ -384,9 +386,13 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   } else {
     const closed = await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id);
     found(!!closed);
-    // A message let through reaches its reader only now, so now is when they are told.
+    // A message let through reaches its reader only now, so now is when they are told; a review let through reaches the feed now.
     if (closed?.released?.targetType === "message")
       await messagesDomain.tellReleased(c.get("db"), closed.released.targetId);
+    if (closed?.released?.targetType === "book_review") {
+      const entry = await diaryRepo.getEntryById(c.get("db"), closed.released.targetId);
+      await diaryDomain.announce(c.get("db"), entry);
+    }
   }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
