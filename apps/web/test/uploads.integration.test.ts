@@ -295,7 +295,7 @@ describe("uploaded books", () => {
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()
       .update(schema.profiles)
-      .set({ subscriptionTier: "plus" })
+      .set({ subscriptionTier: "plus", aiConsentAt: new Date() })
       .where(eq(schema.profiles.id, owner));
     let prompt = "";
     const caller = async (asked: unknown) => {
