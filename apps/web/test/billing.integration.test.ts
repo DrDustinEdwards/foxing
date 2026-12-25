@@ -1,6 +1,6 @@
 // Plus on the web, through Stripe.
 import { env } from "cloudflare:test";
-import { billing, ordersDomain, ordersRepo, schema } from "@foxing/core";
+import { billing, ordersDomain, ordersRepo, paymentsRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -79,6 +79,18 @@ describe("Plus", () => {
     const open = (await db().select().from(schema.orders)).filter((o) => o.status === "pending");
     expect(open).toHaveLength(1);
     expect(f.asked.sessions).toMatchObject([{ idempotencyKey: `checkout:${open[0].id}` }]);
+  });
+
+  it("stamps a checkout nobody finished when the sweep closes it", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await post(f, "/billing/checkout", "reader", { plan: "monthly" });
+    const made = new Date(Date.now() - 2 * DAY);
+    await db().update(schema.orders).set({ createdAt: made, updatedAt: made });
+    const now = new Date();
+    expect(await paymentsRepo.expireStaleOrders(db(), now)).toBe(1);
+    const [order] = await db().select().from(schema.orders);
+    expect(order).toMatchObject({ status: "expired", updatedAt: now });
   });
 
   it("closes a checkout whose key was spent before a setting changed, so the next press works", async () => {
