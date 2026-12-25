@@ -471,9 +471,9 @@ describe("the Stripe client", () => {
 });
 
 describe("billing with no Stripe keys", () => {
-  it("answers that payments are not available, not a server error", () => {
-    expect(() =>
+  it("answers that payments are not available, not a server error", async () => {
+    await expect(
       notConfiguredBilling().createPortalSession({ customerId: "c", returnUrl: "r" }),
-    ).toThrow(expect.objectContaining({ status: 503 }));
+    ).rejects.toMatchObject({ status: 503 });
   });
 });

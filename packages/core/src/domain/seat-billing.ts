@@ -26,6 +26,7 @@ export function seatBilling(m: Money, isAdmin: (email: string) => boolean): Seat
     },
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
     refundsDue: (readId, why, userId) => refundsDue(m.db, readId, why, userId),
+    buyerLeaves: (userId) => orders.endBuyerBilling(m, userId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
     refundTicket: (meetingId, userId) => clubMoney.refundTicket(m, meetingId, userId),
     closeMeetingBilling: (meetingId) => clubMoney.closeMeetingBilling(m, meetingId),
