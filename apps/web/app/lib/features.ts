@@ -168,6 +168,8 @@ export const NOT_OPEN: (Feature & { needs: string })[] = [
     needs: "A walk through it on the live site",
     pages: ["write", "write/new", "write/:id"],
   },
+  // No link offers these until they open: then put Writers back in the header, the Books panel, the footer, Discover's ways,
+  // and the search palette.
   {
     text: "Writers' pages: followers, memberships, support, and selling the finished ebook",
     needs: "A walk through it on the live site, and a writer's payout proven with Stripe Connect",

@@ -18,10 +18,9 @@ export type ShortBook = {
 const WAYS = [
   ["#books", "Everything"],
   ["/clubs", "Clubs"],
-  ["/writers", "Writers"],
 ] as const;
 
-/** The top of Discover: the search, the three ways in, and what is starting, short, or new. */
+/** The top of Discover: the search, the ways in, and what is starting, short, or new. */
 export function Discover({
   reads,
   short,

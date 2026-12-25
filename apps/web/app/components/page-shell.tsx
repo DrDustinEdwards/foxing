@@ -21,11 +21,10 @@ import { Container, FormError } from "./ui";
 
 // The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
 // Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
-// Book of the Month, and writers inside Discover. The footer alone links the Journal.
+// and Book of the Month inside Discover. The footer alone links the Journal.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
-const WRITERS = { id: "writers", href: "/writers", label: "Writers" };
 const ME = { id: "me", href: "/me", label: "Me" };
 const CLUB_PATHS = ["/clubs", "/reads"];
 const ME_PATHS = [
@@ -73,8 +72,7 @@ function SiteNav() {
   const discover: HeaderSection = {
     id: "books",
     label: user ? "Discover" : "Books",
-    // Signed out, Writers has a place of its own in the header.
-    current: inAny(pathname, user ? BOOKS_PATHS : BOOKS_PATHS.filter((p) => p !== WRITERS.href)),
+    current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
     panel: <BooksPanel signedIn={Boolean(user)} />,
   };
@@ -89,7 +87,6 @@ function SiteNav() {
     : [
         discover,
         link(CLUBS, CLUB_PATHS),
-        link(WRITERS, [WRITERS.href]),
         link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 
@@ -160,7 +157,6 @@ function SiteFooter({ username }: { username: string | undefined }) {
           links={[
             { to: "/books", label: "All books" },
             { to: "/awards", label: "Award winners" },
-            { to: "/writers", label: "Writers" },
             { to: "/search", label: "Search" },
           ]}
         />

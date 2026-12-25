@@ -17,7 +17,6 @@ const PUBLIC_LINKS = [
   { to: "/books", label: "Browse books" },
   { to: "/awards", label: "Award winners" },
   { to: "/picks", label: "Celebrity picks" },
-  { to: "/writers", label: "Writers" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [
