@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
+import { uuid } from "expo";
 import { Alert } from "react-native";
 
 export type SyncResource =
@@ -39,15 +40,8 @@ export type SyncTransport = (path: string, init: RequestInit) => Promise<Respons
 
 const MAX_BATCH = 500;
 
-const ID_ALPHABET = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict";
-/** The id a new row is saved under, made here so it can be written before the server answers. */
-export function clientId(): string {
-  let out = "";
-  for (let i = 0; i < 21; i++) {
-    out += ID_ALPHABET[Math.floor(Math.random() * ID_ALPHABET.length)];
-  }
-  return out;
-}
+/** The id a new row is saved under, made here so it can be written before the server answers: a random UUID from the phone's own generator. */
+export const clientId = (): string => uuid.v4();
 
 /** Throws when the storage cannot be read, so nothing is written over a queue that was not seen. */
 async function readQueue(key: string): Promise<SyncOp[]> {
@@ -74,6 +68,10 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   chain = next.catch(() => undefined);
   return next;
 }
+
+/** How many writes are still waiting on the phone. */
+export const queued = (key: string): Promise<number> =>
+  exclusive(async () => (await readQueue(key)).length);
 
 /** `key` is where the signed-in reader's queue is kept. */
 export async function enqueue(

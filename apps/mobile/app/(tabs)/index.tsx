@@ -34,6 +34,7 @@ import { TabHead } from "@/components/ui/tab-head";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
+import { ErrorState } from "@/components/ui/error-state";
 import { Fonts } from "@/constants/fonts";
 import { bodyChapters } from "@/lib/chapters";
 import { readerPath } from "@/lib/chapter-start";
@@ -147,19 +148,7 @@ export default function Today() {
         </View>
 
         {today.isPending ? <ActivityIndicator color={colors.brandUi} /> : null}
-        {today.isError && !today.data ? (
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 15,
-              color: colors.textSecondary,
-              marginHorizontal: 20,
-              marginBottom: 12,
-            }}
-          >
-            Couldn't load today. Pull down to try again.
-          </Text>
-        ) : null}
+        {today.isError && !today.data ? <ErrorState query={today} /> : null}
 
         {due && target ? (
           <TonightCard

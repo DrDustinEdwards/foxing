@@ -66,7 +66,7 @@ function IntroEditor({
         accessibilityLabel={`Intro to ${title}`}
         placeholder="What to look for in this chapter. Readers see it when the chapter opens."
         placeholderTextColor={colors.textSecondary}
-        style={[inputStyle(colors), { height: 130, textAlignVertical: "top" }]}
+        style={[inputStyle(colors), { minHeight: 130, textAlignVertical: "top" }]}
       />
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Button
@@ -130,12 +130,15 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
           : "Dates are on your clock; each reader sees them on theirs."}
       </Line>
       {book.isError ? (
-        <Problem error="The book's chapters did not load. Pull down to try again." />
+        <>
+          <Problem error="The book's chapters did not load." />
+          <Button label="Try again" quiet onPress={() => void book.refetch()} />
+        </>
       ) : null}
       {book.isPending ? <Line tone="dim">Loading the book's chapters…</Line> : null}
       {rows.map(({ id, title, was, opened, on, at, fact, introOpen }) => {
         return (
-          <View key={id} className="" style={{ gap: 6, paddingBottom: 10 }}>
+          <View key={id} style={{ gap: 6, paddingBottom: 10 }}>
             <Check
               label={title}
               on={on}
@@ -166,8 +169,10 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
                   style={{
                     fontFamily: Fonts.uiMedium,
                     fontSize: 14,
+                    lineHeight: 18,
                     color: colors.brandText,
-                    paddingVertical: 6,
+                    // 44 tall with its line.
+                    paddingVertical: 13,
                   }}
                 >
                   {hasIntro(id) ? "Edit intro" : "Write intro"}

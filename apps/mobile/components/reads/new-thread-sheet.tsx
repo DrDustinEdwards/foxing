@@ -1,7 +1,7 @@
 import { useCreateThread } from "@foxing/client";
 import { useState } from "react";
 import { View } from "react-native";
-import { Check, TextField } from "@/components/ui/form-parts";
+import { Check, TextField, WRITING_MAX } from "@/components/ui/form-parts";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { SPOILER_SWITCH } from "@/components/ui/spoiler-gate";
 
@@ -58,7 +58,7 @@ export function NewThreadSheet({
         value={opening}
         onChangeText={setOpening}
         placeholder="Set the scene for the discussion…"
-        maxLength={20_000}
+        maxLength={WRITING_MAX}
       />
       <View>
         <Check label={SPOILER_SWITCH} on={hasSpoilers} onChange={setHasSpoilers} />

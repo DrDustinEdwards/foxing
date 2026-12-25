@@ -16,7 +16,7 @@ import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { queryClient, queueWrite } from "@/lib/api";
-import { queuedNote, useAllMyNotes } from "@/lib/reader-data";
+import { changeNote, queuedNote, useAllMyNotes } from "@/lib/reader-data";
 import { relativeTime } from "@/lib/relative-time";
 import { shareText } from "@/lib/share-file";
 import { clientId } from "@/lib/sync-queue";
@@ -55,22 +55,21 @@ const sourceOf = (e: Entry) =>
     : (e.sourceTitle ?? "Unknown book");
 
 // Writes go through the sync queue, so an entry made with no connection is kept and shows at once.
-const patchEntries = (fn: (list: Entry[], first: boolean) => Entry[]) =>
+const showEntry = (added: Entry) =>
   queryClient.setQueryData<InfiniteData<W.MyNotesPage>>(
     keys.myAnnotations(TYPES.join(",")),
     (all) =>
       all
-        ? { ...all, pages: all.pages.map((p, i) => ({ ...p, notes: fn(p.notes, i === 0) })) }
+        ? {
+            ...all,
+            pages: all.pages.map((p, i) => (i === 0 ? { ...p, notes: [added, ...p.notes] } : p)),
+          }
         : // Nothing loaded yet (opened with no connection): the entry still shows.
-          { pages: [{ notes: fn([], true), nextCursor: null }], pageParams: [null] },
+          { pages: [{ notes: [added], nextCursor: null }], pageParams: [null] },
   );
 
-const removeEntry = (id: string) =>
-  confirmRemove("entry", true, () => {
-    void queueWrite({ resource: "annotation", verb: "delete", id }).then((kept) => {
-      if (kept) patchEntries((list) => list.filter((e) => e.id !== id));
-    });
-  });
+const removeEntry = (entry: Entry) =>
+  confirmRemove("entry", true, () => void changeNote(entry, null));
 
 export default function CommonplaceScreen() {
   const colors = useColors();
@@ -168,12 +167,12 @@ function EntryCard({ e }: { e: Entry }) {
             color={e.visibility === "private" ? colors.textSecondary : colors.info}
             size={14}
           />
-          <Line tone="dim" size={11}>
+          <Line tone="dim" size={12}>
             {AUDIENCE[e.visibility]} · {relativeTime(e.createdAt)}
           </Line>
         </View>
         <Pressable
-          onPress={() => removeEntry(e.id)}
+          onPress={() => removeEntry(e)}
           hitSlop={12}
           className="p-1"
           accessibilityRole="button"
@@ -212,7 +211,7 @@ function AddEntry({ onClose }: { onClose: () => void }) {
       chapterTitle: null,
       sourceTitle: entry.sourceTitle ?? null,
     };
-    patchEntries((list, first) => (first ? [added, ...list] : list));
+    showEntry(added);
     onClose();
   }
 

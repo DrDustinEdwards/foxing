@@ -82,7 +82,7 @@ function Payouts({ adult }: { adult: boolean }) {
       <View style={{ gap: 8 }}>
         <Line tone="strong" size={15}>
           {account.isPending
-            ? "Loading..."
+            ? "Loading…"
             : !status
               ? "Your payout account did not load. Pull down to try again."
               : PAYOUTS_WORDS[status]}

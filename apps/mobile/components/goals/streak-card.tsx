@@ -32,7 +32,7 @@ export function StreakCard({ streak }: { streak: W.Streak | null }) {
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
               {streak?.longestStreak ?? 0}
             </Text>
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
               longest
             </Text>
           </View>

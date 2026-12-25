@@ -98,14 +98,18 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
     if (!session) return;
     const url = stripeUrlOrNull(session.url);
     if (!url) return setCardProblem("The payment page did not open. Try again.");
-    // Android answers as soon as the browser opens, so the page is read again when the reader comes back from it.
-    const back = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
-      back.remove();
-      void queries.invalidateQueries({ queryKey: keys.reads });
-    });
+    const reread = () => void queries.invalidateQueries({ queryKey: keys.reads });
+    // Android answers as soon as the browser opens, so there the page is read again when the reader comes back from it;
+    // iOS answers when its browser closes, and needs no listener left behind.
+    if (Platform.OS === "android") {
+      const back = AppState.addEventListener("change", (state) => {
+        if (state !== "active") return;
+        back.remove();
+        reread();
+      });
+    }
     await WebBrowser.openBrowserAsync(url);
-    if (Platform.OS === "ios") void queries.invalidateQueries({ queryKey: keys.reads });
+    if (Platform.OS === "ios") reread();
   }
 
   return (

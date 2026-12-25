@@ -1,11 +1,12 @@
 import JSZip from "jszip";
 import { beforeEach, expect, test, vi } from "vitest";
 
-let book = "";
+let book = new ArrayBuffer(0);
 const readFile = vi.fn(async () => book);
-vi.mock("expo-file-system/legacy", () => ({
-  EncodingType: { Base64: "base64" },
-  readAsStringAsync: readFile,
+vi.mock("expo-file-system", () => ({
+  File: class {
+    arrayBuffer = readFile;
+  },
 }));
 vi.mock("@/lib/book-file", () => ({ bookFileOnPhone: (key: string) => key }));
 
@@ -16,7 +17,8 @@ async function pack(opf: string) {
   zip.file("META-INF/container.xml", `<rootfile media-type="x" full-path='OPS/book.opf'/>`);
   zip.file("OPS/book.opf", opf);
   zip.file("OPS/text/chapter 1.xhtml", "<html><head><title>No</title></head><p>One.</p></html>");
-  book = await zip.generateAsync({ type: "base64" });
+  zip.file("OPS/text/Tom & Huck.xhtml", "<p>Two.</p>");
+  book = await zip.generateAsync({ type: "arraybuffer" });
 }
 
 beforeEach(() => {
@@ -36,6 +38,13 @@ test("a chapter is found by its href, whichever quotes and prefix the package fi
   await getChapterText("b2", "text/none.xhtml");
   await getChapterText("b1", "text/none.xhtml");
   expect(readFile).toHaveBeenCalledTimes(3);
+});
+
+test("a path in the package file is XML text, so its ampersand is read as one", async () => {
+  await pack(
+    `<item id="c2" href="text/Tom%20&amp;%20Huck.xhtml"/><spine><itemref idref="c2"/></spine>`,
+  );
+  expect(await getChapterText("b1", "OPS/text/Tom%20&%20Huck.xhtml")).toBe("Two.");
 });
 
 test("a book that lists no chapters is an error, not a book of empty ones", async () => {

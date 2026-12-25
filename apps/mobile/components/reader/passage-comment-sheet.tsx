@@ -96,14 +96,7 @@ export function PassageCommentSheet({
       header={
         <>
           <SheetCloseBar onClose={onClose}>Passage discussion</SheetCloseBar>
-          <View
-            className="mx-4 mb-2 p-3 rounded-lg"
-            style={{
-              backgroundColor: colors.fill,
-              borderRadius: 8,
-              padding: 10,
-            }}
-          >
+          <View className="mx-4 mb-2 p-3 rounded-lg" style={{ backgroundColor: colors.fill }}>
             <Text
               style={{
                 fontFamily: Fonts.bookItalic,

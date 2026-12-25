@@ -227,7 +227,7 @@ export default function ReadsScreen() {
           return (
             <Line size={14} style={{ marginBottom: 16 }}>
               {finding.isPending
-                ? "Loading..."
+                ? "Loading…"
                 : finding.isError
                   ? "The list did not load. Pull down to try again."
                   : narrowed

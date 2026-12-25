@@ -2,14 +2,7 @@ import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import {
-  BookmarkSimple,
-  ClockCounterClockwise,
-  ListBullets,
-  MapPin,
-  NavigationArrow,
-  Trash,
-} from "phosphor-react-native";
+import { BookmarkSimple, ListBullets, MapPin, NavigationArrow, Trash } from "phosphor-react-native";
 import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -142,11 +135,9 @@ export function GoToSheet({
             {loading ? (
               <ActivityIndicator color={colors.brandUi} />
             ) : bookmarks.length === 0 ? (
-              <EmptyState
-                icon={<BookmarkSimple color={colors.brandUi} size={28} />}
-                title="No bookmarks yet"
-                body="The bookmark at the top of the page saves your place."
-              />
+              <Line tone="dim">
+                No bookmarks yet. The bookmark at the top of the page saves your place.
+              </Line>
             ) : (
               bookmarks.map((b) => (
                 <View key={b.id} className={`${CARD} flex-row items-center mb-2`}>
@@ -185,11 +176,7 @@ export function GoToSheet({
           </SectionBlock>
           <SectionBlock title="Recent" inset={4}>
             {history.length === 0 ? (
-              <EmptyState
-                icon={<ClockCounterClockwise color={colors.brandUi} size={28} />}
-                title="Nowhere yet"
-                body="The places you read in this book show here."
-              />
+              <Line tone="dim">Nowhere yet. The places you read in this book show here.</Line>
             ) : (
               <>
                 {history.map((e, i) => (

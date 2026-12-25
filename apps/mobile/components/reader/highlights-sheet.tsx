@@ -96,7 +96,7 @@ export function HighlightsSheet({
                   borderRadius: 13,
                   backgroundColor: highlightSwatch(colors, c),
                   borderWidth: color === c ? 3 : 1,
-                  borderColor: color === c ? colors.textPrimary : "transparent",
+                  borderColor: color === c ? colors.textPrimary : colors.textSecondary,
                 }}
               />
             ))}

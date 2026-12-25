@@ -298,6 +298,26 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(del2.results[0]).toMatchObject({ status: "skipped", reason: "missing_ok" });
   });
 
+  it("a word marked mastered on the phone is an update of the whole word", async () => {
+    await seedUser("alice");
+    const word = { word: "foxing", definition: "n." };
+    await push("alice", [
+      { id: "v-1", resource: "vocabulary", verb: "create", clientTs: 100, payload: word },
+    ]);
+    const marked = await push("alice", [
+      {
+        id: "v-1",
+        resource: "vocabulary",
+        verb: "update",
+        clientTs: 200,
+        payload: { ...word, mastered: true },
+      },
+    ]);
+    expect(marked.results[0]).toMatchObject({ status: "applied", action: "update" });
+    const [row] = await db().select().from(schema.vocabulary);
+    expect(row).toMatchObject({ word: "foxing", mastered: true });
+  });
+
   it("sessions are append-only: a create sticks, an update is a no-op", async () => {
     await seedUser("alice");
     await seedBook("b1");

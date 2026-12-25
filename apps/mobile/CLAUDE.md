@@ -14,11 +14,12 @@ Links are typed: a path a function builds is an `Href`, never `as never`.
 
 ## Layout primitives
 
-All mobile screens use `<Screen>` (`components/ui/screen.tsx`); all sheets use
+Every screen uses `<Screen>` (`components/ui/screen.tsx`) but the reader
+(`app/reader/[id].tsx`), whose page runs edge to edge under its own bars; all sheets use
 `<SheetScaffold>` (`components/ui/sheet-scaffold.tsx`). Keyboard handling is
 `react-native-keyboard-controller` only (`KeyboardProvider` is mounted at the
 app root). Never hand-roll `SafeAreaView`/`edges`/`KeyboardAvoidingView` or
-manual `useSafeAreaInsets` padding in a screen or sheet -- the primitives own
+manual `useSafeAreaInsets` padding in a screen or sheet: the primitives own
 the safe-area insets and the single keyboard layer. Never nest a `ScrollView`
 inside `SheetScaffold` (its `KeyboardAwareScrollView` is the only scroller; pass
 `scroll={false}` for fixed content).
@@ -39,5 +40,5 @@ from the app; the key stays on the server.
 
 ## Builds
 
-EAS only -- Dustin watches the dashboard. Don't poll long-running cloud
+EAS only: Dustin watches the dashboard. Don't poll long-running cloud
 builds from this session.

@@ -13,7 +13,6 @@ export function PickRow({
   large,
   trailing,
   onPress,
-  onLongPress,
 }: {
   book: { title: string; author: string; coverUrl: string | null };
   date?: string;
@@ -21,14 +20,12 @@ export function PickRow({
   large?: boolean;
   trailing?: ReactNode;
   onPress: () => void;
-  onLongPress?: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      onLongPress={onLongPress}
       className="flex-row"
       style={{ gap: 12 }}
     >

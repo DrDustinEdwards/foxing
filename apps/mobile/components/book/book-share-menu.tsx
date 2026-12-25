@@ -23,6 +23,7 @@ export function BookShareMenu({
       params: {
         type,
         bookId: book.id,
+        bookSlug: book.slug,
         bookTitle: book.title,
         author: book.author,
         coverUrl: book.coverUrl ?? "",

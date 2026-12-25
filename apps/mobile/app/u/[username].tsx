@@ -177,13 +177,13 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                 }}
                 numberOfLines={4}
               >
-                "{h.selectedText}"
+                “{h.selectedText}”
               </Text>
               {h.bookTitle ? (
                 <Text
                   style={{
                     fontFamily: Fonts.ui,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: colors.textSecondary,
                     marginTop: 6,
                   }}

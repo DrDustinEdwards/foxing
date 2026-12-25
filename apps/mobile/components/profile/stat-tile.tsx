@@ -3,11 +3,7 @@ import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";
 import { Title } from "@/components/ui/title";
 import { Fonts } from "@/constants/fonts";
-
-const compact = new Intl.NumberFormat(undefined, {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+import { shortCount } from "@/lib/words";
 
 export function StatTile({
   value,
@@ -23,7 +19,7 @@ export function StatTile({
   const inside = (
     <>
       <Title size={48} accessibilityRole="text">
-        {value === undefined ? "…" : compact.format(value)}
+        {value === undefined ? "…" : shortCount(value)}
       </Title>
       <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {label}

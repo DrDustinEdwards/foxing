@@ -63,7 +63,7 @@ export default function ReadScreen() {
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
               <LinkLine size={15} onPress={() => router.push(bookPath(read.book!))}>
-                {read.book.title} by {read.book.author}
+                {[read.book.title, read.book.author].filter(Boolean).join(" by ")}
               </LinkLine>
             ) : null}
             {read.about ? (
@@ -126,7 +126,7 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
               {c.title}
             </Text>
             {c.opensAt ? (
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
                 {dayText(c.opensAt)}
               </Text>
             ) : null}
@@ -178,7 +178,7 @@ function ChapterRow({
         </Text>
         {group ? <Line tone="dim">{group}</Line> : null}
       </View>
-      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
         {state}
       </Text>
     </CardRow>

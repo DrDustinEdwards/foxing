@@ -47,6 +47,7 @@ function Section<T extends { id: string }>({
         <Button
           quiet
           label={open ? `Hide ${beforeLabel.toLowerCase()}` : `${beforeLabel} (${before.length})`}
+          expanded={open}
           onPress={() => setOpen(!open)}
         />
       ) : null}

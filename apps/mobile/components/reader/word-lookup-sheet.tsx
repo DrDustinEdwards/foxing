@@ -107,7 +107,7 @@ export function WordLookupSheet({
               From{" "}
               <Text
                 accessibilityRole="link"
-                className="underline"
+                style={{ textDecorationLine: "underline" }}
                 onPress={() => void Linking.openURL(entry.credit.url)}
               >
                 {entry.credit.source}
@@ -115,7 +115,7 @@ export function WordLookupSheet({
               , shortened.{" "}
               <Text
                 accessibilityRole="link"
-                className="underline"
+                style={{ textDecorationLine: "underline" }}
                 onPress={() => void Linking.openURL(entry.credit.licenseUrl)}
               >
                 {entry.credit.license}

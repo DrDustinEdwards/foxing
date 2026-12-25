@@ -144,8 +144,9 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       owned.filter((c) => c.candidates.length > 0).map((c) => [c.clubId, successorOf(c)]),
     );
     if (!(await del.run({ successors }))) return;
-    // The account is already deleted on the server, so a sign-out that fails here still clears this device.
-    await signOutAndClear().catch(() => clearDevice());
+    // The account is already deleted on the server: nothing unsent has anywhere to go, and a sign-out that fails here
+    // still clears this device.
+    await signOutAndClear(true).catch(() => clearDevice());
   };
 
   return (

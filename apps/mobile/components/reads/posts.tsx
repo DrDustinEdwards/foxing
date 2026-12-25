@@ -27,6 +27,7 @@ import {
   ShowMore,
   confirmRemove,
   whenText,
+  WRITING_MAX,
 } from "@/components/ui/form-parts";
 import { PostCard } from "@/components/reads/post-card";
 import { Button } from "@/components/ui/button";
@@ -111,12 +112,7 @@ export function usePosts(
         <View key={post.id}>
           {card(post, false)}
           {replies.length > 0 ? (
-            <View
-              accessibilityLabel={`Replies to ${personName(post.author)}`}
-              style={{ marginLeft: 24 }}
-            >
-              {replies.map((r) => card(r, true))}
-            </View>
+            <View style={{ marginLeft: 24 }}>{replies.map((r) => card(r, true))}</View>
           ) : null}
         </View>
       ))}
@@ -254,7 +250,7 @@ function Composer({
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label ?? "Add a reply"}
             multiline
-            maxLength={20_000}
+            maxLength={WRITING_MAX}
             autoFocus={edited !== null}
             style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
           />
@@ -264,7 +260,7 @@ function Composer({
               accessibilityLabel="Add a picture"
               hitSlop={6}
               onPress={() => void addPhoto()}
-              className="w-10 h-10 items-center justify-center"
+              className="w-11 h-11 items-center justify-center"
             >
               <ImageSquare color={colors.textSecondary} size={22} />
             </Pressable>
@@ -274,7 +270,7 @@ function Composer({
             onPress={() => void send()}
             disabled={!content || pending}
             accessibilityLabel={edited ? "Save" : "Send"}
-            className="w-10 h-10 rounded-lg items-center justify-center"
+            className="w-11 h-11 rounded-lg items-center justify-center"
             style={{ backgroundColor: content ? colors.brandUi : colors.bgDisabled }}
           >
             {pending ? (

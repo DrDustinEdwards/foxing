@@ -73,7 +73,7 @@ function Publish({
         </Line>
       ) : null}
       <Button
-        label={publish.pending ? "Publishing..." : "Publish"}
+        label={publish.pending ? "Publishing…" : "Publish"}
         disabled={needs.length > 0 || publish.pending}
         onPress={() => publish.fire({ readId })}
       />

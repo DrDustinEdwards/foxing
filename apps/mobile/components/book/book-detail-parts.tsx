@@ -45,7 +45,7 @@ export function ExpandableText({ text }: { text: string }) {
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((v) => !v)}
-          hitSlop={12}
+          hitSlop={15}
         >
           <Text
             style={{

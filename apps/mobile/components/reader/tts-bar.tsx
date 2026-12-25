@@ -31,7 +31,9 @@ export function TtsBar({
   onClose: () => void;
 }) {
   const colors = useColors();
-  const [sentences, setSentences] = useState(() => splitSentences(start.text));
+  const [sentences, setSentences] = useState(() =>
+    splitSentences(start.text, Speech.maxSpeechInputLength),
+  );
   const [index, setIndex] = useState(() => sentenceAt(sentences, start.progression));
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -71,7 +73,7 @@ export function TtsBar({
     setPlaying(true);
     setFailed(false);
     show(list, i);
-    Speech.speak(list[i]!.slice(0, Speech.maxSpeechInputLength), {
+    Speech.speak(list[i]!, {
       rate,
       // Only a well-formed code is passed; anything else leaves the device default.
       ...(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? { language } : {}),
@@ -91,7 +93,7 @@ export function TtsBar({
   async function turnChapter(ask: number, rate: number) {
     const next = await host.current.onChapterEnd().catch(() => null);
     if (ask !== asked.current) return;
-    const list = splitSentences(next?.text ?? "");
+    const list = splitSentences(next?.text ?? "", Speech.maxSpeechInputLength);
     if (list.length > 0) {
       setSentences(list);
       speak(list, 0, rate);

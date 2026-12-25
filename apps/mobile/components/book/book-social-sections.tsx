@@ -5,7 +5,7 @@ import { Fonts } from "@/constants/fonts";
 import { ReportButton } from "@/components/safety/report-button";
 import { SectionHeading, ExpandableText } from "@/components/book/book-detail-parts";
 import { CARD } from "@/components/ui/card";
-import { personName } from "@foxing/client/read-words";
+import { count, personName } from "@foxing/client/read-words";
 import { RatingStars } from "@/components/book/rating-stars";
 import { SpoilerGate } from "@/components/ui/spoiler-gate";
 
@@ -69,12 +69,12 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
                   <Text
                     style={{
                       fontFamily: Fonts.ui,
-                      fontSize: 11,
+                      fontSize: 12,
                       color: colors.textSecondary,
                       marginTop: 6,
                     }}
                   >
-                    Highlighted by {h.count} readers
+                    Highlighted by {count(h.count, "reader")}
                   </Text>
                 </View>
               );

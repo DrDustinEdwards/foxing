@@ -38,13 +38,22 @@ const light = {
   error: "#8D253F",
   info: "#2B6391",
 
-  hlAmberT: "#5C3A00",
-  hlAuburnT: "#5A1E08",
-  hlYellowT: "#554B07",
-  hlSageT: "#133520",
-  hlCobaltT: "#133656",
-  hlCrimsonT: "#4F1223",
-  hlPurpleT: "#361C54",
+  /**
+   * A highlight's own color: its swatch, and the mark on the page, which Readium paints at about a third of this strength. The
+   * book's words on that mark are at least 9:1. A swatch is told from white by its outline, which yellow and amber need.
+   */
+  hlAmber: "#E8A000",
+  hlAuburn: "#C8521E",
+  hlYellow: "#E6CF00",
+  hlSage: "#3F9A62",
+  hlCobalt: "#2F7FC0",
+  hlCrimson: "#C93A5E",
+  hlPurple: "#8656C8",
+
+  /** Behind the initial of a reader with no picture, the same in both schemes: ink on lilac and gold, white on teal. */
+  avatarLilac: "#CBB8E6",
+  avatarGold: "#E4B53E",
+  avatarTeal: "#1E5561",
 
   tooltipBg: "#1B1B1D",
   tooltipText: "#F3F3F1",
@@ -83,13 +92,17 @@ const dark = {
   error: "#E46872",
   info: "#70A6DB",
 
-  hlAmberT: "#F5C060",
-  hlAuburnT: "#F0A070",
-  hlYellowT: "#F4E47B",
-  hlSageT: "#72CA9A",
-  hlCobaltT: "#70A6DB",
-  hlCrimsonT: "#E46872",
-  hlPurpleT: "#B58DE2",
+  hlAmber: "#F5C060",
+  hlAuburn: "#F0A070",
+  hlYellow: "#F4E47B",
+  hlSage: "#72CA9A",
+  hlCobalt: "#70A6DB",
+  hlCrimson: "#E46872",
+  hlPurple: "#B58DE2",
+
+  avatarLilac: "#CBB8E6",
+  avatarGold: "#E4B53E",
+  avatarTeal: "#1E5561",
 
   tooltipBg: "#F3F3F1",
   tooltipText: "#131314",

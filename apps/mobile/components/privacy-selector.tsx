@@ -27,7 +27,6 @@ const OPTIONS: Array<{
 
 export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelectorProps) {
   const colors = useColors();
-  const padY = dense ? 6 : 8;
   const padX = dense ? 10 : 14;
   const fontSize = dense ? 12 : 13;
   return (
@@ -39,6 +38,8 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
     >
       {OPTIONS.filter((o) => o.id !== "read" || readId).map((o) => {
         const active = o.id === value;
+        // Selected is the text color with the surface on it, as on Pill and SegmentTabs.
+        const color = active ? colors.bgSurface : colors.textSecondary;
         return (
           <Pressable
             key={o.id}
@@ -47,25 +48,15 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
             accessibilityState={{ checked: active }}
             className="flex-row items-center justify-center rounded-lg"
             style={{
-              paddingVertical: padY,
+              minHeight: 44,
               paddingHorizontal: padX,
-              backgroundColor: active ? colors.textPrimary : colors.bgSurface,
+              // It sits on a white card (the reader's pill, a highlight), where an unpicked one needs its own shade to be seen.
+              backgroundColor: active ? colors.textPrimary : colors.fill,
               gap: 6,
             }}
           >
-            <o.Icon
-              color={active ? colors.brandText : colors.textSecondary}
-              size={dense ? 13 : 14}
-            />
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize,
-                color: active ? colors.brandText : colors.textSecondary,
-              }}
-            >
-              {o.label}
-            </Text>
+            <o.Icon color={color} size={dense ? 13 : 14} />
+            <Text style={{ fontFamily: Fonts.uiMedium, fontSize, color }}>{o.label}</Text>
           </Pressable>
         );
       })}

@@ -1,3 +1,4 @@
+import { sentence } from "@/lib/words";
 import { CARD } from "@/components/ui/card";
 import { useBookChapters } from "@foxing/client";
 import { count } from "@foxing/client/read-words";
@@ -65,8 +66,9 @@ export function TonightCard({
           {book.coverUrl ? (
             <Pressable
               style={{ width: "42%" }}
-              accessibilityRole="link"
-              accessibilityLabel={book.title}
+              // The title beside it is the link a screen reader hears; this is the same one for a thumb.
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
               onPress={onBook}
             >
               <CoverBox uri={book.coverUrl} width="100%" />
@@ -130,7 +132,7 @@ export function TonightCard({
               chapters={chapters}
               read={read}
               picked={chosen ? tonight.length : 0}
-              label={`${book.title} as ${chapters.length} chapters drawn by length`}
+              label={`${book.title}: ${Math.max(0, read)} of ${chapters.length} chapters read, drawn by length`}
             />
             <View className="flex-row justify-between" style={{ gap: 12 }}>
               <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
@@ -138,7 +140,7 @@ export function TonightCard({
               </Text>
               {left > 0 ? (
                 <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
-                  {readingTime(left).replace("about", "About")} left
+                  {sentence(readingTime(left))} left
                 </Text>
               ) : null}
             </View>

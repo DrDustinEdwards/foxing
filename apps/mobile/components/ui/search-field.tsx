@@ -47,7 +47,7 @@ export function SearchField({
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           onPress={() => onChangeText("")}
-          hitSlop={12}
+          hitSlop={15}
         >
           <XIcon color={colors.textSecondary} size={14} />
         </Pressable>

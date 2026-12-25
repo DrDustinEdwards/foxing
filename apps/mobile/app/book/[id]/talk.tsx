@@ -135,7 +135,7 @@ function ChapterRow({ chapter: c, onOpen }: { chapter: W.ForumChapter; onOpen: (
           {c.title}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary, marginTop: 4 }}
         >
           {line}
         </Text>

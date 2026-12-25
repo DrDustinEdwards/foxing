@@ -1,6 +1,7 @@
 import { bookDate } from "@foxing/client/book-date";
 import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
+import { Radius } from "@/constants/shape";
 import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
@@ -81,7 +82,7 @@ export function PersonResult({
   const colors = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="link"
       onPress={onPress}
       className="flex-row items-center p-2 mb-1 rounded-lg"
     >
@@ -94,7 +95,7 @@ export function PersonResult({
           {hit.displayName}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
           numberOfLines={1}
         >
           @{hit.username}
@@ -161,7 +162,7 @@ function IconResult({
         style={{
           width: 36,
           height: 36,
-          borderRadius: 8,
+          borderRadius: Radius,
           backgroundColor: colors.bgSunken,
           alignItems: "center",
           justifyContent: "center",
@@ -178,7 +179,7 @@ function IconResult({
           {title}
         </Text>
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
           numberOfLines={1}
         >
           {subtitle}

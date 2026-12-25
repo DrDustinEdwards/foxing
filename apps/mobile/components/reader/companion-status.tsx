@@ -34,8 +34,7 @@ export function CompanionStatus({
       accessibilityRole="button"
       onPress={onPress}
       disabled={companion.pending}
-      hitSlop={8}
-      style={{ marginTop: 8, alignSelf: "flex-start" }}
+      style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
     >
       <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandText }}>
         {label}

@@ -15,6 +15,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 vi.mock("@sentry/react-native", () => ({ captureException: reported, captureMessage: reported }));
+vi.mock("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 
 const { enqueue, flush, shareAgain } = await import("../lib/sync-queue");

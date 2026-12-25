@@ -2,7 +2,7 @@ import { useCompanion, useCreatePost, useMeetingThread } from "@foxing/client";
 import { useEffect, useRef, useState } from "react";
 import { CompanionStatus } from "@/components/reader/companion-status";
 import { Button } from "@/components/ui/button";
-import { confirmAct, Line, TextField } from "@/components/ui/form-parts";
+import { confirmAct, Line, TextField, WRITING_MAX } from "@/components/ui/form-parts";
 import { FormSheet } from "@/components/ui/form-sheet";
 
 /** The draft is kept while the page is open, whether or not the sheet is: only the leader asks for another. */
@@ -112,7 +112,7 @@ export function DiscussionStarterSheet({
       <TextField
         label="Questions"
         tall={180}
-        maxLength={20_000}
+        maxLength={WRITING_MAX}
         value={opening}
         onChangeText={setOpening}
         placeholder="What do you want to discuss?"

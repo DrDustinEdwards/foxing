@@ -33,7 +33,7 @@ export function BookTile({
         {book.title}
       </Text>
       <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+        style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
         numberOfLines={1}
       >
         {book.author}

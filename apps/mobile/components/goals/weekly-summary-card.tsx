@@ -3,18 +3,19 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionBlock } from "@/components/ui/section-label";
 import { CARD } from "@/components/ui/card";
+import { weekdayText } from "@/components/ui/form-parts";
 
 /** Minutes read on each of the last seven days. */
 export function WeeklySummaryCard({ days }: { days: { day: number; minutes: number }[] }) {
   const colors = useColors();
   const most = Math.max(1, ...days.map((d) => d.minutes));
-  const weekday = (day: number, style: "narrow" | "long") =>
-    new Date(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: style });
   return (
     <SectionBlock title="Minutes read, last 7 days" inset={0}>
       <View
         accessible
-        accessibilityLabel={days.map((d) => `${weekday(d.day, "long")}, ${d.minutes}`).join("; ")}
+        accessibilityLabel={days
+          .map((d) => `${weekdayText(d.day, "long")}, ${d.minutes}`)
+          .join("; ")}
         className={`${CARD} p-4`}
       >
         <View className="flex-row justify-between" style={{ height: 100, marginBottom: 6 }}>
@@ -38,10 +39,10 @@ export function WeeklySummaryCard({ days }: { days: { day: number; minutes: numb
         <View className="flex-row justify-between" style={{ marginTop: 2 }}>
           {days.map((d) => (
             <View key={d.day} style={{ flex: 1, alignItems: "center" }}>
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
-                {weekday(d.day, "narrow")}
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
+                {weekdayText(d.day, "narrow")}
               </Text>
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
                 {d.minutes}
               </Text>
             </View>

@@ -35,7 +35,7 @@ export function Byline({
       </Text>
       <Text
         numberOfLines={1}
-        style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}
+        style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}
       >
         {meta}
       </Text>

@@ -4,6 +4,7 @@ import {
   closestPosition,
   decodeLocator,
   encodeLocator,
+  isOneWord,
   samePassage,
   sentenceAt,
   splitSentences,
@@ -11,7 +12,6 @@ import {
   toSoftTint,
 } from "../components/reader/readium-helpers";
 
-vi.mock("@/lib/chapter-start", () => import("../lib/chapter-start"));
 vi.mock("@/lib/epub-content", () => ({
   getChapterText: async () => "one two three four five six",
 }));
@@ -83,4 +83,25 @@ test("a jump lands on the nearest position", () => {
 test("a page's words are unknown until the chapter's positions are", async () => {
   expect(await chapterWordsPerPage("k", "a", [])).toBe(0);
   expect(await chapterWordsPerPage("k", "a", [at("a", 0), at("a", 0.1), at("b", 0.2)])).toBe(3);
+});
+
+test("a sentence longer than a voice takes comes in pieces cut between words, with none of it left out", () => {
+  const long = "one two three four five six seven.";
+  expect(splitSentences(`Short. ${long}`, 12)).toEqual([
+    "Short.",
+    "one two",
+    "three four",
+    "five six",
+    "seven.",
+  ]);
+  expect(splitSentences(long)).toEqual([long]);
+});
+
+test.each([
+  ["foxing", true],
+  ["a passage of words", false],
+  ["読書", true],
+  ["吾輩は猫である。名前はまだ無い。", false],
+])("whether %s is one word", (text, word) => {
+  expect(isOneWord(text)).toBe(word);
 });

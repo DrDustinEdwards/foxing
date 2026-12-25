@@ -36,7 +36,7 @@ export function RecentHighlightsSection({
             <Text
               style={{
                 fontFamily: Fonts.ui,
-                fontSize: 11,
+                fontSize: 12,
                 color: colors.textSecondary,
                 marginTop: 6,
               }}

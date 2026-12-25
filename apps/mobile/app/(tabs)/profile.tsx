@@ -13,7 +13,7 @@ import {
   useStats,
 } from "@foxing/client";
 import { useState } from "react";
-import { Alert, View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { type Href, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { CARD } from "@/components/ui/card";
@@ -22,7 +22,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { bookPath } from "@/lib/book-path";
-import { signOutAndClear } from "@/lib/sign-out";
+import { signOut } from "@/lib/sign-out";
 import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { Button } from "@/components/ui/button";
 import { ReadingCard } from "@/components/profile/reading-card";
@@ -71,14 +71,6 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [plus, setPlus] = useState(false);
   const reading = useLibrary("reading").data?.pages[0].books[0];
-
-  const signOut = async () => {
-    try {
-      await signOutAndClear();
-    } catch {
-      Alert.alert("Couldn't sign out", "Check your connection and try again.");
-    }
-  };
 
   const rows = (items: [string, Href, (number | string)?][]) => (
     <CardRows>
