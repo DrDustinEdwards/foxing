@@ -1,5 +1,5 @@
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { inList, type Db } from "../db";
+import { inList, insertChunks, type Db } from "../db";
 import {
   type ClubMeeting,
   type ClubMeetingRsvp,
@@ -199,10 +199,11 @@ export async function createMeetings(
   createdBy: string,
   rows: MeetingValues[],
 ): Promise<ClubMeeting[]> {
-  return db
-    .insert(clubMeetings)
-    .values(rows.map((row) => ({ ...row, clubId, createdBy })))
-    .returning();
+  const [first, ...rest] = insertChunks(
+    rows.map((row) => ({ ...row, clubId, createdBy })),
+    (some) => db.insert(clubMeetings).values(some).returning(),
+  );
+  return first ? (await db.batch([first, ...rest])).flat() : [];
 }
 
 export async function getMeetingById(db: Db, id: string): Promise<ClubMeeting | null> {

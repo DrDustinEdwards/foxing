@@ -16,7 +16,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { customAlphabet, nanoid } from "nanoid";
 import { type Db, inList, insertChunks, likeContains } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
@@ -78,7 +78,7 @@ export async function bookClubIds(db: Db, ids: string[]): Promise<Set<string>> {
   const rows = await db
     .select({ id: clubs.id })
     .from(clubs)
-    .where(and(inArray(clubs.id, ids), isBookClub));
+    .where(and(inList(clubs.id, ids), isBookClub));
   return new Set(rows.map((r) => r.id));
 }
 
@@ -234,11 +234,12 @@ export const countActiveMembers = (db: Db, clubId: string) =>
   countSeats(db, clubId, inArray(clubMembers.status, SEATED));
 
 /** A seat held for someone who has been let in and still has time to pay. */
-const held = (seat: typeof clubMembers, now: Date) =>
+type SeatColumns = { status: AnySQLiteColumn; payBy: AnySQLiteColumn };
+const held = (seat: SeatColumns, now: Date) =>
   and(eq(seat.status, "pending_payment"), gt(seat.payBy, now))!;
 
 /** The one test of a taken seat, for every write that counts them: a seated person's, or one still held for its payer. */
-export const takesSeat = (seat: typeof clubMembers, now: Date) =>
+export const takesSeat = (seat: SeatColumns, now: Date) =>
   or(inArray(seat.status, SEATED), held(seat, now))!;
 
 export const countHeldSeats = (db: Db, clubId: string, now: Date) =>

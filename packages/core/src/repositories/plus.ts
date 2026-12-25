@@ -13,7 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { Db } from "../db";
+import { type Db, inList } from "../db";
 import { orders, profiles } from "../schema";
 import { type Order, type Stmt, CANCELED, seatOrderOf } from "./orders";
 
@@ -60,7 +60,7 @@ export function moveStoreOrdersStmt(db: Db, from: string[], to: string): Stmt {
     .set({ userId: to, updatedAt: new Date() })
     .where(
       and(
-        inArray(orders.userId, from),
+        inList(orders.userId, from),
         eq(orders.kind, "plus"),
         inArray(orders.provider, STORES),
         sql`EXISTS (SELECT 1 FROM profiles WHERE id = ${to})`,

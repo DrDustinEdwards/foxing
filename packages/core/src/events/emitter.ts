@@ -1,9 +1,9 @@
 // emit(db, event, actor, payload) writes activity_events and/or notifications in one D1 batch. Events are emitted ONLY on core
 // write paths, never by clients, so web and mobile feeds stay in parity.
-import { and, inArray, ne } from "drizzle-orm";
+import { and, ne } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { StructuredCaller } from "../companion/client";
-import type { Db } from "../db";
+import { type Db, inList } from "../db";
 import { bellAllows } from "../domain/push";
 import { bookClubIds } from "../repositories/clubs";
 import { getBookById } from "../repositories/catalog/books";
@@ -246,7 +246,7 @@ async function pastTheBell(db: Db, all: NotificationWrite[]): Promise<Notificati
   const quiet = await db
     .select({ clubId: clubMembers.clubId, userId: clubMembers.userId, notify: clubMembers.notify })
     .from(clubMembers)
-    .where(and(inArray(clubMembers.clubId, groupIds), ne(clubMembers.notify, "all")));
+    .where(and(inList(clubMembers.clubId, groupIds), ne(clubMembers.notify, "all")));
   return all.filter((n) => {
     const bell = quiet.find((q) => q.clubId === groupOf(n) && q.userId === n.userId);
     return !bell || bellAllows(n.type, bell.notify);
