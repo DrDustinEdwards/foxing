@@ -233,9 +233,16 @@ async function countSeats(db: Db, clubId: string, ...which: SQL[]): Promise<numb
 export const countActiveMembers = (db: Db, clubId: string) =>
   countSeats(db, clubId, inArray(clubMembers.status, SEATED));
 
-/** Seats held for people who have been let in and still have time to pay. */
+/** A seat held for someone who has been let in and still has time to pay. */
+const held = (seat: typeof clubMembers, now: Date) =>
+  and(eq(seat.status, "pending_payment"), gt(seat.payBy, now))!;
+
+/** The one test of a taken seat, for every write that counts them: a seated person's, or one still held for its payer. */
+export const takesSeat = (seat: typeof clubMembers, now: Date) =>
+  or(inArray(seat.status, SEATED), held(seat, now))!;
+
 export const countHeldSeats = (db: Db, clubId: string, now: Date) =>
-  countSeats(db, clubId, eq(clubMembers.status, "pending_payment"), gt(clubMembers.payBy, now));
+  countSeats(db, clubId, held(clubMembers, now));
 
 export const countWaitlisted = (db: Db, clubId: string) =>
   countSeats(db, clubId, eq(clubMembers.status, "waitlisted"));
@@ -311,10 +318,7 @@ export async function setMemberStatus(
       and(
         eq(others.clubId, clubId),
         ne(others.userId, userId),
-        or(
-          inArray(others.status, SEATED),
-          and(eq(others.status, "pending_payment"), gt(others.payBy, new Date())),
-        ),
+        takesSeat(others, new Date()),
       ),
     );
   const [row] = await db

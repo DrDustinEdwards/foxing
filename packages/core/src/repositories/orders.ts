@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { nanoid } from "nanoid";
 import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
+import { takesSeat } from "./clubs";
 import { DAY_MS } from "../time";
 import {
   bookChapters,
@@ -284,9 +285,6 @@ export function insertPaymentStmt(
 
 // Seats
 
-/** The seat states that take one of a read's seats, a seat still being paid for included. */
-const TAKES_A_SEAT = sql`('active', 'past_due', 'pending_payment')`;
-
 /**
  * Holds a seat for someone on their way to pay: one statement, so the last seat cannot go to two people. False when the read is full
  * or the person's seat is in a state that may not pay (banned, waiting for approval, already seated).
@@ -308,7 +306,7 @@ export async function holdSeat(
     SELECT ${seat.clubId}, ${seat.userId}, 'pending_payment', 'member', ${payBy}, ${seat.ownCopy}, ${seat.shareEmail}, ${sharedAt}
     WHERE (SELECT max_members FROM clubs WHERE id = ${seat.clubId}) IS NULL
        OR (SELECT count(*) FROM club_members
-            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND status IN ${TAKES_A_SEAT})
+            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND ${takesSeat(clubMembers, new Date())})
           < (SELECT max_members FROM clubs WHERE id = ${seat.clubId})
     ON CONFLICT (club_id, user_id) DO UPDATE SET
       status = 'pending_payment',
