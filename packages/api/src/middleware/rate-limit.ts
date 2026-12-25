@@ -10,7 +10,7 @@ import type { Env } from "../types";
 
 /**
  * `read` is for reads that cost a whole file or table; `sync` for a push, which may carry megabytes; `suggest` for the answers
- * asked for as a reader types; `shop` for a checkout that needs no account, each one a request to Printful and to Stripe.
+ * asked for as a reader types, and a word looked up; `shop` for a checkout that needs no account, each one a request to Printful and to Stripe.
  */
 const PER_MINUTE = { write: 60, read: 60, sync: 20, companion: 20, suggest: 240, shop: 10 };
 

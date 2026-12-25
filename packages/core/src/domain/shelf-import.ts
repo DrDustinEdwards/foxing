@@ -2,7 +2,7 @@
 // kept as a book of the reader's own with a title and an author and nothing to read (source 'import'), so the record is whole. Nothing
 // here is announced to friends: a few hundred "finished" posts at once is not news.
 import { and, eq, notExists, sql } from "drizzle-orm";
-import type { ImportShelfResult, ImportShelfRow } from "@foxing/types";
+import { IMPORT_LIMIT, type ImportShelfResult, type ImportShelfRow } from "@foxing/types";
 import type { Db } from "../db";
 import { searchCatalog } from "../repositories/catalog/search";
 import { createEntry } from "../repositories/diary";
@@ -62,12 +62,21 @@ export async function importShelf(
   userId: string,
   rows: ImportShelfRow[],
   clubId?: string,
+  limit = IMPORT_LIMIT,
 ): Promise<ImportShelfResult> {
-  const result: ImportShelfResult = { matched: 0, kept: 0, already: 0, skipped: 0, club: 0 };
+  const result: ImportShelfResult = {
+    matched: 0,
+    kept: 0,
+    already: 0,
+    skipped: 0,
+    full: 0,
+    club: 0,
+  };
   const mine = await db
     .select({ id: books.id, title: books.title, author: books.author })
     .from(books)
     .where(and(eq(books.addedBy, userId), eq(books.source, "import")));
+  let kept = mine.length;
   const own = new Map(mine.map((b) => [key(b.title, b.author), b.id]));
 
   for (const row of rows) {
@@ -78,6 +87,10 @@ export async function importShelf(
     if (!bookId) {
       if (!isAllowed(row.title) || !isAllowed(row.author)) {
         result.skipped++;
+        continue;
+      }
+      if (kept >= limit) {
+        result.full++;
         continue;
       }
       const [made] = await db
@@ -93,6 +106,7 @@ export async function importShelf(
           addedBy: userId,
         })
         .returning({ id: books.id });
+      kept++;
       bookId = made.id;
       own.set(key(row.title, author), bookId);
     }

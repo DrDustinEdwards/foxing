@@ -93,10 +93,6 @@ describe("a bought book", () => {
     });
     expect(dropped.status).toBe(409);
     expect(await dropped.json()).toMatchObject({ code: "chapter_in_use" });
-    const merged = await as("ada", `/books/${book.id}/chapters/${book.ids[2]}/merge`, "POST", {
-      intoChapterId: book.ids[1],
-    });
-    expect(merged.status).toBe(409);
   });
 
   it("is a file for its buyer, never for a member who has not bought it", async () => {

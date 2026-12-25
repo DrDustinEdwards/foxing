@@ -64,7 +64,7 @@ export function Discover({
                     {plural(r.seatsTaken, "reader")}.
                   </p>
                   <Button to={readPath(r)} variant="secondary">
-                    {r.price ? "See the club" : "Join"}
+                    See the club
                   </Button>
                 </div>
               </li>

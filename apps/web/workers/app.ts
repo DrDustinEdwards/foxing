@@ -251,7 +251,7 @@ const site = defineSite<Env>({
   mode: import.meta.env.MODE,
   withSecurityHeaders,
   // Every HTML page leaves with no-transform, so the edge edits none and each keeps its ETag; a public page writes the
-  // Web Analytics beacon and the Search for Agents lines itself (app/root.tsx).
+  // Web Analytics beacon itself (app/root.tsx).
   untransformedPages: true,
   securityContact: HELLO_EMAIL,
   canonical: { host: "foxing.app" },

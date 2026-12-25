@@ -41,7 +41,7 @@ export function ChipRow({
 export function ClubBlock({ read, onPress }: { read: ReadCard; onPress: () => void }) {
   const colors = useColors();
   const starts = read.state === "open" && read.opensOn ? startsOn(read.opensOn) : "Reading now";
-  const action = read.price ? "See the club" : "Join";
+  const action = "See the club";
   return (
     <Pressable
       accessibilityRole="button"

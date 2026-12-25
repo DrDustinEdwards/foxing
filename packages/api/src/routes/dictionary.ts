@@ -1,7 +1,8 @@
-// The free word lookup: one answer from dictionary_words (Wiktionary's text, credited in every entry), no outside call.
+// The free word lookup, signed in or not: one answer from dictionary_words (Wiktionary's text, credited in every entry), no
+// outside call.
 import { dictionaryDomain, dictionaryRepo } from "@foxing/core";
 import { Hono } from "hono";
-import { requireSession } from "../http";
+import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
 export const dictionaryRoutes = new Hono<Env>();
@@ -10,8 +11,7 @@ export const dictionaryRoutes = new Hono<Env>();
 // kept: the word may be there after the next load.
 const BROWSER_CACHE = { "Cache-Control": "private, max-age=86400" };
 
-dictionaryRoutes.get("/dictionary/:word", async (c) => {
-  requireSession(c);
+dictionaryRoutes.get("/dictionary/:word", rateLimit("suggest"), async (c) => {
   const asked = c.req.query("language") ?? "";
   const language = /^[a-z]{2,3}$/.test(asked) ? asked : dictionaryDomain.DICTIONARY_LANGUAGE;
   const entry = await dictionaryRepo.lookup(c.get("db"), language, c.req.param("word"));

@@ -106,7 +106,7 @@ function SiteNav() {
     },
     user
       ? { id: "notifications", label: "Notifications", icon: BELL_ICON, href: "/notifications" }
-      : { id: "join", label: "Start reading", kind: "button", href: "/signup" },
+      : { id: "join", label: "Start reading", kind: "button", href: "/books" },
   ];
 
   return (

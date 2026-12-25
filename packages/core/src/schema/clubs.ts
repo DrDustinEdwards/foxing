@@ -193,6 +193,7 @@ export const clubPosts = sqliteTable(
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedReason: text("removed_reason"),
     imageKey: text("image_key"), // one picture, in MEDIA
+    imageAlt: text("image_alt"), // what its poster says is in it, for readers who cannot see it
     heldAt: ts("held_at"), // the screen was unsure: its writer sees it, marked as waiting, until a person looks
     createdAt: createdAt(),
     updatedAt: updatedAt(),

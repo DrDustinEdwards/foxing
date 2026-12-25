@@ -13,6 +13,7 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
+import { Field, INPUT } from "~/components/form-fields";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { Swap } from "~/components/swap";
 import { FormError, ShowMore, Waiting } from "~/components/ui";
@@ -113,6 +114,7 @@ function PostForm({
   const sendPhoto = useSendPostPhoto();
   const hydrated = useHydrated();
   const [problem, setProblem] = useState<string | null>(null);
+  const [picked, setPicked] = useState(false);
   const pending = create.pending || edit.pending || sendPhoto.pending;
   const error = (post ? edit : create).error ?? sendPhoto.error ?? problem;
   const id = `post-${post?.id ?? parent?.id ?? at.threadId}`;
@@ -140,9 +142,17 @@ function PostForm({
     }
     const done = post
       ? await edit.run({ ...at, postId: post.id, content, hasSpoiler })
-      : await create.run({ ...at, content, hasSpoiler, imageKey, parentPostId: parent?.id });
+      : await create.run({
+          ...at,
+          content,
+          hasSpoiler,
+          imageKey,
+          imageAlt: String(data.get("photo-alt") ?? ""),
+          parentPostId: parent?.id,
+        });
     if (!done) return;
     form.reset();
+    setPicked(false);
     if (!post) onSent();
     onDone?.();
   }
@@ -167,12 +177,30 @@ function PostForm({
         </p>
       </div>
       {photos && !post ? (
-        <div className="cap-field">
-          <label htmlFor={`${id}-photo`} className="block fx-field-label">
-            Add a picture (optional)
-          </label>
-          <input id={`${id}-photo`} type="file" name="photo" accept="image/*" />
-        </div>
+        <Field id={`${id}-photo`} label="Add a picture (optional)">
+          <input
+            id={`${id}-photo`}
+            type="file"
+            name="photo"
+            accept="image/*"
+            onChange={(e) => setPicked(!!e.target.files?.length)}
+          />
+        </Field>
+      ) : null}
+      {picked ? (
+        <Field
+          id={`${id}-photo-alt`}
+          label="Describe the picture (optional)"
+          help="For readers who cannot see it."
+        >
+          <input
+            id={`${id}-photo-alt`}
+            name="photo-alt"
+            maxLength={500}
+            aria-describedby={`${id}-photo-alt-help`}
+            className={INPUT}
+          />
+        </Field>
       ) : null}
       <label className="cap-cluster" data-gap="3">
         <input type="checkbox" name="spoiler" defaultChecked={post?.hasSpoiler} />
@@ -245,7 +273,7 @@ function Post({
               {p.hasPhoto ? (
                 <img
                   src={`/api/v1/posts/${p.id}/photo`}
-                  alt={`Posted by ${personName(p.author)}`}
+                  alt={p.imageAlt ?? `Posted by ${personName(p.author)}`}
                   aria-describedby={`post-text-${p.id}`}
                   loading="lazy"
                   className="fx-post-photo"

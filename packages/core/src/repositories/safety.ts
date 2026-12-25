@@ -134,7 +134,7 @@ const nothing = sql<string | null>`NULL`;
 const listText = sql<string>`${readingLists.title} || coalesce(char(10) || ${readingLists.description}, '')`;
 
 // `shared` is what makes a thing reportable when it can also be private. `read` is the read it was written in, whose leaders get
-// the report; `text` is what it says, kept with the report so the report still reads after the thing is edited or gone.
+// the report; `text` is what it says, kept with the report so it still reads after the thing is edited or gone (a post's as read-posts.ts postText).
 const TARGETS = {
   club_post: {
     table: clubPosts,
@@ -147,7 +147,7 @@ const TARGETS = {
       sql`NOT EXISTS (SELECT 1 FROM club_threads WHERE id = ${clubPosts.threadId} AND held_at IS NOT NULL)`,
     ),
     read: sql<string | null>`(SELECT club_id FROM club_threads WHERE id = ${clubPosts.threadId})`,
-    text: clubPosts.content,
+    text: sql<string>`${clubPosts.content} || coalesce(char(10, 10) || 'The picture: ' || ${clubPosts.imageAlt}, '')`,
   },
   club_thread: {
     table: clubThreads,

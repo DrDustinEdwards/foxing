@@ -192,7 +192,7 @@ export default function Reader() {
           },
         });
         break;
-      case "my-read":
+      case "club":
         if (read) router.push(`/reads/${read.id}`);
         break;
       case "listen":

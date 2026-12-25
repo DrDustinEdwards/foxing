@@ -68,7 +68,6 @@ export * from "./listings";
 export { importShelf } from "./shelf-import";
 export * from "./read-gate";
 export { bookFile } from "./book-file";
-export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";

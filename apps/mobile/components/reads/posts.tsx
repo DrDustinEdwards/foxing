@@ -28,6 +28,7 @@ import {
   confirmRemove,
   whenText,
   WRITING_MAX,
+  TextField,
 } from "@/components/ui/form-parts";
 import { PostCard } from "@/components/reads/post-card";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,7 @@ function Composer({
   const [hasSpoiler, setHasSpoiler] = useState(edited?.hasSpoiler ?? false);
   // Its key once it is sent: a post that then fails does not send the picture again.
   const [photo, setPhoto] = useState<{ file: File; imageKey?: string } | null>(null);
+  const [photoAlt, setPhotoAlt] = useState("");
   const [photoError, setPhotoError] = useState<string | null>(null);
   const pending = create.pending || edit.pending || sendPhoto.pending;
   const content = body.trim();
@@ -212,6 +214,7 @@ function Composer({
         content,
         hasSpoiler,
         imageKey: imageKey ?? undefined,
+        imageAlt: photoAlt,
         parentPostId,
       }))
     )
@@ -219,6 +222,7 @@ function Composer({
     setBody("");
     setHasSpoiler(false);
     setPhoto(null);
+    setPhotoAlt("");
     onDone(true);
   }
 
@@ -233,14 +237,31 @@ function Composer({
         ) : null}
         <Problem error={photoError ?? sendPhoto.error ?? create.error ?? edit.error} />
         {photo ? (
-          <View className="flex-row items-center" style={{ gap: 10 }}>
-            <Image
-              source={{ uri: photo.file.uri }}
-              accessibilityLabel="The picture you are adding"
-              className="w-14 h-14 rounded-lg"
+          <>
+            <View className="flex-row items-center" style={{ gap: 10 }}>
+              <Image
+                source={{ uri: photo.file.uri }}
+                alt="The picture you are adding"
+                className="w-14 h-14 rounded-lg"
+              />
+              <Button
+                quiet
+                label="Remove the picture"
+                onPress={() => {
+                  setPhoto(null);
+                  setPhotoAlt("");
+                }}
+              />
+            </View>
+            <TextField
+              label="Describe the picture (optional)"
+              help="For readers who cannot see it."
+              value={photoAlt}
+              onChangeText={setPhotoAlt}
+              maxLength={500}
+              autoCorrect
             />
-            <Button quiet label="Remove the picture" onPress={() => setPhoto(null)} />
-          </View>
+          </>
         ) : null}
         <View className="flex-row items-end gap-2">
           <TextInput

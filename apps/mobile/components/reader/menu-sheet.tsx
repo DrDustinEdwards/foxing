@@ -26,7 +26,7 @@ export type MenuAction =
   | "highlights"
   | "vocabulary"
   | "quote-card"
-  | "my-read"
+  | "club"
   | "listen"
   | "sleep-timer";
 
@@ -92,10 +92,7 @@ export function MenuSheet({
   const companion = view === "companion";
   const items: MenuItem[] = companion
     ? COMPANION
-    : [
-        ...SECONDARY,
-        ...(inRead ? [{ key: "my-read" as const, Icon: Users, label: "My read" }] : []),
-      ];
+    : [...SECONDARY, ...(inRead ? [{ key: "club" as const, Icon: Users, label: "Club" }] : [])];
 
   function select({ key, label }: MenuItem) {
     if (companion && locked) onUpgrade(label);

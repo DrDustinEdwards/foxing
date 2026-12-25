@@ -1,4 +1,4 @@
-import { keys, useVocabulary } from "@foxing/client";
+import { keys, useDeleteWord, useVocabulary } from "@foxing/client";
 import type { VocabularyWord } from "@foxing/types";
 import { useLocalSearchParams } from "expo-router";
 import { Check, TextAa } from "phosphor-react-native";
@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Heading, Line } from "@/components/ui/form-parts";
+import { confirmAct, Heading, Line, Problem } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { SearchField } from "@/components/ui/search-field";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { syncNow } from "@/lib/api";
 import { setMastered } from "@/lib/reader-data";
 
 export default function VocabularyScreen() {
@@ -98,6 +99,17 @@ function Context({ w }: { w: VocabularyWord }) {
 function Word({ w }: { w: VocabularyWord }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
+  const removal = useDeleteWord();
+  const remove = () =>
+    confirmAct({
+      title: `Remove ${w.word} from your words?`,
+      body: ["It cannot be brought back."],
+      action: "Remove",
+      cancelLabel: "Keep it",
+      destructive: true,
+      // A change to the word still queued on this phone goes first: sent later, it would make the word again.
+      perform: () => void syncNow().then(() => removal.run({ id: w.id })),
+    });
   return (
     <View className={`${CARD} p-4`} style={{ gap: 8 }}>
       <Pressable
@@ -136,6 +148,8 @@ function Word({ w }: { w: VocabularyWord }) {
             quiet
             onPress={() => void setMastered(w, !w.mastered)}
           />
+          <Button label="Remove" quiet disabled={removal.pending} onPress={remove} />
+          <Problem error={removal.error} />
         </>
       ) : null}
     </View>

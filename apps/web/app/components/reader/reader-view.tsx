@@ -214,7 +214,7 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const chapterIndex = chapterAt(props.chapters, place?.href);
-  const companion = useReaderHelp(bookId, read?.id);
+  const companion = useReaderHelp(bookId, read?.id, () => requireSignIn("askSignIn"));
   usePageKeys(
     engine,
     !!(panel || companion.panel || editing || attribution || open?.kind === "draft"),
@@ -277,7 +277,7 @@ export function ReaderView(props: ReaderViewProps) {
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={toggleBookmark}
         bookmarked={!!bookmark}
-        onAsk={() => requireSignIn("askSignIn") && companion.open()}
+        onAsk={() => companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
         counts={layerCounts(others, popular, !!read)}
@@ -372,9 +372,8 @@ export function ReaderView(props: ReaderViewProps) {
             }}
             explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
             onExplain={() => {
-              if (!requireSignIn(isDefinable(open.quote) ? "signIn" : "askSignIn")) return;
-              companion.open(open.quote);
               close();
+              companion.open(open.quote);
             }}
             onDismiss={close}
           />

@@ -20,6 +20,10 @@ import {
 import { changeHeld, queueHeld, screen } from "./screen";
 import { assertAllowed } from "./word-filter";
 
+/** All a post says, its picture's description too, for the person answering a held one. */
+const postText = (content: string, imageAlt: string | null) =>
+  imageAlt ? `${content}\n\nThe picture: ${imageAlt}` : content;
+
 export async function createPost(
   db: Db,
   actor: EventActor,
@@ -29,7 +33,8 @@ export async function createPost(
 ): Promise<{ post: W.ReadPostItem } & Told> {
   const { thread, write, gate } = await openThread(db, actor.userId, threadId);
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
-  assertAllowed(input.content);
+  const imageAlt = (input.imageKey && input.imageAlt) || null;
+  assertAllowed(input.content, imageAlt);
   const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
   const answers = parent && !parent.isRemoved && !parent.heldAt && parent.threadId === thread.id;
   if (input.parentPostId && !answers)
@@ -39,9 +44,9 @@ export async function createPost(
     if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
     await assertOwnPhoto(db, bucket, actor.userId, input.imageKey);
   }
-  const hold = await screen(db, actor, input.content);
+  const hold = await screen(db, actor, input.content, imageAlt);
   const post = await clubsRepo
-    .createPost(db, thread.id, actor.userId, { ...input, heldAt: hold?.at })
+    .createPost(db, thread.id, actor.userId, { ...input, imageAlt, heldAt: hold?.at })
     .catch((err) => {
       // Two posts sent at once with one picture: the first has it.
       throw isUniqueViolation(err) ? photoRefused() : err;
@@ -50,7 +55,7 @@ export async function createPost(
     type: "club_post",
     id: post.id,
     readId: thread.clubId,
-    text: input.content,
+    text: postText(input.content, imageAlt),
   });
 
   // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
@@ -109,6 +114,7 @@ export async function editPost(
   if (post.authorId !== userId) throw domainErrors.notFound("Post not found.");
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
   assertAllowed(input.content);
+  const text = postText(input.content, post.imageAlt);
   // New words are read by the screen as a new post's are. One it already holds stays held.
   const hold =
     !post.heldAt && input.content !== post.content ? await screen(db, actor, input.content) : null;
@@ -127,9 +133,9 @@ export async function editPost(
     type: "club_post",
     id: post.id,
     readId: thread.clubId,
-    text: input.content,
+    text,
   });
-  await changeHeld(db, userId, "club_post", post, { shared: true, text: input.content });
+  await changeHeld(db, userId, "club_post", post, { shared: true, text });
   return {
     post: (await postItems(db, userId, [row]))[0],
     readId: thread.clubId,

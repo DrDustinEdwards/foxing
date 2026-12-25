@@ -28,10 +28,10 @@ export default function About() {
             the pages of old books, the kind that have been carried, marked, and remembered.
           </p>
           <p className="fx-about-text">
-            The catalog is public-domain literature, browsable and searchable. Track what you're
-            reading, mark what you've finished, and follow the picks worth reading, from award
-            winners to celebrity book clubs. Read with other people too, in a book club or one book
-            at a time.
+            The catalog is literature in the public domain in the United States, browsable and
+            searchable. Track what you're reading, mark what you've finished, and follow the picks
+            worth reading, from award winners to celebrity book clubs. Read with other people too,
+            in a book club or one book at a time.
           </p>
           <p className="fx-about-text">
             Run by {BUSINESS_NAME}. Email{" "}

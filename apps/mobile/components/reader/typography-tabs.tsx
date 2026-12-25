@@ -30,7 +30,7 @@ const FONT_SIZES: Record<FontSizeStep, string> = {
 };
 
 const CANVASES: Record<CanvasTheme, string> = {
-  default: "Warm",
+  default: "Light",
   sepia: "Sepia",
   dark: "Dark",
   oled: "OLED",
