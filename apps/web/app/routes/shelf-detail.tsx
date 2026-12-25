@@ -1,3 +1,4 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { useShelf } from "@foxing/client";
 import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
@@ -36,9 +37,7 @@ export default function ShelfDetail({ loaderData }: Route.ComponentProps) {
         </div>
 
         <div className="cap-stack" data-gap="5">
-          <p className="cap-meta">
-            {books.length} {books.length === 1 ? "book" : "books"}
-          </p>
+          <p className="cap-meta">{plural(books.length, "book")}</p>
           {books.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
               No books yet.

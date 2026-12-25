@@ -135,7 +135,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
               {signedIn ? (
                 <CloseFriendToggle
                   userId={profile.id}
-                  name={profile.displayName ?? profile.username}
+                  name={name}
                   isClose={viewerHasAsCloseFriend}
                 />
               ) : null}

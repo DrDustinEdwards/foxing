@@ -16,7 +16,7 @@ import { absoluteUrl, buildMeta } from "~/lib/seo";
 import "~/styles/books.css";
 import type { Route } from "./+types/books";
 
-type Filters = {
+type BookFilters = {
   subject?: string;
   era?: string;
   length?: string;
@@ -24,7 +24,7 @@ type Filters = {
   page: number;
 };
 
-function parseFilters(url: URL): Filters {
+function parseFilters(url: URL): BookFilters {
   const p = url.searchParams;
   const sort = p.get("sort");
   return {
@@ -36,7 +36,7 @@ function parseFilters(url: URL): Filters {
   };
 }
 
-function query(filters: Filters, override: Partial<Record<string, string | null>>): string {
+function query(filters: BookFilters, override: Partial<Record<string, string | null>>): string {
   const base: Record<string, string | undefined> = {
     subject: filters.subject,
     era: filters.era,

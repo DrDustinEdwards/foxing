@@ -193,7 +193,8 @@ describe("a membership", () => {
     await putOn(book, { priceCents: 499 });
     await buySeat(f, id, "mem");
     await adult("admin");
-    const close = (body: object) => as("admin", `/admin/releases/${book.id}/close-page`, "POST", body);
+    const close = (body: object) =>
+      as("admin", `/admin/releases/${book.id}/close-page`, "POST", body);
     const reason = "Sold what it did not own.";
     const preview = await close({ reason });
     expect(preview.status).toBe(200);

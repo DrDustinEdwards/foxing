@@ -25,7 +25,7 @@ import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { opensInReader } from "@foxing/client/book-links";
-import { personName, readLine } from "@foxing/client/read-words";
+import { count, personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
 import { UpdateCard } from "~/components/update-card";
@@ -219,9 +219,7 @@ function SeatRead({
         {connected && others > 0 ? (
           <span className="fx-club-detail-label">
             <span aria-hidden="true" className="fx-club-detail-label-2" />
-            <span aria-live="polite">
-              {others === 1 ? "1 other person" : `${others} others`} here now
-            </span>
+            <span aria-live="polite">{count(others, "other person", "others")} here now</span>
           </span>
         ) : null}
       </p>
