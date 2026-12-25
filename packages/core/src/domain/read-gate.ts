@@ -337,6 +337,23 @@ async function groupGate(
   };
 }
 
+/** The seats this person holds in reads of a book that its writer leads: the seats that open the book's text and its file. */
+export async function writerSeats(db: Db, book: Pick<Book, "id" | "addedBy">, userId: string) {
+  if (!book.addedBy) return [];
+  const seats = await db
+    .select({ read: clubs, status: clubMembers.status, role: clubMembers.role })
+    .from(clubMembers)
+    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
+    .where(
+      and(
+        eq(clubMembers.userId, userId),
+        eq(clubs.currentBookId, book.id),
+        eq(clubs.creatorId, book.addedBy),
+      ),
+    );
+  return seats.map((s) => ({ read: s.read, ...seatState(s.read, s) })).filter((s) => s.seat);
+}
+
 /** The chapters of a book whose text a viewer may open: every one, or these ids. */
 export type BookAccess = "all" | ReadonlySet<string>;
 
@@ -368,18 +385,7 @@ export async function bookAccess(
   const onPage = open.size > 0 ? open : null;
   if (!viewerId || !book.addedBy) return onPage;
 
-  const seats = await db
-    .select({ read: clubs, status: clubMembers.status, role: clubMembers.role })
-    .from(clubMembers)
-    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(
-      and(
-        eq(clubMembers.userId, viewerId),
-        eq(clubs.currentBookId, book.id),
-        eq(clubs.creatorId, book.addedBy),
-      ),
-    );
-  const held = seats.map((s) => ({ read: s.read, ...seatState(s.read, s) })).filter((s) => s.seat);
+  const held = await writerSeats(db, book, viewerId);
   if (held.length === 0) return onPage;
   if (held.some((s) => s.leads)) return "all";
 

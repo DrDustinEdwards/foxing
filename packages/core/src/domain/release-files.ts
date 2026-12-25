@@ -4,11 +4,11 @@ import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { and, eq } from "drizzle-orm";
 import { ownsBook } from "../repositories/bought";
 import { type Db } from "../db";
-import { bookRights, books, clubMembers, clubs } from "../schema";
+import { bookRights, books } from "../schema";
 import { epubStream } from "./book-file";
 import { fileKey, listChapters } from "./chapters";
 import { domainErrors } from "./errors";
-import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter, seatState } from "./read-gate";
+import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter, writerSeats } from "./read-gate";
 import {
   releaseEpubFiles,
   releaseFileVersion,
@@ -73,22 +73,8 @@ async function packed(db: Db, bucket: R2Bucket, book: Book, chapters: Chapter[])
 }
 
 /** Whether this person bought the book, or holds a seat in a read of it that its writer leads: the seats the gate counts (bookAccess). */
-async function hasFile(db: Db, book: Book, userId: string): Promise<boolean> {
-  if (await ownsBook(db, book.id, userId)) return true;
-  if (!book.addedBy) return false;
-  const seats = await db
-    .select({ read: clubs, status: clubMembers.status, role: clubMembers.role })
-    .from(clubMembers)
-    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(
-      and(
-        eq(clubMembers.userId, userId),
-        eq(clubs.currentBookId, book.id),
-        eq(clubs.creatorId, book.addedBy),
-      ),
-    );
-  return seats.some((s) => seatState(s.read, s).seat);
-}
+const hasFile = async (db: Db, book: Book, userId: string): Promise<boolean> =>
+  (await ownsBook(db, book.id, userId)) || (await writerSeats(db, book, userId)).length > 0;
 
 /**
  * The finished book as one EPUB: for its writer at any time, and for a seat once every chapter of their read has opened. It is also the
