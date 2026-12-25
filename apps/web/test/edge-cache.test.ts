@@ -1,33 +1,57 @@
 // The edge page cache's one rule Foxing owns (workers/app.ts): an anonymous GET of a public page
 // leaves marked for the edge, and a signed-in request for the same page is stored nowhere, so a
-// page rendered for one reader can never be handed to another.
+// page rendered for one reader can never be handed to another. And who is counted: only that anonymous page has the beacon.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import { schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
 import worker from "../workers/app";
+import { signInHarness, userByEmail } from "./sign-in-harness";
+import { db } from "./test-api";
 
-async function fetchHome(headers?: HeadersInit) {
+async function openHome(headers?: HeadersInit) {
   const ctx = createExecutionContext();
   const response = await worker.fetch(
     new Request("https://foxing.test/", { headers }),
     env as unknown as Env,
     ctx,
   );
-  await response.text();
+  const html = await response.text();
   await waitOnExecutionContext(ctx);
-  return response.headers;
+  return { headers: response.headers, html };
 }
 
 describe("edge page cache", () => {
   it("an anonymous public page is shared at the edge; a signed-in one is stored nowhere", async () => {
-    const anonymous = await fetchHome();
+    const { headers: anonymous } = await openHome();
     // Every HTML page leaves with no-transform (untransformedPages), so the edge edits none and its ETag survives.
     expect(anonymous.get("Cache-Control")).toBe("public, max-age=0, no-transform");
     expect(anonymous.get("Cloudflare-CDN-Cache-Control")).toMatch(/^max-age=\d+/);
     expect(anonymous.get("Cache-Tag")).toBe("pages");
 
-    const signedIn = await fetchHome({ Cookie: "__Secure-better-auth.session_token=x" });
+    const { headers: signedIn } = await openHome({
+      Cookie: "__Secure-better-auth.session_token=x",
+    });
     expect(signedIn.get("Cache-Control")).toBe("private, no-store, no-transform");
     expect(signedIn.get("Cloudflare-CDN-Cache-Control")).toBeNull();
     expect(signedIn.get("Cache-Tag")).toBeNull();
+  });
+
+  it("counts a visitor who is signed out, and never a reader, onboarded or not", async () => {
+    expect((await openHome()).html).toContain("data-cf-beacon");
+
+    const { signIn } = await signInHarness((env as unknown as Env).BETTER_AUTH_SECRET);
+    const Cookie = await signIn("counted@example.com");
+    const onboarding = (await openHome({ Cookie })).html;
+    expect(onboarding).toContain("</html>");
+    expect(onboarding).not.toContain("data-cf-beacon");
+
+    const { id } = await userByEmail("counted@example.com");
+    await db()
+      .insert(schema.profiles)
+      .values({ id, username: "counted", createdAt: new Date(), updatedAt: new Date() });
+    const reader = (await openHome({ Cookie })).html;
+    // A signed-in page hydrates, which is what says the session was read.
+    expect(reader).toContain("/stub-entry.js");
+    expect(reader).not.toContain("data-cf-beacon");
   });
 });
