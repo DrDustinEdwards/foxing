@@ -13,7 +13,7 @@ import {
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono, type Context } from "hono";
 import { errors } from "../error";
-import { hasVersion, parseJson, readFile, requireSession } from "../http";
+import { hasVersion, parseJson, readFile, requireOpen, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { readBilling } from "./reads";
@@ -94,6 +94,7 @@ releaseRoutes.put("/releases/:id/page", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, releasePageInput);
   const id = c.req.param("id");
+  requireOpen(c, "writers");
   await writersDomain.setReleasePage(
     c.get("db"),
     session.id,

@@ -1,8 +1,8 @@
 // A leader's payouts: Stripe's own form and page hold the bank and tax details; Foxing shows the state and the totals.
 import { Hono } from "hono";
 import { z } from "zod";
-import { leaderDomain } from "@foxing/core";
-import { queryText, requireSession } from "../http";
+import { leaderDomain, paymentsRepo } from "@foxing/core";
+import { queryText, requireOpen, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { money, origin } from "./billing";
@@ -15,6 +15,8 @@ leaderRoutes.get("/me/leader", async (c) =>
 
 leaderRoutes.post("/me/leader/onboarding", rateLimit("write"), async (c) => {
   const session = requireSession(c);
+  // A leader whose account was made before goes on with it: Stripe may ask for more before it pays what they are owed.
+  requireOpen(c, "money", await paymentsRepo.getLeaderAccount(c.get("db"), session.id));
   const profile = c.get("profile");
   const leader = {
     userId: session.id,
