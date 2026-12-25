@@ -586,6 +586,26 @@ describe("admin operator bearer", () => {
     expect(taken.status).toBe(409);
   });
 
+  it("lets only an admin delete a Book of the Month, and writes it to the audit log", async () => {
+    await db().insert(schema.bookOfTheMonth).values({ id: "m1", year: 2026, month: 1 });
+    const remove = (user?: string, through = api) =>
+      callApi(through, "/admin/botm/m1", { method: "DELETE", user });
+    const picks = () => db().select().from(schema.bookOfTheMonth);
+
+    expect((await remove()).status).toBe(401);
+    expect((await remove("reader")).status).toBe(403);
+    const noAccess = testApi({ checkAdminAccess: async () => false });
+    expect((await remove("admin", noAccess)).status).toBe(403);
+    expect(await picks()).toHaveLength(1);
+    expect(await db().select().from(schema.adminAuditLog)).toEqual([]);
+
+    expect((await remove("admin")).status).toBe(200);
+    expect(await picks()).toEqual([]);
+    const [entry] = await db().select().from(schema.adminAuditLog);
+    expect(entry).toMatchObject({ action: "botm.delete" });
+    expect((await remove("admin")).status).toBe(404);
+  });
+
   it("answers 404 for an unknown user and 422 for a bad limit", async () => {
     const missing = await operatorCall("/admin/users/ghost", {
       token: OPERATOR_TOKEN,
