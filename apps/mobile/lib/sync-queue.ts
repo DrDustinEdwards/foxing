@@ -75,6 +75,10 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** How many writes are still waiting on the phone. */
+export const queued = (key: string): Promise<number> =>
+  exclusive(async () => (await readQueue(key)).length);
+
 /** `key` is where the signed-in reader's queue is kept. */
 export async function enqueue(
   key: string,

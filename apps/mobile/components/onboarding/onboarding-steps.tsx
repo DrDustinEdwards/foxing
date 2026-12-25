@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { Heading as PageHeading, Line } from "@/components/ui/form-parts";
-import { clearDevice, signOutAndClear } from "@/lib/sign-out";
+import { signOut } from "@/lib/sign-out";
 import { Check } from "phosphor-react-native";
 import { USERNAME_HINT, type UsernameStatus, type useOnboarding } from "@foxing/client";
 import { Colors, useColors } from "@/constants/colors";
@@ -61,7 +61,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         {/* Nothing else opens until there is a profile, so the wrong account is left from here. */}
         <Line
           accessibilityRole="button"
-          onPress={() => void signOutAndClear().catch(() => clearDevice())}
+          onPress={() => void signOut()}
           style={{ color: C.textSecondary, marginTop: 24, paddingVertical: 8 }}
         >
           Sign out
