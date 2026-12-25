@@ -14,7 +14,7 @@ import {
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
 import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
-import { Avatar, avatarInitials } from "../ui";
+import { Avatar, avatarInitials, noun } from "../ui";
 
 const OWN = {
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
@@ -178,9 +178,9 @@ function AccountPanel({
   onSignOut: () => void;
 }) {
   const stats = [
-    { label: "books this year", value: user.stats.booksThisYear },
+    { label: `${noun(user.stats.booksThisYear, "book")} this year`, value: user.stats.booksThisYear },
     { label: "day streak", value: user.stats.dayStreak },
-    { label: "highlights", value: user.stats.highlights },
+    { label: noun(user.stats.highlights, "highlight"), value: user.stats.highlights },
   ];
   const vocab =
     user.vocabularyToMaster > 0

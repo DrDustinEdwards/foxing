@@ -4,6 +4,9 @@ import { HIGHLIGHT_COLORS, type HighlightColor } from "@foxing/types";
 import type { ReaderNote } from "~/lib/reader/marks";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LikeButton } from "~/components/like-button";
+import { RemoveButton } from "~/components/remove-button";
+import { Swap } from "~/components/swap";
 import { tintFor } from "~/lib/reader/locator";
 
 const SafetyActions = lazy(() =>
@@ -44,18 +47,22 @@ function Swatches({
   ));
 }
 
-/** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then) and whenever its size changes. */
-function useAnchoredPopover(anchor: DecorationRect | null, onClose: () => void) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-
+/** Escape closes what is open over the page, unless a question (a modal dialog) is open over that. */
+function useEscape(onClose: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !document.querySelector("dialog:modal")) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+}
+
+/** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then) and whenever its size changes. */
+function useAnchoredPopover(anchor: DecorationRect | null, onClose: () => void) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  useEscape(onClose);
 
   useLayoutEffect(() => {
     if (!anchor || !ref.current) {
@@ -167,28 +174,22 @@ export function AttributionPopover({
       {other.quote ? <p className="italic fx-reader-popovers-text">“{other.quote}”</p> : null}
 
       {other.body ? (
-        gated && !revealed ? (
-          <button type="button" onClick={onReveal} className="cap-btn fx-full">
-            <span className="fx-reader-popovers-label-4">Contains spoilers.</span> Tap to reveal.
-          </button>
-        ) : (
-          <p className="fx-reader-popovers-text-2">{other.body}</p>
-        )
+        // The revealed note takes the focus its button had.
+        <Swap step={revealed}>
+          {gated && !revealed ? (
+            <button type="button" onClick={onReveal} className="cap-btn fx-full">
+              <span className="fx-reader-popovers-label-4">Contains spoilers.</span> Tap to reveal.
+            </button>
+          ) : (
+            <p className="fx-reader-popovers-text-2" tabIndex={gated ? -1 : undefined}>
+              {other.body}
+            </p>
+          )}
+        </Swap>
       ) : null}
 
       <div className="fx-reader-popovers-row-2">
-        <button
-          type="button"
-          aria-pressed={other.likedByMe}
-          onClick={onToggleLike}
-          className="cap-chip"
-          data-size="sm"
-        >
-          {other.likedByMe ? "Liked" : "Like"}
-          {other.likeCount > 0 ? (
-            <span className="fx-reader-popovers-label-5">{other.likeCount}</span>
-          ) : null}
-        </button>
+        <LikeButton liked={other.likedByMe} count={other.likeCount} onToggle={onToggleLike} />
         <span className="cap-num">{plural(replies.length, "reply", "replies")}</span>
       </div>
 
@@ -264,7 +265,7 @@ export function SelectionToolbar({
   // Asked for each note: nothing is shared with the read by surprise.
   const [share, setShare] = useState(false);
   return (
-    <div role="toolbar" aria-label="Highlight selection" className="fx-reader-popovers-row-4">
+    <div role="group" aria-label="Highlight selection" className="fx-reader-popovers-row-4">
       <Swatches onPick={(c) => onColor(c, share)} disabled={saving} />
       <span className="fx-reader-popovers-label-8" aria-hidden />
       <button
@@ -321,8 +322,14 @@ export function NoteComposer({
   canShare: boolean;
   saving: boolean;
 }) {
+  useEscape(onCancel);
   return (
-    <div className="cap-stack fx-reader-popovers-box" data-gap="3">
+    <div
+      role="dialog"
+      aria-label="Add a note"
+      className="cap-stack fx-reader-popovers-box"
+      data-gap="3"
+    >
       <div className="fx-reader-popovers-row-5">
         <Swatches value={draft.color} onPick={(color) => onChange({ color })} />
       </div>
@@ -408,9 +415,23 @@ export function EditPopover({
         className="cap-input fx-full"
       />
       <div className="fx-between">
-        <button type="button" onClick={onDelete} className="fx-reader-popovers-btn-11">
-          Delete
-        </button>
+        {annotation.body ? (
+          // A written note asks first; a bare highlight is one tap to make again.
+          <RemoveButton
+            className="fx-reader-popovers-btn-11"
+            title="Delete this note?"
+            body="It cannot be put back."
+            action="Delete"
+            remove={() => {
+              onDelete();
+              return Promise.resolve(true);
+            }}
+          />
+        ) : (
+          <button type="button" onClick={onDelete} className="fx-reader-popovers-btn-11">
+            Delete
+          </button>
+        )}
         <div className="cap-cluster" data-gap="3">
           <button type="button" onClick={onClose} className="fx-reader-popovers-btn-8">
             Close

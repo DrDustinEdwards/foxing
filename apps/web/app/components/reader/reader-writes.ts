@@ -197,9 +197,11 @@ export function useReadingProgress(
     const at = waiting.current;
     waiting.current = null;
     if (!at || samePosition(at, saved.current)) return;
-    // Only a place the server took counts as saved, so a failed save is sent again.
+    // Only a place the server took counts as saved. One it did not waits again, for the next page turn or the reader
+    // leaving, unless a newer place is already waiting.
     void save({ bookId, locator: at, progressPct: annotationPct(at) ?? 0 }).then((ok) => {
       if (ok) saved.current = at;
+      else waiting.current ??= at;
     });
   }, [bookId, save]);
 

@@ -1,6 +1,5 @@
 /* The reader's side sheet (contents, search, highlights and settings) and its toolbar. */
-.fx-reader-panels-label,
-.fx-reader-popovers-label-5 {
+.fx-reader-panels-label {
   margin-inline-start: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
@@ -94,6 +93,9 @@
   border-radius: var(--radius-m);
   background-color: color-mix(in srgb, var(--surface) 95%, transparent);
   padding: var(--space-2-5) var(--space-4);
+  &:empty {
+    padding: 0;
+  }
 }
 .fx-reader-panels-card-2 {
   position: fixed;

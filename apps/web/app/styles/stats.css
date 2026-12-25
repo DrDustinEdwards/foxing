@@ -99,11 +99,6 @@
   background-color: var(--surface);
   padding: var(--space-4) var(--space-5);
 }
-.fx-year-grid {
-  @media (min-width: 40rem) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 .fx-year-grid-2 {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));

@@ -1,6 +1,10 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { HELD_WORDS } from "@foxing/client/held-words";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { cn } from "capsomer/react/hooks";
+
+/** The word under a count on a tile, where the number is drawn apart from it: "hour" under 1, "hours" under 2. */
+export const noun = (n: number, one: string) => plural(n, one).replace(/^\S+ /, "");
 
 export function Container({
   children,
@@ -246,9 +250,25 @@ export function FormError({
  * A line that says what is happening or what just happened. It is always on the page, empty until there is something to say:
  * a live region that arrives with its words already in it is not reliably read out.
  */
-export function Status({ children }: { children: React.ReactNode }) {
+export function Status({
+  children,
+  className,
+  ...text
+}: {
+  children: React.ReactNode;
+  className?: string;
+  "data-size"?: string;
+  "data-tone"?: string;
+}) {
   return (
-    <p className="cap-text fx-status" data-size="small" data-tone="dim" data-face="ui" role="status">
+    <p
+      className={cn("cap-text fx-status", className)}
+      data-size="small"
+      data-tone="dim"
+      data-face="ui"
+      {...text}
+      role="status"
+    >
       {children}
     </p>
   );

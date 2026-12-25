@@ -58,7 +58,7 @@ const AttributionPopover = lazy(() => popovers().then((m) => ({ default: m.Attri
 const ChapterDone = lazy(() => import("./chapter-done").then((m) => ({ default: m.ChapterDone })));
 
 interface ReaderViewProps {
-  book: { id: string; slug: string; title: string; author: string };
+  book: { id: string; slug: string; title: string };
   manifestUrl: string;
   drawTitles: boolean;
   signedIn: boolean;
@@ -345,7 +345,7 @@ export function ReaderView(props: ReaderViewProps) {
       </div>
 
       {props.after ? (
-        <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
+        <ChapterEnd after={props.after} show={chapterEnd} loginHref={signedIn ? null : loginHref} />
       ) : null}
 
       <ProgressScrubber

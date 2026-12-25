@@ -8,7 +8,7 @@ import {
 } from "@foxing/client";
 import type { ReportReason } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Paywall } from "~/components/paywall";
 import type { AskRequest } from "./reader-companion";
 
@@ -85,6 +85,7 @@ export default function CompanionPanel({
   const ai = useCompanion();
   const [question, setQuestion] = useState("");
   const [paywall, setPaywall] = useState(false);
+  const asked = useRef("");
   const { run } = ai;
   const { action, text } = request;
 
@@ -95,8 +96,16 @@ export default function CompanionPanel({
   const ask = () => {
     const message = question.trim();
     if (!message) return;
+    // The box empties at once; a question that got no answer goes back in it, unless another was asked or is being typed.
+    asked.current = message;
     setQuestion("");
-    void run({ action: "chat", bookId, readId, threadId: ai.threadId ?? undefined, message });
+    void run({
+      action: "chat",
+      bookId,
+      readId,
+      threadId: ai.threadId ?? undefined,
+      message,
+    }).then((answer) => answer === null && asked.current === message && setQuestion((now) => now || message));
   };
 
   return (

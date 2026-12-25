@@ -71,6 +71,7 @@ export function ProgressScrubber({
           step={0.5}
           value={dragValue ?? pct}
           aria-label="Reading progress"
+          aria-valuetext={`${(dragValue ?? pct).toFixed(0)}% of the book`}
           className="fx-reader-view-input"
           onChange={(e) => {
             setDragValue(Number(e.target.value));

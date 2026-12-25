@@ -255,8 +255,9 @@ export function ContentsList({
     <div className="cap-stack" data-gap="7">
       <nav aria-label="Table of contents">
         <ul className="fx-reader-panels-stack">
-          {toc.map((t) => (
-            <li key={t.href}>
+          {/* By place: a part and its first chapter may share one address. */}
+          {toc.map((t, i) => (
+            <li key={i}>
               <button
                 type="button"
                 className="fx-reader-panels-btn-5"
@@ -285,7 +286,7 @@ export function ContentsList({
                   type="button"
                   className="fx-text-btn"
                   onClick={() => onDelete(b.id)}
-                  aria-label="Remove bookmark"
+                  aria-label={`Remove bookmark: ${typeof b.locator?.title === "string" ? b.locator.title : "Bookmark"}`}
                 >
                   Remove
                 </button>
@@ -380,11 +381,10 @@ export function WriteStatus({
 }) {
   return (
     <>
-      {saving ? (
-        <p className="fx-small-dim fx-reader-panels-text" role="status">
-          Saving...
-        </p>
-      ) : null}
+      {/* Always on the page, so its words are read out when they come (styles/reader-panels.css hides it empty). */}
+      <p className="fx-small-dim fx-reader-panels-text" role="status">
+        {saving ? "Saving..." : null}
+      </p>
 
       {writeError ? (
         <div className="py-2 fx-small-dim fx-reader-panels-card-2" role="alert">
