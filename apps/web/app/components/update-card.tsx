@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { FormError } from "~/components/ui";
 
 /** Going to another site's page: `leaving` keeps the button off until then, and ends if the reader comes back to this page. */
-export function useLeaving() {
+function useLeaving() {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const back = () => setLeaving(false);
@@ -17,15 +17,27 @@ export function useLeaving() {
   return { leaving, leave };
 }
 
+/**
+ * A write that answers with a checkout's address, and the leaving for it: `pending` stays on from the press until this page
+ * is gone, so one press starts one checkout.
+ */
+export function useCheckoutLeave<I>(checkout: {
+  run: (input: I) => Promise<{ url: string } | undefined>;
+  pending: boolean;
+  error: string | null;
+}) {
+  const { leaving, leave } = useLeaving();
+  async function run(input: I) {
+    const made = await checkout.run(input);
+    if (made) leave(made.url);
+  }
+  return { run, pending: checkout.pending || leaving, error: checkout.error };
+}
+
 /** Leaves for Stripe's billing pages. `card` opens the one step that saves a new card. */
 export function usePortal() {
-  const portal = useBillingPortal();
-  const { leaving, leave } = useLeaving();
-  async function open(card = false) {
-    const r = await portal.run({ card });
-    if (r) leave(r.url);
-  }
-  return { open, pending: portal.pending || leaving, error: portal.error };
+  const portal = useCheckoutLeave(useBillingPortal());
+  return { ...portal, open: (card = false) => portal.run({ card }) };
 }
 
 /** Where a payment failed: says so, and sends the reader to Stripe to save a new card. Settings pays what is owed on the way back. */

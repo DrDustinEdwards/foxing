@@ -242,6 +242,18 @@ export function FormError({
   );
 }
 
+/**
+ * A line that says what is happening or what just happened. It is always on the page, empty until there is something to say:
+ * a live region that arrives with its words already in it is not reliably read out.
+ */
+export function Status({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="cap-text fx-status" data-size="small" data-tone="dim" data-face="ui" role="status">
+      {children}
+    </p>
+  );
+}
+
 /** Under a piece of the reader's own writing that Foxing's check is holding (core domain/screen.ts). Nothing when it is not held. */
 export function Waiting({ held }: { held?: boolean }) {
   return held ? (

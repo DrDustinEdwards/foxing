@@ -7,7 +7,7 @@ import { Dialog, DialogClose } from "capsomer/react/dialog";
 import { Link } from "capsomer/react/link";
 import { PlanChoice } from "capsomer/react/price-card";
 import { PLUS_FEATURES } from "~/lib/features";
-import { useLeaving } from "~/components/update-card";
+import { useCheckoutLeave } from "~/components/update-card";
 import type { loader as RootLoader } from "~/root";
 import planChoiceCss from "capsomer/plan-choice.css?url";
 import "~/styles/account.css";
@@ -27,18 +27,11 @@ const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
 
 export function Paywall({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan>("annual");
-  const checkout = useCheckout();
-  const { leaving, leave } = useLeaving();
-  const pending = checkout.pending || leaving;
-  const { error } = checkout;
+  const { run, pending, error } = useCheckoutLeave(useCheckout());
   // The free trial is for a reader who has never subscribed (core startPlusCheckout).
   const trial = !useRouteLoaderData<typeof RootLoader>("root")?.navUser?.hadPlus;
   const titleId = useId();
 
-  async function subscribe() {
-    const r = await checkout.run({ plan });
-    if (r) leave(r.url);
-  }
 
   return (
     <Dialog
@@ -90,7 +83,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
           <div className="cap-stack" data-gap="3">
             <button
               type="button"
-              onClick={() => void subscribe()}
+              onClick={() => void run({ plan })}
               disabled={pending}
               className="cap-btn fx-full"
               data-variant="primary"

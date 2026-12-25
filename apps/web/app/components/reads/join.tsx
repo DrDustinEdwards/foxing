@@ -7,6 +7,7 @@ import { useState } from "react";
 import { FormError } from "../ui";
 import { useJoinAsksForm } from "./join-asks";
 import { AdultStep, TO_PAY } from "~/components/adult-step";
+import { useCheckoutLeave } from "~/components/update-card";
 
 type What = "read" | "club" | "writer";
 
@@ -61,7 +62,7 @@ export function Join({
   const [confirmed, setConfirmed] = useState(p.adult);
   const join = useJoinRead();
   const byCode = useJoinByCode();
-  const checkout = useSeatCheckout(id);
+  const checkout = useCheckoutLeave(useSeatCheckout(id));
   const asks = useJoinAsksForm(id, p.code);
   const pending = join.pending || byCode.pending || checkout.pending;
   const leader = what === "club" ? "The club's leader" : "The leader";
@@ -71,10 +72,7 @@ export function Join({
     banned: what === "writer" ? "You cannot join." : `You cannot join this ${what}.`,
   }[seat?.status as string];
 
-  async function pay() {
-    const order = await checkout.run({ code: p.code });
-    if (order) window.location.assign(order.url);
-  }
+  const pay = () => checkout.run({ code: p.code });
   async function take() {
     const joined = p.code
       ? await byCode.run({ code: p.code, ...asks.input })
