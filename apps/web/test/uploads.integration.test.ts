@@ -167,8 +167,8 @@ describe("uploaded books", () => {
       .update(schema.books)
       .set({ title: "Hushed Ledger", author: "Quill Secretary", subjects: ["mystery"] })
       .where(eq(schema.books.id, bookId));
-    await seedBook("up-catalog-book", { title: "Open Classic", subjects: ["mystery"] });
-    await seedBook("up-catalog-book-2", {
+    await seedBook("up-classic", { title: "Open Classic", subjects: ["mystery"] });
+    await seedBook("up-classic-2", {
       title: "By The Same Hand",
       author: "Quill Secretary",
       epubUrl: "https://epub/2",
@@ -180,7 +180,7 @@ describe("uploaded books", () => {
     // The owner does with it everything a reader can do with a book, and with a classic beside it.
     const api = testApi({ checkAdminAccess: async () => true });
     const shelf = await libraryRepo.createShelf(db(), owner, { name: "Mine", isPublic: true });
-    for (const id of [bookId, "up-catalog-book"]) {
+    for (const id of [bookId, "up-classic"]) {
       const body = { status: "finished" };
       const put = await callApi(api, `/library/${id}`, { method: "PUT", user: owner, body });
       expect(put.status).toBe(200);
@@ -216,7 +216,7 @@ describe("uploaded books", () => {
       .insert(schema.readingListBooks)
       .values([
         { listId: list.id, bookId, note: "Hushed Ledger" },
-        { listId: list.id, bookId: "up-catalog-book" },
+        { listId: list.id, bookId: "up-classic" },
       ]);
 
     const year = new Date().getUTCFullYear();
@@ -291,7 +291,7 @@ describe("uploaded books", () => {
 
     // Suggestions: what a group is told, and what the model is.
     const group = await groupRecommendations(db(), [owner], new Set(), 6);
-    expect.soft(group.map((r) => r.bookId)).toContain("up-catalog-book-2");
+    expect.soft(group.map((r) => r.bookId)).toContain("up-classic-2");
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()
       .update(schema.profiles)
@@ -526,10 +526,14 @@ describe("uploaded books", () => {
 
     it("never removes a catalog book", async () => {
       await seedUser("up-admin");
-      await seedBook("up-catalog-book", { addedBy: "up-admin" });
-      const res = await send({ method: "DELETE", path: "/uploads/up-catalog-book", user: "up-admin" });
+      await seedBook("up-not-an-upload", { addedBy: "up-admin" });
+      const res = await send({
+        method: "DELETE",
+        path: "/uploads/up-not-an-upload",
+        user: "up-admin",
+      });
       expect(res.status).toBe(404);
-      expect(await row("up-catalog-book")).toBeDefined();
+      expect(await row("up-not-an-upload")).toBeDefined();
     });
   });
 
