@@ -7,8 +7,10 @@ import { Button, Container, EmptyState, PageHeader } from "~/components/ui";
 import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/botm";
+import { requireOpen } from "~/lib/open.server";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  requireOpen("book-of-the-month");
   const { db } = loaderBase(context, request);
   // A pick whose book was deleted has nothing to show.
   const [current, ...archive] = (await catalogRepo.listBotm(db)).flatMap(({ book, ...pick }) =>

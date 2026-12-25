@@ -1,5 +1,6 @@
 // The Books panel of Capsomer's site header, and the same links as groups for the phone's sheet.
 import { ERA_BUCKETS } from "@foxing/core/catalog-buckets";
+import { linkOpen } from "@foxing/client/not-open";
 import type { HeaderGroup } from "capsomer/react/site-header";
 import { Link } from "capsomer/react/link";
 
@@ -9,7 +10,7 @@ const BROWSE = [
   { href: "/awards", label: "Award winners" },
   { href: "/picks", label: "Celebrity picks" },
   { href: "/book-of-the-month", label: "Book of the Month" },
-];
+].filter((l) => linkOpen(l.href));
 /** The addresses that light the Books section. */
 export const BOOKS_PATHS = [FIND_NEXT.href, ...BROWSE.map((l) => l.href), "/writers"];
 

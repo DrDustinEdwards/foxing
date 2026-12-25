@@ -1,6 +1,7 @@
 // The search palette's commands, shared by the React palette and the search-palette island. No React and nothing through the app's ~ alias: the islands are bundled on their own.
 import type { Command } from "capsomer/behavior/command-menu";
 import { readStored, writeStored } from "capsomer/behavior/hooks";
+import { linkOpen } from "@foxing/client/not-open";
 import { fetchSuggest } from "./book-suggest";
 import { COLLECTION_LINKS, READING_LINKS } from "./record-links";
 
@@ -32,7 +33,7 @@ const SIGNED_IN_LINKS = [
   ...READING_LINKS,
   ...COLLECTION_LINKS,
   { to: "/settings", label: "Settings" },
-];
+].filter((l) => linkOpen(l.to));
 
 export function parseRecent(raw: string | null): string[] {
   try {
