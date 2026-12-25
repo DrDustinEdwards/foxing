@@ -658,6 +658,14 @@ describe("removing a release", () => {
     expect((await env.MEDIA.list({ prefix: `reader/${book.slug}/` })).objects).toEqual([]);
   });
 
+  it("leaves one Foxing withdrew where it is", async () => {
+    const book = await release();
+    await releasesDomain.withdrawReleaseAsAdmin(db(), book.id);
+    const res = await call(`/releases/${book.id}`, { method: "DELETE", user: "writer" });
+    expect(res.status).toBe(403);
+    expect((await db().select().from(schema.books))[0].withdrawnBy).toBe("admin");
+  });
+
   it("withdraws one a published read used: notes and files stay while a seat is held, then the files go", async () => {
     const book = await release();
     const made = await openedChapter(book.id);
