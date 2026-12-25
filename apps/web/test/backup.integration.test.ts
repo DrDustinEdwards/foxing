@@ -148,7 +148,7 @@ describe("nightly backup", () => {
         "writer_recommendations",
       ]),
     );
-    for (const t of [...dumped, "books_search"]) {
+    for (const t of [...dumped, "books_search", "books_words"]) {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
     }
     for (const t of BACKUP_EXCLUDE) {

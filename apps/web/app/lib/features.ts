@@ -43,7 +43,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     label: "Find",
     heading: "Find your next one",
     items: [
-      { text: "Search that forgives a misspelled author", pages: ["search"] },
+      {
+        text: "Search by title, author, or character, even with the author misspelled",
+        pages: ["search"],
+      },
       { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
         text: "Award winners and celebrity club picks",

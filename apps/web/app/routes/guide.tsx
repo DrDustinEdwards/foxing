@@ -36,8 +36,8 @@ export default function Guide() {
         <Section id="find" heading="Finding what to read next">
           <Prose>
             The catalog is public-domain literature. No account is needed to open a book. Browse by
-            genre, era, or book length, or use search, which groups results by book and author and
-            forgives a misspelled author name.
+            genre, era, or book length, or use search, which finds a book by its title, its author,
+            or a character in it and forgives a misspelled author name.
           </Prose>
           <FeatureList
             items={[

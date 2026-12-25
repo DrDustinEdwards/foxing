@@ -1,6 +1,6 @@
-// Catalog search over the trigram books_search index (catalog only). Trigrams give substring matching but not substitution-typo
-// tolerance, so on zero strict matches we re-query with the term's trigrams OR'd and rank by bm25: a misspelled author still
-// returns the right book.
+// Catalog search over two indexes. books_words matches whole words in the title, author and description, so a character
+// ("Captain Ahab") finds the book. books_search matches parts of words in the title, author and genres, and ranks after it.
+// With no match in either, the term's trigrams are OR'd over books_search: a misspelled author still returns the right book.
 import { ftsLiteral } from "@drdustinedwards/site-helpers/search";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
 import { sql } from "drizzle-orm";
@@ -63,11 +63,11 @@ function tokens(q: string): string[] {
   return q.split(" ").filter(Boolean);
 }
 
-/** Strict MATCH: tokens (>=3 chars) as FTS literals, ANDed. Quoting neutralizes FTS keywords. */
-export function strictExpr(q: string): string | null {
+/** Strict MATCH: tokens (>=3 chars) as FTS literals, ANDed. Quoting neutralizes FTS keywords. `typing`: the last word may be unfinished. */
+export function strictExpr(q: string, typing = false): string | null {
   const usable = tokens(q).filter((t) => t.length >= 3);
   if (usable.length === 0) return null;
-  return usable.map(ftsLiteral).join(" AND ");
+  return usable.map(ftsLiteral).join(" AND ") + (typing ? "*" : "");
 }
 
 export function fuzzyExpr(q: string): string | null {
@@ -79,38 +79,38 @@ export function fuzzyExpr(q: string): string | null {
   return [...grams].map(ftsLiteral).join(" OR ");
 }
 
-type Match = { where: SQL; rank: SQL };
+/** A SELECT of book_id and score, best (lowest) score first. */
+type Hits = SQL;
 
-const byIndex = (expr: string): Match => ({
-  where: sql`books_search MATCH ${expr}`,
-  rank: sql`bm25(books_search)`,
-});
+const byTrigram = (expr: string): Hits =>
+  sql`SELECT book_id, bm25(books_search) AS score FROM books_search WHERE books_search MATCH ${expr}`;
 
-/** The index knows nothing under three letters, so a query of short words alone ("It", "Oz") looks for titles with words that begin so. */
-function strictMatch(q: string): Match {
-  const expr = strictExpr(q);
-  if (expr) return byIndex(expr);
-  const words = tokens(q).map((t) => sql`' ' || books_search.title LIKE ${`% ${t}%`}`);
-  return {
-    where: sql.join(words, sql` AND `),
-    rank: sql`length(books_search.title), books_search.title`,
-  };
+/** The indexes know little under three letters, so a query of short words alone ("It", "Oz") looks for titles with words that begin so. */
+function strictHits(q: string, typing = false): Hits {
+  const expr = strictExpr(q, typing);
+  // A title or author outweighs a mention in the description; -1000 puts any whole word ahead of any part of one.
+  if (expr)
+    return sql`SELECT book_id, MIN(score) AS score FROM (
+      SELECT book_id, bm25(books_words, 10, 8, 1) - 1000 AS score FROM books_words WHERE books_words MATCH ${expr}
+      UNION ALL ${byTrigram(expr)}
+    ) GROUP BY book_id`;
+  const words = tokens(q).map((t) => sql`' ' || title LIKE ${`% ${t}%`}`);
+  return sql`SELECT book_id, length(title) AS score FROM books_search WHERE ${sql.join(words, sql` AND `)}`;
 }
 
 async function runMatch(
   db: Db,
-  { where, rank }: Match,
+  hits: Hits,
   { page, ...filters }: SearchFilters & { page?: number },
   pageSize: number,
 ) {
-  const conds = [where, sql`books_search.source_type = 'catalog'`, ...filterConditions(filters)];
-  // books_search stays unaliased so bm25 resolves.
-  const matched = sql`FROM books_search JOIN books b ON b.id = books_search.book_id
+  const conds = [sql`b.source_type = 'catalog'`, ...filterConditions(filters)];
+  const matched = sql`FROM (${hits}) h JOIN books b ON b.id = h.book_id
     WHERE ${sql.join(conds, sql` AND `)}`;
   const [{ n }] = await db.all<{ n: number }>(sql`SELECT COUNT(*) AS n ${matched}`);
   const at = pageEnvelope(page ?? 1, pageSize, n);
   const rows = await db.all<{ id: string }>(
-    sql`SELECT b.id ${matched} ORDER BY ${rank} LIMIT ${at.perPage} OFFSET ${at.offset}`,
+    sql`SELECT b.id ${matched} ORDER BY h.score, b.title LIMIT ${at.perPage} OFFSET ${at.offset}`,
   );
   const books = await getBooksByIds(
     db,
@@ -128,10 +128,10 @@ export async function searchCatalog(
   const q = sanitize(rawQuery);
   if (!q) return { books: [], total: 0, fuzzy: false, page: 1, pageSize, pageCount: 1 };
 
-  const strict = await runMatch(db, strictMatch(q), opts, pageSize);
+  const strict = await runMatch(db, strictHits(q), opts, pageSize);
   const loose = strict.total === 0 ? fuzzyExpr(q) : null;
   if (!loose) return { ...strict, fuzzy: false };
-  const found = await runMatch(db, byIndex(loose), opts, pageSize);
+  const found = await runMatch(db, byTrigram(loose), opts, pageSize);
   return { ...found, fuzzy: found.total > 0 };
 }
 
@@ -164,5 +164,5 @@ export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promis
 
 export async function suggest(db: Db, rawQuery: string, limit = 8): Promise<BookCard[]> {
   const q = sanitize(rawQuery);
-  return q ? (await runMatch(db, strictMatch(q), {}, limit)).books : [];
+  return q ? (await runMatch(db, strictHits(q, true), {}, limit)).books : [];
 }
