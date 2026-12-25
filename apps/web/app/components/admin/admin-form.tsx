@@ -183,7 +183,7 @@ export function AdminRow({
   );
 }
 
-export const adminInputClass = "cap-input fx-input-ground";
+const adminInputClass = "cap-input fx-input-ground";
 
 export function AdminButton({
   children,
