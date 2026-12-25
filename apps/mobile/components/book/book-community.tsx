@@ -1,116 +1,44 @@
 import { count } from "@foxing/client/read-words";
-import { View, Text, ScrollView, Pressable } from "react-native";
-import { CaretRight, CaretDown, Star } from "phosphor-react-native";
-import { useState } from "react";
+import { View, Text } from "react-native";
+import { Star } from "phosphor-react-native";
 import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionHeading } from "@/components/book/book-detail-parts";
-import { CARD } from "@/components/ui/card";
 
 export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: W.BookPage }) {
   const colors = useColors();
-  const [showContentWarnings, setShowContentWarnings] = useState(false);
   return (
     <>
       <SectionHeading>Community</SectionHeading>
-      <View style={{ paddingHorizontal: 20 }}>
-        <View className="flex-row items-center" style={{ marginBottom: 12 }}>
-          {book.rating ? (
-            <>
-              <Star color={colors.textPrimary} size={18} weight="fill" />
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 15,
-                  color: colors.textPrimary,
-                  marginLeft: 6,
-                }}
-              >
-                {book.rating.toFixed(1)}
-              </Text>
-            </>
-          ) : null}
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 12,
-              color: colors.textSecondary,
-              marginLeft: book.rating ? 10 : 0,
-            }}
-          >
-            {book.ratingCount > 0 ? `${count(book.ratingCount, "rating")}, ` : ""}
-            {count(page.readerCount, "reader")}
-          </Text>
-        </View>
-        {book.moodTags && book.moodTags.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
-            style={{ marginBottom: 8 }}
-          >
-            {book.moodTags.map((m) => (
-              <View
-                key={m}
-                className="px-3 py-1 rounded-lg"
-                style={{ backgroundColor: colors.bgSunken }}
-              >
-                <Text
-                  style={{
-                    fontFamily: Fonts.uiMedium,
-                    fontSize: 12,
-                    color: colors.textPrimary,
-                  }}
-                  numberOfLines={1}
-                >
-                  {m}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
-        ) : null}
-      </View>
-
-      {book.contentWarnings && book.contentWarnings.length > 0 ? (
-        <View style={{ paddingHorizontal: 20, marginTop: 16 }}>
-          <Pressable
-            onPress={() => setShowContentWarnings((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={
-              showContentWarnings ? "Hide content warnings" : "Show content warnings"
-            }
-            accessibilityState={{ expanded: showContentWarnings }}
-            className={`${CARD} flex-row items-center justify-between px-4 py-3`}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-              Content warnings
+      <View className="flex-row items-center" style={{ paddingHorizontal: 20, marginBottom: 12 }}>
+        {book.rating ? (
+          <>
+            <Star color={colors.textPrimary} size={18} weight="fill" />
+            <Text
+              style={{
+                fontFamily: Fonts.uiMedium,
+                fontSize: 15,
+                color: colors.textPrimary,
+                marginLeft: 6,
+              }}
+            >
+              {book.rating.toFixed(1)}
             </Text>
-            {showContentWarnings ? (
-              <CaretDown color={colors.textSecondary} size={14} />
-            ) : (
-              <CaretRight color={colors.textSecondary} size={14} />
-            )}
-          </Pressable>
-          {showContentWarnings ? (
-            <View className={`${CARD} mt-2 p-3`}>
-              {book.contentWarnings.map((w) => (
-                <Text
-                  key={w}
-                  style={{
-                    fontFamily: Fonts.ui,
-                    fontSize: 13,
-                    color: colors.textSecondary,
-                    marginBottom: 4,
-                  }}
-                >
-                  • {w}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+          </>
+        ) : null}
+        <Text
+          style={{
+            fontFamily: Fonts.ui,
+            fontSize: 12,
+            color: colors.textSecondary,
+            marginLeft: book.rating ? 10 : 0,
+          }}
+        >
+          {book.ratingCount > 0 ? `${count(book.ratingCount, "rating")}, ` : ""}
+          {count(page.readerCount, "reader")}
+        </Text>
+      </View>
     </>
   );
 }

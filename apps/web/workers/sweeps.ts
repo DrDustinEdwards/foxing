@@ -42,7 +42,13 @@ export async function runPushSweep(env: Env): Promise<void> {
     "meeting reminders": () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
     "waiting list": () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
     "meeting places": () => clubMeetingsDomain.freeMeetingPlaces(db, new Date(deps.nowUtcMs)),
-    "report notices": () => reportNotices.writeReportNotices(db, adminEmails(env), deps.nowUtcMs),
+    "report notices": () =>
+      reportNotices.writeReportNotices(
+        db,
+        adminEmails(env),
+        env.TEST_ACCOUNTS.split(","),
+        deps.nowUtcMs,
+      ),
     deliveries: () =>
       push.sweepPushDeliveries(db, {
         ...deps,

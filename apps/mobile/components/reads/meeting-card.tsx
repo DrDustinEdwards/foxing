@@ -1,5 +1,5 @@
 // One meeting: when and where, who hosts, who is coming and what they bring, the waiting list, and the way into its own thread. The
-// people who run it change it, call it off and tick who came.
+// people who run it change it and tick who came; its host cannot call it off.
 import { MONEY_OPEN } from "@foxing/client/not-open";
 import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
 import {
@@ -206,8 +206,10 @@ export function MeetingCard({
               <Button quiet label="Draft questions" onPress={() => setSheet("questions")} />
             ) : null}
             {m.canChange ? (
+              <Button quiet label="Change" onPress={() => setSheet("change")} />
+            ) : null}
+            {m.canCallOff ? (
               <>
-                <Button quiet label="Change" onPress={() => setSheet("change")} />
                 {past ? null : (
                   <Button
                     quiet

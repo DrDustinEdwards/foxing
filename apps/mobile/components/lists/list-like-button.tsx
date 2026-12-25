@@ -18,7 +18,7 @@ export function ListLikeButton({ listId, liked, count }: Props) {
   return (
     <View style={{ alignItems: "flex-end" }}>
       <Pressable
-        onPress={() => reaction.fire({ targetType: "reading_list", targetId: listId, on: !liked })}
+        onPress={() => reaction.fire({ targetType: "reader_list", targetId: listId, on: !liked })}
         hitSlop={10}
         accessibilityRole="button"
         accessibilityState={{ selected: liked }}

@@ -140,6 +140,9 @@ export interface ImportShelfRow {
   review?: string;
 }
 
+/** The most books Foxing does not carry that one reader may import: far past any real shelf. */
+export const IMPORT_LIMIT = 10_000;
+
 /** POST /library/import: what became of the rows sent. */
 export interface ImportShelfResult {
   /** Shelved as a book Foxing has. */
@@ -150,6 +153,8 @@ export interface ImportShelfResult {
   already: number;
   /** Not taken: the title or author is not allowed. */
   skipped: number;
+  /** Not taken: the reader is at IMPORT_LIMIT. */
+  full: number;
   /** Want-to-read books put on the club's want list, when the import named a club. */
   club: number;
 }

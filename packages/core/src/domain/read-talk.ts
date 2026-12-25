@@ -157,6 +157,7 @@ export async function postItems(db: Db, viewerId: string, rows: Post[]): Promise
       isPinned: p.isPinned,
       isEdited: p.isEdited,
       hasPhoto: !!p.imageKey,
+      imageAlt: p.imageAlt,
       author: people.get(p.authorId) ?? null,
       reactions,
       likeCount: like?.count ?? 0,

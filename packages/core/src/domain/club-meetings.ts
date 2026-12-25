@@ -1,5 +1,5 @@
 // A read's or a book club's meetings, by the gate: a seat sees them and answers; the people leading, the member who started one in
-// a book club, and its host change it or call it off. Each change raises the meeting's revision and tells the people it touches.
+// a book club, change it or call it off; its host changes it. Each change raises the meeting's revision and tells the people it touches.
 import type { MeetingRepeat, CreateMeetingInput, UpdateMeetingInput } from "@foxing/types";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { emit, type EventActor } from "../events";
@@ -30,15 +30,15 @@ async function found(db: Db, meetingId: string): Promise<Meeting> {
   return meeting;
 }
 
-/** Its host changes a meeting too. */
+/** Its host changes a meeting's details and ticks who came. Calling it off and its price are not the host's (mayEnd). */
 async function mayChange(db: Db, userId: string, meeting: Meeting) {
   if (meeting.hostId === userId) await seatIn(db, userId, meeting.clubId, "post");
   else await mayEnd(db, userId, meeting.clubId, meeting.createdBy);
 }
 
 /**
- * Calling off a meeting that has begun gives every ticket back, and so would moving it to a later day first. Its host alone can do
- * neither.
+ * Calling off a meeting that has begun gives every ticket back, and so would moving it to a later day first: only the leaders do
+ * either.
  */
 async function leadersOnceBegun(db: Db, userId: string, meeting: Meeting) {
   if (meeting.meetingDate.getTime() <= Date.now())
@@ -207,7 +207,7 @@ export async function createMeeting(
       seriesId,
       recurrenceRule: repeat,
     };
-  }).map((row) => ({ ...row, isRecurring: !!seriesId }));
+  });
   const [meeting] = await clubsRepo.createMeetings(db, readId, actor.userId, rows);
   if (!past) {
     await tellHost(db, actor, club, meeting);
@@ -236,7 +236,10 @@ export async function updateMeeting(
   { weeksLater, ...input }: UpdateMeetingInput,
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
-  await mayChange(db, actor.userId, meeting);
+  // The host's turn is this meeting alone: the later ones may be someone else's.
+  if (input.scope === "following")
+    await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
+  else await mayChange(db, actor.userId, meeting);
   const club = await requireClub(db, meeting.clubId);
   if (weeksLater)
     input.meetingDate = repeatOf(
@@ -341,7 +344,7 @@ export async function cancelMeeting(
   scope?: Scope,
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
-  await mayChange(db, actor.userId, meeting);
+  await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
   if (!meeting.isCancelled) await leadersOnceBegun(db, actor.userId, meeting);
   const all = scope === "following" ? await clubsRepo.listFollowing(db, meeting) : [meeting];
   const off = { isCancelled: true, cancelledAt: new Date() };

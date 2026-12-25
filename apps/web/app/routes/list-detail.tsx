@@ -69,7 +69,7 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
                 liked={liked}
                 count={likeCount}
                 label={list.title}
-                onChange={(on) => like.fire({ targetType: "reading_list", targetId: list.id, on })}
+                onChange={(on) => like.fire({ targetType: "reader_list", targetId: list.id, on })}
                 pending={like.pending}
                 disabled={!signedIn}
                 error={like.error}

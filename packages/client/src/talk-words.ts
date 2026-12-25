@@ -40,7 +40,8 @@ export const WAITLISTED_WORDS =
  * ticket is sold, buying it is what says "going", so that is no answer to give before; the leader (`owner`), who never pays, gives it.
  */
 export function meetingAnswers(m: ReadMeeting, owner = false) {
-  const ticket = !!m.money && !m.money.costCents && !m.money.myOrderId && !owner;
+  const ticket =
+    !!m.money && !m.money.costCents && !m.money.myOrderId && !owner && m.myRsvp !== "going";
   const full = m.rsvpLimit !== null && m.rsvps.going >= m.rsvpLimit;
   const mine = m.myRsvp === "waitlisted" ? "going" : m.myRsvp;
   return ANSWERS.filter(([status]) => status !== "going" || !ticket).map(([status, label]) => ({

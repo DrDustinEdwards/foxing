@@ -388,15 +388,20 @@ export async function addFoundPick(
     [book] = await add(slug);
     if (!book) [book] = await add(`${slug}-${nanoid(8).toLowerCase()}`);
   }
-  await db.insert(externalBookClubPicks).values({
-    clubId: pick.clubId,
-    bookId: book.id,
-    pickMonth: pick.month,
-    pickYear: pick.year,
-    notes: pick.notes,
-    isPublished: false,
-  });
-  return true;
+  return changed(
+    db
+      .insert(externalBookClubPicks)
+      .values({
+        clubId: pick.clubId,
+        bookId: book.id,
+        pickMonth: pick.month,
+        pickYear: pick.year,
+        notes: pick.notes,
+        isPublished: false,
+      })
+      .onConflictDoNothing()
+      .returning({ id: externalBookClubPicks.id }),
+  );
 }
 
 /** Picked books with no cover, the newest pick first. */
@@ -455,19 +460,12 @@ export async function listClubsAdmin(
     .offset(opts.offset ?? 0);
 }
 
-export async function setClubVerified(
-  db: Db,
-  id: string,
-  on: boolean,
-  adminId: string,
-): Promise<boolean> {
+export async function setClubVerified(db: Db, id: string, on: boolean): Promise<boolean> {
   return changed(
     db
       .update(clubs)
       .set({
         isVerified: on,
-        verifiedAt: on ? new Date() : null,
-        verifiedBy: on ? adminId : null,
         updatedAt: new Date(),
       })
       .where(eq(clubs.id, id))

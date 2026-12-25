@@ -52,7 +52,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="fx-home-lead">
           <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
           <div className="cap-cluster" data-gap="3">
-            <Button to="/signup">Start reading</Button>
+            <Button to="/books">Start reading</Button>
             <Button to="/import" variant="secondary">
               Bring your Goodreads list
             </Button>

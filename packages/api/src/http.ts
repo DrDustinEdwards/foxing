@@ -10,6 +10,19 @@ export function requireSession(c: Context<Env>): SessionUser {
   return session;
 }
 
+const NOT_YET = {
+  money: "Payments between readers are not open on Foxing yet.",
+  writers: "Writers' pages are not open on Foxing yet.",
+};
+
+/**
+ * Starting something readers cannot use yet answers 404, as its page does. `begun` is what was started before it closed, which can
+ * still be changed. Reading, ending, refunding, and Stripe's events never ask.
+ */
+export function requireOpen(c: Context<Env>, what: keyof typeof NOT_YET, begun: unknown = false) {
+  if (!c.get("open")[what] && !begun) throw errors.notFound(NOT_YET[what]);
+}
+
 export function actorOf(c: Context<Env>) {
   const session = requireSession(c);
   return {

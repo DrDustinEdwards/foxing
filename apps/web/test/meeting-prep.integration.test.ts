@@ -21,6 +21,7 @@ const prep = async (id: string, user: string) =>
   (await api<W.MeetingPrep>(`/meetings/${id}/prep`, { user })).body;
 const host = (id: string, user: string, userId?: string) =>
   post<Made>(`/meetings/${id}/host`, user, userId ? { userId } : undefined);
+const CAME = { userId: "ann", attended: true };
 const finish = (user: string, chapter: string) =>
   api(`/books/emma/chapters/${chapter}/finished`, { method: "PUT", user, body: {} });
 
@@ -91,6 +92,33 @@ describe("the meeting page that prepares itself", () => {
       chapters: [],
       ready: null,
     });
+  });
+
+  it("lets a member who takes the turn change that meeting and tick who came, and not call it off", async () => {
+    const id = await meet({ repeat: "weekly" });
+    expect((await host(id, "bob")).body.meeting).toMatchObject({
+      canChange: true,
+      canCallOff: false,
+    });
+    const change = (body: W.UpdateMeetingInput) =>
+      api<Made>(`/meetings/${id}`, { method: "PATCH", user: "bob", body });
+    const details = { locationName: "The Owl Cafe", description: "Bring the book." };
+    expect((await change(details)).body.meeting).toMatchObject(details);
+    expect((await change({ meetingDate: Date.now() + 4 * DAY })).status).toBe(200);
+    // The later meetings are not his to change.
+    expect((await change({ ...details, scope: "following" })).status).toBe(403);
+    expect((await post(`/meetings/${id}/attended`, "bob", CAME)).status).toBe(200);
+    expect((await post(`/meetings/${id}/cancel`, "bob")).status).toBe(403);
+
+    // The member who made a meeting calls it off, whoever hosts it.
+    const own = await post<Made>(`/reads/${clubId}/meetings`, "cy", {
+      title: "Tea",
+      meetingDate: Date.now() + DAY,
+      hostId: "bob",
+    });
+    expect(own.body.meeting.canCallOff).toBe(true);
+    expect((await post(`/meetings/${own.body.meeting.id}/cancel`, "bob")).status).toBe(403);
+    expect((await post(`/meetings/${own.body.meeting.id}/cancel`, "cy")).status).toBe(200);
   });
 
   it("offers the turn to host to whoever has hosted least, and tells the member it is given to", async () => {

@@ -9,6 +9,7 @@ import * as goalsRepo from "../repositories/goals";
 import * as libraryRepo from "../repositories/library";
 import * as notificationsRepo from "../repositories/notifications";
 import * as profilesRepo from "../repositories/profiles";
+import * as vocabularyRepo from "../repositories/vocabulary";
 import { localDay } from "../domain/library";
 import type { LibraryQuery } from "../validators/library";
 import { ms, pageFrom } from "./wire";
@@ -104,7 +105,7 @@ export async function streak(
     known ?? profilesRepo.getProfileById(db, userId),
     libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
-    libraryRepo.countVocabulary(db, userId),
+    vocabularyRepo.countWords(db, userId),
   ]);
   const tz = profile?.timezone ?? null;
   const lapsed = !s?.lastReadDate || localDay(now, tz) - localDay(s.lastReadDate.getTime(), tz) > 1;
@@ -204,7 +205,7 @@ export async function stats(
 }
 
 export async function vocabulary(db: Db, userId: string): Promise<W.VocabularyWord[]> {
-  const rows = await libraryRepo.listVocabulary(db, userId);
+  const rows = await vocabularyRepo.listWords(db, userId);
   return rows.map((w) => ({
     id: w.id,
     bookId: w.bookId,

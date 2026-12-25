@@ -103,6 +103,9 @@ export const APPROVED_PAY_MS = 72 * 60 * 60_000;
 /** A self-paced read is refunded on request for this long, to a reader who has finished no more than one chapter. */
 export const SELF_PACED_REFUND_MS = 7 * DAY_MS;
 
+/** Plus is refunded within this long of a charge, at Foxing's discretion. */
+export const PLUS_REFUND_MS = 7 * DAY_MS;
+
 /** A leader who finishes a self-paced read owes whoever paid within this long before it what canceling it would. */
 export const FINISH_REFUND_MS = 30 * DAY_MS;
 
@@ -121,7 +124,7 @@ export function refundTerms(what: {
   selfPaced?: boolean;
 }): string {
   if (what.kind === "plus")
-    return `You can cancel at any time. Refunds are at Foxing's discretion within ${DAYS} days of a charge.`;
+    return `You can cancel at any time. Refunds are at Foxing's discretion within ${PLUS_REFUND_MS / DAY_MS} days of a charge.`;
   if (what.kind === "book") return `You can get your money back for ${DAYS} days, ${BARELY_READ}.`;
   if (what.kind === "give") return "This is refunded only if the person it goes to gives it back.";
   if (what.kind === "ticket")

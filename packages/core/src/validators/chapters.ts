@@ -16,8 +16,6 @@ export const setBookChaptersInput = z.object({
   remove: z.string().min(1).optional(),
 });
 
-export const mergeChapterInput = z.object({ intoChapterId: z.string().min(1) });
-
 export const finishChapterInput = z.object({ includeEarlier: z.boolean().optional() });
 
 export const createListingInput = z.object({

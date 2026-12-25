@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { deleteUserAccount, isFreshSession, sessionUserFromRequest } from "../app/lib/auth.server";
 import { fakeStripe, orderOf, subscribe } from "./money";
 import { ageSessions, signInHarness, userByEmail } from "./sign-in-harness";
-import { callApi, db, fetchApi, json, noMoney, testApi, wipe } from "./test-api";
+import { callApi, db, fetchApi, json, testApi, wipe } from "./test-api";
 
 // Downloading your data and deleting your account need a sign-in from the last 10 minutes.
 beforeEach(wipe);
@@ -52,13 +52,14 @@ describe("an old sign-in, as the API sees it", () => {
 
 describe("a real session", () => {
   /** The API on Foxing's own auth: the session, its age and the deletion are all the Worker's. */
-  async function signedIn(secret: string, email: string) {
+  async function signedIn(secret: string, email: string, deps: Parameters<typeof testApi>[0] = {}) {
     const h = await signInHarness(secret);
     const cookie = await h.signIn(email);
     const api = testApi({
       resolveSession: (req) => sessionUserFromRequest(req, h.testEnv),
       isFresh: (req) => isFreshSession(req, h.testEnv),
       deleteUser: (req, _e, left) => deleteUserAccount(req, h.testEnv, left),
+      ...deps,
     });
     const call = (path: string, method = "GET") =>
       fetchApi(
@@ -99,17 +100,30 @@ describe("a real session", () => {
   });
 
   // The second lock: Better Auth's own deleteUser refuses an old session even if the API's check were skipped.
-  it("is refused by the deletion itself when old", async () => {
+  it("is refused by the deletion itself when old, and Plus runs on", async () => {
     const email = "second-lock@example.com";
-    const { testEnv, cookie, user } = await signedIn("test-secret-value-for-second-lock", email);
+    const f = fakeStripe();
+    const { call, user } = await signedIn("test-secret-value-for-second-lock", email, {
+      isFresh: async () => true,
+      resolveBilling: () => ({ client: f.client, prices: { monthly: "m", annual: "a" } }),
+    });
+    await db().insert(schema.profiles).values({
+      id: user.id,
+      username: "second",
+      stripeCustomerId: "cus_1",
+      subscriptionTier: "plus",
+    });
     await ageSessions(user.id, 11);
 
-    const req = new Request("https://foxing.app/account", {
-      method: "DELETE",
-      headers: { cookie },
-    });
-    const left = { successors: {}, billing: noMoney() };
-    expect(await deleteUserAccount(req, testEnv, left)).toBe("not_fresh");
+    await refusal(await call("/account", "DELETE"));
     expect(await userByEmail(email)).toBeDefined();
+    expect(f.asked.ended).toEqual([]);
+    expect(f.asked.customersDeleted).toEqual([]);
+
+    // Signed in again, the deletion goes through and Plus ends with it.
+    await ageSessions(user.id, 0);
+    expect((await call("/account", "DELETE")).status).toBe(204);
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
+    expect(f.asked.customersDeleted).toEqual(["cus_1"]);
   });
 });

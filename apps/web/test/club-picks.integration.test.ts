@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { catalogRepo } from "@foxing/core";
+import { adminRepo, catalogRepo } from "@foxing/core";
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { db, seedBook, wipe } from "./test-api";
 
@@ -41,6 +41,14 @@ describe("club picks from BookNotification", () => {
     expect(book?.title).toBe("Tom Lake");
     expect((await picks()).results).toEqual([{ book_id: book!.id, is_published: 0 }]);
     await runClubPicks(env as never);
+    expect((await picks()).results).toHaveLength(1);
+  });
+
+  it("keeps one pick a month when two runs find it at once", async () => {
+    await seedBook("tl", { title: "Tom Lake", author: "Ann Patchett" });
+    const found = { clubId: "c1", month: 5, year, title: "Tom Lake", author: "Ann Patchett" };
+    const add = () => adminRepo.addFoundPick(db(), { ...found, notes: "" });
+    expect((await Promise.all([add(), add()])).sort()).toEqual([false, true]);
     expect((await picks()).results).toHaveLength(1);
   });
 

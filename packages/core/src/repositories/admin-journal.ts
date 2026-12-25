@@ -190,7 +190,7 @@ type JournalVersionEvent = "save" | "publish" | "unpublish" | "rename";
 type JournalRow = typeof journalPosts.$inferSelect;
 
 /**
- * Writes a post and keeps it whole as it stood before, in one batch, so no replaced text is ever lost. False, writing nothing, when the
+ * Writes a post and keeps it whole as it stood before, in one batch, so a save never loses the text it replaced. False, writing nothing, when the
  * guard is stale: the last statement takes the kept version away again where the write did not land. savedBy is null outside a user
  * session (Carrel).
  */
@@ -285,13 +285,23 @@ export async function setJournalPublished(
   );
 }
 
-export async function listJournalVersions(db: Db, postId: string, limit = 50) {
+/** How many earlier versions a post keeps, the newest first. */
+const VERSIONS_KEPT = 50;
+
+export async function listJournalVersions(db: Db, postId: string) {
   return db
     .select()
     .from(journalPostVersions)
     .where(eq(journalPostVersions.postId, postId))
     .orderBy(desc(journalPostVersions.savedAt), desc(journalPostVersions.id))
-    .limit(limit);
+    .limit(VERSIONS_KEPT);
+}
+
+/** The nightly clean-up: each post's versions past the newest it keeps. */
+export async function pruneJournalVersions(db: Db): Promise<void> {
+  await db.run(sql`DELETE FROM journal_post_versions WHERE id IN (
+    SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY post_id ORDER BY saved_at DESC, id DESC) AS n
+      FROM journal_post_versions) WHERE n > ${VERSIONS_KEPT})`);
 }
 
 export async function getJournalVersion(db: Db, postId: string, versionId: string) {

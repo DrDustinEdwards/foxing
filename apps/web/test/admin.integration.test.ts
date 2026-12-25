@@ -572,10 +572,10 @@ describe("admin operator bearer", () => {
     await db()
       .insert(schema.externalBookClubs)
       .values({ id: "ec", slug: "ec", name: "Club", shortName: "Club" });
-    // The same month three times: the id breaks the tie, so no page repeats or drops a pick.
+    // The same year three times, with no month: the id breaks the tie, so no page repeats or drops a pick.
     await db()
       .insert(schema.externalBookClubPicks)
-      .values(["a", "b", "c"].map((id) => ({ id, clubId: "ec", pickYear: 2026, pickMonth: 1 })));
+      .values(["a", "b", "c"].map((id) => ({ id, clubId: "ec", pickYear: 2026 })));
     await db()
       .insert(schema.bookOfTheMonth)
       .values([1, 2].map((month) => ({ id: `m${month}`, year: 2026, month })));

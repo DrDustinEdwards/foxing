@@ -256,6 +256,10 @@ export function AdminSection() {
 export function DataSection({ fresh }: { fresh: boolean }) {
   return (
     <Card title="Your data">
+      <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+        The download holds your account, your notes, and your reading history, but not the files of
+        books you uploaded.
+      </p>
       {fresh ? null : (
         <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
           Sign in again first.

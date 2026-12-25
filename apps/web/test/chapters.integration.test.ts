@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { explodeBuffer } from "./explode-buffer";
 import { callApi, seedUser, testApi, uploadBook, db, wipe } from "./test-api";
 
-const api = testApi({ checkAdminAccess: async () => true });
+const api = testApi();
 const words = (n: number, w: string) => Array.from({ length: n }, () => w).join(" ");
 const page = (body: string) => `<html><head><title>x</title></head><body>${body}</body></html>`;
 
@@ -93,8 +93,7 @@ const save = async (user: string, href: string, progression: number) => {
 // Every test starts from the same two uploads and nothing else.
 beforeEach(async () => {
   await wipe();
-  for (const id of ["ch-owner", "ch-other", "ch-jumper", "ch-lister", "ch-copier"])
-    await seedUser(id);
+  for (const id of ["ch-owner", "ch-other", "ch-jumper", "ch-lister"]) await seedUser(id);
   ({ bookId, slug } = await uploadBook("ch-owner", await epub()));
   ids = Object.fromEntries((await listChapters(db(), bookId)).map((c) => [c.title, c.id]));
   ({ bookId: jumpBookId } = await uploadBook("ch-jumper", await epub()));
@@ -339,92 +338,31 @@ describe("the book as one file", () => {
 
 describe("a catalog book", () => {
   beforeEach(async () => {
-    await seedUser("admin");
     const { files } = await explodeBuffer(await epub());
-    for (const s of ["cat-one", "cat-two"]) {
-      for (const [path, bytes] of files) await env.MEDIA.put(`reader/${s}/${path}`, bytes);
-      await env.MEDIA.put(`reader/${s}/manifest.json`, "{}");
-      await db()
-        .insert(schema.books)
-        .values({
-          title: s,
-          author: "A",
-          slug: s,
-          source: "standard_ebooks",
-          sourceType: "catalog",
-          language: "en",
-          epubUrl: `https://example.com/${s}.epub`,
-        });
-    }
-    await db().insert(schema.books).values({
-      title: "No files",
+    for (const [path, bytes] of files) await env.MEDIA.put(`reader/cat-one/${path}`, bytes);
+    const book = {
       author: "A",
-      slug: "cat-zzz-missing",
       source: "standard_ebooks",
       sourceType: "catalog",
       language: "en",
       epubUrl: "https://example.com/x.epub",
-    });
-  });
-
-  it("gets its chapters from the stored files: by the admin fill, or the first time anyone asks", async () => {
-    const fill = async (body: unknown) =>
-      (await (
-        await callApi(api, "/admin/catalog/chapters/fill", { method: "POST", user: "admin", body })
-      ).json()) as {
-        filled: { slug: string; chapters: number }[];
-        failed: { slug: string }[];
-        remaining: number;
-        next: string | null;
-      };
-    const first = await fill({ limit: 1 });
-    expect(first.filled).toEqual([{ slug: "cat-one", chapters: 5 }]);
-    expect(first.remaining).toBe(2);
-
-    // A reader asks for the second book's chapters before the fill reaches it.
-    const asked = await callApi(api, "/books/cat-two/chapters");
-    expect(((await asked.json()) as BookChapters).chapters).toHaveLength(5);
-
-    const rest = await fill({ limit: 5, after: first.next });
-    expect(rest.filled).toEqual([]);
-    expect(rest.failed.map((f) => f.slug)).toEqual(["cat-zzz-missing"]);
-    expect(rest.remaining).toBe(0);
-    expect(
-      (await callApi(api, "/admin/catalog/chapters/fill", { method: "POST", user: "ch-owner" }))
-        .status,
-    ).toBe(403);
-  });
-
-  it("gets the anchors of its contents from its own files, once, and can be put back", async () => {
-    type Answer = {
-      changed: string[];
-      same: number;
-      failed: { slug: string }[];
-      next: string | null;
     };
-    const refresh = async (body: unknown, user = "admin") =>
-      callApi(api, "/admin/catalog/contents/refresh", { method: "POST", user, body });
-    const toc = async (s: string) =>
-      (
-        (await (await env.MEDIA.get(`reader/${s}/manifest.json`))!.json()) as {
-          toc?: { href: string }[];
-        }
-      ).toc;
+    await db()
+      .insert(schema.books)
+      .values([
+        { ...book, title: "Stored", slug: "cat-one" },
+        { ...book, title: "No files", slug: "cat-zzz-missing" },
+      ]);
+  });
 
-    const first = (await (await refresh({ limit: 20 })).json()) as Answer;
-    expect(first.changed).toEqual(["cat-one", "cat-two"]);
-    expect(first.failed.map((f) => f.slug)).toEqual(["cat-zzz-missing"]);
-    expect(first.next).toBeNull();
-    expect((await toc("cat-one"))!.some((l) => l.href.includes("#"))).toBe(true);
-    expect(await (await env.MEDIA.get("reader-undo/cat-one/manifest.json"))!.text()).toBe("{}");
-
-    const again = (await (await refresh({ limit: 20 })).json()) as Answer;
-    expect([again.changed, again.same]).toEqual([[], 2]);
-
-    const undone = (await (await refresh({ limit: 20, undo: true })).json()) as Answer;
-    expect(undone.changed).toEqual(["cat-one", "cat-two"]);
-    expect(await toc("cat-one")).toBeUndefined();
-    expect((await refresh({}, "ch-owner")).status).toBe(403);
+  it("gets its chapters from the stored files the first time anyone asks", async () => {
+    const asked = async (slug: string) =>
+      ((await (await callApi(api, `/books/${slug}/chapters`)).json()) as BookChapters).chapters;
+    const first = await asked("cat-one");
+    expect(first).toHaveLength(5);
+    expect((await asked("cat-one")).map((c) => c.id)).toEqual(first.map((c) => c.id));
+    // Its files are not stored: it has no chapters yet, and the page still answers.
+    expect(await asked("cat-zzz-missing")).toEqual([]);
   });
 });
 
@@ -461,25 +399,19 @@ describe("a listing", () => {
     expect((await callApi(api, "/listings?q=overst")).status).toBe(401);
   });
 
-  it("is edited only by whoever typed it; anyone else copies it", async () => {
-    const put = (user: string, bookId: string, chapters: unknown[], remove?: string) =>
-      callApi(api, `/books/${bookId}/chapters`, {
-        method: "PUT",
-        user,
-        body: { chapters, remove },
-      });
-    expect((await put("ch-copier", listing.book.id, [])).status).toBe(403);
+  const put = (user: string, chapters: unknown[], remove?: string) =>
+    callApi(api, `/books/${listing.book.id}/chapters`, {
+      method: "PUT",
+      user,
+      body: { chapters, remove },
+    });
 
-    const copy = (await (
-      await callApi(api, `/listings/${listing.book.id}/copy`, { method: "POST", user: "ch-copier" })
-    ).json()) as BookChapters & { book: { id: string } };
-    expect(copy.book.id).not.toBe(listing.book.id);
-    expect(titles(copy)).toEqual(["Roots", "Trunk", "Crown"]);
-    const [roots, trunk, crown] = copy.chapters;
+  it("is edited only by whoever typed it", async () => {
+    const [roots, trunk, crown] = listing.chapters;
+    expect((await put("ch-other", [])).status).toBe(403);
     const edited = (await (
       await put(
-        "ch-copier",
-        copy.book.id,
+        "ch-lister",
         [
           { id: crown.id, title: "Crown" },
           { id: roots.id, title: "Roots, renamed" },
@@ -491,225 +423,31 @@ describe("a listing", () => {
     expect(titles(edited)).toEqual(["Crown", "Roots, renamed", "Seeds"]);
     expect(edited.chapters.map((c) => c.id).slice(0, 2)).toEqual([crown.id, roots.id]);
     expect(edited.chapters.some((c) => c.id === trunk.id)).toBe(false);
-    // The original is untouched.
-    const original = (await (
-      await callApi(api, `/books/${listing.book.id}/chapters`)
-    ).json()) as BookChapters;
-    expect(titles(original)).toEqual(["Roots", "Trunk", "Crown"]);
   });
 
-  it("keeps a chapter someone has a record of: it is merged into its neighbor, records and all", async () => {
+  it("keeps a chapter someone has a record of", async () => {
     const [roots, trunk, crown] = listing.chapters;
-    const done = (id: string) =>
-      callApi(api, `/books/${listing.book.id}/chapters/${id}/finished`, {
-        method: "PUT",
-        user: "ch-other",
-      });
-    await done(trunk.id);
-    const refused = await callApi(api, `/books/${listing.book.id}/chapters`, {
+    await callApi(api, `/books/${listing.book.id}/chapters/${trunk.id}/finished`, {
       method: "PUT",
-      user: "ch-lister",
-      body: {
-        chapters: [
-          { id: roots.id, title: "Roots" },
-          { id: crown.id, title: "Crown" },
-        ],
-        remove: trunk.id,
-      },
+      user: "ch-other",
     });
+    const refused = await put(
+      "ch-lister",
+      [
+        { id: roots.id, title: "Roots" },
+        { id: crown.id, title: "Crown" },
+      ],
+      trunk.id,
+    );
     expect(refused.status).toBe(409);
     expect(((await refused.json()) as { code: string }).code).toBe("chapter_in_use");
-
-    const merge = (from: string, into: string) =>
-      callApi(api, `/books/${listing.book.id}/chapters/${from}/merge`, {
-        method: "POST",
-        user: "ch-lister",
-        body: { intoChapterId: into },
-      });
-    expect((await merge(roots.id, crown.id)).status).toBe(422); // not neighbors
-    const merged = (await (await merge(trunk.id, crown.id)).json()) as BookChapters;
-    expect(titles(merged)).toEqual(["Roots", "Crown"]);
+    expect((await listChapters(db(), listing.book.id)).map((c) => c.title)).toEqual([
+      "Roots",
+      "Trunk",
+      "Crown",
+    ]);
     expect(await finishedChapterIds(db(), "ch-other", listing.book.id)).toEqual(
-      new Set([crown.id]),
+      new Set([trunk.id]),
     );
-  });
-});
-
-describe("merging chapters of a book with text", () => {
-  it("makes the merged chapter start where the earlier one did and cover both", async () => {
-    const { bookId: id } = await uploadBook("ch-lister", await epub());
-    const [, one, two, three] = await listChapters(db(), id);
-    const res = await callApi(api, `/books/${id}/chapters/${one.id}/merge`, {
-      method: "POST",
-      user: "ch-lister",
-      body: { intoChapterId: two.id },
-    });
-    expect(res.status).toBe(200);
-    const rows = await listChapters(db(), id);
-    const kept = rows.find((c) => c.id === two.id)!;
-    expect(kept).toMatchObject({ href: "OEBPS/c1.xhtml", fragment: null, startProgression: 0 });
-    expect(kept.spans).toEqual([
-      {
-        href: "OEBPS/c1.xhtml",
-        from: 0,
-        to: 1,
-        weight: one.spans![0].weight + two.spans![0].weight,
-      },
-    ]);
-    expect(rows.find((c) => c.id === three.id)!.spans).toEqual(three.spans);
-  });
-});
-
-describe("merging a chapter that reads are talking about", () => {
-  it("moves the talk, the notes and both kinds of reading record to the neighbor", async () => {
-    const made = (await (
-      await callApi(api, "/listings", {
-        method: "POST",
-        user: "ch-lister",
-        body: {
-          title: "Middlemarch",
-          author: "George Eliot",
-          chapters: [{ title: "A" }, { title: "B" }, { title: "C" }],
-        },
-      })
-    ).json()) as BookChapters & { book: { id: string } };
-    const [a, b] = made.chapters;
-    const book = made.book.id;
-    const d = db();
-    // One read holds both chapters, each with its thread; another holds only the chapter that goes.
-    for (const club of ["both", "only"])
-      await d
-        .insert(schema.clubs)
-        .values({ id: club, name: club, creatorId: "ch-lister", currentBookId: book });
-    const thread = (id: string, clubId: string, chapterId: string) =>
-      d
-        .insert(schema.clubThreads)
-        .values({ id, clubId, bookId: book, authorId: "ch-lister", title: id, chapterId });
-    await thread("both-a", "both", a.id);
-    await thread("both-b", "both", b.id);
-    await thread("only-a", "only", a.id);
-    await d.insert(schema.clubPosts).values([
-      { id: "p1", threadId: "both-a", authorId: "ch-other", content: "on A" },
-      { id: "p2", threadId: "both-b", authorId: "ch-other", content: "on B" },
-      { id: "p3", threadId: "only-a", authorId: "ch-other", content: "on A, alone" },
-    ]);
-    await d.insert(schema.readChapters).values([
-      { clubId: "both", chapterId: a.id, position: 0, threadId: "both-a" },
-      { clubId: "both", chapterId: b.id, position: 1, threadId: "both-b" },
-      { clubId: "only", chapterId: a.id, position: 0, threadId: "only-a" },
-    ]);
-    await d.insert(schema.annotations).values({
-      id: "note-a",
-      userId: "ch-other",
-      bookId: book,
-      type: "note",
-      body: "x",
-      chapterId: a.id,
-    });
-    // ch-other finished A long ago and B just now; ch-copier has only reached A; ch-lister finished A and is part way through B.
-    const trip = (id: string, userId: string) =>
-      d.insert(schema.readThroughs).values({ id, userId, bookId: book, startedAt: new Date(1) });
-    await trip("trip-other", "ch-other");
-    await trip("trip-copier", "ch-copier");
-    await trip("trip-lister", "ch-lister");
-    const record = { bookId: book, source: "done" };
-    await d.insert(schema.readerChapters).values([
-      {
-        ...record,
-        readThroughId: "trip-other",
-        userId: "ch-other",
-        chapterId: a.id,
-        reachedAt: new Date(10),
-        finishedAt: new Date(20),
-      },
-      {
-        ...record,
-        readThroughId: "trip-other",
-        userId: "ch-other",
-        chapterId: b.id,
-        reachedAt: new Date(30),
-        finishedAt: new Date(40),
-      },
-      {
-        ...record,
-        readThroughId: "trip-copier",
-        userId: "ch-copier",
-        chapterId: a.id,
-        reachedAt: new Date(50),
-      },
-      {
-        ...record,
-        readThroughId: "trip-lister",
-        userId: "ch-lister",
-        chapterId: a.id,
-        reachedAt: new Date(60),
-        finishedAt: new Date(70),
-      },
-      {
-        ...record,
-        readThroughId: "trip-lister",
-        userId: "ch-lister",
-        chapterId: b.id,
-        reachedAt: new Date(80),
-      },
-    ]);
-
-    const res = await callApi(api, `/books/${book}/chapters/${a.id}/merge`, {
-      method: "POST",
-      user: "ch-lister",
-      body: { intoChapterId: b.id },
-    });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as BookChapters).chapters.map((c) => c.title)).toEqual(["B", "C"]);
-
-    const posts = await d
-      .select()
-      .from(schema.clubPosts)
-      .where(eq(schema.clubPosts.authorId, "ch-other"));
-    expect(Object.fromEntries(posts.map((p) => [p.id, p.threadId]))).toMatchObject({
-      p1: "both-b",
-      p2: "both-b",
-      p3: "only-a",
-    });
-    const threads = await d
-      .select()
-      .from(schema.clubThreads)
-      .where(eq(schema.clubThreads.bookId, book));
-    expect(threads.map((t) => [t.id, t.chapterId]).sort()).toEqual([
-      ["both-b", b.id],
-      ["only-a", b.id],
-    ]);
-    const places = await d
-      .select()
-      .from(schema.readChapters)
-      .where(eq(schema.readChapters.chapterId, b.id));
-    expect(places.map((p) => [p.clubId, p.threadId]).sort()).toEqual([
-      ["both", "both-b"],
-      ["only", "only-a"],
-    ]);
-    const [note] = await d
-      .select()
-      .from(schema.annotations)
-      .where(eq(schema.annotations.id, "note-a"));
-    expect(note.chapterId).toBe(b.id);
-    const records = await d
-      .select()
-      .from(schema.readerChapters)
-      .where(eq(schema.readerChapters.bookId, book));
-    expect(
-      records
-        .map((r) => [
-          r.userId,
-          r.chapterId,
-          r.reachedAt?.getTime(),
-          r.finishedAt?.getTime() ?? null,
-        ])
-        .sort(),
-    ).toEqual([
-      ["ch-copier", b.id, 50, null],
-      // Half of the merged chapter read is not the chapter finished.
-      ["ch-lister", b.id, 60, null],
-      ["ch-other", b.id, 10, 40],
-    ]);
   });
 });

@@ -107,7 +107,9 @@ describe("reports", () => {
     ]);
     // Neither waits for an answer, so neither can be dropped by one or is told as new.
     expect(await reportCopiesRepo.dropCopy(db(), "for_a_court")).toBe(false);
-    expect(await reportNotices.writeReportNotices(db(), ["admin@example.com"], Date.now())).toBe(0);
+    expect(
+      await reportNotices.writeReportNotices(db(), ["admin@example.com"], [], Date.now()),
+    ).toBe(0);
     await keep("for_a_court", false);
     await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + DAY));
     expect(await copies()).toMatchObject([{ id: "still_open" }]);

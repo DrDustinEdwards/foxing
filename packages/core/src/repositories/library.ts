@@ -1,19 +1,13 @@
-// Shelf state, custom shelves and saved words, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
+// Shelf state and custom shelves, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, getTableColumns, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
-import {
-  books,
-  customShelfBooks,
-  customShelves,
-  readThroughs,
-  userBooks,
-  vocabulary,
-} from "../schema";
+import { books, customShelfBooks, customShelves, readThroughs, userBooks } from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
+import { recordReadThrough } from "./read-throughs";
 
 const bookRef = {
   title: books.title,
@@ -58,48 +52,6 @@ export async function getUserBook(
     .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)))
     .limit(1);
   return rows[0] ?? null;
-}
-
-/** Another status this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
-const SLIP_MS = 10 * 60_000;
-
-/** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none; the rest only take back a slip. */
-export async function recordReadThrough(
-  db: Db,
-  userId: string,
-  bookId: string,
-  status: UserBookStatus,
-  now: Date,
-  progressPct?: number,
-): Promise<void> {
-  const [last] = await db
-    .select()
-    .from(readThroughs)
-    .where(and(eq(readThroughs.userId, userId), eq(readThroughs.bookId, bookId)))
-    .orderBy(desc(readThroughs.startedAt))
-    .limit(1);
-  const done = status === "finished";
-  const pct = done ? 100 : progressPct;
-  const finished = last?.finishedAt;
-  const slip = !done && !!finished && now.getTime() - finished.getTime() < SLIP_MS;
-
-  if (last && (!finished || slip)) {
-    const finishedAt = done ? (now < last.startedAt ? last.startedAt : now) : null;
-    if (pct !== undefined || slip) {
-      await db
-        .update(readThroughs)
-        .set({ progressPct: pct, finishedAt })
-        .where(eq(readThroughs.id, last.id));
-    }
-  } else if (status === "reading" || (done && !last)) {
-    await db.insert(readThroughs).values({
-      userId,
-      bookId,
-      startedAt: now,
-      finishedAt: done ? now : null,
-      progressPct: pct,
-    });
-  }
 }
 
 /** First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade status. */
@@ -359,40 +311,6 @@ export async function listFinishedInRangeForStats(
         visibleTo(books.id, viewerId),
       ),
     );
-}
-
-export type VocabularyEntry = typeof vocabulary.$inferSelect;
-
-/** Every word looked up, or those of them (not) mastered. */
-export async function countVocabulary(db: Db, userId: string, mastered?: boolean): Promise<number> {
-  const of = mastered === undefined ? undefined : eq(vocabulary.mastered, mastered);
-  return db.$count(vocabulary, and(eq(vocabulary.userId, userId), of));
-}
-
-export async function listVocabulary(
-  db: Db,
-  userId: string,
-): Promise<(VocabularyEntry & { bookTitle: string | null })[]> {
-  return db
-    .select({ ...getTableColumns(vocabulary), bookTitle: books.title })
-    .from(vocabulary)
-    .leftJoin(books, eq(books.id, vocabulary.bookId))
-    .where(eq(vocabulary.userId, userId))
-    .orderBy(desc(vocabulary.lookedUpAt));
-}
-
-export async function setVocabularyMastered(
-  db: Db,
-  userId: string,
-  id: string,
-  mastered: boolean,
-): Promise<VocabularyEntry | null> {
-  const [row] = await db
-    .update(vocabulary)
-    .set({ mastered, updatedAt: new Date() })
-    .where(and(eq(vocabulary.id, id), eq(vocabulary.userId, userId)))
-    .returning();
-  return row ?? null;
 }
 
 export async function listShelves(db: Db, userId: string): Promise<CustomShelf[]> {

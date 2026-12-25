@@ -440,6 +440,28 @@ describe("Carrel site API: the Journal adapter", () => {
     expect(diff.patch).toContain('+tags: ["essays"]');
   });
 
+  it("keeps each post's newest fifty earlier versions", async () => {
+    const [long, short] = [await seedPost("long"), await seedPost("short")];
+    const version = (postId: string, n: number) => ({
+      id: `${postId}-${n}`,
+      postId,
+      title: "T",
+      content: "C",
+      savedAt: new Date(n),
+    });
+    const rows = [
+      ...Array.from({ length: 53 }, (_, n) => version(long.id, n)),
+      version(short.id, 1),
+    ];
+    for (const row of rows) await db().insert(schema.journalPostVersions).values(row);
+    await adminRepo.pruneJournalVersions(db());
+    const left = await db().select().from(schema.journalPostVersions);
+    const of = (id: string) => left.filter((v) => v.postId === id).map((v) => +v.savedAt);
+    expect(of(short.id)).toEqual([1]);
+    expect(of(long.id)).toHaveLength(50);
+    expect(Math.min(...of(long.id))).toBe(3);
+  });
+
   it("refuses a schedule, since Carrel holds it, and the draft stays off the Journal", async () => {
     const draft = await seedPost("dated");
     const refused = await call(

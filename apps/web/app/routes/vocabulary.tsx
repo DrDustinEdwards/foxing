@@ -1,8 +1,9 @@
-import { useSetMastered, useVocabulary } from "@foxing/client";
+import { useDeleteWord, useSetMastered, useVocabulary } from "@foxing/client";
 import { views } from "@foxing/core";
 import type { VocabularyWord } from "@foxing/types";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
+import { RemoveButton } from "~/components/remove-button";
 import { Container, EmptyState, FilterTab, FormError, PageHeader } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/vocabulary";
@@ -71,6 +72,7 @@ export default function Vocabulary({ loaderData }: Route.ComponentProps) {
 
 function WordItem({ word }: { word: VocabularyWord }) {
   const setMastered = useSetMastered();
+  const remove = useDeleteWord();
 
   return (
     <li className="cap-card">
@@ -87,6 +89,13 @@ function WordItem({ word }: { word: VocabularyWord }) {
           >
             {word.mastered ? "Unmark" : "Mark mastered"}
           </button>
+          <RemoveButton
+            title={`Remove ${word.word} from your words?`}
+            className="fx-text-btn"
+            aria-label={`Remove ${word.word}`}
+            disabled={remove.pending}
+            remove={() => remove.run({ id: word.id })}
+          />
         </div>
       </div>
       <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -95,7 +104,7 @@ function WordItem({ word }: { word: VocabularyWord }) {
       {word.contextSentence ? (
         <p className="italic fx-vocabulary-text">{word.contextSentence}</p>
       ) : null}
-      <FormError error={setMastered.error} />
+      <FormError error={setMastered.error ?? remove.error} />
     </li>
   );
 }

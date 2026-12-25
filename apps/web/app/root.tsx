@@ -26,24 +26,26 @@ import type { Route } from "./+types/root";
 import stylesheet from "./app.css?url";
 import { cloudflareContext } from "./context";
 import { getNavUser } from "./lib/nav.server";
-import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
+import { readerOf } from "./lib/profile.server";
+import { cloudflareBeaconPinned } from "@dustinedwards/site-runtime/csp";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
-import { SITE_ORIGIN, WEB_ANALYTICS_TOKEN } from "./lib/origins";
+import { WEB_ANALYTICS_TOKEN } from "./lib/origins";
 import { SITE_NAME } from "./lib/seo";
 import { markup } from "capsomer/behavior/trusted-html";
 
 // navUser is null for anonymous requests, keeping the server-rendered HTML signed-out (and edge-cacheable).
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const [navUser, announcements] = await Promise.all([
+  const [navUser, reader, announcements] = await Promise.all([
     getNavUser(env, request),
+    readerOf(env, request),
     // An extra on every page: one that cannot be read leaves the page standing.
     views.announcements(createDb(env.DB)).catch((error: unknown) => {
       logEvent("announcements_failed", { error }, { level: "error" });
       return [];
     }),
   ]);
-  return { navUser, announcements };
+  return { navUser, anonymous: !reader, announcements };
 }
 
 export function meta({ error }: Route.MetaArgs) {
@@ -65,7 +67,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // HYDRATION IS OPT-IN BY ROUTE (`handle = { hydrate: true }`): public pages send no React (header, theme button and search
   // run from /site.js and app/islands/); the signed-in app, reader, admin, sign-in and search opt in, and a signed-in reader
   // hydrates every page (the account panel is React's; their pages are never edge-cached).
-  const signedIn = Boolean(useRouteLoaderData<typeof loader>("root")?.navUser);
+  const root = useRouteLoaderData<typeof loader>("root");
+  const signedIn = Boolean(root?.navUser);
   const matches = useMatches();
   const hydrates =
     signedIn ||
@@ -74,12 +77,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const pageTheme = matches
     .map((m) => (m.handle as { themeScript?: string } | undefined)?.themeScript ?? "")
     .join("");
-  // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
-  // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a script
-  // React adds on a client navigation never runs, and one it takes away has already run and follows client navigations
-  // itself (`spa: 2`). So the beacon of a public first page stays for the visit, private pages reached from it included.
-  const [privatePage] = useState(() =>
-    matches.some((m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true),
+  // The Web Analytics beacon follows client navigations itself (`spa: 2`), so a signed-in reader's document never carries it
+  // (nor that of one still onboarding): from a public first page it would report every private address they went on to. Signed out, a private page (`handle =
+  // { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) leaves it off too. Decided once, by the document the server
+  // sent (signing in or out loads a new one): a script React adds later never runs, and one it takes away already has.
+  const [counted] = useState(
+    () =>
+      root?.anonymous === true &&
+      !matches.some(
+        (m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true,
+      ),
   );
   return (
     <html
@@ -104,18 +111,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Same-origin, so script-src 'self' allows it; the nonce is renewed per reader like every other. Not on a
             hydrating page, whose React components wire the same markup themselves. */}
         {hydrates ? null : <script {...SITE_SCRIPT} defer nonce={nonce} />}
-        {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds neither of these and a public page
-            writes them itself: the Search for Agents lines and the Web Analytics beacon. A private page has neither. */}
-        {privatePage
-          ? null
-          : searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
-        {privatePage ? null : (
+        {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds no beacon and the page writes it. */}
+        {counted ? (
           <script
             {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
             nonce={nonce}
             suppressHydrationWarning
           />
-        )}
+        ) : null}
       </head>
       <body>
         {children}

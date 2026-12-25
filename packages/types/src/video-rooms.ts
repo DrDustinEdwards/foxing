@@ -25,7 +25,7 @@ export interface RoomStatus {
   opensAt: number;
   /** When everyone is put out: the meeting's end, and never more than two hours after its start. */
   endsAt: number;
-  /** The person who made the meeting, while they still lead: only they open the room, let people in and close it. */
+  /** Leads the club now, or hosts this meeting: only they open the room, let people in and close it. */
   isHost: boolean;
   /** Why this person may not come in: a full room, and for the host a used-up month or no Plus, are said here too. */
   refusal: {

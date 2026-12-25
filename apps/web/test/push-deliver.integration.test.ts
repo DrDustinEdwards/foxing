@@ -263,10 +263,6 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     await seedReader({ tokens: ["live"] });
     // A live test account: what the check holds of its writing is told to no one, unless a child is at risk.
     await seedUser("t1");
-    await db()
-      .update(schema.user)
-      .set({ email: "e2e-plus@foxing.app" })
-      .where(eq(schema.user.id, "t1"));
     const at = Date.now();
     const report = {
       reporterId: "u1",
@@ -281,7 +277,8 @@ describe("email copies (core -> local D1, stub mailer)", () => {
         { ...report, id: "r2", targetType: "annotation", reason: "child_safety", reporterId: "t1" },
         { ...report, id: "r0", targetType: "club_post", reason: "spam", reporterId: "t1" },
       ]);
-    const write = (now = at) => reportNotices.writeReportNotices(db(), ["u1@example.com"], now);
+    const write = (now = at) =>
+      reportNotices.writeReportNotices(db(), ["u1@example.com"], ["t1@example.com"], now);
     expect(await write()).toBe(2);
     expect(await write()).toBe(0);
     const rows = await db().select().from(schema.notifications);

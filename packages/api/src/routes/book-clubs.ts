@@ -21,11 +21,11 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { actorOf, parseJson, parseOptionalJson, requireOpen, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
-import { pageOptions, readBilling } from "./reads";
+import { pageOptions, readBilling, requirePriceOpen } from "./reads";
 
 export const bookClubRoutes = new Hono<Env>();
 
@@ -91,6 +91,7 @@ bookClubRoutes.get("/reads/:idOrSlug/keepsake", async (c) => {
 bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createBookClubInput);
+  if (input.price) requireOpen(c, "money");
   const db = c.get("db");
   const club = await bookClubsDomain.createBookClub(db, actor, input, readBilling(c));
   return c.json({ club: await views.bookClubCard(db, club) }, 201);
@@ -102,6 +103,7 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
     await parseJson(c, updateBookClubInput);
   const db = c.get("db");
   const id = c.req.param("id");
+  if (rest.price) await requirePriceOpen(c, id);
   // What is the leader's alone goes first, so a co-leader who may not change it has not changed the rest either.
   await bookClubsDomain.updateOwn(db, actor, id, {
     adultsOnly,
@@ -147,6 +149,7 @@ bookClubRoutes.delete("/clubs/:id", rateLimit("write"), async (c) => {
 bookClubRoutes.post("/clubs/:id/reads", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, startClubReadInput);
+  if (input.price) requireOpen(c, "money");
   const db = c.get("db");
   const read = await bookClubsDomain.startClubRead(db, actor, c.req.param("id"), input, {
     billing: readBilling(c),

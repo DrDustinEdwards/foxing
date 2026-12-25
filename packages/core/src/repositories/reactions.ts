@@ -97,7 +97,7 @@ export async function resolveTarget(
   targetId: string,
   viewerId: string,
 ): Promise<ReactionTarget | null> {
-  if (targetType === "reading_list") {
+  if (targetType === "reader_list") {
     const [row] = await db
       .select({ owner: readingLists.userId, isPublic: readingLists.isPublic })
       .from(readingLists)

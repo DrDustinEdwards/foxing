@@ -145,12 +145,6 @@ const recommendations = async (c: Context<Env>, ask: boolean) =>
       refresh: ask,
     }),
   );
-const asksOnGet = (c: Context<Env>) => c.req.query("refresh") === "1";
-// A GET shows the picks kept, or the ranking of the reader's own shelves. `?refresh=1` is how the phones already out ask for what a
-// POST does now, so it is counted as one.
-catalogRoutes.get(
-  "/recommendations",
-  (c, next) => rateLimit(asksOnGet(c) ? "companion" : "write")(c, next),
-  (c) => recommendations(c, asksOnGet(c)),
-);
+// A GET shows the picks kept, or the ranking of the reader's own shelves.
+catalogRoutes.get("/recommendations", rateLimit("write"), (c) => recommendations(c, false));
 catalogRoutes.post("/recommendations", rateLimit("companion"), (c) => recommendations(c, true));

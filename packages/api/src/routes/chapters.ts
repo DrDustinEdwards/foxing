@@ -6,29 +6,22 @@ import {
   bookFile,
   bookKind,
   catalogRepo,
-  copyListing,
   createListing,
   createListingInput,
-  fillCatalogChapters,
-  refreshCatalogContents,
   releasesDomain,
   finishChapter,
   finishChapterInput,
   finishedChapterIds,
-  mergeChapter,
-  mergeChapterInput,
   searchListings,
   setBookChaptersInput,
   setChapters,
 } from "@foxing/core";
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { z } from "zod";
 import { errors } from "../error";
 import { hasVersion, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
-import { audit, requireAdmin } from "./admin-shared";
 
 export const chapterRoutes = new Hono<Env>();
 
@@ -54,21 +47,6 @@ chapterRoutes.put("/books/:id/chapters", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, setBookChaptersInput);
   return c.json(await setChapters(c.get("db"), c.env.MEDIA, session.id, await bookOf(c), input));
-});
-
-chapterRoutes.post("/books/:id/chapters/:chapterId/merge", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
-  const { intoChapterId } = await parseJson(c, mergeChapterInput);
-  return c.json(
-    await mergeChapter(
-      c.get("db"),
-      c.env.MEDIA,
-      session.id,
-      await bookOf(c),
-      c.req.param("chapterId"),
-      intoChapterId,
-    ),
-  );
 });
 
 // "Done with this chapter". A listing has no text here, so anyone reading their own copy may mark its chapters.
@@ -121,55 +99,4 @@ chapterRoutes.post("/listings", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, createListingInput);
   return c.json(await createListing(c.get("db"), session.id, input), 201);
-});
-
-chapterRoutes.post("/listings/:id/copy", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
-  return c.json(await copyListing(c.get("db"), session.id, c.req.param("id")), 201);
-});
-
-/** The book storage, for an admin's catalog job. */
-function adminStorage(c: Context<Env>): R2Bucket {
-  requireAdmin(c);
-  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
-  return c.env.MEDIA;
-}
-
-// Fills the chapters of catalog books that have none yet, a few books a call: each book is read from storage file by file.
-// Repeat with `after` set to the answer's `next` until `remaining` is 0. Safe to repeat: a filled book is never filled twice.
-chapterRoutes.post("/admin/catalog/chapters/fill", rateLimit("write"), async (c) => {
-  const media = adminStorage(c);
-  const input = await parseOptionalJson(
-    c,
-    z.object({ limit: z.number().int().min(1).max(10).default(3), after: z.string().optional() }),
-  );
-  const result = await fillCatalogChapters(c.get("db"), media, input);
-  await audit(c, "catalog.chapters.fill", {
-    filled: result.filled.length,
-    failed: result.failed.map((f) => f.slug),
-    remaining: result.remaining,
-  });
-  return c.json(result);
-});
-
-// Gives the stored catalog books' contents their anchors, a few books a call; `undo` puts each manifest back as it was. Repeat with
-// `after` set to the answer's `next` until it is null.
-chapterRoutes.post("/admin/catalog/contents/refresh", rateLimit("write"), async (c) => {
-  const media = adminStorage(c);
-  const input = await parseOptionalJson(
-    c,
-    z.object({
-      limit: z.number().int().min(1).max(20).default(10),
-      after: z.string().optional(),
-      undo: z.boolean().optional(),
-    }),
-  );
-  const result = await refreshCatalogContents(c.get("db"), media, input);
-  await audit(c, "catalog.contents.refresh", {
-    undo: input.undo ?? false,
-    changed: result.changed.length,
-    failed: result.failed.map((f) => f.slug),
-    remaining: result.remaining,
-  });
-  return c.json(result);
 });

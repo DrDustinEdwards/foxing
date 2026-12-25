@@ -115,7 +115,7 @@ export type StripeBillingConfig = {
 
 /** Stand-in used when Stripe secrets are absent: every method throws, and the API answers 503. */
 export function notConfiguredBilling(): BillingClient {
-  const fail = (): never => {
+  const fail = async (): Promise<never> => {
     throw new DomainError("unavailable", "Payments are not available right now.", 503);
   };
   return new Proxy({} as BillingClient, { get: () => fail });

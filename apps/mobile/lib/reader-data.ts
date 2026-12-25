@@ -144,12 +144,7 @@ export function useReaderWrites(bookId: string | null) {
         if (!bookId) return;
         void queueWrite({ resource: "session", verb: "create", payload: { bookId, ...s } });
       },
-      saveWord(w: {
-        word: string;
-        definition: string;
-        contextSentence?: string | null;
-        aiContext?: string | null;
-      }) {
+      saveWord(w: { word: string; definition: string; contextSentence?: string | null }) {
         void queueWrite({
           resource: "vocabulary",
           verb: "create",

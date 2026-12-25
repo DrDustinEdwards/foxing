@@ -1,5 +1,6 @@
 // One read to test the gate, notes and talk against: a writer's release, three one-file chapters, a published read of it.
 import { schema } from "@foxing/core";
+import { isNull } from "drizzle-orm";
 import { seedBook, seedUser, db, wipe } from "./test-api";
 
 export const NOW = new Date();
@@ -66,6 +67,11 @@ export async function markChapter(
   const [trip] = await db()
     .insert(schema.readThroughs)
     .values({ userId, bookId: "rel", startedAt: ago(30) })
+    .onConflictDoUpdate({
+      target: [schema.readThroughs.userId, schema.readThroughs.bookId],
+      targetWhere: isNull(schema.readThroughs.finishedAt),
+      set: { startedAt: ago(30) },
+    })
     .returning({ id: schema.readThroughs.id });
   await db()
     .insert(schema.readerChapters)

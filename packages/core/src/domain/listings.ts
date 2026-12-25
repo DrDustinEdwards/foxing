@@ -1,5 +1,5 @@
 // A listing: a book Foxing holds no text for, with a chapter list someone typed, so a read can follow a book each reader has their
-// own copy of. The list belongs to whoever typed it; anyone else may use it as it is or copy it and edit the copy.
+// own copy of. The list belongs to whoever typed it; anyone else may use it as it is.
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { BookChapters, BookRef, CreateListingInput, ListingItem } from "@foxing/types";
 import { nanoid } from "nanoid";
@@ -12,7 +12,7 @@ import { bookSlug } from "./text";
 import { assertAllowed } from "./word-filter";
 
 const LISTING_PAGE = 20;
-/** Listings one person may type or copy: enough for a busy leader, too few to flood the search. */
+/** Listings one person may type: enough for a busy leader, too few to flood the search. */
 const LISTING_LIMIT = 200;
 
 const isListing = eq(books.sourceType, "community");
@@ -28,11 +28,10 @@ const bookRef = {
   coverUrl: books.coverUrl,
 };
 
-async function addListing(
+export async function createListing(
   db: Db,
   userId: string,
-  book: { title: string; author: string; isbn13?: string | null },
-  chapters: { title: string; isBody?: boolean }[],
+  { chapters, ...book }: CreateListingInput,
 ): Promise<BookChapters & { book: BookRef }> {
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)` })
@@ -47,7 +46,7 @@ async function addListing(
     bookId: id,
     position,
     title: c.title,
-    isBody: c.isBody ?? true,
+    isBody: true,
     createdAt: now,
     updatedAt: now,
   }));
@@ -76,20 +75,6 @@ async function addListing(
     drawTitles: false,
     canEdit: true,
   };
-}
-
-export function createListing(db: Db, userId: string, input: CreateListingInput) {
-  return addListing(db, userId, input, input.chapters);
-}
-
-/** A copy of someone's listing that the copier owns and may edit; the original and the reads on it are untouched. */
-export async function copyListing(db: Db, userId: string, listingId: string) {
-  const [source] = await db
-    .select()
-    .from(books)
-    .where(and(isListing, eq(books.id, listingId)));
-  if (!source) throw domainErrors.notFound("Listing not found.");
-  return addListing(db, userId, source, await listChapters(db, source.id));
 }
 
 /** Listings matching a title or author, for "Start a read". Newest first; an empty search lists the newest. */

@@ -65,6 +65,10 @@ describe("what a read's people see of each other's reading", () => {
       .insert(schema.userBooks)
       .values({ userId: "reader", bookId: "rel", status: "abandoned" });
     await db()
+      .update(schema.readThroughs)
+      .set({ finishedAt: new Date() })
+      .where(eq(schema.readThroughs.userId, "reader"));
+    await db()
       .insert(schema.readThroughs)
       .values({ userId: "reader", bookId: "rel", startedAt: new Date() });
     expect((await people("slow")).get("reader")).toMatchObject({ stopped: true, again: true });

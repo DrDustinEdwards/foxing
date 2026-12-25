@@ -46,9 +46,10 @@ describe("GET /dictionary/:word", () => {
       ]);
   });
 
-  it("is for signed-in readers", async () => {
+  it("answers a reader who is not signed in", async () => {
     const res = await callApi(testApi(), "/dictionary/fox");
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { entry: DictionaryEntry }).entry.word).toBe("fox");
   });
 
   it("answers a word with its senses and Wiktionary's credit, cached in the browser only", async () => {

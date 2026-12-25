@@ -98,7 +98,7 @@ describe("social API (web -> api -> core -> D1)", () => {
     const res = await call("/reactions", {
       method: "PUT",
       user: "bob",
-      body: { targetType: "reading_list", targetId: list.id, kind: "like" },
+      body: { targetType: "reader_list", targetId: list.id, kind: "like" },
     });
     expect(res.status).toBe(201);
 
@@ -106,10 +106,7 @@ describe("social API (web -> api -> core -> D1)", () => {
       .select()
       .from(schema.reactions)
       .where(
-        and(
-          eq(schema.reactions.targetType, "reading_list"),
-          eq(schema.reactions.targetId, list.id),
-        ),
+        and(eq(schema.reactions.targetType, "reader_list"), eq(schema.reactions.targetId, list.id)),
       );
     expect(reactions).toHaveLength(1);
     expect(reactions[0].userId).toBe("bob");
@@ -132,7 +129,7 @@ describe("social API (web -> api -> core -> D1)", () => {
     const denied = await call("/reactions", {
       method: "PUT",
       user: "bob",
-      body: { targetType: "reading_list", targetId: priv.id, kind: "like" },
+      body: { targetType: "reader_list", targetId: priv.id, kind: "like" },
     });
     expect(denied.status).toBe(404);
     // So does a public list once its owner's whole profile is private, and a note the check is holding.
@@ -159,7 +156,7 @@ describe("social API (web -> api -> core -> D1)", () => {
       .set({ visibility: { profile: "private" } })
       .where(eq(schema.profiles.id, "alice"));
     expect((await call(`/lists/${list.id}`, { user: "bob" })).status).toBe(404);
-    expect((await like("reading_list", list.id)).status).toBe(404);
+    expect((await like("reader_list", list.id)).status).toBe(404);
   });
 
   it("a list keeps its books in the order they were added", async () => {
