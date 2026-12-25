@@ -100,12 +100,17 @@ async function barTo(
     return "them";
   if (!(await share(db, me, otherId))) return "apart";
   if (!conversation || conversation.acceptedAt || conversation.requestedBy !== me) return null;
-  // A request waits for its answer. One that was declined waits for good: its sender is never told. One whose words are all gone,
-  // taken back or taken down, was never seen, and can be asked again.
+  // A request waits for its answer. One that was declined waits for good: its sender is never told. One whose words were all taken
+  // down by the check or an admin was never seen, and can be asked again; one its sender took back was told of, and still waits.
   const [asked] = await db
     .select({ id: messages.id })
     .from(messages)
-    .where(and(eq(messages.conversationId, conversation.id), isNull(messages.removedAt)))
+    .where(
+      and(
+        eq(messages.conversationId, conversation.id),
+        or(isNull(messages.removedAt), eq(messages.removedBy, me)),
+      ),
+    )
     .limit(1);
   return conversation.declinedAt || asked ? "waiting" : null;
 }
@@ -414,10 +419,11 @@ export async function tellReleased(db: Db, messageId: string): Promise<void> {
   const { message, conversation } = found;
   if (await eitherBlocked(db, conversation.userA, conversation.userB)) return;
   const now = new Date();
-  await db
-    .update(conversations)
-    .set({ lastMessageAt: now })
-    .where(eq(conversations.id, conversation.id));
+  // Its time is now too: unread counts what came after the reader last looked, and they may have looked while it was held.
+  await db.batch([
+    db.update(messages).set({ createdAt: now }).where(eq(messages.id, message.id)),
+    db.update(conversations).set({ lastMessageAt: now }).where(eq(conversations.id, conversation.id)),
+  ]);
   await tell(
     db,
     { userId: message.senderId },

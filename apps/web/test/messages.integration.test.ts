@@ -193,6 +193,22 @@ describe("one-to-one messages", () => {
     await call(`/admin/reports/${queue[0].id}`, "admin", "POST", { status: "dismissed" });
     expect((await list("bob")).conversations[0]).toMatchObject({ state: "request_in", unread: 1 });
     expect((await notices("bob")).map((n) => n.type)).toEqual(["message_request"]);
+
+    // In an open conversation Bob looks while the next message is held: let through, it is new to him.
+    await call(`/messages/${id}/accept`, "bob", "POST");
+    await send("ana", "bob", "SELL them all to me");
+    await call(`/messages/${id}/seen`, "bob", "POST");
+    expect((await open("bob", id)).conversation.unread).toBe(0);
+    const [next] = (await call<{ items: { id: string }[] }>("/admin/reports", "admin")).body.items;
+    await call(`/admin/reports/${next.id}`, "admin", "POST", { status: "dismissed" });
+    expect((await open("bob", id)).conversation.unread).toBe(1);
+  });
+
+  it("keeps a request waiting when its sender takes the words back, so it cannot be sent over and over", async () => {
+    const first = (await send("ana", "bob", "Hello")).body.message;
+    expect((await call(`/messages/sent/${first.id}`, "ana", "DELETE")).status).toBe(204);
+    expect((await send("ana", "bob", "Hello again")).status).toBe(409);
+    expect(await notices("bob")).toHaveLength(1);
   });
 
   it("lets the reader it was sent to report a message, keeping what was said before it", async () => {
