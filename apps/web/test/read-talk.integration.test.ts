@@ -183,6 +183,17 @@ describe("general threads", () => {
       .from(schema.clubPosts)
       .where(eq(schema.clubPosts.id, reply.id));
     expect([gone.isRemoved, gone.removedBy, gone.removedReason]).toEqual([true, "co", "Off topic"]);
+    // Someone who left and kept their writing can still take a post of theirs down, and nobody else's.
+    const kept = await json<Made>(
+      await post("reader", `/threads/${thread.id}/posts`, { content: "Mine" }),
+    );
+    await call("/reads/read/seats/me?keepWriting=1", { method: "DELETE", user: "reader" });
+    const [first] = await db()
+      .select()
+      .from(schema.clubPosts)
+      .where(eq(schema.clubPosts.content, "First"));
+    expect((await post("reader", `/posts/${first.id}`, {}, "DELETE")).status).toBe(404);
+    expect((await post("reader", `/posts/${kept.post.id}`, {}, "DELETE")).status).toBe(200);
     expect((await post("reader", `/threads/${thread.id}`, {}, "DELETE")).status).toBe(404);
     expect((await post("slow", `/threads/${thread.id}`, {}, "DELETE")).status).toBe(200);
     expect((await call(`/threads/${thread.id}`, { user: "slow" })).status).toBe(404);

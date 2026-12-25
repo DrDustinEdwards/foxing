@@ -277,8 +277,7 @@ export async function applySync(
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, before ?? null);
       const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
       const book = place?.progress ? await getBookById(db, place.bookId as string, userId) : null;
-      if (book)
-        await recordPlace(db, userId, book, place?.progress, heldToBook(op.clientTs, book));
+      if (book) await recordPlace(db, userId, book, place?.progress, heldToBook(op.clientTs, book));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       // What the rules refuse (a chapter that is closed, a book that is gone, an id that is another row's) will be refused again: final.

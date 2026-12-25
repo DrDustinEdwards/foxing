@@ -40,6 +40,7 @@ export function fitReading(reading: CompanionReading, cap = READING_CAP_CHARS): 
 
   const digests = reading.digests.map((d) => ({ ...d }));
   let total = digests.reduce((n, d) => n + size(d), 0);
+  // The newest summary is never shortened or dropped: it is where the reader is, and one summary is small beside the room.
   const shorten = (change: (d: Digest) => Digest | null) => {
     for (let i = 0; i < digests.length - 1 && total > room; i++) {
       const before = digests[i];
