@@ -1,5 +1,5 @@
 import { useBrowse } from "@foxing/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
@@ -26,6 +26,12 @@ export default function DiscoverFilterScreen() {
   const browse = useBrowse({ ...(filter ? { [filter]: value } : {}), page });
   const books = browse.data?.books ?? [];
   const pages = browse.data?.pageCount ?? 1;
+  // The page before stays up while the next loads, so the list goes back to its top at the turn.
+  const list = useRef<FlatList>(null);
+  const turn = (to: number) => {
+    setPage(to);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
 
   return (
     <Screen>
@@ -38,6 +44,7 @@ export default function DiscoverFilterScreen() {
         )
       ) : (
         <FlatList
+          ref={list}
           data={books}
           keyExtractor={(b) => b.id}
           numColumns={2}
@@ -51,14 +58,14 @@ export default function DiscoverFilterScreen() {
                   quiet
                   label="Previous"
                   disabled={page <= 1}
-                  onPress={() => setPage(page - 1)}
+                  onPress={() => turn(page - 1)}
                 />
                 <Line size={12}>{`Page ${page} of ${pages}`}</Line>
                 <Button
                   quiet
                   label="Next"
                   disabled={page >= pages}
-                  onPress={() => setPage(page + 1)}
+                  onPress={() => turn(page + 1)}
                 />
               </View>
             ) : undefined

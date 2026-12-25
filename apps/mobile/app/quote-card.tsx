@@ -2,9 +2,8 @@ import { webPage } from "@/lib/web-url";
 import * as MediaLibrary from "expo-media-library";
 import { useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { DownloadSimple, Share as ShareIcon } from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Alert, Platform, Pressable, Share, Text, View } from "react-native";
+import { AccessibilityInfo, Alert, Platform, Share, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 import { BookDone } from "@/components/quote/book-done";
@@ -12,11 +11,10 @@ import { CardPreview } from "@/components/quote/card-preview";
 import { TemplatePicker } from "@/components/quote/template-picker";
 import { type CardType, TEMPLATES, type TemplateId } from "@/components/quote/types";
 import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
 import { Line, TextField } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
 import { SectionLabel } from "@/components/ui/section-label";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 
 const CARDS: Record<CardType, { title: string; template: TemplateId }> = {
   quote: { title: "Quote card", template: "minimal" },
@@ -28,13 +26,14 @@ const CARDS: Record<CardType, { title: string; template: TemplateId }> = {
 const count = (param: string | undefined) => (param && Number(param) >= 0 ? Number(param) : null);
 
 export default function QuoteCardScreen() {
-  const colors = useColors();
   const params = useLocalSearchParams<{
     type?: string;
     passageText?: string;
     bookTitle?: string;
     author?: string;
     bookId?: string;
+    /** The book's page on the website is named by its slug: an id answers only by a redirect. */
+    bookSlug?: string;
     coverUrl?: string;
     ratingHalf?: string;
     daysToRead?: string;
@@ -51,7 +50,9 @@ export default function QuoteCardScreen() {
 
   const bookTitle = params.bookTitle || "Unknown title";
   const author = params.author ?? "";
-  const link = webPage(params.bookId ? `books/${params.bookId}` : "").replace(/\/$/, "");
+  const link = webPage(
+    params.bookSlug ? `books/${encodeURIComponent(params.bookSlug)}` : "",
+  ).replace(/\/$/, "");
   const by = `"${bookTitle}"${author ? ` by ${author}` : ""}`;
   const message = {
     finished: `I just finished ${by} on Foxing. ${link}`,
@@ -161,30 +162,8 @@ export default function QuoteCardScreen() {
       </KeyboardAwareScrollView>
 
       <View className="flex-row items-center gap-2 px-4 py-3">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void save()}
-          disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
-          style={{ backgroundColor: colors.fill, opacity: busy ? 0.7 : 1 }}
-        >
-          <DownloadSimple color={colors.textPrimary} size={16} />
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 13 }}>
-            Save
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void share()}
-          disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
-          style={{ backgroundColor: colors.brandUi }}
-        >
-          <ShareIcon color={colors.textOnBrand} size={16} />
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 13 }}>
-            Share
-          </Text>
-        </Pressable>
+        <Button quiet grow label="Save" disabled={busy} onPress={() => void save()} />
+        <Button grow label="Share" disabled={busy} onPress={() => void share()} />
       </View>
     </Screen>
   );

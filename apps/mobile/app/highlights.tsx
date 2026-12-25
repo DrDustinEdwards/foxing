@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { Highlighter, PencilSimple, ShareNetwork, Trash } from "phosphor-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { PrivacySelector } from "@/components/privacy-selector";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import { BackHeader } from "@/components/ui/back-header";
@@ -39,11 +40,11 @@ export default function HighlightsScreen() {
           renderItem={({ item }) => <Highlight h={item} />}
           contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 48, gap: 12 }}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
+          // The app's one keyboard layer: a note being written stays above the keys.
+          renderScrollComponent={(scroller) => (
+            <KeyboardAwareScrollView bottomOffset={24} {...scroller} />
+          )}
           refreshControl={pull}
-          onEndReached={() => {
-            if (query.hasNextPage && !query.isFetching) void query.fetchNextPage();
-          }}
           ListEmptyComponent={
             <EmptyState
               icon={<Highlighter color={colors.textPrimary} size={28} />}
@@ -143,6 +144,7 @@ function Highlight({ h }: { h: Entry }) {
                   pathname: "/quote-card",
                   params: {
                     bookId: bookId ?? "",
+                    bookSlug: book?.slug ?? "",
                     bookTitle: book?.title ?? h.sourceTitle ?? "",
                     author: book?.author ?? "",
                     passageText: quote,

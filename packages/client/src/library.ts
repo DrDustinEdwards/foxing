@@ -11,7 +11,11 @@ import { useWrite, whilePreparing } from "./query";
 /** One status of the reader's library, a page at a time; `first` is the page the server already sent, latest first. */
 export function useLibrary(
   status: W.ShelfStatus,
-  { sort = "updated", first }: { sort?: W.LibrarySort; first?: W.LibraryPage } = {},
+  {
+    sort = "updated",
+    first,
+    enabled,
+  }: { sort?: W.LibrarySort; first?: W.LibraryPage; enabled?: boolean } = {},
 ) {
   const api = useApi();
   return useInfiniteQuery({
@@ -20,6 +24,7 @@ export function useLibrary(
       api.get<W.LibraryPage>(`/library${qs({ status, sort, cursor: pageParam })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    enabled,
     // An upload is unpacked after its answer: look again until it is ready or has failed.
     refetchInterval: whilePreparing((all: InfiniteData<W.LibraryPage>) =>
       all.pages.some((p) => p.books.some((e) => e.fileStatus === "preparing")),

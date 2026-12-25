@@ -62,7 +62,7 @@ export default function ReadingTimelineScreen() {
               accessibilityRole="button"
               onPress={() => router.push(bookPath({ ...e, id: e.bookId }))}
               className="flex-row items-center p-2 mb-1 rounded-lg"
-              style={{ gap: 12 }}
+              style={{ gap: 12, minHeight: 44 }}
             >
               <CoverBox uri={e.coverUrl} width={28} radius={4} iconSize={12} />
               <View style={{ flex: 1 }}>

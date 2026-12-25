@@ -63,7 +63,7 @@ export default function ReadScreen() {
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
               <LinkLine size={15} onPress={() => router.push(bookPath(read.book!))}>
-                {read.book.title} by {read.book.author}
+                {[read.book.title, read.book.author].filter(Boolean).join(" by ")}
               </LinkLine>
             ) : null}
             {read.about ? (

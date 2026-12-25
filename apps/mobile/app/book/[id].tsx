@@ -15,6 +15,7 @@ import { CaretRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { queueWrite } from "@/lib/api";
+import { webUrlOrNull } from "@/lib/web-url";
 import { useDownloads } from "@/lib/use-downloads";
 import { useFinishBook } from "@/components/book/use-finish-book";
 import { PrimaryCta } from "@/components/book/primary-cta";
@@ -77,6 +78,11 @@ export default function BookDetail() {
   const description = page.ai.description ?? book.description;
   // A book on a shelf is opened by the top button, so Where to read does not offer it again.
   const offerRead = book.readable && !userBook?.status;
+  // Only a web address is opened: a link is never trusted to name another scheme.
+  const buys = page.buys.flatMap((b) => {
+    const url = webUrlOrNull(b.url);
+    return url ? [{ ...b, url }] : [];
+  });
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
@@ -133,7 +139,7 @@ export default function BookDetail() {
         <BookCommunity book={book} page={page} />
 
         {/* Where to Read, high up so read/library/buy options come before the AI cards. */}
-        {offerRead || page.buys.length > 0 ? <SectionHeading>Where to read</SectionHeading> : null}
+        {offerRead || buys.length > 0 ? <SectionHeading>Where to read</SectionHeading> : null}
         <View style={{ paddingHorizontal: 20, gap: 8 }}>
           {offerRead ? (
             <Button
@@ -143,17 +149,21 @@ export default function BookDetail() {
               onPress={() => router.push(`/reader/${book.id}`)}
             />
           ) : null}
-          {page.buys.map((b) => (
-            <Button
-              key={b.retailer}
-              quiet
-              wide
-              label={b.label}
-              link
-              accessibilityLabel={b.sponsored ? `${b.label} (affiliate link)` : b.label}
-              onPress={() => void Linking.openURL(b.url)}
-            />
-          ))}
+          {buys.map(({ retailer, sponsored, url, ...b }) => {
+            // The website's words for the same link.
+            const label = retailer === "library" ? b.label : `Buy at ${b.label}`;
+            return (
+              <Button
+                key={retailer}
+                quiet
+                wide
+                label={label}
+                link
+                accessibilityLabel={sponsored ? `${label} (affiliate link)` : label}
+                onPress={() => void Linking.openURL(url)}
+              />
+            );
+          })}
         </View>
 
         {page.ai.authorBio ? (
@@ -262,8 +272,8 @@ export default function BookDetail() {
                 label: SHELF_LABELS[status],
                 onPress: () => setStatus(status),
               }))),
-          ...(userBook?.status && userBook.status !== "paused"
-            ? [{ id: "pause", label: "Pause Reading", onPress: () => setPauseOpen(true) }]
+          ...(userBook?.status === "reading"
+            ? [{ id: "pause", label: "Pause reading", onPress: () => setPauseOpen(true) }]
             : []),
           ...(userBook?.status === "abandoned"
             ? []

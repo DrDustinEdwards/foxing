@@ -68,7 +68,8 @@ export default function Library() {
   const [createShelfOpen, setCreateShelfOpen] = useState(false);
   const [sort, setSort] = useState<SortKey>("updated");
   const [sortPickerOpen, setSortPickerOpen] = useState(false);
-  const library = useLibrary(shelfStatus ?? "reading", { sort });
+  // A shelf the reader made brings its own books, so no status shelf is asked for under it.
+  const library = useLibrary(shelfStatus ?? "reading", { sort, enabled: !!shelfStatus });
   const statuses = useBookStatuses().data;
   const [addOpen, setAddOpen] = useState(false);
 
@@ -208,14 +209,12 @@ export default function Library() {
           <>
             <TabHead headline={headline}>
               {editMode ? (
-                <>
-                  {action(
-                    allSelected ? "None" : "All",
-                    allSelected ? "Deselect all books" : "Select all books",
-                    onSelectAll,
-                  )}
-                  {action("Done", "Exit bulk edit mode", exitBulkEdit)}
-                </>
+                // Done is in the bar at the bottom, with the rest of what can be done to the picked books.
+                action(
+                  allSelected ? "None" : "All",
+                  allSelected ? "Deselect all books" : "Select all books",
+                  onSelectAll,
+                )
               ) : (
                 <>
                   {action("Edit", "Edit library", () => {

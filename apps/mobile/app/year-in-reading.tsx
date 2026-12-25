@@ -13,7 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import {
   X as XIcon,
   Share as ShareIcon,
@@ -25,8 +25,10 @@ import {
 } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
 import { Screen } from "@/components/ui/screen";
+import { Title } from "@/components/ui/title";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/shape";
 import { shareText } from "@/lib/share-file";
 import { getUserPrefs } from "@/lib/user-prefs";
 
@@ -36,10 +38,7 @@ const C = Colors.dark;
 
 export default function YearInReadingScreen() {
   const leave = useLeave();
-  const params = useLocalSearchParams<{ year?: string }>();
-  const thisYear = new Date(useNow()).getFullYear();
-  const asked = Number(params.year);
-  const year = Number.isInteger(asked) && asked >= 1900 && asked <= thisYear ? asked : thisYear;
+  const year = new Date(useNow()).getFullYear();
 
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
@@ -65,6 +64,7 @@ export default function YearInReadingScreen() {
   if (!recap.data)
     return (
       <Screen style={{ backgroundColor: C.bgBase }}>
+        <StatusBar style="light" />
         <View style={{ paddingHorizontal: 12, paddingVertical: 8 }}>{close}</View>
         {recap.isPending ? (
           <ActivityIndicator color={C.brandUi} style={{ marginTop: 24 }} />
@@ -89,6 +89,8 @@ export default function YearInReadingScreen() {
 
   return (
     <Screen style={{ backgroundColor: C.bgBase }}>
+      {/* The screen is dark in both schemes, so the status bar's words are light in both. */}
+      <StatusBar style="light" />
       <View
         style={{
           flexDirection: "row",
@@ -158,7 +160,7 @@ export default function YearInReadingScreen() {
 
         {/* Slide 3, top genre */}
         <Slide width={width}>
-          <Text style={styles.heroTitle}>{topGenre ?? "No top genre yet."}</Text>
+          <HeroTitle>{topGenre ?? "No top genre yet."}</HeroTitle>
           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 }}>
             <Books color={C.brandUi} size={16} />
             <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: C.textSecondary }}>
@@ -214,9 +216,9 @@ export default function YearInReadingScreen() {
         <Slide width={width}>
           {mostHighlighted ? (
             <>
-              <Text style={[styles.heroTitle, { fontSize: 34, lineHeight: 36 }]} numberOfLines={3}>
+              <HeroTitle size={34} numberOfLines={3}>
                 {mostHighlighted.title}
-              </Text>
+              </HeroTitle>
               <Text
                 style={{
                   fontFamily: Fonts.ui,
@@ -243,7 +245,7 @@ export default function YearInReadingScreen() {
               </View>
             </>
           ) : (
-            <Text style={styles.heroTitle}>No highlights this year.</Text>
+            <HeroTitle>No highlights this year.</HeroTitle>
           )}
         </Slide>
 
@@ -281,7 +283,7 @@ export default function YearInReadingScreen() {
               gap: 8,
               paddingHorizontal: 22,
               paddingVertical: 12,
-              borderRadius: 999,
+              borderRadius: Radius,
               backgroundColor: C.brandUi,
               marginTop: 36,
             }}
@@ -326,12 +328,13 @@ const styles = {
     color: C.textSecondary,
     marginTop: 4,
   } as const,
-  heroTitle: {
-    fontFamily: Fonts.title,
-    fontSize: 48,
-    textTransform: "uppercase" as const,
-    color: C.textPrimary,
-    textAlign: "center" as const,
-    lineHeight: 50,
-  } as const,
 };
+
+const HeroTitle = ({
+  size = 48,
+  ...text
+}: {
+  size?: number;
+  numberOfLines?: number;
+  children: string;
+}) => <Title size={size} color={C.textPrimary} style={{ textAlign: "center" }} {...text} />;

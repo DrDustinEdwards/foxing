@@ -25,6 +25,7 @@ export function useFinishBook(
       params: {
         type: "finished",
         bookId: book.id,
+        bookSlug: book.slug,
         bookTitle: book.title,
         author: book.author,
         coverUrl: book.coverUrl ?? "",

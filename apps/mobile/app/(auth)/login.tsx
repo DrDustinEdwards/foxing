@@ -128,17 +128,26 @@ export default function Login() {
                 busy={busy === "verify"}
                 onPress={() => void verify()}
               />
-              <Line
-                tone="link"
-                accessibilityRole="button"
-                style={{ textAlign: "center" }}
-                onPress={() => {
-                  setSentTo(null);
-                  setError(null);
-                }}
-              >
-                Use a different email
-              </Line>
+              <View className="flex-row" style={{ gap: 8 }}>
+                <Button
+                  quiet
+                  grow
+                  label="Send the code again"
+                  disabled={busy !== null}
+                  busy={busy === "send"}
+                  onPress={() => void sendCode()}
+                />
+                <Button
+                  quiet
+                  grow
+                  label="Use a different email"
+                  disabled={busy !== null}
+                  onPress={() => {
+                    setSentTo(null);
+                    setError(null);
+                  }}
+                />
+              </View>
             </>
           ) : (
             <>

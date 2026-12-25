@@ -184,7 +184,12 @@ export default function Reader() {
       case "quote-card":
         router.push({
           pathname: "/quote-card",
-          params: { bookId: book.id, bookTitle: book.title, author: book.author },
+          params: {
+            bookId: book.id,
+            bookSlug: book.slug,
+            bookTitle: book.title,
+            author: book.author,
+          },
         });
         break;
       case "my-read":
