@@ -89,7 +89,7 @@ const handlers = {
 
   ...clubHandlers,
 
-  "follow.created": (_actor, payload) => {
+  "follow.created": (actor, payload) => {
     // Notification to the followed user; there is no feed activity for a follow (the
     // followed user sees it as a new_follower item, sourced from notifications).
     const { followingId } = payload as { followingId: string };
@@ -100,6 +100,8 @@ const handlers = {
           type: "new_follower",
           title: "New follower",
           body: "Someone started following you.",
+          // Once for a follower: unfollowing and following again does not say it twice.
+          dedupeKey: `follow:${actor.userId}`,
         },
       ],
     };

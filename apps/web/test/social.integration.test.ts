@@ -49,6 +49,9 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect(notifs).toHaveLength(1);
 
     await call("/follows/bob", { method: "PUT", user: "alice" });
+    // Unfollowing and following again is still the one follower.
+    await call("/follows/bob", { method: "DELETE", user: "alice" });
+    await call("/follows/bob", { method: "PUT", user: "alice" });
     const again = await db()
       .select()
       .from(schema.notifications)
