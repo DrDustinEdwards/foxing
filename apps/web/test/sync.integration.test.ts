@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
@@ -48,10 +48,12 @@ const storeFails = (table: string) =>
   env.DB.prepare(
     `CREATE TRIGGER store_down BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'down'); END`,
   ).run();
-const storeWorks = () => env.DB.prepare("DROP TRIGGER store_down").run();
+const storeWorks = () => env.DB.prepare("DROP TRIGGER IF EXISTS store_down").run();
 
 describe("sync API (web -> api -> core -> D1)", () => {
   beforeEach(wipe);
+  // A test that fails while the store is down must not leave it down for the tests after it.
+  afterEach(storeWorks);
 
   it("create is applied, and a replayed create is an idempotent no-op", async () => {
     await seedUser("alice");

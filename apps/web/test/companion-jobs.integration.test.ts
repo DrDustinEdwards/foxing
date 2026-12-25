@@ -107,7 +107,12 @@ describe("the companion queue", () => {
 
   it("drops the batch, with the reason logged, when there is no key", async () => {
     const e = workerEnv({ ANTHROPIC_API_KEY: undefined });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await deliver({ bookId: "b1" }, 1, e)).toEqual(["ackAll"]);
+    const lines = logged.mock.calls.flat().join(" ");
+    logged.mockRestore();
+    expect(lines).toContain("companion_not_configured");
+    expect(lines).toContain("ANTHROPIC_API_KEY");
   });
 });
 

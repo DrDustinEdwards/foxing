@@ -155,7 +155,10 @@ describe("a membership", () => {
       .set({ periodEnd: new Date(Date.now() + 15 * DAY + 60_000) });
     expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 250 }]);
-    expect(await orderOf(orderId)).toBeTruthy();
+    // Part was given back, so the order stays paid, with the refund written on it and on its payment.
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 250 });
+    expect(await paymentsOf(orderId)).toMatchObject([{ refundedCents: 250 }]);
+    expect(await seatOf(id, "mem")).toMatchObject({ status: "banned" });
   });
 
   it("announces no chapter of a book taken off the page", async () => {
