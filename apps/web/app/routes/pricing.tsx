@@ -24,7 +24,7 @@ export function meta({ location }: Route.MetaArgs) {
   });
 }
 
-/** The page that says what everything costs. Elsewhere a price shows only where someone is about to pay it, and in the /compare table. What is not open yet (lib/features.ts) has no price here. */
+/** The page that says what everything costs. Elsewhere a price shows only where someone is about to pay it, and in the /compare table. What is not open yet (NOT_OPEN) has no price here. */
 export default function Pricing() {
   return (
     <PageShell>
