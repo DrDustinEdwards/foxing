@@ -106,6 +106,13 @@ describe("security headers the live check cannot reach", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
     expect(failed(response.headers)).toEqual([]);
+    // Nor is an .ncx opened as a document; a page of the book still is.
+    await env.MEDIA.put("reader/sample-book/toc.ncx", "<ncx/>");
+    await env.MEDIA.put("reader/sample-book/ch1.xhtml", "<p>one</p>");
+    const type = async (file: string) =>
+      (await fetchPath(`/reader-assets/sample-book/${file}`)).response.headers.get("Content-Type");
+    expect(await type("toc.ncx")).toBe("text/plain; charset=utf-8");
+    expect(await type("ch1.xhtml")).toContain("application/xhtml+xml");
   });
 
   it("a book's manifest is asked for again after five minutes, and a rewrite shows at once; its other files keep for a year", async () => {

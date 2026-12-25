@@ -288,10 +288,7 @@ export interface CreateReadInput {
 
 /** Null clears a field. The book cannot change once the read is published. */
 export type UpdateReadInput = Partial<
-  Omit<
-    CreateReadInput,
-    "about" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome"
-  >
+  Omit<CreateReadInput, "about" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome">
 > & {
   rules?: string | null;
   welcome?: string | null;

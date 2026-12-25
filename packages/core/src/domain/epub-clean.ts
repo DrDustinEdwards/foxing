@@ -7,8 +7,9 @@
 // a doctype's own declarations (an entity can hold markup nothing here would see; one that names a
 // character outside ASCII, a dash or an accented letter, is written out where the book uses it). Every on*
 // attribute, srcdoc, action and formaction go too. An address may be relative or a data: image
-// (not SVG); a link the reader follows may also be http, https, mailto or tel. Nothing else may
-// name another site, which would learn who opened the book.
+// (not SVG); a link the reader follows may also be http, https, mailto or tel. No other attribute
+// may name another site, which would learn who opened the book. Style sheets are stored as written:
+// what a url() or @import in one names is refused by the page's Content-Security-Policy alone.
 // The file is rewritten token by token as it is read, never held whole; attribute and text bytes pass through as written.
 import { Parser } from "htmlparser2";
 import { decodeHTML } from "entities";
@@ -30,7 +31,8 @@ const DROP_ELEMENTS = new Set([
 ]);
 const DROP_ATTRIBUTES = new Set(["srcdoc", "action", "formaction", "ping"]);
 const LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
-const ADDRESSES = new Set(["href", "src", "srcset", "poster", "data", "background"]);
+const SRCSETS = new Set(["srcset", "imagesrcset"]);
+const ADDRESSES = new Set(["href", "src", "poster", "data", "background", ...SRCSETS]);
 const ENTITY = /<?!ENTITY\s+([\w.-]+)\s+(["'])(.{1,100}?)\2/gi;
 const SAFE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif);/i;
 
@@ -53,7 +55,7 @@ function attributeAllowed(tag: string, name: string, value: string): boolean {
   const local = localName(name);
   if (local.startsWith("on") || DROP_ATTRIBUTES.has(local)) return false;
   if (!ADDRESSES.has(local)) return true;
-  if (local === "srcset") return value.split(",").every((one) => urlAllowed(one, false));
+  if (SRCSETS.has(local)) return value.split(",").every((one) => urlAllowed(one, false));
   return urlAllowed(value, local === "href" && (tag === "a" || tag === "area"));
 }
 

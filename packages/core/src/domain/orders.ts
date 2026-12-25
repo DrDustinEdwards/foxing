@@ -316,10 +316,8 @@ export async function closeReadBilling(
     try {
       // A page whose membership ends still takes support: only its seats close.
       if (why === "ending" && order.kind !== "seat") continue;
-      if (order.status === "pending") {
-        if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
-        await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-      } else if (why !== "ending") {
+      if (order.status === "pending") await closeCheckout(m, order);
+      else if (why !== "ending") {
         if ((await refund(m, order, why, now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
         await m.client.endSubscription(order.stripeSubscriptionId, "period_end");

@@ -193,7 +193,9 @@ function linkIsOk(raw: string, host: RegExp): boolean {
 }
 
 const BOOKSHOP_HOST = /(?:^|\.)bookshop\.org$/i;
-const AMAZON_HOST = /(?:^|\.)amazon\.[a-z.]+$|(?:^|\.)amzn\.(?:to|com)$/i;
+// Amazon's own stores: amazon.com, amazon.co.uk, amazon.com.au, amazon.de. Never amazon.<someone else's domain>.
+const AMAZON_HOST =
+  /(?:^|\.)amazon\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$|(?:^|\.)amzn\.(?:to|com)$/i;
 
 const blank = (value: string | null | undefined) => !value || value.trim() === "";
 

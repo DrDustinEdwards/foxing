@@ -422,7 +422,10 @@ export async function tellReleased(db: Db, messageId: string): Promise<void> {
   // Its time is now too: unread counts what came after the reader last looked, and they may have looked while it was held.
   await db.batch([
     db.update(messages).set({ createdAt: now }).where(eq(messages.id, message.id)),
-    db.update(conversations).set({ lastMessageAt: now }).where(eq(conversations.id, conversation.id)),
+    db
+      .update(conversations)
+      .set({ lastMessageAt: now })
+      .where(eq(conversations.id, conversation.id)),
   ]);
   await tell(
     db,

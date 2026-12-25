@@ -128,6 +128,11 @@ async function ownRead(db: Db, clubId: string, readId: string | null | undefined
   const read = await clubsRepo.getClubById(db, readId);
   if (!read || read.clubId !== clubId)
     throw domainErrors.validation("That read is not this club's.");
+  // The form's list (discussable) leaves these out too.
+  if (!read.publishedAt || read.cancelledAt)
+    throw domainErrors.validation(
+      "A meeting discusses a read that is open, never a draft or a canceled one.",
+    );
   return read;
 }
 
@@ -240,8 +245,11 @@ export async function updateMeeting(
       weeksLater,
       knownZone(actor.timezone ?? club.timezone),
     ).getTime();
-  if (input.meetingDate !== undefined && +input.meetingDate !== meeting.meetingDate.getTime())
+  if (input.meetingDate !== undefined && +input.meetingDate !== meeting.meetingDate.getTime()) {
     await leadersOnceBegun(db, actor.userId, meeting);
+    // As on making one: only the people leading enter a meeting that already happened.
+    if (+input.meetingDate < Date.now()) await requireModerator(db, meeting.clubId, actor.userId);
+  }
   if (meeting.isCancelled) throw domainErrors.conflict("This meeting was called off.");
   const set = await checked(db, club, input, meeting);
   const moved = set.meetingDate ? set.meetingDate.getTime() - meeting.meetingDate.getTime() : 0;

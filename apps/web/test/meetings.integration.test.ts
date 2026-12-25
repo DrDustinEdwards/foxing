@@ -249,6 +249,10 @@ describe("the meeting page", () => {
         user: "ann",
       });
       expect(left.body.reads).toEqual([]);
+      // Nor taken when a request names it anyway.
+      expect((await meet({ discussesReadId: reads[0].id, fromChapterId: one.id })).status).toBe(
+        422,
+      );
     }
   });
 
@@ -258,6 +262,10 @@ describe("the meeting page", () => {
     expect(await told("ann")).toEqual([]);
     // Only the people leading enter the past.
     expect((await meet({ meetingDate: Date.now() - DAY }, "ann")).status).toBe(403);
+    // Nor does a member make one for tomorrow and move it there.
+    const hers = (await meet({ meetingDate: Date.now() + DAY }, "ann")).body.meeting.id;
+    expect((await change(hers, "ann", { meetingDate: Date.now() - DAY })).status).toBe(403);
+    expect((await change(hers, "ann", { meetingDate: Date.now() + 2 * DAY })).status).toBe(200);
     const id = was.body.meeting.id;
     expect((await answer(id, "ann", "going")).status).toBe(409);
 

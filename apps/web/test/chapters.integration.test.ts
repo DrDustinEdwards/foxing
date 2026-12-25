@@ -604,11 +604,12 @@ describe("merging a chapter that reads are talking about", () => {
       body: "x",
       chapterId: a.id,
     });
-    // ch-other finished A long ago and B just now; ch-copier has only reached A.
+    // ch-other finished A long ago and B just now; ch-copier has only reached A; ch-lister finished A and is part way through B.
     const trip = (id: string, userId: string) =>
       d.insert(schema.readThroughs).values({ id, userId, bookId: book, startedAt: new Date(1) });
     await trip("trip-other", "ch-other");
     await trip("trip-copier", "ch-copier");
+    await trip("trip-lister", "ch-lister");
     const record = { bookId: book, source: "done" };
     await d.insert(schema.readerChapters).values([
       {
@@ -633,6 +634,21 @@ describe("merging a chapter that reads are talking about", () => {
         userId: "ch-copier",
         chapterId: a.id,
         reachedAt: new Date(50),
+      },
+      {
+        ...record,
+        readThroughId: "trip-lister",
+        userId: "ch-lister",
+        chapterId: a.id,
+        reachedAt: new Date(60),
+        finishedAt: new Date(70),
+      },
+      {
+        ...record,
+        readThroughId: "trip-lister",
+        userId: "ch-lister",
+        chapterId: b.id,
+        reachedAt: new Date(80),
       },
     ]);
 
@@ -689,7 +705,9 @@ describe("merging a chapter that reads are talking about", () => {
         .sort(),
     ).toEqual([
       ["ch-copier", b.id, 50, null],
-      ["ch-other", b.id, 10, 20],
+      // Half of the merged chapter read is not the chapter finished.
+      ["ch-lister", b.id, 60, null],
+      ["ch-other", b.id, 10, 40],
     ]);
   });
 });

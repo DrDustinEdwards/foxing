@@ -111,13 +111,7 @@ async function buildAuth(env: Env) {
           const left = leaving.getStore();
           if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
-          await eraseAccountData(
-            db,
-            user.id,
-            left.successors,
-            left.billing,
-            adminEmails(env),
-          );
+          await eraseAccountData(db, user.id, left.successors, left.billing, adminEmails(env));
           await removeFiles();
           await Promise.all(recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)));
         },
