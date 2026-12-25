@@ -10,7 +10,7 @@ let harnesses = 0;
 /** Foxing's auth with its mail caught in `sent`, a POST to /api/auth, and a sign-in by code
  *  that answers the session cookie (the device cookie, sessionDetails, comes with it). Each
  *  harness is its own address (cf-connecting-ip), so the per-IP sign-in limit is its own. */
-export async function signInHarness(secret: string) {
+export async function signInHarness(secret: string, settings: Partial<Env> = {}) {
   const ip = `203.0.113.${++harnesses}`;
   const sent: Array<{ to: string; subject: string; text: string }> = [];
   const testEnv = {
@@ -19,9 +19,10 @@ export async function signInHarness(secret: string) {
     BETTER_AUTH_SECRET: secret,
     EMAIL_FROM: "hello@example.com",
     EMAIL: { send: async (m: (typeof sent)[number]) => void sent.push(m) },
+    ...settings,
   } as unknown as Env;
   const auth = await getAuth(testEnv);
-  const post = (path: string, body: object, cookie = "") =>
+  const post = (path: string, body: object, cookie = "", headers: Record<string, string> = {}) =>
     auth.handler(
       new Request(`https://foxing.app/api/auth${path}`, {
         method: "POST",
@@ -30,6 +31,7 @@ export async function signInHarness(secret: string) {
           origin: "https://foxing.app",
           "cf-connecting-ip": ip,
           cookie,
+          ...headers,
         },
         body: JSON.stringify(body),
       }),
