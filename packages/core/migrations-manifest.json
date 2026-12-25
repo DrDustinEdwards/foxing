@@ -70,6 +70,7 @@
     "0068_drop_leftovers.sql": "fa4c901648ad9f0f43a80419d3737f409ec2ab0d5b8aebaf0d251e94a9da613a",
     "0069_one_goal_a_period.sql": "ace78fa6c1d4b4e3b458bdabe4d1d3965974c936ed656f7f4e2dbda9907b76ef",
     "0070_drop_sync_changes.sql": "329b54dd172b2678df0381d76d30010e5cea76dc78997b1919654691ecba6ba9",
-    "0071_additions.sql": "942521abe10fbd916c4315b47a8a45c02c98ccb07a7eb7f5d3ec44276a1b7db8"
+    "0071_additions.sql": "942521abe10fbd916c4315b47a8a45c02c98ccb07a7eb7f5d3ec44276a1b7db8",
+    "0072_drop_unused_columns.sql": "e507ee77e3017714def80816bc06d8dd23b9da903a14a91bd6ac603559b3798f"
   }
 }
