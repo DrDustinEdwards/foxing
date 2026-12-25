@@ -3,7 +3,7 @@
 // stands, which the gate asks here; a donation buys nothing. The seat itself is orders.ts.
 import { and, eq, inArray, isNotNull, isNull, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import type { Db } from "../db";
+import { type Db, inList, insertChunks } from "../db";
 import { clubMeetingRsvps, clubMembers, clubs, orders, userBooks } from "../schema";
 import {
   type Order,
@@ -50,7 +50,8 @@ const ownSeat = (db: Db, userId: string) =>
     );
 
 /**
- * The seats a new member of a club gets in what it is reading: every unfinished read of the club that has no price of its own. They
+ * The seats a new member of a club gets in what it is reading: every unfinished read of the club that has no price of its own, a
+ * draft included (a club's read seats its members the moment it is made, before it is published; domain/book-clubs.ts). They
  * are written in the batch that seats the person in the club, after that statement; the last one takes them back if the club seat was
  * not given after all (the order had closed, the person was removed, someone else claimed the gift first).
  */
@@ -86,10 +87,10 @@ export async function clubReadSeatStmts(
       ),
     );
   return [
-    ...ids.map((id) =>
+    ...insertChunks(ids, (some) =>
       db
         .insert(clubMembers)
-        .values({ clubId: id, userId, status: "active", joinedAt: now })
+        .values(some.map((id) => ({ clubId: id, userId, status: "active", joinedAt: now })))
         .onConflictDoUpdate({
           target: [clubMembers.clubId, clubMembers.userId],
           set: { status: "active", joinedAt: now },
@@ -102,7 +103,7 @@ export async function clubReadSeatStmts(
       .where(
         and(
           eq(clubMembers.userId, userId),
-          inArray(clubMembers.clubId, ids),
+          inList(clubMembers.clubId, ids),
           eq(clubMembers.status, "active"),
           notExists(clubSeat),
           notExists(ownSeat(db, userId)),

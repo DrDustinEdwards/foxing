@@ -19,8 +19,9 @@ jobs:
     with:
       app: Foxing admin
       admins-url: https://foxing.app/admin/access-drift
-      # The version the site runs (apps/web/package.json): the two agree on the format of the list.
-      site-runtime-ref: v1.3.1
+      # The version the site runs (apps/web/package.json): the two agree on the format of the list. By commit, as every
+      # `uses:` is: a tag can be moved.
+      site-runtime-ref: 29ec79b8a08acabd31e8cb1a1629a482a2c98000 # v1.3.1
     secrets:
       ACCESS_READ_TOKEN: ${{ secrets.ACCESS_READ_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -16,7 +16,7 @@ const checkoutInput = z.object({
   quantity: z.number().int().min(1).max(shop.SHOP_MAX_QUANTITY),
 });
 
-shopRoutes.post("/shop/checkout", rateLimit("write"), async (c) => {
+shopRoutes.post("/shop/checkout", rateLimit("shop"), async (c) => {
   const settings = shop.shopSettings(c.env);
   if (!settings) throw errors.serviceUnavailable("The shop is not open yet.");
   const wanted = await parseJson(c, checkoutInput);

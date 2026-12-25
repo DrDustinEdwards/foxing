@@ -88,9 +88,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  color: color-mix(in srgb, currentColor 60%, transparent);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
-  color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-view-input {
   /* The browser draws its thin track in the middle of this box: the box is what a finger hits. */

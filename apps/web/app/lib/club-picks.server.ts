@@ -1,3 +1,4 @@
+import { readCappedBytes } from "@dustinedwards/site-runtime/body";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { unescapeHtml } from "@dustinedwards/site-runtime/html";
@@ -89,13 +90,21 @@ async function* coverSources(env: Env, title: string, author: string) {
   if (id) yield `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
 }
 
+/** Where a cover may be fetched from. The address is a third party's answer (Google's is plain http), so it is not taken on trust. */
+const COVER_HOSTS = ["books.google.com", "covers.openlibrary.org"];
+/** No cover is this large; a body over it is not read to the end. */
+const COVER_MAX_BYTES = 5 * 1024 * 1024;
+
 async function coverUrl(env: Env, title: string, author: string, slug: string) {
   try {
     for await (const src of coverSources(env, title, author)) {
-      const image = await get(src);
-      const bytes = new Uint8Array(await image.arrayBuffer());
-      const contentType = postPhotos.photoKind(bytes);
-      if (!image.ok || bytes.byteLength < 1024 || !contentType) continue;
+      const from = new URL(src);
+      if (!COVER_HOSTS.includes(from.host)) continue;
+      from.protocol = "https:";
+      const image = await get(from.href);
+      const bytes = await readCappedBytes(image, COVER_MAX_BYTES);
+      const contentType = bytes && postPhotos.photoKind(bytes);
+      if (!image.ok || !bytes || bytes.byteLength < 1024 || !contentType) continue;
       if ((await sha256Hex(bytes)) === NO_IMAGE) continue;
       const key = `${slug}.${contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length)}`;
       await env.COVERS.put(key, bytes, { httpMetadata: { contentType } });

@@ -87,6 +87,15 @@ describe("the companion queue", () => {
     expect(sent).toEqual([[{ bookId: "b2" }]]);
   });
 
+  it("leaves out every book given up on, past the 1,000 keys one KV list names", async () => {
+    const failed = (id: string) => env.APP_KV.put(`companion-cache:failed:${id}`, "x");
+    // The book's own key sorts after the other thousand, so it is on the list's second page.
+    await Promise.all(Array.from({ length: 1000 }, (_, i) => failed(`a${i}`)));
+    await failed("b1");
+    await enqueueCompanionCache(workerEnv());
+    expect(sent).toEqual([[{ bookId: "b2" }]]);
+  });
+
   it("gives up at once on a reply cut off at its limit, and marks the fact check", async () => {
     await texts("b1");
     answer = () =>

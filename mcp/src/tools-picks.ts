@@ -98,11 +98,12 @@ export const picksTools: ToolDefinition[] = [
     handler: (env, args, signal) =>
       guarded(async () => {
         if (args.action === "list") {
-          return apiPageResult(env, "/botm", pageQuery(args), null, signal);
+          return apiPageResult(env, "/botm", pageQuery(args), READER_DATA, signal);
         }
         if (!args.botm_id)
           return inputError("Action get needs botm_id. Call action list for the ids.");
-        return single(env, "GET", `/botm/${encodeURIComponent(String(args.botm_id))}`, { signal });
+        const path = `/botm/${encodeURIComponent(String(args.botm_id))}`;
+        return single(env, "GET", path, { signal }, READER_DATA);
       }),
   },
 

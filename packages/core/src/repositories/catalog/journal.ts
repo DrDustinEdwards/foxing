@@ -82,7 +82,7 @@ async function listPosts(
     .select(CARD_COLUMNS)
     .from(journalPosts)
     .where(where)
-    .orderBy(desc(journalPosts.featured), desc(journalPosts.publishedAt))
+    .orderBy(desc(journalPosts.featured), desc(journalPosts.publishedAt), desc(journalPosts.id))
     .limit(perPage)
     .offset(offset);
 

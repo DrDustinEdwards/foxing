@@ -1,5 +1,4 @@
 import { nanoid } from "nanoid";
-import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
 import type { ClubPost, ClubThread } from "./clubs";
 import { clubPosts, clubThreads } from "../schema";
@@ -14,8 +13,6 @@ export async function createThread(
     title: string;
     bookId?: string;
     hasSpoilers?: boolean;
-    expiresAt?: number;
-    isAiStarter?: boolean;
     heldAt?: Date | null;
     /** The thread's first post, written with it. */
     body?: string;
@@ -32,8 +29,6 @@ export async function createThread(
       title: input.title,
       bookId: input.bookId ?? null,
       hasSpoilers: input.hasSpoilers ?? false,
-      isAiStarter: input.isAiStarter ?? false,
-      expiresAt: toDate(input.expiresAt),
       heldAt: input.heldAt ?? null,
     })
     .returning();

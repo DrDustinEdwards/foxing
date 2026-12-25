@@ -1,5 +1,6 @@
 // Lists are of catalog books alone; the reads of one book (getBookByIdOrSlug, getBookById) return any kind its viewer may see, and
-// the caller decides. Readability is derived (catalog AND epub_url), never a column.
+// the caller decides. Readability is derived, never a column: a card is readable when its book has a file (toCard), and the public
+// book page asks that it be a catalog book too (isReadable).
 import { and, asc, type Column, desc, eq, gt, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { clampPageSize } from "./page-size";

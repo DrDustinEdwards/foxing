@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
-import { SEARCH_BUTTON_CLASS, SEARCH_BUTTON_LABEL } from "~/lib/search-commands";
+import { PALETTE_LABEL, SEARCH_BUTTON_CLASS } from "~/lib/search-commands";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import { useSignOut } from "~/lib/use-sign-out";
 import type { loader as RootLoader } from "~/root";
@@ -98,7 +98,7 @@ function SiteNav() {
   const extras: HeaderExtra[] = [
     {
       id: "search",
-      label: SEARCH_BUTTON_LABEL,
+      label: PALETTE_LABEL,
       className: SEARCH_BUTTON_CLASS,
       icon: SEARCH_ICON,
       keys: "Ctrl K",

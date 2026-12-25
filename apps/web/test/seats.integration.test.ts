@@ -141,6 +141,22 @@ describe("a seat", () => {
     expect(f.asked.transfers).toHaveLength(0);
   });
 
+  it("is not kept from a buyer by a hold whose time to pay has passed", async () => {
+    const f = fakeStripe();
+    await pricedRead("full", { maxMembers: 1 });
+    await adult("a");
+    await adult("b");
+    await startSeat(f, "full", "a");
+    expect((await post(f, "/reads/full/checkout", "b")).status).toBe(409);
+    // The sweep has not yet taken the lapsed hold back; it takes no seat all the same.
+    await db()
+      .update(schema.clubMembers)
+      .set({ payBy: new Date(Date.now() - 1000) })
+      .where(eq(schema.clubMembers.userId, "a"));
+    await startSeat(f, "full", "b");
+    expect(await seatOf("full", "b")).toMatchObject({ status: "pending_payment" });
+  });
+
   it("is not sold when the read is full, unapproved, private or not selling", async () => {
     const f = fakeStripe();
     await pricedRead("full", { maxMembers: 1 });

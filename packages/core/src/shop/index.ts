@@ -203,11 +203,17 @@ type ShopSession = {
 };
 
 /**
- * True for a Stripe event about a shop checkout session. A refund or a dispute of a shop payment names no session and goes to
+ * True for a Stripe event about a shop checkout session of Foxing's own: nothing a leader's connected account sends is an order to
+ * make and post, here as in billing/webhook.ts. A refund or a dispute of a shop payment names no session and goes to
  * order-events.ts, which has no order for it: a refund there changes nothing, and a dispute is logged for a person.
  */
-export function isShopEvent(event: { type: string; object: Record<string, unknown> }): boolean {
+export function isShopEvent(event: {
+  type: string;
+  object: Record<string, unknown>;
+  account?: string | null;
+}): boolean {
   return (
+    !event.account &&
     event.type.startsWith("checkout.session.") &&
     !!(event.object as ShopSession).metadata?.shop_variant
   );

@@ -127,7 +127,7 @@ export async function listPublicReviewsForBook(
         isNotNull(diaryEntries.review),
       ),
     )
-    .orderBy(desc(diaryEntries.logDate))
+    .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.id))
     .limit(limit);
 }
 

@@ -202,18 +202,27 @@ app.get("/media/*", (c) =>
   }),
 );
 
-// Writes that can change a stored page beside Carrel's: the admin API (MCP included), and what a reader's stored recap card shows,
-// their name, address, visibility and account. Each accepted one purges every stored page.
-const changesPages = (pathname: string) =>
-  under(pathname, "/api/v1/admin") ||
-  ["/api/v1/me", "/api/v1/me/username", "/api/v1/me/visibility", "/api/v1/account"].includes(
-    pathname,
-  );
+// Writes that can change a stored page beside Carrel's: the admin API (MCP included), and what a stored page shows of a reader,
+// which is their name (beside a review, on their recap card), their address, their visibility and their account. Each accepted
+// one purges every stored page. Saving anything else on a profile (the bio, the timezone, the genres) changes no stored page.
+const READER_WRITES = ["/api/v1/me/username", "/api/v1/me/visibility", "/api/v1/account"];
+
+export async function changesPages(request: Request, pathname: string): Promise<boolean> {
+  if (under(pathname, "/api/v1/admin") || READER_WRITES.includes(pathname)) return true;
+  if (pathname !== "/api/v1/me" || request.method !== "PATCH") return false;
+  const patch: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null);
+  return typeof patch === "object" && patch !== null && "displayName" in patch;
+}
 
 export const hono: GatewayStep<Env> = async (request, env, ctx, kit) => {
+  const { pathname } = kit.url;
+  // Asked before the API reads the body.
+  const purges = await changesPages(request, pathname);
   const answer = await app.fetch(request, env, ctx);
   if (answer.headers.has(PASS)) return undefined;
-  const { pathname } = kit.url;
-  if (changesPages(pathname)) kit.purgeAfterWrite(request, answer, `${request.method} ${pathname}`);
+  if (purges) kit.purgeAfterWrite(request, answer, `${request.method} ${pathname}`);
   return answer;
 };

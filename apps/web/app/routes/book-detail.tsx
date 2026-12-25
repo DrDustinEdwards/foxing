@@ -39,6 +39,8 @@ async function textHtml(body: string | null): Promise<string | null> {
     file: "book-text",
     body,
     resolveImage: async () => null,
+    // The same output scan the Journal's render turns on: some of this text is a model's.
+    options: { assertSafe: true },
   });
   return html;
 }

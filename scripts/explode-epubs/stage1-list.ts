@@ -1,6 +1,6 @@
 // Stage 1: list readable catalog books (slug + epub_url) from D1 into
 // reports/work.json. Readable = source_type='catalog' AND epub_url present.
-// Uses wrangler d1 execute --remote --json (same auth as the import pipeline).
+// Uses wrangler d1 execute --remote --json, signed in as wrangler is.
 // Run: node scripts/explode-epubs/stage1-list.ts
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,16 +14,11 @@ const SQL =
   "SELECT slug, epub_url FROM books WHERE source_type='catalog' AND epub_url IS NOT NULL AND slug IS NOT NULL ORDER BY slug;";
 
 function d1Query(sql: string): Array<Record<string, unknown>> {
-  // --file returns only metadata, not rows, so use --command. Pass the whole
-  // invocation as one shell string (shell:true is required for npx.cmd on
-  // Windows); the SQL is double-quoted so cmd.exe keeps it as one argument and
-  // the inner single quotes stay literal. The SQL here is a fixed literal (no
-  // user input), so the lack of escaping is not a concern.
-  const cmd = `npx wrangler d1 execute ${D1_DB} --remote --json --command "${sql}"`;
-  const proc = spawnSync(cmd, {
+  // --file returns only metadata, not rows, so use --command. No shell: the SQL is one argument as it is.
+  const args = ["wrangler", "d1", "execute", D1_DB, "--remote", "--json", "--command", sql];
+  const proc = spawnSync("npx", args, {
     cwd: WEB_DIR,
     encoding: "utf-8",
-    shell: true,
     maxBuffer: 64 * 1024 * 1024,
   });
   if (proc.status !== 0) {

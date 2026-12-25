@@ -13,7 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { Db } from "../db";
+import { type Db, inList } from "../db";
 import { orders, profiles } from "../schema";
 import { type Order, type Stmt, CANCELED, seatOrderOf } from "./orders";
 
@@ -60,7 +60,7 @@ export function moveStoreOrdersStmt(db: Db, from: string[], to: string): Stmt {
     .set({ userId: to, updatedAt: new Date() })
     .where(
       and(
-        inArray(orders.userId, from),
+        inList(orders.userId, from),
         eq(orders.kind, "plus"),
         inArray(orders.provider, STORES),
         sql`EXISTS (SELECT 1 FROM profiles WHERE id = ${to})`,
@@ -208,7 +208,7 @@ export async function hasAlready(db: Db, order: Order): Promise<boolean> {
 export function closeOtherCheckoutStmt(db: Db, order: Order): Stmt {
   return db
     .update(orders)
-    .set({ status: "expired" })
+    .set({ status: "expired", updatedAt: new Date() })
     .where(
       and(
         eq(orders.userId, order.userId ?? ""),
@@ -229,7 +229,10 @@ export function storeTimeBackStmt(db: Db, order: Order, paymentId: string, ms: n
   const end = sql`(SELECT r.period_end FROM orders r WHERE r.id = ${order.id})`;
   return db
     .update(orders)
-    .set({ periodEnd: sql`${orders.periodEnd} - min(${ms}, max(0, ${end} - ${now.getTime()}))` })
+    .set({
+      periodEnd: sql`${orders.periodEnd} - min(${ms}, max(0, ${end} - ${now.getTime()}))`,
+      updatedAt: now,
+    })
     .where(
       and(
         eq(orders.clubId, order.clubId ?? ""),
