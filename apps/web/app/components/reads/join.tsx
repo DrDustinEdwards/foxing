@@ -4,7 +4,7 @@ import { priceWords } from "@foxing/client/read-words";
 import { refundTerms } from "@foxing/core/billing/config";
 import type { MySeat, ReadPrice } from "@foxing/types";
 import { useState } from "react";
-import { FormError } from "../ui";
+import { FormError, Status } from "../ui";
 import { useJoinAsksForm } from "./join-asks";
 import { AdultStep, TO_PAY } from "~/components/adult-step";
 import { useCheckoutLeave } from "~/components/update-card";
@@ -121,6 +121,7 @@ export function Join({
                     ? `Join (${priceWords(price)})`
                     : `Join this ${what}`}
       </button>
+      {unpaid ? null : <Status>{asks.need}</Status>}
       {price ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {refundTerms({ kind: "seat", priceKind: price.kind, of: what, selfPaced })}

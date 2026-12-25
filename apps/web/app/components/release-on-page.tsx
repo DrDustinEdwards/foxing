@@ -4,6 +4,7 @@ import { useUpdateRelease } from "@foxing/client";
 import { useSetReleasePage } from "@foxing/client/writers";
 import type { ReleasePage } from "@foxing/types";
 import { cents } from "@foxing/client/read-form";
+import { BOOK_SHARE_PERCENT } from "@foxing/core/billing/config";
 import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -72,7 +73,9 @@ function OnPage({ release }: { release: ReleasePage }) {
           : "at",
   );
   const [days, setDays] = useState(String(onPage?.freeAfterDays || 14));
-  const [price, setPrice] = useState(onPage?.priceCents ? String(onPage.priceCents / 100) : "");
+  const [price, setPrice] = useState(
+    onPage?.priceCents ? (onPage.priceCents / 100).toFixed(2) : "",
+  );
   const finished = chapters.length > 0 && chapters.every((c) => c.status === "ready");
   const [every, setEvery] = useState("7");
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -85,14 +88,17 @@ function OnPage({ release }: { release: ReleasePage }) {
   // The dates are this browser's clock, so the server's render leaves them empty.
   const dateOf = (id: string) => typed[id] ?? (hydrated ? toField(opensAt[id] ?? null) : "");
 
-  /** Each chapter without a day gets one, so many days after the chapter before it; the first of all opens now. */
+  /**
+   * Each chapter without a day gets one, so many days after the chapter before it and never in the past (a past date would
+   * open the chapter on Save); the first of all opens now.
+   */
   function fill() {
     const step = Math.max(0, Number(every) || 0) * DAY_MS;
     let last: number | null = null;
     const next = { ...typed };
     for (const c of chapters) {
       const at: number | null = openedAt(c.id) ?? fromDateField(dateOf(c.id));
-      last = at ?? (last === null ? now : last + step);
+      last = at ?? (last === null ? now : Math.max(now, last + step));
       if (at === null) next[c.id] = toField(last);
     }
     setTyped(next);
@@ -220,7 +226,6 @@ function OnPage({ release }: { release: ReleasePage }) {
       )}
 
       <div className="cap-cluster">
-        {" "}
         <Field id="bookPrice" label="Price of the finished ebook, in US dollars">
           <input
             id="bookPrice"
@@ -234,7 +239,7 @@ function OnPage({ release }: { release: ReleasePage }) {
       </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         {finished
-          ? "Leave it empty to sell no ebook. You keep 80% after the card fee. A buyer keeps the book, even if you take it down."
+          ? `Leave it empty to sell no ebook. You keep ${BOOK_SHARE_PERCENT}% after the card fee. A buyer keeps the book, even if you take it down.`
           : "Once every chapter is ready, you can sell the whole book here."}
       </p>
 

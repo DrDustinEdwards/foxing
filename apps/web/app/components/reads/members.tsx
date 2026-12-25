@@ -11,7 +11,7 @@ import { Time } from "capsomer/react/time";
 import { useRouteLoaderData } from "react-router";
 import type { loader as RootLoader } from "~/root";
 import { Swap } from "../swap";
-import { FormError, ShowMore } from "../ui";
+import { FormError, ShowMore, Status } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
 export function Members({
@@ -31,9 +31,13 @@ export function Members({
         {title}
       </h2>
       {people.length === 0 ? (
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {list.isError ? "The list did not load. Reload the page." : "Loading..."}
-        </p>
+        <Status>
+          {list.isError
+            ? "The list did not load. Reload the page."
+            : list.isPending
+              ? "Loading..."
+              : "Nobody yet."}
+        </Status>
       ) : (
         <ul className="cap-stack" data-gap="2">
           {people.map((p) => (

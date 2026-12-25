@@ -52,7 +52,17 @@ export function useAsksForm(asked: Asked) {
         ) : null}
       </div>
     ) : null;
-  return { fields, input: asks.input, ready: asks.ready, error: asks.error };
+  // Why the button the asks hold back is off.
+  const need = asks.ready
+    ? null
+    : rules && questions.length > 0
+      ? "Agree to the rules and answer each question to join."
+      : rules
+        ? "Agree to the rules to join."
+        : questions.length > 0
+          ? "Answer each question to join."
+          : null;
+  return { fields, need, input: asks.input, ready: asks.ready, error: asks.error };
 }
 
 /** The leader's welcome (`useWelcome`), at the top of the page. */

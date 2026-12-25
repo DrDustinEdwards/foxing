@@ -44,8 +44,8 @@ export function usePortal() {
 export function UpdateCard({ what }: { what: string }) {
   const portal = usePortal();
   return (
-    <div className="cap-stack" data-gap="2" role="status">
-      <p className="cap-text" data-tone="crit">
+    <div className="cap-stack" data-gap="2">
+      <p className="cap-text" data-tone="crit" role="status">
         Your last payment for {what} did not go through.
       </p>
       <button

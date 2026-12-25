@@ -307,6 +307,7 @@ export function ClaimGift({
       >
         Take your place
       </button>
+      <Status>{asks.need}</Status>
       <FormError error={claim.error} />
     </div>
   );

@@ -13,12 +13,15 @@ import { FormError } from "../ui";
 
 export default function LeadQuestions({
   readId,
+  readHref,
   bookId,
   chapterId,
   title,
   meeting,
 }: {
   readId: string;
+  /** The read's page, where a chapter's questions are posted; a meeting's go to its own thread. */
+  readHref?: string;
   bookId: string;
   /** The chapter the questions are for; a meeting's last. */
   chapterId: string;
@@ -40,7 +43,7 @@ export default function LeadQuestions({
     const content = text.trim();
     if (!meeting) {
       const ok = await toChapter.run({ readId, chapterId, content });
-      return ok && setPosted(`/reads/${readId}/chapters/${chapterId}`);
+      return ok && setPosted(`${readHref ?? `/reads/${readId}`}/chapters/${chapterId}`);
     }
     const made = await thread.run({ readId: meeting.ofId, meetingId: meeting.id });
     if (!made) return;

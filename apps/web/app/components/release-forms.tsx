@@ -83,7 +83,10 @@ export function RightsForm({ release }: { release: ReleasePage }) {
       <Swap step={editing}>
         {editing ? (
           <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="3">
-            <RightsFields basis={release.rights.basis} statement={release.rights.statement} />
+            <fieldset className="cap-stack" data-gap="3">
+              <legend className="cap-sr-only">Your right to share it</legend>
+              <RightsFields basis={release.rights.basis} statement={release.rights.statement} />
+            </fieldset>
             <FormError error={error} />
             <div className="cap-cluster" data-gap="3">
               <button type="submit" disabled={pending || !hydrated} className="cap-btn">

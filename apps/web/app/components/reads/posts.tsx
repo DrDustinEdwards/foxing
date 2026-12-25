@@ -112,9 +112,9 @@ function PostForm({
   const edit = useEditPost();
   const sendPhoto = useSendPostPhoto();
   const hydrated = useHydrated();
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const pending = create.pending || edit.pending || sendPhoto.pending;
-  const error = (post ? edit : create).error ?? sendPhoto.error ?? photoError;
+  const error = (post ? edit : create).error ?? sendPhoto.error ?? problem;
   const id = `post-${post?.id ?? parent?.id ?? at.threadId}`;
   const label = post
     ? "Change your post"
@@ -127,14 +127,14 @@ function PostForm({
     const form = e.currentTarget;
     const data = new FormData(form);
     const content = String(data.get("content") ?? "").trim();
-    if (!content) return;
+    setProblem(null);
+    if (!content) return setProblem("Write something first.");
     const hasSpoiler = data.get("spoiler") === "on";
     const file = data.get("photo");
     let imageKey: string | undefined;
-    setPhotoError(null);
     if (file instanceof File && file.size > 0) {
       const small = await shrunk(file).catch(() => null);
-      if (!small) return setPhotoError("That file is not a picture Foxing can read.");
+      if (!small) return setProblem("That file is not a picture Foxing can read.");
       imageKey = (await sendPhoto.run(small))?.imageKey;
       if (!imageKey) return;
     }

@@ -63,26 +63,29 @@ export function ProfileSection({
             className={inputClass}
           />
         </label>
-        <label className="cap-stack" data-gap="2">
+        <div className="cap-stack" data-gap="2">
           <span className="fx-between fx-ui-muted">
-            Bio
+            <label htmlFor="profile-bio">Bio</label>
             <span
+              id="profile-bio-count"
               className="cap-text"
               data-size="tiny"
               data-face="mono"
-              data-tone={bio.length > PROFILE_MAX.bio ? "crit" : "dim"}
+              data-tone="dim"
             >
               {bio.length} / {PROFILE_MAX.bio}
             </span>
           </span>
           <textarea
+            id="profile-bio"
+            aria-describedby="profile-bio-count"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             maxLength={PROFILE_MAX.bio}
             rows={3}
             className={inputClass}
           />
-        </label>
+        </div>
         <label className="cap-field">
           <span className="fx-label">
             Favorite genres, up to {PROFILE_MAX.genres}, separated by commas
@@ -128,8 +131,10 @@ export function UsernameSection({ initial }: { initial: string }) {
   return (
     <Card title="Username">
       <form onSubmit={(e) => void save(e)} className="cap-stack" data-gap="4">
-        <label className="cap-field" htmlFor={inputId}>
-          <span className="fx-label">Username</span>
+        <div className="cap-field">
+          <label className="block fx-label" htmlFor={inputId}>
+            Username
+          </label>
           <span className="cap-stack" data-gap="2">
             <span className="cap-cluster" data-gap="3">
               <span className="fx-ui-dim">@</span>
@@ -140,10 +145,11 @@ export function UsernameSection({ initial }: { initial: string }) {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                aria-describedby={`${inputId}-status`}
                 className={inputClass}
               />
             </span>
-            <span className="fx-ui-small" aria-live="polite">
+            <span id={`${inputId}-status`} className="fx-ui-small" aria-live="polite">
               {avail === "checking" ? (
                 <span className="cap-text" data-tone="dim">
                   Checking...
@@ -164,7 +170,7 @@ export function UsernameSection({ initial }: { initial: string }) {
               ) : null}
             </span>
           </span>
-        </label>
+        </div>
         <SubmitRow
           disabled={!free || pending}
           pending={pending}

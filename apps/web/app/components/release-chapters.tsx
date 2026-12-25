@@ -29,6 +29,7 @@ export function ChapterRow({
 }) {
   const chapter = chapters[at];
   const [open, setOpen] = useState(false);
+  const [moved, setMoved] = useState(false);
   const { run, pending, error } = useSetBookChapters();
   const others = chapters.filter((c) => c.id !== chapter.id);
   const keep = (list: BookChapter[], remove?: string) =>
@@ -40,7 +41,9 @@ export function ChapterRow({
       data-size="sm"
       disabled={pending}
       onClick={() =>
-        void keep([...others.slice(0, at + step), chapter, ...others.slice(at + step)])
+        void keep([...others.slice(0, at + step), chapter, ...others.slice(at + step)]).then(
+          (done) => setMoved(!!done),
+        )
       }
     >
       {step < 0 ? "Move up" : "Move down"}
@@ -81,6 +84,7 @@ export function ChapterRow({
           </>
         )}
       </div>
+      <Status>{moved ? `${chapter.title} is now number ${at + 1}.` : null}</Status>
       <FormError error={error} />
       {open ? (
         <ChapterEditor releaseId={releaseId} chapter={chapter} onDone={() => setOpen(false)} />

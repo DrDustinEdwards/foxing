@@ -2,8 +2,9 @@
 import { REPORT_REASONS, useBlock, useReport } from "@foxing/client";
 import type { ReportReason, ReportTarget } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouteLoaderData } from "react-router";
+import { Field, INPUT } from "~/components/form-fields";
 import { Swap } from "~/components/swap";
 import { FormError, Status } from "~/components/ui";
 import type { loader as RootLoader } from "~/root";
@@ -27,6 +28,7 @@ export function SafetyActions({
   const [note, setNote] = useState("");
   const report = useReport();
   const block = useBlock();
+  const id = useId();
   if (!me || !person || person.username === me.username) return null;
   const name = person.displayName ?? person.username ?? "this reader";
   const pending = report.pending || block.pending;
@@ -97,15 +99,16 @@ export function SafetyActions({
               onChange={(e) => setReason(e.target.value as ReportReason)}
               options={REPORT_REASONS}
             />
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={2}
-              placeholder="Add a note (optional)"
-              aria-label="Add a note (optional)"
-              className="cap-input"
-            />
+            <Field id={`${id}-note`} label="Add a note (optional)">
+              <textarea
+                id={`${id}-note`}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={500}
+                rows={2}
+                className={INPUT}
+              />
+            </Field>
           </>
         )}
         <FormError error={error} />
