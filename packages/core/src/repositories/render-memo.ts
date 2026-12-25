@@ -50,18 +50,31 @@ export async function writeRenderMemo(
 
 /** Called by the Renderer's purge: every row made under an earlier generation stops being read, and is deleted. */
 export async function purgeRenderMemo(db: Db, now: number): Promise<void> {
-  await db.run(
-    sql`INSERT INTO render_memo (key, html, created_at) VALUES (${RENDER_MEMO_GENERATION_KEY}, '1', ${now}) ON CONFLICT (key) DO UPDATE SET html = CAST(render_memo.html AS INTEGER) + 1, created_at = excluded.created_at`,
-  );
-  await pruneRenderMemo(db, now, true);
+  const at = new Date(now);
+  await db.batch([
+    db
+      .insert(renderMemo)
+      .values({ key: RENDER_MEMO_GENERATION_KEY, html: "1", createdAt: at })
+      .onConflictDoUpdate({
+        target: renderMemo.key,
+        set: { html: sql`CAST(${renderMemo.html} AS INTEGER) + 1`, createdAt: at },
+      }),
+    pruneStmt(db, now, true),
+  ]);
+}
+
+/** Deletes the rows past the fresh day. */
+export async function pruneRenderMemo(db: Db, now: number): Promise<void> {
+  await pruneStmt(db, now, false);
 }
 
 /** Deletes the rows no read can reach: those of an earlier generation (with `stale`) and those past the fresh day. */
-export async function pruneRenderMemo(db: Db, now: number, stale = false): Promise<void> {
+function pruneStmt(db: Db, now: number, stale: boolean) {
   const current = sql`(SELECT html FROM render_memo WHERE key = ${RENDER_MEMO_GENERATION_KEY}) || ':%'`;
-  await db.run(
-    stale
-      ? sql`DELETE FROM render_memo WHERE key != ${RENDER_MEMO_GENERATION_KEY} AND (key NOT LIKE ${current} OR created_at < ${now - RENDER_MEMO_FRESH_MS})`
-      : sql`DELETE FROM render_memo WHERE key != ${RENDER_MEMO_GENERATION_KEY} AND created_at < ${now - RENDER_MEMO_FRESH_MS}`,
-  );
+  const old = sql`created_at < ${now - RENDER_MEMO_FRESH_MS}`;
+  return db
+    .delete(renderMemo)
+    .where(
+      sql`key != ${RENDER_MEMO_GENERATION_KEY} AND ${stale ? sql`(key NOT LIKE ${current} OR ${old})` : old}`,
+    );
 }
