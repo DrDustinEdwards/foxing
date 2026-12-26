@@ -133,8 +133,8 @@ const policy = privacyPolicy({
       policy: "https://www.anthropic.com/legal/privacy",
     },
     {
-      name: "The Internet Archive",
-      does: "runs Open Library. A search on Foxing also checks Open Library for books Foxing does not carry. Foxing sends the words you typed. Foxing sends nothing about you",
+      name: "Open Library",
+      does: "is a free book catalog run by the Internet Archive. When you search, we look there for books we do not have. It sees only the words you typed, and nothing about who you are",
       policy: "https://archive.org/about/terms",
     },
     {
