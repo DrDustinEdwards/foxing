@@ -20,6 +20,7 @@ const card = {
   coverUrl: books.coverUrl,
   description: books.description,
   pageCount: books.pageCount,
+  seriesName: books.seriesName,
 };
 
 type NewBook = {

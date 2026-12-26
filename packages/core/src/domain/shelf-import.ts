@@ -21,8 +21,8 @@ import { bookSlug } from "./text";
 import { isAllowed } from "./word-filter";
 
 /**
- * The books one request may look up on Open Library. Each takes about 6 requests out (the search, the description, and the cover
- * by way of its redirects), and a Worker on the free plan may make 50 for one request, 10,000 on the paid one
+ * The books one request may look up on Open Library. Each takes about 7 requests out (the search, the description, the series,
+ * and the cover by way of its redirects), and a Worker on the free plan may make 50 for one request, 10,000 on the paid one
  * (developers.cloudflare.com/workers/platform/limits).
  */
 const LOOKUPS = 5;
@@ -44,9 +44,18 @@ export const importsOf = (userId: string) =>
     notExists(sql`(SELECT 1 FROM ${clubs} WHERE ${clubs.currentBookId} = ${books.id})`),
   );
 
-/** The author's last name, and the title without the series Goodreads writes after it: "Dune (Dune, #1)". */
+/** A title without the series Goodreads writes after it, and that series: "Dune (Dune, #1)" is Dune, the first book of Dune. */
+function titled(raw: string) {
+  const [, title, name, order] =
+    raw.match(/^(.*?)\s*\(([^)]*?),?\s*#(\d+(?:\.\d+)?)[^)]*\)\s*$/) ?? [];
+  const seriesName = name?.trim();
+  if (!title) return { title: raw };
+  return seriesName ? { title, seriesName, seriesOrder: Number(order) } : { title };
+}
+
+/** The author's last name, and the title as it is matched. */
 const named = (row: ImportShelfRow) => ({
-  title: norm(row.title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, "")),
+  title: norm(titled(row.title).title),
   surname: norm(row.author).split(" ").pop() ?? "",
 });
 
@@ -116,13 +125,16 @@ export async function importShelf(
     .where(and(eq(books.addedBy, userId), eq(books.source, "import")));
   let kept = mine.length;
   let lookups = 0;
-  const own = new Map(mine.map((b) => [key(b.title, b.author), b.id]));
+  // A book kept before the series was taken out of its title still has it there.
+  const own = new Map(mine.map((b) => [key(titled(b.title).title, b.author), b.id]));
 
   for (const row of rows) {
     const isbn = readIsbn(row.isbn);
     const author = row.author || "Unknown";
+    // The series a file names is kept on the reader's own book alone, never on one others share.
+    const entry = titled(row.title);
     let book = await sharedBook(db, row, isbn);
-    let bookId = book?.id ?? own.get(key(row.title, author)) ?? null;
+    let bookId = book?.id ?? own.get(key(entry.title, author)) ?? null;
     // The reader's own book from an earlier run is found above, so a file sent again asks Open Library nothing twice.
     if (!bookId && isbn) {
       if (lookups === LOOKUPS) break;
@@ -154,7 +166,7 @@ export async function importShelf(
       const [made] = await db
         .insert(books)
         .values({
-          title: row.title,
+          ...entry,
           author,
           slug: bookSlug("i"),
           ...isbn,
@@ -166,7 +178,7 @@ export async function importShelf(
         .returning({ id: books.id });
       kept++;
       bookId = made.id;
-      own.set(key(row.title, author), bookId);
+      own.set(key(entry.title, author), bookId);
     }
     if (clubId && row.status === "want")
       result.club += await sendToClub(db, userId, clubId, bookId);

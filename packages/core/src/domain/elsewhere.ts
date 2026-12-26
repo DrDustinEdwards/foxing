@@ -101,8 +101,26 @@ export async function findElsewhere(
 }
 
 /**
+ * The series a work is part of and its place in it. Open Library files no series, so Wikidata is asked for the book it knows by
+ * the work's Open Library key: one query to its query service, where its other API would take a search and then a read of the
+ * book and of the series (wikidata.org/wiki/Wikidata:SPARQL_query_service). Null when it knows none or did not answer.
+ */
+async function seriesOf(key: string) {
+  const query = `SELECT ?name ?n WHERE { ?book wdt:P648 "${key}"; p:P179 ?part. ?part ps:P179 ?series. ?series rdfs:label ?name. FILTER(lang(?name) = "en") OPTIONAL { ?part pq:P1545 ?n } } LIMIT 1`;
+  const found = await getJson<{
+    results?: { bindings?: { name?: { value?: string }; n?: { value?: string } }[] };
+  }>(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`, SEARCH_MS);
+  const [part] = found?.results?.bindings ?? [];
+  const seriesName = part?.name?.value?.trim().slice(0, 200);
+  if (!seriesName || !isAllowed(seriesName)) return null;
+  // The place is written as text, and for some books as a word or not at all.
+  const order = Number(part?.n?.value);
+  return { seriesName, seriesOrder: order > 0 ? order : null };
+}
+
+/**
  * The book every reader shares for a work from Open Library, made now if Foxing has none, with what it lacked filled in: the cover,
- * the description, the page count, and the ISBN it was found by. What the book already has is left as it is.
+ * the description, the series, the page count, and the ISBN it was found by. What the book already has is left as it is.
  */
 async function shareWork(db: Db, env: { COVERS?: R2Bucket }, work: ElsewhereBook, isbn?: Isbn) {
   const book = await communityBook(db, {
@@ -113,7 +131,7 @@ async function shareWork(db: Db, env: { COVERS?: R2Bucket }, work: ElsewhereBook
     pageCount: work.pageCount,
     ...isbn,
   });
-  const [coverUrl, about] = await Promise.all([
+  const [coverUrl, about, series] = await Promise.all([
     // Open Library's own cover for the work, or none: the book's page then draws its title.
     !book.coverUrl && env.COVERS && work.coverId
       ? storeCover(env.COVERS, book.slug, [openLibraryCover(work.coverId, "L")])
@@ -125,6 +143,7 @@ async function shareWork(db: Db, env: { COVERS?: R2Bucket }, work: ElsewhereBook
           `https://openlibrary.org/works/${work.key}.json`,
           SEARCH_MS,
         ),
+    book.seriesName ? null : seriesOf(work.key),
   ]);
   const text =
     typeof about?.description === "string" ? about.description : about?.description?.value;
@@ -134,6 +153,7 @@ async function shareWork(db: Db, env: { COVERS?: R2Bucket }, work: ElsewhereBook
     coverUrl,
     description: description && isAllowed(description) ? description : null,
     pageCount: work.pageCount,
+    ...series,
     ...isbn,
   }).flatMap(([name, value]) =>
     value ? [[name, sql`coalesce(${books[name as "coverUrl"]}, ${value})`]] : [],
