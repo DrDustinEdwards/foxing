@@ -3,24 +3,28 @@ import { FormError } from "~/components/ui";
 
 /**
  * Takes a file: from the picker, or dropped anywhere on the page. A real button, so the keyboard reaches it; the same file can be
- * chosen twice in a row.
+ * chosen twice in a row. With `onFiles` it takes any number at once.
  */
 export function FileButton({
   accept,
   pending,
   onFile,
+  onFiles,
   children,
 }: {
   accept: string;
   pending: boolean;
-  onFile: (file: File) => void;
   children: ReactNode;
-}) {
+} & (
+  | { onFile: (file: File) => void; onFiles?: never }
+  | { onFiles: (files: File[]) => void; onFile?: never }
+)) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [several, setSeveral] = useState(false);
   const take = (files: FileList | null) => {
     if (pending || !files?.[0]) return;
+    if (onFiles) return onFiles([...files]);
     setSeveral(files.length > 1);
     if (files.length === 1) onFile(files[0]);
   };
@@ -59,6 +63,7 @@ export function FileButton({
         ref={input}
         type="file"
         accept={accept}
+        multiple={!!onFiles}
         hidden
         onChange={(e) => {
           take(e.currentTarget.files);
@@ -67,7 +72,7 @@ export function FileButton({
       />
       {over && !pending ? (
         <div className="fx-drop" aria-hidden="true">
-          Drop the file to add it
+          {onFiles ? "Drop your books to add them" : "Drop the file to add it"}
         </div>
       ) : null}
       <FormError error={several ? "Drop one file at a time." : null} />

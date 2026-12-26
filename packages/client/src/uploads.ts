@@ -6,7 +6,9 @@ import {
   UPLOAD_TOO_BIG,
   type UploadItem,
 } from "@foxing/types";
-import { type ApiClient, ApiError, path } from "./http";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { type ApiClient, ApiError, path, writeErrorMessage } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
@@ -68,6 +70,51 @@ export function useUploadBook(waitMs?: number) {
     write: (file) => sendUpload(api, file, waitMs),
     invalidates: () => [keys.library],
   });
+}
+
+type NamedFile = Blob & { name: string };
+
+/**
+ * Sends several files one after another, so a slow line carries one at a time. Answers with what was wrong with each that did not
+ * go, named when there was more than one.
+ */
+export async function sendUploads(
+  api: ApiClient,
+  files: NamedFile[],
+  next: (left: number) => void,
+): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [i, file] of files.entries()) {
+    next(files.length - i);
+    const problem =
+      uploadProblem(file) ??
+      (await sendUpload(api, file).then(
+        () => null,
+        (err: unknown) => writeErrorMessage(err),
+      ));
+    if (problem) problems.push(files.length > 1 ? `${file.name}: ${problem}` : problem);
+  }
+  return problems;
+}
+
+/** The browser's way in: any number of files at once, each a private book as it lands. `left` counts the ones still to go. */
+export function useUploadBooks() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [left, setLeft] = useState(0);
+  const [problems, setProblems] = useState<string[]>([]);
+  const shown = () => void qc.invalidateQueries({ queryKey: keys.library });
+  const fire = async (files: NamedFile[]) => {
+    setProblems([]);
+    const said = await sendUploads(api, files, (n) => {
+      setLeft(n);
+      shown();
+    });
+    setProblems(said);
+    setLeft(0);
+    shown();
+  };
+  return { pending: left > 0, left, problems, fire };
 }
 
 export function useDeleteUpload() {

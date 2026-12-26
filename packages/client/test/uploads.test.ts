@@ -1,7 +1,7 @@
 import { UPLOAD_MAX_BYTES } from "@foxing/types";
 import { afterEach, expect, test, vi } from "vitest";
 import { createApiClient } from "../src/http";
-import { sendUpload, UPLOAD_WAIT_MS, uploadProblem } from "../src/uploads";
+import { sendUpload, sendUploads, UPLOAD_WAIT_MS, uploadProblem } from "../src/uploads";
 
 afterEach(() => void vi.useRealTimers());
 
@@ -41,4 +41,24 @@ test("a transfer that hangs, even when stopped, ends as a failure", async () => 
   await vi.advanceTimersByTimeAsync(UPLOAD_WAIT_MS);
   await sent;
   expect(signal?.aborted).toBe(true);
+});
+
+test("several files go one after another, and each that does not go is named", async () => {
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+    init && (init.body as File).name === "full.epub"
+      ? Response.json({ error: { message: "You can keep 50 uploaded books." } }, { status: 409 })
+      : Response.json({ bookId: "b1" }, { status: 202 }),
+  );
+  const named = (name: string) => new File(["book"], name);
+  const left: number[] = [];
+  const problems = await sendUploads(
+    createApiClient({ fetch }),
+    [named("emma.epub"), named("scan.pdf"), named("full.epub")],
+    (n) => left.push(n),
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(left).toEqual([3, 2, 1]);
+  expect(problems).toHaveLength(2);
+  expect(problems[0]).toMatch(/^scan\.pdf: Choose an EPUB/);
+  expect(problems[1]).toMatch(/^full\.epub: /);
 });
