@@ -50,16 +50,21 @@ async function api({ method, path, body }: Extract<ToWorker, { type: "api" }>): 
   }
 }
 
+/** Everything the toolbar window asks of Foxing. Nothing else is carried there with the reader's sign-in. */
+const ASKED = [
+  /^GET \/api\/v1\/(me|today|clubs\/mine|clubs\/closed|clubs\/[\w-]+\/shelf)$/,
+  /^POST \/api\/v1\/(library\/import|sync|reads\/[\w-]+\/polls)$/,
+];
+
 chrome.runtime.onMessage.addListener((message: ToWorker, sender, answer) => {
   if (message.type === "match") {
     void (async () => answer(matchBook(message.book, await listed())))();
     return true;
   }
-  // Only the toolbar window speaks for the reader, never a script in a store's page, and only to the API a reader uses.
+  // Only the toolbar window speaks for the reader, never a script in a store's page, and only for what that window does.
   if (
     message.type === "api" &&
-    message.path.startsWith("/api/v1/") &&
-    !message.path.startsWith("/api/v1/admin/") &&
+    ASKED.some((asked) => asked.test(`${message.method} ${message.path}`)) &&
     sender.url?.startsWith(chrome.runtime.getURL("popup.html"))
   ) {
     void (async () => answer(await api(message)))();

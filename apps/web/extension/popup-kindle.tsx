@@ -38,8 +38,9 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
         (path, body) => api.post(path, body),
         await Promise.all(
           notebook.highlights.map(async ({ quote, note, location }) => ({
-            // The same highlight is the same note each time, so the button can be pressed again as the highlights grow.
-            id: await sameId(readerId, notebook.asin || notebook.title, location, quote, note),
+            // The same highlight is the same note each time, whatever is later written on it at Amazon, so the button can be pressed
+            // again as the highlights grow.
+            id: await sameId(readerId, notebook.asin || notebook.title, location, quote),
             quote,
             note,
             source: bookSource(notebook),
