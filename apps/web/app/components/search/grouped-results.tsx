@@ -35,7 +35,9 @@ export function GroupedResults({
             . Showing the closest results.
           </>
         ) : nothing ? (
-          <span className="cap-sr-only">Nothing found for &ldquo;{q}&rdquo;.</span>
+          <span className="cap-sr-only">
+            Nothing in Foxing&rsquo;s own library for &ldquo;{q}&rdquo;.
+          </span>
         ) : (
           <>
             {plural(bookTotal, "book", undefined, { grouped: true })}
@@ -48,7 +50,9 @@ export function GroupedResults({
         )}
       </p>
 
-      {nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null}
+      {nothing ? (
+        <EmptyState title={`Nothing in Foxing\u2019s own library for \u201c${q}\u201d`} />
+      ) : null}
 
       {nothing ? null : (
         <div className="cap-stack" data-gap="7">
