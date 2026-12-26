@@ -63,8 +63,8 @@
       "reason": "the in-browser book reader hydrates React, with report and block"
     },
     "routes/search": {
-      "budget_bytes": 232200,
-      "reason": "hydrates React for its live filters, lists the books Foxing does not carry, and shelves a book the reader has elsewhere"
+      "budget_bytes": 232400,
+      "reason": "hydrates React for its live filters, lists the books Foxing does not carry, with a shelf picker on each, and shelves a book the reader has elsewhere"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 214900,
