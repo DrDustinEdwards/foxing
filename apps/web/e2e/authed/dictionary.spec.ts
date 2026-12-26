@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { showingFrames } from "../helpers";
 
 // The free dictionary as a signed-in reader meets it: double-click a word in the book, press Define, read the entry.
 // It is the live proof that dictionary_words is loaded, so it fails on an empty table.
@@ -13,12 +14,8 @@ test("a word in the book opens its definition", { tag: "@live" }, async ({ page 
   await expect
     .poll(
       async () => {
-        for (const frame of page.frames()) {
-          if (!frame.url().startsWith("blob:")) continue;
-          // Readium keeps the previous and next pages in hidden frames: only a visible one can be clicked.
-          const element = await frame.frameElement().catch(() => null);
-          if (!element || !(await element.isVisible())) continue;
-          const box = await element.boundingBox();
+        for (const frame of await showingFrames(page)) {
+          const box = await (await frame.frameElement()).boundingBox();
           if (!box) continue;
           const at = await frame.evaluate((words) => {
             const word = new RegExp(`\\b(${words})\\b`);

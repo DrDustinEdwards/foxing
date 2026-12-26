@@ -10,7 +10,7 @@ import {
   useStreak,
 } from "@foxing/client";
 import {
-  UPLOAD_FORMATS,
+  UPLOAD_ACCEPT,
   UPLOAD_HINT,
   UPLOAD_LABEL,
   UPLOAD_REMOVE,
@@ -234,16 +234,16 @@ function BookLink({
   );
 }
 
-const ACCEPT = [...UPLOAD_FORMATS, "application/epub+zip", "application/x-mobipocket-ebook"].join(
-  ",",
-);
-
 function UploadBook() {
   const upload = useUploadBooks();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       <div className="cap-cluster" data-gap="3">
-        <FileButton accept={ACCEPT} pending={upload.pending} onFiles={(f) => void upload.fire(f)}>
+        <FileButton
+          accept={UPLOAD_ACCEPT}
+          pending={upload.pending}
+          onFiles={(f) => void upload.fire(f)}
+        >
           {upload.pending
             ? upload.left > 1
               ? `Uploading, ${upload.left} to go...`

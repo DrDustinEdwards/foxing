@@ -77,9 +77,9 @@ interface SetStatusVars {
 
 const SHELVES = Object.keys(SHELF_LABELS) as W.ShelfStatus[];
 
-/** What became of an own copy, said to the reader; null when it was shelved. */
-export const ownCopyProblem = (r: W.ImportShelfResult) =>
-  r.already
+/** What became of an own copy, said to the reader; null when it was shelved. One sent to a club may be on the reader's shelf already. */
+export const ownCopyProblem = (r: W.ImportShelfResult, toClub = false) =>
+  r.already && !toClub
     ? "That book is already on your shelf. You can change its status there."
     : r.skipped
       ? "That title or author is not allowed."
@@ -87,22 +87,33 @@ export const ownCopyProblem = (r: W.ImportShelfResult) =>
         ? "Your shelf of books Foxing does not carry is full."
         : null;
 
+interface OwnCopy {
+  title: string;
+  author: string;
+  isbn13?: string;
+  status: W.ShelfStatus;
+  /** A club the reader is in: a book they want to read goes on its want list too. */
+  clubId?: string;
+}
+
 /**
- * Shelves, as being read, a book the reader has somewhere else (a Kindle, a library app, paper): Foxing's own book where it has
- * one, else the title and author alone. The same road a Goodreads file takes, for one book.
+ * Shelves a book the reader has somewhere else (a Kindle, a library app, paper) or found in a store: Foxing's own book where it
+ * has one, else the title and author alone. The same road a Goodreads file takes, for one book.
  */
-export function useKeepOwnCopy(onKept: () => void) {
+export function useKeepOwnCopy(onKept?: () => void) {
   const api = useApi();
-  return useWrite<{ title: string; author: string }, W.ImportShelfResult>({
-    write: async (book) => {
+  return useWrite<OwnCopy, W.ImportShelfResult>({
+    write: async ({ clubId, ...row }) => {
+      // A club that is not named is left out of what is sent.
       const result = await api.post<W.ImportShelfResult>("/library/import", {
-        rows: [{ ...book, status: "reading" }],
+        rows: [row],
+        clubId,
       });
-      const problem = ownCopyProblem(result);
+      const problem = ownCopyProblem(result, !!clubId);
       if (problem) throw new ApiError(422, "not_kept", problem);
       return result;
     },
-    invalidates: () => [keys.library],
+    invalidates: ({ clubId }) => [keys.library, ...(clubId ? [keys.clubShelf(clubId)] : [])],
     onSuccess: onKept,
   });
 }

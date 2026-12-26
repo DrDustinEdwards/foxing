@@ -73,6 +73,11 @@ interface ReaderViewProps {
   /** The book's body chapters, for the time left and for finishing one. */
   chapters: ReaderChapterRow[];
   coverUrl: string | null;
+  /**
+   * A book kept on the reader's own computer (the Chrome extension): reads its files, in place of the network. Foxing has not read
+   * such a book, so its AI help is not offered.
+   */
+  files?: typeof fetch;
 }
 
 /** A passage the reader picked. The id is the note's to be: a second press or a retry saves the same one. */
@@ -126,6 +131,7 @@ function useCanvas(theme: ReaderTheme, siteTheme: "light" | "dark" | null) {
 
 export function ReaderView(props: ReaderViewProps) {
   const { book, manifestUrl, drawTitles, signedIn, loginHref, initialLocator, read } = props;
+  const { files } = props;
   const bookId = book.id;
   const readId = read?.id ?? null;
   const canShare = !!read;
@@ -177,7 +183,7 @@ export function ReaderView(props: ReaderViewProps) {
 
   const { engine, failed, retry } = useReaderEngine(
     containerRef,
-    { manifestUrl, drawTitles, initialLocator },
+    { manifestUrl, drawTitles, files, initialLocator },
     marks,
     layers,
     settings,
@@ -214,7 +220,11 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const chapterIndex = chapterAt(props.chapters, place?.href);
-  const companion = useReaderHelp(bookId, read?.id, () => requireSignIn("askSignIn"));
+  const companion = useReaderHelp(
+    bookId,
+    read?.id,
+    files ? null : () => requireSignIn("askSignIn"),
+  );
   usePageKeys(
     engine,
     !!(panel || companion.panel || editing || attribution || open?.kind === "draft"),
@@ -277,10 +287,10 @@ export function ReaderView(props: ReaderViewProps) {
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={toggleBookmark}
         bookmarked={!!bookmark}
-        onAsk={() => companion.open()}
+        onAsk={files ? null : () => companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
-        counts={layerCounts(others, popular, !!read)}
+        counts={layerCounts(others, popular, !!read, !!files)}
         signedIn={signedIn}
       />
 
@@ -370,7 +380,7 @@ export function ReaderView(props: ReaderViewProps) {
               if (!requireSignIn()) return;
               setOpen({ ...open, kind: "draft", draft: { color: "amber", text: "", share } });
             }}
-            explainLabel={isDefinable(open.quote) ? "Define" : "Explain"}
+            explainLabel={isDefinable(open.quote) ? "Define" : files ? null : "Explain"}
             onExplain={() => {
               close();
               companion.open(open.quote);
