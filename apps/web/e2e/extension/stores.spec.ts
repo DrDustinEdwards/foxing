@@ -25,7 +25,10 @@ const GOODREADS = (title: string, author: string) => `<!doctype html><title>${ti
     "@context": "https://schema.org",
     "@type": "Book",
     name: title,
-    author: [{ "@type": "Person", name: author }],
+    author: [
+      { "@type": "Person", name: author },
+      { "@type": "Person", name: "Anna Quindlen" },
+    ],
     isbn: "9780141439518",
   })}</script><h1>${title}</h1>`;
 

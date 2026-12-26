@@ -32,11 +32,11 @@ function* labeled(doc: Document): Generator<Labeled> {
   }
 }
 
-const names = (value: unknown): string =>
+/** The first name listed: Goodreads and Bookshop list the writer first, then editors and introducers with nothing to tell them apart. */
+const firstName = (value: unknown): string =>
   (Array.isArray(value) ? value : [value])
     .map((v) => (typeof v === "string" ? v : ((v as Labeled | null)?.name ?? "")))
-    .filter((v): v is string => typeof v === "string" && !!v)
-    .join(", ");
+    .find((v): v is string => typeof v === "string" && !!v) ?? "";
 
 function fromLabel(doc: Document): PageBook | null {
   for (const thing of labeled(doc)) {
@@ -45,7 +45,7 @@ function fromLabel(doc: Document): PageBook | null {
     const editions = ([] as unknown[]).concat(thing.workExample ?? []) as Labeled[];
     return {
       title: thing.name,
-      author: names(thing.author),
+      author: firstName(thing.author),
       isbn13: isbn13(thing.isbn) ?? editions.map((e) => isbn13(e?.isbn)).find(Boolean) ?? null,
     };
   }
