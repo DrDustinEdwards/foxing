@@ -124,7 +124,7 @@ function Keep({ book }: { book: PageBook }) {
 const row = ({ title, author, isbn13 }: PageBook) => ({
   title,
   author,
-  ...(isbn13 ? { isbn13 } : {}),
+  ...(isbn13 ? { isbn: isbn13 } : {}),
 });
 
 function Shelve({ book }: { book: PageBook }) {

@@ -154,13 +154,19 @@ export interface ElsewhereBook {
   coverId: number | null;
   /** Its length in pages: the middle one of its editions. */
   pageCount: number | null;
+  /** The ISBN the search was for, sent back when the book is shelved so it is kept with the book. */
+  isbn13?: string;
 }
 
 /** One book from a reader's Goodreads or StoryGraph file. */
 export interface ImportShelfRow {
   title: string;
   author: string;
-  isbn13?: string;
+  /** As the file writes it, 10 or 13 characters; the server checks it. */
+  isbn?: string;
+  /** The length of the reader's own copy. */
+  pageCount?: number;
+  format?: BookFormat;
   status: ShelfStatus;
   /** The day it was finished, when the file says. */
   finishedAt?: number;
@@ -174,9 +180,13 @@ export const IMPORT_LIMIT = 10_000;
 
 /** POST /library/import: what became of the rows sent. */
 export interface ImportShelfResult {
-  /** Shelved as a book Foxing has. */
+  /** How many of the rows sent were dealt with. Fewer than were sent when the rest need more lookups than one request makes: send from there. */
+  done: number;
+  /** Shelved as a book Foxing has the text of. */
   matched: number;
-  /** Shelved as a book Foxing does not carry: kept by title and author, with nothing to read. */
+  /** Shelved as a book every reader shares, with its details from Open Library and nothing to read. */
+  found: number;
+  /** Shelved as the reader's own entry, a title and an author: no shared book was found for it. */
   kept: number;
   /** Already on the reader's shelf, and left as it was. */
   already: number;

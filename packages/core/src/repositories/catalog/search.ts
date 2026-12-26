@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { clampPageSize } from "./page-size";
 import type { Db } from "../../db";
+import { readIsbn } from "../../domain/isbn";
 import { type BookCard, getBooksByIds } from "./books";
 import { resolveEra, resolveLength } from "./facets";
 import { pageEnvelope } from "capsomer/behavior/pagination";
@@ -139,8 +140,13 @@ export async function searchCatalog(
   const q = sanitize(rawQuery);
   if (!q) return { books: [], total: 0, fuzzy: false, page: 1, pageSize, pageCount: 1 };
 
-  const strict = await runMatch(db, strictHits(q), opts, pageSize);
-  const loose = strict.total === 0 ? fuzzyExpr(q) : null;
+  // An ISBN is one book and no words: the book that has it, in either length, or nothing.
+  const isbn = readIsbn(rawQuery);
+  const hits = isbn
+    ? sql`SELECT id AS book_id, 0 AS score FROM books WHERE isbn13 = ${isbn.isbn13} OR isbn = ${isbn.isbn}`
+    : strictHits(q);
+  const strict = await runMatch(db, hits, opts, pageSize);
+  const loose = strict.total === 0 && !isbn ? fuzzyExpr(q) : null;
   if (!loose) return { ...strict, fuzzy: false };
   const few = Math.min(pageSize, CLOSEST);
   const { books } = await runMatch(db, byTrigram(loose), { ...opts, page: 1 }, few);

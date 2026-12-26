@@ -131,7 +131,7 @@ const policy = privacyPolicy({
     },
     {
       name: "Open Library",
-      does: "is a free book catalog run by the Internet Archive. When you search, we look there for books we do not have. It sees only the words you typed, and nothing about who you are",
+      does: "is a free book catalog run by the Internet Archive. When you search or import your books, we look there for books we do not have. It sees only the words you typed or the ISBN, and nothing about who you are",
       policy: "https://archive.org/about/terms",
     },
     {

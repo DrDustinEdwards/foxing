@@ -2,6 +2,7 @@
 // React, so the web's import page loads it only once a file is chosen, and the phone can call the same functions.
 import { parseCsv } from "@dustinedwards/site-runtime/csv";
 import {
+  type BookFormat,
   IMPORT_LIMIT,
   type ImportShelfResult,
   type ImportShelfRow,
@@ -25,6 +26,14 @@ const STATUS: Record<string, ShelfStatus> = {
   abandoned: "abandoned",
   paused: "paused",
 };
+
+/** How the reader has the book, from Goodreads' "Binding" or StoryGraph's "Format"; a kind that is none of the three is left unsaid. */
+function formatOf(binding: string): BookFormat | undefined {
+  const kind = binding.toLowerCase();
+  if (kind.startsWith("audi")) return "audiobook";
+  if (kind === "ebook" || kind === "kindle edition") return "ebook";
+  return /paperback|hardcover/.test(kind) ? "print" : undefined;
+}
 
 /** The first author, given name first. Goodreads may write "Austen, Jane"; StoryGraph lists every author between commas. */
 function firstAuthor(raw: string, commaSeparates: boolean): string {
@@ -51,7 +60,10 @@ export function readShelfFile(text: string): ImportShelfRow[] | null {
   if (title < 0 || shelf < 0) return null;
   const author = col("author", "authors");
   const storyGraph = names[author] === "authors";
-  const isbn = col("isbn13", "isbn/uid");
+  const isbn13 = col("isbn13", "isbn/uid");
+  const isbn10 = col("isbn");
+  const pages = col("number of pages");
+  const binding = col("binding", "format");
   const date = col("date read", "last date read");
   const stars = col("my rating", "star rating");
   const review = col("my review", "review");
@@ -61,14 +73,25 @@ export function readShelfFile(text: string): ImportShelfRow[] | null {
     .filter((cols) => cell(cols, title))
     .map((cols) => {
       const status = STATUS[cell(cols, shelf).toLowerCase()] ?? "want";
-      // Goodreads writes an ISBN as ="9780141439518" so a spreadsheet keeps it whole.
-      const isbn13 = cell(cols, isbn).replace(/\D/g, "");
+      // Goodreads writes an ISBN as ="9780141439518" so a spreadsheet keeps it whole, and ="" for the one a book lacks.
+      const bare = (i: number) =>
+        cell(cols, i)
+          .replace(/[="\s-]/g, "")
+          .toUpperCase();
+      const isbn = bare(isbn13) || bare(isbn10);
+      const pageCount = Number(cell(cols, pages));
+      const format = formatOf(cell(cols, binding));
       const half = Math.round(Number(cell(cols, stars)) * 2);
       const words = cell(cols, review);
       return {
         title: cell(cols, title).slice(0, 300),
         author: firstAuthor(cell(cols, author), storyGraph).slice(0, 200),
-        ...(/^97[89]\d{10}$/.test(isbn13) ? { isbn13 } : {}),
+        // StoryGraph's column holds its own number for a book with no ISBN.
+        ...(/^(\d{9}[\dX]|\d{13})$/.test(isbn) ? { isbn } : {}),
+        ...(Number.isInteger(pageCount) && pageCount > 0 && pageCount <= 20_000
+          ? { pageCount }
+          : {}),
+        ...(format ? { format } : {}),
         status,
         ...(status === "finished" ? { finishedAt: dayOf(cell(cols, date)) } : {}),
         ...(half >= 1 && half <= 10 ? { ratingHalf: half } : {}),
@@ -78,7 +101,9 @@ export function readShelfFile(text: string): ImportShelfRow[] | null {
 }
 
 const NO_SHELF_RESULT: ImportShelfResult = {
+  done: 0,
   matched: 0,
+  found: 0,
   kept: 0,
   already: 0,
   skipped: 0,
@@ -91,7 +116,12 @@ export function shelfImportWords(r: ImportShelfResult): string[] {
   const books = (n: number) => (n === 1 ? "1 book" : `${n} books`);
   return [
     r.matched ? `${books(r.matched)} added that you can read on Foxing.` : "",
-    r.kept ? `${books(r.kept)} added that Foxing does not carry, kept on your shelves.` : "",
+    r.found
+      ? `${books(r.found)} added with their details, and their covers where Open Library has one.`
+      : "",
+    r.kept
+      ? `${books(r.kept)} Foxing could not find, kept on your shelves by title and author.`
+      : "",
     r.already ? `${books(r.already)} already on your shelves, left as they were.` : "",
     r.skipped ? `${books(r.skipped)} not taken.` : "",
     r.full
@@ -115,13 +145,15 @@ export async function sendShelf(
   const result = { ...NO_SHELF_RESULT };
   onProgress?.(0, rows.length);
   try {
-    for (let at = 0; at < rows.length; at += BATCH) {
+    // The server takes the rows in order and says how many: it stops early at a book it has no lookup left for.
+    for (let at = 0; at < rows.length;) {
       const part = await api.post<ImportShelfResult>("/library/import", {
         rows: rows.slice(at, at + BATCH),
         clubId,
       });
       for (const k of Object.keys(result) as (keyof ImportShelfResult)[]) result[k] += part[k];
-      onProgress?.(Math.min(at + BATCH, rows.length), rows.length);
+      at += part.done;
+      onProgress?.(at, rows.length);
     }
   } catch (err) {
     return { result, error: writeErrorMessage(err) };

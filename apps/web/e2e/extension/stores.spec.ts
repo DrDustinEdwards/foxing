@@ -226,7 +226,7 @@ test.describe("the toolbar button", () => {
 
     await page.getByRole("button", { name: "Want to read" }).click();
     await expect(page.getByText("Saved to Want to read.")).toBeVisible();
-    const row = { title: "A New Novel", author: "Someone New", isbn13: "9780141439518" };
+    const row = { title: "A New Novel", author: "Someone New", isbn: "9780141439518" };
     expect(sent("/library/import")).toEqual([{ rows: [{ ...row, status: "want" }] }]);
 
     await page.getByRole("button", { name: "Add to The Tuesday Readers’s list" }).click();

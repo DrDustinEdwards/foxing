@@ -65,7 +65,7 @@ test("several files go one after another, and each that does not go is named", a
 });
 
 test("an own copy that was not shelved says why", () => {
-  const none = { matched: 0, kept: 0, already: 0, skipped: 0, full: 0, club: 0 };
+  const none = { done: 1, matched: 0, found: 0, kept: 0, already: 0, skipped: 0, full: 0, club: 0 };
   expect(ownCopyProblem({ ...none, kept: 1 })).toBeNull();
   expect(ownCopyProblem({ ...none, already: 1 })).toMatch(/already on your shelf/);
   expect(ownCopyProblem({ ...none, skipped: 1 })).toMatch(/not allowed/);

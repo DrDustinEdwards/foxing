@@ -55,7 +55,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Find your next one",
     items: [
       {
-        text: "Search by title, author, or character, even with the author misspelled",
+        text: "Search by title, author, character, or ISBN, even with the author misspelled",
         pages: ["search"],
       },
       {
@@ -90,7 +90,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Want to read, reading, finished, paused, and abandoned, plus your own shelves",
         pages: ["library", "shelves/:id"],
       },
-      { text: "Bring your Goodreads or StoryGraph shelves with you", pages: ["import"] },
+      {
+        text: "Bring your Goodreads or StoryGraph shelves with you, covers and page counts included",
+        pages: ["import"],
+      },
       {
         text: "A reading diary with ratings and reviews",
         pages: ["diary", "diary/new", "diary/:id/edit"],

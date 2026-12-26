@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  auditCatalog,
-  isbn10To13,
-  isValidIsbn10,
-  isValidIsbn13,
-  type HealthBook,
-} from "../src/domain/catalog-health";
+import { auditCatalog, type HealthBook } from "../src/domain/catalog-health";
+import { isbn10To13, isValidIsbn10, isValidIsbn13, readIsbn } from "../src/domain/isbn";
 import { toGenres } from "../src/repositories/catalog/facets";
 
 const ORIGIN = "https://covers.example.com";
@@ -40,6 +35,14 @@ describe("ISBN check digits", () => {
     expect(isValidIsbn13("9780306406158")).toBe(false);
     expect(isbn10To13("0306406152")).toBe("9780306406157");
     expect(isbn10To13("0306406153")).toBeNull();
+    // Either length, however it is spaced, read into both; a 979 one has no length of 10.
+    const both = { isbn13: "9780306406157", isbn: "0306406152" };
+    expect(readIsbn(" 0-306-40615-2 ")).toEqual(both);
+    expect(readIsbn("978 0 306 40615 7")).toEqual(both);
+    expect(readIsbn("9780804429573")).toEqual({ isbn13: "9780804429573", isbn: "080442957X" });
+    expect(readIsbn("9791034567898")?.isbn).toBeNull();
+    expect(readIsbn("9780306406158")).toBeNull();
+    expect(readIsbn("dune 1965")).toBeNull();
   });
 });
 

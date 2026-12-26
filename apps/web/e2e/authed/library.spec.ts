@@ -167,7 +167,7 @@ test.describe("library writes (signed in)", () => {
     await page.route("**/api/v1/library/import", (route) => {
       sent = route.request().postDataJSON();
       return route.fulfill({
-        json: { matched: 0, kept: 1, already: 0, skipped: 0, full: 0, club: 0 },
+        json: { done: 1, matched: 0, found: 0, kept: 1, already: 0, skipped: 0, full: 0, club: 0 },
       });
     });
     await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
