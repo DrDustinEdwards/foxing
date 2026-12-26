@@ -90,7 +90,8 @@ export const ownCopyProblem = (r: W.ImportShelfResult, toClub = false) =>
 interface OwnCopy {
   title: string;
   author: string;
-  isbn13?: string;
+  /** 10 or 13 characters; the server checks it. */
+  isbn?: string;
   status: W.ShelfStatus;
   /** A club the reader is in: a book they want to read goes on its want list too. */
   clubId?: string;

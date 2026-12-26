@@ -284,7 +284,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
 
     const mine = await copies("imp_g");
     expect(mine.map((c) => c.book.id).sort()).toEqual(["dune", "lake"]);
-    // The length and kind of the reader's own copy are on her own row.
+    // The length and kind of the reader's own copy are on their own row.
     expect(mine.find((c) => c.book.id === "lake")?.mine).toMatchObject({
       pageCountOverride: 320,
       format: "audiobook",
@@ -373,7 +373,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     });
     expect(of("A Story")?.book.isbn13).toBe("9780141439549");
 
-    // Sent again, each is found as her own book, and Open Library is asked nothing more.
+    // Sent again, each is found as their own book, and Open Library is asked nothing more.
     expect(await bring("imp_j", rows)).toEqual({ ...NONE, done: 4, already: 4 });
     expect(asked).toHaveLength(3);
     expect(await db().select().from(schema.books)).toHaveLength(4);

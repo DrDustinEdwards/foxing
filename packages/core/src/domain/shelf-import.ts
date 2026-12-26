@@ -186,7 +186,7 @@ export async function importShelf(
       status,
       progressPct: status === "finished" ? 100 : 0,
       startedAt: begun ? when : null,
-      // The reader's own copy, on her own row: its length is never written on a book others share.
+      // The reader's own copy, on their own row: its length is never written on a book others share.
       pageCountOverride: row.pageCount,
       format: row.format,
       ...(dated && statusTimestamp(status, when)),
