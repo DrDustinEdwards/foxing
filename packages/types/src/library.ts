@@ -1,4 +1,4 @@
-import type { BookRef, NextCursor, ShelfStatus } from "./common";
+import type { BookFormat, BookRef, NextCursor, ShelfStatus } from "./common";
 import type { FileStatus } from "./services";
 
 export interface LibraryEntry {
@@ -125,6 +125,23 @@ export interface MyBookState {
   shelfIds: string[];
   startedAt: number | null;
   finishedAt: number | null;
+  /** The reader's own copy of a book Foxing holds no text for: its pages when they are not the book's, how they read it, and an audiobook's length. */
+  pageCountOverride: number | null;
+  format: BookFormat | null;
+  audioMinutes: number | null;
+}
+
+/**
+ * PUT /library/:bookId/progress: where the reader is in a book Foxing holds no text for, said one way (a page, a percent, or the
+ * minutes listened), and what changed about their copy. A null takes a value of the copy away.
+ */
+export interface LogProgressInput {
+  page?: number;
+  percent?: number;
+  minutes?: number;
+  pageCountOverride?: number | null;
+  format?: BookFormat | null;
+  audioMinutes?: number | null;
 }
 
 /** GET /search/elsewhere: a book Foxing does not carry, as Open Library lists it. `key` is its work there ("OL27448W"). */
@@ -135,6 +152,8 @@ export interface ElsewhereBook {
   year: number | null;
   /** Open Library's number for its cover, shown from GET /search/elsewhere/cover/:id. */
   coverId: number | null;
+  /** Its length in pages: the middle one of its editions. */
+  pageCount: number | null;
 }
 
 /** One book from a reader's Goodreads or StoryGraph file. */

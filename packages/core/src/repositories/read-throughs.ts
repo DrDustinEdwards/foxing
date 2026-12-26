@@ -1,11 +1,26 @@
 // A reader's trips through a book: one row each, and only one open (read_throughs_open_uq). A shelf status opens and closes them.
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { readThroughs } from "../schema";
 
 /** Another status this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
 const SLIP_MS = 10 * 60_000;
+
+/** How far the reader's open trip through a book has come; null when none is open. */
+export async function openTripPct(db: Db, userId: string, bookId: string): Promise<number | null> {
+  const [open] = await db
+    .select({ pct: readThroughs.progressPct })
+    .from(readThroughs)
+    .where(
+      and(
+        eq(readThroughs.userId, userId),
+        eq(readThroughs.bookId, bookId),
+        isNull(readThroughs.finishedAt),
+      ),
+    );
+  return open?.pct ?? null;
+}
 
 /** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none; the rest only take back a slip. */
 export async function recordReadThrough(

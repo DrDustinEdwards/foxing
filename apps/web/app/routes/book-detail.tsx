@@ -32,6 +32,7 @@ import "~/styles/prose.css";
 
 // For signed-in readers only, and its own file, so the page a search engine and a signed-out visitor get does not carry it.
 const ReadTogether = lazy(() => import("~/components/reads/read-together"));
+const BookProgress = lazy(() => import("~/components/book-progress"));
 
 async function textHtml(body: string | null): Promise<string | null> {
   if (!body) return null;
@@ -150,6 +151,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         yearLabel: book.yearLabel,
         language: book.language,
         wordCount: book.wordCount,
+        pageCount: book.pageCount,
         subjects: book.subjects,
         isbn13: book.isbn13,
         publisher: book.publisher,
@@ -287,6 +289,17 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   signedIn={signedIn}
                   loginHref={loginHref}
                 />
+                {/* Foxing holds no text for this book, so the reader says where they are in their own copy. */}
+                {loaderData.community && mine?.status ? (
+                  <Suspense fallback={null}>
+                    <BookProgress
+                      bookId={bookId}
+                      title={book.title}
+                      mine={mine}
+                      pageCount={book.pageCount}
+                    />
+                  </Suspense>
+                ) : null}
                 {signedIn ? (
                   <BookShelvesPicker
                     bookId={bookId}

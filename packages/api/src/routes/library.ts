@@ -10,6 +10,8 @@ import {
   importShelfInput,
   libraryQuery,
   libraryRepo,
+  logProgress,
+  logProgressInput,
   setStatusInput,
   shelveElsewhere,
   shelveElsewhereInput,
@@ -52,6 +54,15 @@ libraryRoutes.put("/library/:bookId", rateLimit("write"), async (c) => {
     status,
   );
   return c.json({ userBook });
+});
+
+// A place said by hand in a book Foxing holds no text for. The answer is the book's state, as GET /library/:bookId gives it.
+libraryRoutes.put("/library/:bookId/progress", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const input = await parseJson(c, logProgressInput);
+  const actor = { userId: session.id, timezone: c.get("profile")?.timezone };
+  await logProgress(c.get("db"), actor, c.req.param("bookId"), input);
+  return c.json(await views.myBook(c.get("db"), session.id, c.req.param("bookId")));
 });
 
 libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {

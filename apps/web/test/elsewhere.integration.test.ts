@@ -11,6 +11,7 @@ type Doc = {
   author_name?: string[];
   first_publish_year?: number;
   cover_i?: number;
+  number_of_pages_median?: number;
 };
 const tomLake: Doc = {
   key: "/works/OL31098954W",
@@ -18,6 +19,7 @@ const tomLake: Doc = {
   author_name: ["Ann Patchett"],
   first_publish_year: 2023,
   cover_i: 13454692,
+  number_of_pages_median: 309,
 };
 
 const png = new Uint8Array(2048);
@@ -94,8 +96,16 @@ describe("books Foxing does not carry, from Open Library", () => {
           author: "Ann Patchett",
           year: 2023,
           coverId: 13454692,
+          pageCount: 309,
         },
-        { key: "OL6W", title: "Two Hands", author: "A One, B Two", year: null, coverId: null },
+        {
+          key: "OL6W",
+          title: "Two Hands",
+          author: "A One, B Two",
+          year: null,
+          coverId: null,
+          pageCount: null,
+        },
       ],
     });
     expect(asked).toHaveLength(1);
@@ -190,6 +200,7 @@ describe("books Foxing does not carry, from Open Library", () => {
       sourceType: "community",
       openLibraryKey: "OL31098954W",
       publicationYear: 2023,
+      pageCount: 309,
       addedBy: null,
       coverUrl: "https://covers.foxing.app/tom-lake-patchett.png",
       description: "A summer in a cherry orchard.",
@@ -292,8 +303,11 @@ describe("books Foxing does not carry, from Open Library", () => {
         (await db().select().from(schema.books)).find((b) => b.slug === own.slug)!.id,
       ].sort(),
     );
-    // The pick's own cover is left as it was.
-    expect((await tomLakes())[0].coverUrl).toBe("https://covers.foxing.app/tom-lake-patchett.jpg");
+    // The pick's own cover is left as it was, and the page count it lacked is Open Library's.
+    expect((await tomLakes())[0]).toMatchObject({
+      coverUrl: "https://covers.foxing.app/tom-lake-patchett.jpg",
+      pageCount: 309,
+    });
   });
 
   it("gives a book in another alphabet, or with a taken address, an address of its own", async () => {

@@ -230,6 +230,9 @@ export async function myBook(db: Db, userId: string, bookId: string): Promise<W.
     shelfIds,
     startedAt: ms(row?.startedAt),
     finishedAt: ms(row?.finishedAt),
+    pageCountOverride: row?.pageCountOverride ?? null,
+    format: (row?.format as W.BookFormat | null | undefined) ?? null,
+    audioMinutes: row?.audioMinutes ?? null,
   };
 }
 

@@ -194,6 +194,18 @@ export function useSetBookStatus() {
   });
 }
 
+/**
+ * Says by hand where the reader is in a book Foxing holds no text for, and what their copy is. The last page finishes the book, so
+ * the library (this book's state with it), goals, streak, and statistics are read again.
+ */
+export function useLogProgress() {
+  const api = useApi();
+  return useWrite<{ bookId: string } & W.LogProgressInput, W.MyBookState>({
+    write: ({ bookId, ...input }) => api.put(path`/library/${bookId}/progress`, input),
+    invalidates: () => [keys.library, keys.today, keys.goals, keys.streak, keys.stats],
+  });
+}
+
 export function useShelves<S extends W.Shelf[] | undefined = undefined>(seed?: S) {
   const api = useApi();
   return useSeededQuery(
