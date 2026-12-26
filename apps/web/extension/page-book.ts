@@ -46,7 +46,7 @@ function fromLabel(doc: Document): PageBook | null {
     return {
       title: thing.name,
       author: names(thing.author),
-      isbn13: isbn13(thing.isbn) ?? editions.map((e) => isbn13(e.isbn)).find(Boolean) ?? null,
+      isbn13: isbn13(thing.isbn) ?? editions.map((e) => isbn13(e?.isbn)).find(Boolean) ?? null,
     };
   }
   return null;
@@ -79,7 +79,8 @@ function fromAmazon(doc: Document): PageBook | null {
   );
   return {
     title,
-    author: text(written.querySelector("a")),
+    // The byline holds links with no words (a follow button, a pop-up) beside the name.
+    author: [...written.querySelectorAll("a")].map(text).find(Boolean) ?? "",
     isbn13: isbn13(/ISBN-13\D{0,12}([\d-]{13,17})/.exec(details)?.[1]),
   };
 }
@@ -87,7 +88,7 @@ function fromAmazon(doc: Document): PageBook | null {
 /** The book this page is about, or null when it does not say it is about one. */
 export function readPageBook(doc: Document): PageBook | null {
   return (
-    (/(^|\.)amazon\.com$/.test(doc.location.hostname) ? fromAmazon(doc) : null) ??
+    (/(^|\.)amazon\.[a-z.]{2,6}$/.test(doc.location.hostname) ? fromAmazon(doc) : null) ??
     fromLabel(doc) ??
     fromOpenGraph(doc)
   );

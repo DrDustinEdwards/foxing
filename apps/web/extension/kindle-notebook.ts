@@ -10,7 +10,11 @@ const value = (doc: Document, selector: string) =>
 /** The notebook's open book and its highlights, or null on any other page. */
 export function readNotebook(doc: Document): Notebook | null {
   const { hostname, pathname } = doc.location;
-  if (!hostname.startsWith("read.amazon.") || !pathname.startsWith("/notebook")) return null;
+  if (
+    !/^read\.amazon\.(com|ca|de|fr|es|it|in|co\.uk|co\.jp|com\.au|com\.br|com\.mx)$/.test(hostname)
+  )
+    return null;
+  if (!pathname.startsWith("/notebook")) return null;
   const asin = value(doc, "#kp-notebook-annotations-asin");
   // The list of books names each by its ASIN; the pane beside it repeats the open one's title and author.
   const listed = asin ? doc.getElementById(asin) : null;
@@ -21,7 +25,7 @@ export function readNotebook(doc: Document): Notebook | null {
   const author = (
     text(doc.querySelector("p.kp-notebook-metadata.a-spacing-none")) ||
     text(listed?.querySelector("p.kp-notebook-searchable"))
-  ).replace(/^[^:]{0,12}:\s*/, "");
+  ).replace(/^by:?\s+/i, "");
 
   const highlights = [...doc.querySelectorAll("#kp-notebook-annotations > .a-row.a-spacing-base")]
     .map((row) => ({

@@ -55,11 +55,12 @@ chrome.runtime.onMessage.addListener((message: ToWorker, sender, answer) => {
     void (async () => answer(matchBook(message.book, await listed())))();
     return true;
   }
-  // Only the extension's own pages speak for the reader, never a script in a store's page, and only to Foxing's API.
+  // Only the toolbar window speaks for the reader, never a script in a store's page, and only to the API a reader uses.
   if (
     message.type === "api" &&
     message.path.startsWith("/api/v1/") &&
-    sender.url?.startsWith(chrome.runtime.getURL(""))
+    !message.path.startsWith("/api/v1/admin/") &&
+    sender.url?.startsWith(chrome.runtime.getURL("popup.html"))
   ) {
     void (async () => answer(await api(message)))();
     return true;
@@ -122,7 +123,7 @@ async function keepSelected(info: chrome.contextMenus.OnClickData, tab?: chrome.
             text: "Sign in to Foxing to save quotes.",
             link: { href: `${FOXING}/login`, label: "Sign in" },
           }
-        : { type: "say", text: "Foxing could not be reached, so the quote was not saved." };
+        : { type: "say", text: "Foxing could not save the quote. Try again in a moment." };
   }
   await askPage(tab.id, said);
 }
@@ -136,11 +137,15 @@ chrome.permissions.onRemoved.addListener(() => void placePageScript());
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   void placePageScript();
-  chrome.contextMenus.create({
-    id: QUOTE_MENU,
-    title: "Save quote to Foxing",
-    contexts: ["selection"],
-  });
+  // An update finds the menu's line already there.
+  void (async () => {
+    await chrome.contextMenus.removeAll();
+    chrome.contextMenus.create({
+      id: QUOTE_MENU,
+      title: "Save quote to Foxing",
+      contexts: ["selection"],
+    });
+  })();
   // The first thing a new reader sees is their shelf, where a book is added and tags are turned on.
   if (reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL("reader.html") });
 });

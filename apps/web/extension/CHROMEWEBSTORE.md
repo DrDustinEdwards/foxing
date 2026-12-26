@@ -51,7 +51,7 @@ Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads
 
 - **Data to tick on the Privacy tab** (Chrome counts data kept only on the computer):
   - **Personally identifiable information:** none collected by the extension; the reader's Foxing account is used through their existing sign-in.
-  - **Authentication information:** none stored. Requests to foxing.app carry the browser's own foxing.app sign-in cookie.
+  - **Authentication information:** none. The extension does not read cookies and keeps no password or token. Its requests to foxing.app are sent by Chrome with the reader's own foxing.app sign-in, as a foxing.app page's are.
   - **Website content:** the title, author, and ISBN on a book page; the words the reader selects and saves as a quote; and the Kindle highlights and notes the reader brings in.
   - **Web history:** the title of the page a saved quote came from, and of no other page.
   - **User activity:** none. No analytics and no error reports.
@@ -65,6 +65,7 @@ Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads
 - A developer account for Foxing LLC, with its contact email verified.
 - At least one 1280 by 800 screenshot, and the 440 by 280 promotional tile.
 - The privacy page's Chrome extension section live.
+- A Foxing test account in the notes for the reviewer, so they can try the shelf, the club, quotes, and highlights.
 - A check by hand in Chrome of what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
 
 ## After it is public

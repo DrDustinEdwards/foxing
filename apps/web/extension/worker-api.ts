@@ -7,7 +7,7 @@ const workerFetch: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input, location.href);
   const { status, body } = await askWorker<ApiAnswer>({
     type: "api",
-    method: init?.method ?? "GET",
+    method: init?.method ?? (input instanceof Request ? input.method : "GET"),
     path: `${url.pathname}${url.search}`,
     body: typeof init?.body === "string" ? init.body : undefined,
   });

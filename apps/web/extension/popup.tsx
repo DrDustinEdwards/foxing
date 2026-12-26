@@ -169,8 +169,8 @@ function Club({ book }: { book: PageBook }) {
   const poll = useCreatePoll();
   /** The club the book went to, and whether its list took it. */
   const [sent, setSent] = useState<{ clubId: string; listed: boolean } | null>(null);
-  const [voting, setVoting] = useState(false);
-  const [copied, setCopied] = useState(false);
+  /** The club whose vote was started here, and whether its link was copied. */
+  const [voted, setVoted] = useState<{ clubId: string; copied: boolean } | null>(null);
   const here = sent?.clubId === clubId ? sent : null;
   // Asked for once the book is on the list: how many books the vote would be between.
   const shelf = useQuery({
@@ -224,7 +224,7 @@ function Club({ book }: { book: PageBook }) {
           </button>
         </div>
       )}
-      {voting ? (
+      {voted?.clubId === clubId ? (
         <div className="cap-cluster" data-gap="2" data-align="center">
           <p className="cap-text" data-size="small" data-face="ui" role="status">
             The vote is open.
@@ -235,12 +235,17 @@ function Club({ book }: { book: PageBook }) {
             data-size="sm"
             onClick={() =>
               void (async () => {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
+                // Chrome refuses the clipboard to a window that has lost the front; the button then stays as it was.
+                try {
+                  await navigator.clipboard.writeText(link);
+                  setVoted({ clubId, copied: true });
+                } catch {
+                  return;
+                }
               })()
             }
           >
-            {copied ? "Copied" : "Copy the club’s link"}
+            {voted.copied ? "Copied" : "Copy the club’s link"}
           </button>
         </div>
       ) : here && mayPoll && want.length >= 2 ? (
@@ -252,7 +257,8 @@ function Club({ book }: { book: PageBook }) {
             disabled={poll.pending}
             onClick={() =>
               void (async () => {
-                if (await poll.run({ readId: clubId, ...pollFromWanted(want) })) setVoting(true);
+                if (await poll.run({ readId: clubId, ...pollFromWanted(want) }))
+                  setVoted({ clubId, copied: false });
               })()
             }
           >

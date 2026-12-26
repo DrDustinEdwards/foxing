@@ -15,7 +15,7 @@ import own from "./tag.css?inline";
 declare global {
   interface Window {
     /** Set once this script is in the page: the toolbar button puts it into a page that does not have it yet. */
-    foxingPage?: true;
+    foxingPageLoaded?: true;
   }
 }
 
@@ -85,19 +85,26 @@ function tag(match: NonNullable<Match>) {
 /** How long a message stays on the page. */
 const SAID_FOR = 8000;
 
+/** The message showing, if one is. */
+let saying: HTMLElement | undefined;
+
 function say({ text: said, link: to }: Extract<ToPage, { type: "say" }>) {
+  saying?.remove();
   const { host, card } = box();
+  saying = host;
   words(card, said, "status");
   if (to) link(card, to.href, to.label);
   closer(host, card, "Close");
   setTimeout(() => host.remove(), SAID_FOR);
 }
 
-if (!window.foxingPage) {
-  window.foxingPage = true;
+if (!window.foxingPageLoaded) {
+  window.foxingPageLoaded = true;
   chrome.runtime.onMessage.addListener((message: ToPage, _sender, answer) => {
-    if (message.type === "say") say(message);
-    else
+    if (message.type === "say") {
+      say(message);
+      answer();
+    } else
       answer({
         book: readPageBook(document),
         selected: getSelection()?.toString().trim() ?? "",
