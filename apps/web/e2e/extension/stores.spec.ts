@@ -139,6 +139,43 @@ test.describe("the toolbar button", () => {
     await expect(page.getByRole("button", { name: "Want to read" })).toHaveCount(0);
   });
 
+  test("shows today's reading on a page that is about no book", async ({
+    context,
+    foxing,
+    extensionUrl,
+  }) => {
+    Object.assign(foxing.answers, {
+      [`GET ${API}/me`]: { user: { id: "u1", email: "reader@example.com" }, profile: null },
+      [`GET ${API}/today`]: {
+        reads: [
+          {
+            read: {
+              id: "r1",
+              slug: "emma-in-spring",
+              title: "Emma in spring",
+              book: { id: "b1", slug: "emma-austen", title: "Emma", author: "Jane Austen" },
+            },
+            chapter: { chapterId: "c3", title: "Chapter 3" },
+            continueWith: { chapterId: "c2", title: "Chapter 2" },
+            behind: 1,
+          },
+        ],
+        waiting: [],
+      },
+    });
+    await open(
+      context,
+      "https://bookshop.org/",
+      "<!doctype html><title>Books</title><h1>Books</h1>",
+    );
+    const page = await popup(context, extensionUrl, "https://bookshop.org");
+    await expect(page.getByRole("link", { name: "Emma" })).toHaveAttribute(
+      "href",
+      `${FOXING}/reads/emma-in-spring`,
+    );
+    await expect(page.getByText("Chapter 2 · 1 chapter behind")).toBeVisible();
+  });
+
   test("shelves the book, sends it to a club, and starts the club's vote", async ({
     context,
     foxing,

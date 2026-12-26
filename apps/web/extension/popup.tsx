@@ -18,6 +18,7 @@ import { createRoot } from "react-dom/client";
 import { FormError } from "~/components/ui";
 import { askPage, askWorker, type Match, type PageAnswer, type PageBook } from "./messages";
 import { Highlights } from "./popup-kindle";
+import { Today } from "./popup-today";
 import { SignedIn } from "./signed-in";
 import "./popup.css";
 import { FOXING } from "./site";
@@ -65,10 +66,7 @@ function Popup() {
       ) : found.data?.book ? (
         <Book book={found.data.book} match={found.data.match} />
       ) : (
-        <p className="cap-text" data-face="ui">
-          This page does not say it is about a book. Open a book’s page in a store, then press this
-          button.
-        </p>
+        <Today />
       )}
       <TagsSwitch />
     </main>

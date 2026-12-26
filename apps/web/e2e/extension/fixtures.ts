@@ -27,7 +27,7 @@ interface Asked {
  * every request. A request with no answer is refused as one from a reader who is not signed in.
  */
 export interface FakeFoxing {
-  answers: Record<string, unknown | ((body: never) => unknown)>;
+  answers: Record<string, unknown>;
   asked: Asked[];
 }
 
@@ -63,7 +63,10 @@ export const test = base.extend<Fixtures, { pack: string }>({
         const body: unknown = sent ? JSON.parse(sent) : null;
         fake.asked.push({ method: request.method ?? "", path, body });
         const answered = fake.answers[`${request.method} ${path}`];
-        const found = typeof answered === "function" ? answered(body as never) : answered;
+        const found =
+          typeof answered === "function"
+            ? (answered as (sent: unknown) => unknown)(body)
+            : answered;
         answer.writeHead(found === undefined ? 401 : 200, { "Content-Type": "application/json" });
         answer.end(
           JSON.stringify(found ?? { error: { code: "unauthorized", message: "Sign in" } }),

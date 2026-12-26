@@ -1,13 +1,12 @@
 // On Amazon's Kindle notebook page, the toolbar window brings the open book's highlights into the reader's commonplace book.
 import { useApi } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { useMutation } from "@tanstack/react-query";
 import { FormError } from "~/components/ui";
 import type { Notebook } from "./messages";
 import { bookSource, keepQuotes, sameId } from "./quotes";
 import { SignedIn } from "./signed-in";
 import { FOXING } from "./site";
-
-const count = (n: number) => `${n} highlight${n === 1 ? "" : "s"}`;
 
 export function Highlights({ notebook }: { notebook: Notebook }) {
   return (
@@ -55,7 +54,7 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
         <p className="cap-text" data-face="ui" role="status">
           {kept.refused
             ? "Finish setting up your Foxing account, then press the button again."
-            : `Saved ${count(kept.saved)}.${kept.already ? ` ${kept.already} were on Foxing already.` : ""}`}
+            : `Saved ${count(kept.saved, "highlight")}.${kept.already ? ` ${kept.already} were on Foxing already.` : ""}`}
         </p>
       ) : (
         <button
@@ -67,7 +66,7 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
         >
           {bring.isPending
             ? "Bringing them in..."
-            : `Bring ${count(notebook.highlights.length)} into Foxing`}
+            : `Bring ${count(notebook.highlights.length, "highlight")} into Foxing`}
         </button>
       )}
       {kept && !kept.refused ? (
