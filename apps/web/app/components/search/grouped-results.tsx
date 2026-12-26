@@ -3,7 +3,6 @@ import type { SearchPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { BookCard, type BookCardData, BookGrid } from "~/components/book-card";
 import { EmptyState } from "~/components/ui";
-import { OwnCopy } from "./own-copy";
 
 type AuthorResult = SearchPage["authors"][number];
 
@@ -87,7 +86,6 @@ export function GroupedResults({
           ) : null}
         </div>
       )}
-      <OwnCopy key={q} title={nothing ? q : ""} />
     </div>
   );
 }

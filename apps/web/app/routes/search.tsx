@@ -4,6 +4,7 @@ import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { SearchBox } from "~/components/search-box";
 import { Classics } from "~/components/search/classics";
+import { OwnCopy } from "~/components/search/own-copy";
 import { FilterBar } from "~/components/search/filter-bar";
 import { GroupedResults } from "~/components/search/grouped-results";
 import { Pager } from "~/components/pager";
@@ -78,6 +79,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                 authors={result.authors}
               />
               <Classics classics={result.classics} />
+              <OwnCopy key={q} title={result.books.length || result.authors.length ? "" : q} />
               <Pager
                 page={result.page}
                 pageCount={result.pageCount}

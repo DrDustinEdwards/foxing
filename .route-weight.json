@@ -63,8 +63,8 @@
       "reason": "the in-browser book reader hydrates React, with report and block"
     },
     "routes/search": {
-      "budget_bytes": 231600,
-      "reason": "hydrates React for its live filters, and shelves a book the reader has elsewhere"
+      "budget_bytes": 233000,
+      "reason": "hydrates React for its live filters, shelves a book the reader has elsewhere, and adds a Project Gutenberg classic"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 214900,
