@@ -1,0 +1,9 @@
+@import "~/app.css";
+
+/* Chrome sizes the toolbar window to its page. */
+body {
+  inline-size: 22rem;
+}
+.popup {
+  padding: var(--space-4);
+}

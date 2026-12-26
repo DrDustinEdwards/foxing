@@ -95,6 +95,13 @@ catalogRoutes.get("/awards/:slug", async (c) => {
   return c.json(award, 200, EDGE_CACHE);
 });
 
+// The Chrome extension's list (repositories/catalog/extension.ts), asked for once a day by each browser that has it.
+catalogRoutes.get("/extension/books", async (c) =>
+  c.json({ books: await catalogRepo.listExtensionBooks(c.get("db")) }, 200, {
+    "Cache-Control": "public, max-age=3600, s-maxage=3600",
+  }),
+);
+
 catalogRoutes.get("/announcements", async (c) =>
   c.json(await views.announcements(c.get("db")), 200, EDGE_CACHE),
 );

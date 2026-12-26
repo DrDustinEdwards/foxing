@@ -5,9 +5,15 @@
   "version": "1.0.0",
   "description": "Read EPUB and Kindle books in Chrome, keep highlights and notes, and send any book you find to your Foxing shelf or book club.",
   "minimum_chrome_version": "121",
-  "permissions": ["unlimitedStorage"],
+  "permissions": ["unlimitedStorage", "storage", "activeTab", "scripting"],
+  "optional_host_permissions": [
+    "https://www.amazon.com/*",
+    "https://www.goodreads.com/*",
+    "https://bookshop.org/*"
+  ],
   "action": {
-    "default_title": "Open Foxing",
+    "default_title": "Foxing",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
       "48": "icons/48.png",

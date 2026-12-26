@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { FileButton } from "~/components/file-button";
 import { RemoveButton } from "~/components/remove-button";
 import { Container, EmptyState, FormError } from "~/components/ui";
-import { FOXING } from "./local-api";
+import { FOXING } from "./site";
+import { TagsSwitch } from "./tags-switch";
 import { addBook, bookFile, listBooks, type LocalBook, onShelfChange, removeBook } from "./books";
 
 const SHELF = ["local-shelf"];
@@ -74,6 +75,7 @@ export function Shelf() {
               <FormError key={problem} error={problem} />
             ))}
           </div>
+          <TagsSwitch />
           {!shelf.data ? (
             <p className="fx-small-dim" role="status">
               {shelf.isError ? "Your books did not load. Reload the page." : "Loading..."}

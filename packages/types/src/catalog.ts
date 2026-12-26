@@ -201,6 +201,17 @@ interface PickEntry {
 
 export type PickClubPage = PickClubSummary & { picks: PickEntry[] };
 
+/** A book the Chrome extension tags on a bookstore's page. */
+export interface ExtensionBook {
+  slug: string;
+  title: string;
+  author: string;
+  /** Foxing has the text: anyone can read it there. */
+  free: boolean;
+  /** What it is known for, each in words to show: "Reese's Book Club pick", "Pulitzer Prize for Fiction, 1929". */
+  marks: string[];
+}
+
 export interface AwardSummary {
   slug: string;
   name: string;

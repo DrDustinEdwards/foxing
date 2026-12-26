@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import JSZip from "jszip";
 import { failApiWrite, removeAndWait, smallEpub } from "../helpers";
 
 const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";

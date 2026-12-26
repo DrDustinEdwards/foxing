@@ -4,9 +4,7 @@
 import type { BookNotes, ReadNote, SaveNoteInput, SaveNoteResult } from "@foxing/types";
 import type { Locator } from "~/lib/reader/locator";
 import { deleteNote, getNote, listNotes, putNote, updateBook } from "./books";
-
-/** Where Foxing is: foxing.app, or a local copy in a development build. */
-export const FOXING: string = import.meta.env.VITE_FOXING_ORIGIN ?? "https://foxing.app";
+import { FOXING } from "./site";
 
 const answer = (body: unknown, status = 200) => Response.json(body, { status });
 const missing = () =>

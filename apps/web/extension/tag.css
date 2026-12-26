@@ -1,0 +1,19 @@
+/* The tag on a store's page lives in a shadow root there, so the store's styles and Foxing's never meet. */
+:host {
+  position: fixed;
+  inset-block-end: 16px;
+  inset-inline-end: 16px;
+  z-index: 2147483647;
+}
+.tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-m);
+  border: var(--line-w) solid var(--line);
+  background-color: var(--ground);
+  color: var(--text);
+  box-shadow: var(--shadow-l);
+  font-family: var(--ui);
+}
