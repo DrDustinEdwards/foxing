@@ -3,7 +3,6 @@ import {
   BOOK_SHARE_PERCENT,
   LEADER_SHARE_PERCENT,
   PLUS_PRICING,
-  TRIAL_DAYS,
 } from "@foxing/core/billing/config";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
@@ -47,9 +46,8 @@ export default function Pricing() {
           heading={`Foxing Plus: ${money(PLUS_PRICING.monthlyCents, "usd")} a month`}
         >
           <Prose>
-            Or {money(PLUS_PRICING.annualCents, "usd")} a year. The first {TRIAL_DAYS} days of your
-            first subscription cost nothing. AI that explains the hard sentence and who that cousin
-            is again. It never writes for you.{" "}
+            Or {money(PLUS_PRICING.annualCents, "usd")} a year. AI that explains the hard sentence
+            and who that cousin is again. It never writes for you.{" "}
             <Link to="/features#plus" className="link">
               What Plus does
             </Link>

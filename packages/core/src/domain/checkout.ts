@@ -110,7 +110,7 @@ export async function openCheckout(
   buyer: Buyer,
   session: Pick<
     Parameters<BillingClient["createCheckoutSession"]>[0],
-    "line" | "trialDays" | "successUrl" | "cancelUrl" | "refunds"
+    "line" | "successUrl" | "cancelUrl" | "refunds"
   >,
 ): Promise<OpenedCheckout> {
   // Bought in a phone app: the store takes the payment, and its report of it finds this order (store-events.ts).

@@ -31,7 +31,6 @@ const reader: NavUser = {
   displayName: "A Reader",
   avatarUrl: null,
   subscriptionTier: "free",
-  hadPlus: false,
   isAdmin: false,
   stats: { booksThisYear: 0, dayStreak: 0, highlights: 0 },
   vocabularyToMaster: 3,

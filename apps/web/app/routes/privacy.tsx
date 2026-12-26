@@ -134,7 +134,7 @@ const policy = privacyPolicy({
     },
     {
       name: "The Internet Archive",
-      does: "runs Open Library, where a search looks for books Foxing does not carry. Foxing sends it the words you searched for and nothing about you",
+      does: "runs Open Library. A search on Foxing also checks Open Library for books Foxing does not carry. Foxing sends the words you typed. Foxing sends nothing about you",
       policy: "https://archive.org/about/terms",
     },
     {

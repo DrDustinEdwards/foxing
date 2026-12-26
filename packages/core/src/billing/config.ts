@@ -1,9 +1,8 @@
 import type * as W from "@foxing/types";
 import { DAY_MS } from "../time";
 
-// Plus is $7.99/month or $79.99/year, both with a 7-day free trial (Dustin, 2026-12-03). Price IDs come from Worker env and
-// their amounts must match these. The paywall reads its copy from here, so this is the one place to change a price.
-export const TRIAL_DAYS = 7;
+// Plus is $7.99/month or $79.99/year, paid from the first day (Dustin, 2026-12-26: no free trial). Price IDs come from Worker env
+// and their amounts must match these. The paywall reads its copy from here, so this is the one place to change a price.
 
 export type BillingPlan = "monthly" | "annual";
 
@@ -156,7 +155,7 @@ export const periodDays = (priceKind: string | null) =>
 
 /**
  * How long a subscription whose card failed keeps what it paid for while the card is retried: it is ended before a second month
- * would be charged (27 days is inside the shortest month). One that has never been paid, a Plus trial whose first charge failed,
+ * would be charged (27 days is inside the shortest month). One that has never been paid, its first charge having failed,
  * gets none.
  */
 export const PAST_DUE_DAYS = 27;
