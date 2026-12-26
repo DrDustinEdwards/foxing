@@ -1,10 +1,32 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import JSZip from "jszip";
 import { failApiWrite, removeAndWait } from "../helpers";
 
 const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
 
+/** A one-page book, as a reader's own file. */
+function smallEpub(title: string) {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+  zip.file(
+    "META-INF/container.xml",
+    `<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
+  );
+  zip.file(
+    "c.opf",
+    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">e2e</dc:identifier><dc:title>${title}</dc:title><dc:language>en</dc:language></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
+  );
+  zip.file(
+    "c1.xhtml",
+    `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><p>A page of my own.</p></body></html>`,
+  );
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+
 test.describe("library writes (signed in)", () => {
   let shelf = "";
+  let uploaded = "";
 
   // Whatever failed, the shelf this run made does not stay on the shared account.
   test.afterEach(async ({ page, baseURL }) => {
@@ -18,6 +40,16 @@ test.describe("library writes (signed in)", () => {
       expect(gone.ok(), `${s.name} was not removed`).toBe(true);
     }
     shelf = "";
+  });
+
+  // Nor does a book it added.
+  test.afterEach(async ({ page, baseURL }) => {
+    if (!uploaded) return;
+    const gone = await page.request.delete(`/api/v1/uploads/${uploaded}`, {
+      headers: { origin: baseURL ?? "" },
+    });
+    expect(gone.ok(), "the uploaded book was not removed").toBe(true);
+    uploaded = "";
   });
 
   test("choosing a status from the visible select issues the write and reflects it", async ({
@@ -79,43 +111,39 @@ test.describe("library writes (signed in)", () => {
     await expect(more.getByRole("option", { name: "More shelves" })).toBeDisabled();
   });
 
-  test("a ready upload offers its file, named for the book, and one still being added does not", async ({
-    page,
-  }) => {
-    const upload = (bookId: string, title: string, fileStatus: string) => ({
-      bookId,
-      title,
-      fileStatus,
-      fileProblem: null,
-      slug: bookId,
-      author: "A. Writer",
-      status: "paused",
-      progressPct: 0,
-      coverUrl: null,
-      updatedAt: 0,
-      finishedAt: null,
-      readable: fileStatus === "ready",
-    });
-    await page.route(/\/api\/v1\/library\?.*status=paused/, (route) =>
-      route.fulfill({
-        json: {
-          books: [upload("mine", "My Own Book", "ready"), upload("new", "Just Added", "preparing")],
-          counts: { paused: 2 },
-          nextCursor: null,
-        },
-      }),
-    );
-    await page.route("**/api/v1/books/mine/file", (route) =>
-      route.fulfill({ contentType: "application/epub+zip", body: "epub bytes" }),
-    );
+  test("a book the reader adds can be downloaded as an EPUB, then removed", async ({ page }) => {
+    const title = `E2E Upload ${Date.now()}`;
     await page.goto("/library", { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /paused/i }).click();
-    await expect(page.getByText("Just Added").first()).toBeVisible();
-    const link = page.getByRole("link", { name: "Download EPUB" });
-    await expect(link).toHaveCount(1);
-    const file = page.waitForEvent("download");
-    await link.click();
-    expect((await file).suggestedFilename()).toBe("My Own Book.epub");
+    const added = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/uploads"),
+    );
+    const picker = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Add your own book" }).click();
+    await (
+      await picker
+    ).setFiles({
+      name: "mine.epub",
+      mimeType: "application/epub+zip",
+      buffer: await smallEpub(title),
+    });
+    uploaded = ((await (await added).json()) as { bookId: string }).bookId;
+
+    const card = page.locator(".fx-library-card-2").filter({ hasText: title });
+    const download = page.waitForEvent("download");
+    // The book is unpacked after the upload is answered; the page asks again until it is ready.
+    await card.getByRole("link", { name: "Download EPUB" }).click({ timeout: 20_000 });
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`${title}.epub`);
+    const book = await JSZip.loadAsync(await readFile(await file.path()), { checkCRC32: true });
+    expect(await book.file("c1.xhtml")!.async("string")).toContain("A page of my own.");
+
+    await removeAndWait(
+      page,
+      card.getByRole("button", { name: "Remove upload" }),
+      /\/api\/v1\/uploads\//,
+    );
+    uploaded = "";
+    await expect(card).toHaveCount(0);
   });
 
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {
