@@ -28,6 +28,11 @@ const HUBS = [
     title: "Guide",
     description: "How to find books, track reading, join clubs, and follow readers.",
   },
+  {
+    path: "/own-books",
+    title: "Where can I get books?",
+    description: "Shops with ebooks you can read in Foxing, and how to add your own.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",

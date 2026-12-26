@@ -181,3 +181,23 @@ label:has(> .fx-tick) {
   background-color: var(--ground);
   padding-inline: var(--space-4);
 }
+
+/* What FileButton shows while a file is dragged over the page. */
+.fx-drop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: grid;
+  place-items: center;
+  border: 4px dashed var(--primary);
+  background: color-mix(in srgb, var(--ground) 88%, transparent);
+  font-family: var(--ui);
+  font-size: var(--title-3);
+  font-weight: var(--weight-semibold);
+  pointer-events: none;
+}
+.fx-drop-hint {
+  @media (hover: none) {
+    display: none;
+  }
+}

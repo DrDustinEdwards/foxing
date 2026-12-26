@@ -1,3 +1,4 @@
+import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideFooter, GuideNav, Prose, Section } from "~/components/guide-page";
 import { Container, PageHeader } from "~/components/ui";
@@ -53,6 +54,11 @@ export default function Guide() {
             Open any book to read it in the web reader. Your place is saved as you go, so you return
             to where you left off.
           </Prose>
+          <p>
+            <Link to="/own-books" className="link">
+              Read your own ebooks here too
+            </Link>
+          </p>
         </Section>
 
         <Section id="track" heading="Keeping track of your reading">
