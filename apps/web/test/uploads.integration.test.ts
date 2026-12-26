@@ -576,8 +576,15 @@ describe("uploaded books", () => {
         addedBy: "up-race",
         fileBytes: UPLOAD_STORAGE_BYTES - file.byteLength,
       });
+    const folders = async () =>
+      new Set(
+        (await env.MEDIA.list({ prefix: "reader/" })).objects.map((o) => o.key.split("/")[1]),
+      );
+    const before = await folders();
     const both = await Promise.allSettled([add("up-race", file), add("up-race", file)]);
-    expect(both.filter((r) => r.status === "fulfilled").length).toBeLessThan(2);
+    const landed = both.flatMap((r) => (r.status === "fulfilled" ? [r.value.slug] : []));
+    expect(landed.length).toBeLessThan(2);
+    expect([...(await folders())].filter((slug) => !before.has(slug))).toEqual(landed);
     const [{ used }] = await db()
       .select({ used: sql<number>`sum(${schema.books.fileBytes})` })
       .from(schema.books)
