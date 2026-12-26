@@ -33,6 +33,8 @@ function openLibrary(docs: Doc[]) {
       asked.push({ url: address, agent: new Headers(init?.headers).get("User-Agent") });
       if (url.host === "covers.openlibrary.org") return new Response(png);
       if (url.host !== "openlibrary.org") return Response.json({});
+      if (url.pathname.startsWith("/works/"))
+        return Response.json({ description: { value: " A summer in a cherry orchard. " } });
       const q = url.searchParams.get("q") ?? "";
       return Response.json({
         docs: q.startsWith("key:") ? docs.filter((d) => `key:${d.key}` === q) : docs,
@@ -187,6 +189,7 @@ describe("books Foxing does not carry, from Open Library", () => {
       publicationYear: 2023,
       addedBy: null,
       coverUrl: "https://covers.foxing.app/tom-lake-patchett.png",
+      description: "A summer in a cherry orchard.",
     });
     expect((await env.COVERS.head("tom-lake-patchett.png"))?.httpMetadata?.contentType).toBe(
       "image/png",
@@ -259,9 +262,15 @@ describe("books Foxing does not carry, from Open Library", () => {
       addedBy: "el_a",
     });
 
-    // A community book is in no search of Foxing's own, so it stays listed; the classic does not.
+    // A community book and a classic are in Foxing's own search, so neither is listed; one reader's own book is in neither.
     const listed = await json<{ books: { key: string }[] }>(find("lake and pride"));
-    expect(listed.books.map((b) => b.key)).toEqual(["OL31098954W", "OL7W"]);
+    expect(listed.books.map((b) => b.key)).toEqual(["OL7W"]);
+    const own_ = (q: string) =>
+      json<{ books: { slug: string }[] }>(callApi(testApi(), `/search?q=${q}`)).then((r) =>
+        r.books.map((b) => b.slug),
+      );
+    expect(await own_("tom+lake")).toEqual(["tom-lake-patchett"]);
+    expect(await own_("only+mine")).toEqual([]);
 
     expect(await json(add("el_a", { key: "OL31098954W", status: "want" }))).toEqual({
       slug: "tom-lake-patchett",

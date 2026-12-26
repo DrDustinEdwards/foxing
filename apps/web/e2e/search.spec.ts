@@ -50,9 +50,23 @@ test.describe("search depth", () => {
     const more = page.getByRole("region", { name: "More books" });
     await expect(more.getByRole("heading", { name: "A Book From Afar" })).toBeVisible();
     await expect(more.getByText(/Some Writer\s·\s2023/)).toBeVisible();
-    await expect(more.getByRole("button")).toHaveCount(0);
+    await expect(more.getByRole("combobox")).toHaveCount(0);
     await expect(more.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+
+  test("a search Foxing has nothing for shows the other books, and says nothing was found only when there are none", async ({
+    page,
+  }) => {
+    let books = [{ key: "OL1W", title: "A Book From Afar", author: "Some Writer", year: 2023 }];
+    await page.route("**/api/v1/search/elsewhere*", (route) => route.fulfill({ json: { books } }));
+    await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "A Book From Afar" })).toBeVisible();
+    await expect(page.getByText(/Nothing found/)).toHaveCount(0);
+
+    books = [];
+    await page.goto("/search?q=qzxvjkwpz", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Nothing found for/)).toBeVisible();
   });
 
   test("no list of other books is shown when there are none", async ({ page }) => {

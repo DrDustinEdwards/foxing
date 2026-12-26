@@ -1,16 +1,25 @@
 // Community books: books Foxing holds no text for that every reader shares, each with a public page. A curator's pick found on the
 // web makes one, and so does a reader adding a book from Open Library's search (domain/elsewhere.ts).
 import { slugify } from "@drdustinedwards/site-helpers/slug";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { Db } from "../../db";
 import { bookSlug } from "../../domain/text";
 import { books } from "../../schema";
 
-const lastNameOf = (author: string) => author.split(",")[0].split(" ").pop() ?? "";
+/** The last word of the first author's name. */
+const lastNameOf = (author: string) => author.split(",")[0].trim().split(/\s+/).pop() ?? "";
 
 /** A book every reader shares: a classic or a community book, never one reader's import, listing, or upload. */
 const shared = or(eq(books.sourceType, "catalog"), eq(books.source, "community"));
+
+/** What a caller needs of the book: where it is, and what it still lacks. */
+const card = {
+  id: books.id,
+  slug: books.slug,
+  coverUrl: books.coverUrl,
+  description: books.description,
+};
 
 type NewBook = {
   title: string;
@@ -28,14 +37,17 @@ export async function communityBook(db: Db, book: NewBook) {
   const sameWork = book.openLibraryKey ? eq(books.openLibraryKey, book.openLibraryKey) : undefined;
   const find = async () => {
     const [found] = await db
-      .select({ id: books.id, slug: books.slug, coverUrl: books.coverUrl })
+      .select(card)
       .from(books)
       .where(
         or(
           sameWork,
           and(
             sql`${books.title} COLLATE NOCASE = ${book.title}`,
-            sql`instr(lower(${books.author}), ${lastName.toLowerCase()}) > 0`,
+            // With no name to go on, the whole author must match: instr finds an empty name in every author.
+            lastName
+              ? sql`instr(lower(${books.author}), ${lastName.toLowerCase()}) > 0`
+              : sql`${books.author} COLLATE NOCASE = ${book.author}`,
             shared,
           ),
         ),
@@ -64,27 +76,39 @@ export async function communityBook(db: Db, book: NewBook) {
       })
       // The address is taken, or another reader added this work a moment ago.
       .onConflictDoNothing()
-      .returning({ id: books.id, slug: books.slug, coverUrl: books.coverUrl });
+      .returning(card);
     if (made) return made;
   }
+  // Another reader added this work between the last look and the last try.
+  const found = await find();
+  if (found) return found;
   throw new Error(`no address for the book ${slug}`);
 }
 
-/** Which of these books the catalog holds, by the same rule: the ones a search of Foxing already shows. */
-export async function inCatalog(db: Db, asked: { title: string; author: string }[]) {
+/** Which of these books Foxing already holds as a shared book, by the same rule: the ones a search of Foxing already shows. */
+export async function inCatalog(db: Db, asked: { key?: string; title: string; author: string }[]) {
   if (asked.length === 0) return [];
   const titles = asked.map((b) => b.title);
+  const keys = asked.flatMap((b) => b.key ?? []);
   const held = await db
     .select({
+      key: books.openLibraryKey,
       title: sql<string>`lower(${books.title})`,
       author: sql<string>`lower(${books.author})`,
     })
     .from(books)
-    .where(and(eq(books.sourceType, "catalog"), sql`${books.title} COLLATE NOCASE IN ${titles}`));
+    .where(
+      or(
+        inArray(books.openLibraryKey, keys),
+        and(shared, sql`${books.title} COLLATE NOCASE IN ${titles}`),
+      ),
+    );
   return asked.map((b) =>
     held.some(
       (h) =>
-        h.title === b.title.toLowerCase() && h.author.includes(lastNameOf(b.author).toLowerCase()),
+        (b.key && h.key === b.key) ||
+        (h.title === b.title.toLowerCase() &&
+          h.author.includes(lastNameOf(b.author).toLowerCase())),
     ),
   );
 }

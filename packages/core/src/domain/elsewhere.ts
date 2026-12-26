@@ -28,6 +28,8 @@ const ASKED = 20;
 const SHOWN = 8;
 /** A search's answer is kept this long: a new book is on Open Library long before anyone looks for it here. */
 const KEPT_S = 7 * 86_400;
+/** A description longer than this is an essay; the page shows the start of it. */
+const ABOUT_MAX = 2000;
 
 /** Open Library's works for a query, the best match first: those with a title and an author. Null when it did not answer. */
 async function works(query: string, limit: number): Promise<ElsewhereBook[] | null> {
@@ -48,7 +50,7 @@ async function works(query: string, limit: number): Promise<ElsewhereBook[] | nu
 
 /**
  * Books for a search that Foxing's own results do not show, each title and author once. Null when Open Library did not answer.
- * A community book stays listed: Foxing's search shows classics alone, so this is where a reader finds one.
+ * A book a reader has already added is left out too: Foxing's own search shows it from then on.
  */
 export async function findElsewhere(
   db: Db,
@@ -115,6 +117,21 @@ export async function shelveElsewhere(
         .update(books)
         .set({ coverUrl })
         .where(and(eq(books.id, book.id), isNull(books.coverUrl)));
+  }
+  if (!book.description) {
+    // The search answers no description; the work's own page does, as plain text or as a typed value.
+    const about = await getJson<{ description?: string | { value?: string } }>(
+      `https://openlibrary.org/works/${key}.json`,
+      SEARCH_MS,
+    );
+    const text =
+      typeof about?.description === "string" ? about.description : about?.description?.value;
+    const description = text?.trim().slice(0, ABOUT_MAX);
+    if (description && isAllowed(description))
+      await db
+        .update(books)
+        .set({ description })
+        .where(and(eq(books.id, book.id), isNull(books.description)));
   }
   // A book already on the reader's shelf keeps the status it has there.
   const [shelved] = await db

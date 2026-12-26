@@ -148,6 +148,7 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
   }
   const [result, authors, groups, genres] = await Promise.all([
     catalogRepo.searchCatalog(db, term, {
+      shared: true,
       page: query.page,
       subject: catalogRepo.toGenres([query.subject ?? ""])[0],
       era: query.era,

@@ -1,21 +1,28 @@
 // "More books": books Foxing does not carry, found on Open Library for the search just made. The list is asked for once the page
-// is up, so Foxing's own results never wait on it, and one tap shelves a book and opens its page here.
+// is up, so Foxing's own results never wait on it, and a book is put on a shelf without leaving the list.
 import { useElsewhere, useShelveElsewhere } from "@foxing/client";
+import { SHELF_LABELS } from "@foxing/types";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { Link } from "capsomer/react/link";
+import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
-import { useNavigate, useRouteLoaderData } from "react-router";
+import { useRouteLoaderData } from "react-router";
 import { BookFace, BookGrid } from "~/components/book-card";
 import { bookHref } from "~/lib/book-href";
 import type { loader as RootLoader } from "~/root";
-import { FormError } from "../ui";
+import { EmptyState, FormError } from "../ui";
 
-export function MoreBooks({ q }: { q: string }) {
+/** The shelves a book is added to from a search; the rest are set on the book's own page. */
+const SHELVES = ["want", "reading", "finished"] as const;
+
+/** `nothing`: Foxing's own search found no book or author, so this section says so when it finds none either. */
+export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
   const signedIn = !!useRouteLoaderData<typeof RootLoader>("root")?.navUser;
-  const navigate = useNavigate();
   const found = useElsewhere(q);
-  const shelve = useShelveElsewhere((slug) => void navigate(bookHref(slug)));
+  // The books added from this list, each with the address of its page: the list stays, so several can be added in a row.
+  const [added, setAdded] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState("");
+  const shelve = useShelveElsewhere((key, slug) => setAdded((had) => ({ ...had, [key]: slug })));
 
   if (found.isPending)
     return (
@@ -23,7 +30,8 @@ export function MoreBooks({ q }: { q: string }) {
         Looking for more books...
       </p>
     );
-  if (!found.data?.length) return null;
+  if (!found.data?.length)
+    return nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null;
 
   return (
     <section aria-labelledby="results-more" className="cap-stack" data-gap="5">
@@ -54,20 +62,31 @@ export function MoreBooks({ q }: { q: string }) {
               coverUrl: book.coverId ? `/api/v1/search/elsewhere/cover/${book.coverId}` : null,
             }}
           >
-            {signedIn ? (
-              <button
-                type="button"
-                className="cap-btn"
-                data-size="sm"
-                disabled={shelve.pending}
+            {added[book.key] ? (
+              <Link to={bookHref(added[book.key])} className="link">
+                On your shelf
+              </Link>
+            ) : shelve.pending && adding === book.key ? (
+              <p role="status" className="fx-small-dim">
+                Adding...
+              </p>
+            ) : signedIn ? (
+              <NativeSelect
                 aria-label={`Add ${book.title} to my shelf`}
-                onClick={() => {
+                disabled={shelve.pending}
+                value=""
+                onChange={(e) => {
                   setAdding(book.key);
-                  shelve.fire({ key: book.key });
+                  shelve.fire({
+                    key: book.key,
+                    status: e.target.value as (typeof SHELVES)[number],
+                  });
                 }}
-              >
-                {shelve.pending && adding === book.key ? "Adding..." : "Add to my shelf"}
-              </button>
+                options={[
+                  { value: "", label: "Add to my shelf", disabled: true },
+                  ...SHELVES.map((value) => ({ value, label: SHELF_LABELS[value] })),
+                ]}
+              />
             ) : null}
           </BookFace>
         ))}

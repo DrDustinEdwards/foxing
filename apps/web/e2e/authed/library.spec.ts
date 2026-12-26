@@ -215,9 +215,16 @@ test.describe("library writes (signed in)", () => {
       return route.fulfill({ status: 201, json: { slug } });
     });
     await page.goto("/search?q=afar", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Add A Book From Afar to my shelf" }).click();
-    await expect(page).toHaveURL(new RegExp(`/books/${slug}$`));
-    expect(sent).toEqual({ key: "OL1W", status: "want" });
+    await page
+      .getByRole("combobox", { name: "Add A Book From Afar to my shelf" })
+      .selectOption({ label: "Finished" });
+    // The list stays, so more can be added; the added book now links to its page.
+    const more = page.getByRole("region", { name: "More books" });
+    await expect(more.getByRole("link", { name: "On your shelf" })).toHaveAttribute(
+      "href",
+      `/books/${slug}`,
+    );
+    expect(sent).toEqual({ key: "OL1W", status: "finished" });
   });
 
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {

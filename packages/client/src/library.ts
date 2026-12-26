@@ -121,13 +121,13 @@ export function useElsewhere(q: string) {
   });
 }
 
-/** Shelves one of those books as wanted, by its Open Library work; `onShelved` gets the address of its page on Foxing. */
-export function useShelveElsewhere(onShelved: (slug: string) => void) {
+/** Shelves one of those books by its Open Library work; `onShelved` gets the work and the address of its page on Foxing. */
+export function useShelveElsewhere(onShelved: (key: string, slug: string) => void) {
   const api = useApi();
-  return useWrite<{ key: string }, { slug: string }>({
-    write: ({ key }) => api.post<{ slug: string }>("/library/elsewhere", { key, status: "want" }),
+  return useWrite<{ key: string; status: W.ShelfStatus }, { slug: string }>({
+    write: (book) => api.post<{ slug: string }>("/library/elsewhere", book),
     invalidates: () => [keys.library],
-    onSuccess: ({ slug }) => onShelved(slug),
+    onSuccess: ({ slug }, { key }) => onShelved(key, slug),
   });
 }
 

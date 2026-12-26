@@ -101,10 +101,14 @@ function strictHits(q: string, typing = false): Hits {
 async function runMatch(
   db: Db,
   hits: Hits,
-  { page, ...filters }: SearchFilters & { page?: number },
+  { page, shared, ...filters }: SearchFilters & { page?: number; shared?: boolean },
   pageSize: number,
 ) {
-  const conds = [sql`b.source_type = 'catalog'`, ...filterConditions(filters)];
+  // `shared` adds the community books readers have added, which Foxing holds no text for; one reader's own book is never found.
+  const held = shared
+    ? sql`(b.source_type = 'catalog' OR b.source = 'community')`
+    : sql`b.source_type = 'catalog'`;
+  const conds = [held, ...filterConditions(filters)];
   const matched = sql`FROM (${hits}) h JOIN books b ON b.id = h.book_id
     WHERE ${sql.join(conds, sql` AND `)}`;
   const [{ n }] = await db.all<{ n: number }>(sql`SELECT COUNT(*) AS n ${matched}`);
@@ -115,6 +119,7 @@ async function runMatch(
   const books = await getBooksByIds(
     db,
     rows.map((r) => r.id),
+    shared,
   );
   return { books, total: at.total, page: at.page, pageSize: at.perPage, pageCount: at.pageCount };
 }
@@ -122,7 +127,10 @@ async function runMatch(
 export async function searchCatalog(
   db: Db,
   rawQuery: string,
-  { pageSize: size, ...opts }: { page?: number; pageSize?: number } & SearchFilters = {},
+  {
+    pageSize: size,
+    ...opts
+  }: { page?: number; pageSize?: number; shared?: boolean } & SearchFilters = {},
 ): Promise<SearchResult> {
   const pageSize = clampPageSize(size, 48, 24);
   const q = sanitize(rawQuery);
@@ -164,5 +172,5 @@ export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promis
 
 export async function suggest(db: Db, rawQuery: string, limit = 8): Promise<BookCard[]> {
   const q = sanitize(rawQuery);
-  return q ? (await runMatch(db, strictHits(q, true), {}, limit)).books : [];
+  return q ? (await runMatch(db, strictHits(q, true), { shared: true }, limit)).books : [];
 }
