@@ -11,7 +11,7 @@ import { books } from "../../schema";
 const lastNameOf = (author: string) => author.split(",")[0].trim().split(/\s+/).pop() ?? "";
 
 /** A book every reader shares: a classic or a community book, never one reader's import, listing, or upload. */
-const shared = or(eq(books.sourceType, "catalog"), eq(books.source, "community"));
+export const shared = or(eq(books.sourceType, "catalog"), eq(books.source, "community"));
 
 /** What a caller needs of the book: where it is, and what it still lacks. */
 const card = {
@@ -28,6 +28,8 @@ type NewBook = {
   openLibraryKey?: string;
   publicationYear?: number | null;
   pageCount?: number | null;
+  isbn13?: string;
+  isbn?: string | null;
 };
 
 /**

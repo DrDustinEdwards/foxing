@@ -86,6 +86,7 @@ export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
                     shelve.fire({
                       key: book.key,
                       status: e.target.value as (typeof SHELVES)[number],
+                      isbn13: book.isbn13,
                     });
                   }}
                   options={[

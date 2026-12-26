@@ -1,14 +1,16 @@
 // Books Foxing does not carry, found on Open Library: a search lists them, and a reader shelves one by its work key. Open Library
 // is asked on a reader's own action only, and each answer is kept, as its rules for apps ask (openlibrary.org/developers/api).
 import type { ElsewhereBook } from "@foxing/types";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import type { EventActor } from "../events";
 import { communityBook, inCatalog } from "../repositories/catalog";
 import { books, userBooks } from "../schema";
+import { norm } from "./book-match";
 import { getJson, openLibraryCover, storeCover } from "./covers";
 import { DomainError, domainErrors } from "./errors";
+import { type Isbn, readIsbn } from "./isbn";
 import { changeBookStatus } from "./library";
 import { assertAllowed, isAllowed } from "./word-filter";
 
@@ -60,14 +62,19 @@ export async function findElsewhere(
   cache: Cache | undefined,
   query: string,
 ): Promise<ElsewhereBook[] | null> {
-  const q = query.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
+  // An ISBN is asked for as Open Library files it, so one answer is kept however the reader spaced it.
+  const isbn = readIsbn(query);
+  const q = isbn
+    ? `isbn:${isbn.isbn13}`
+    : query.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
   if (q.length < 2) return [];
   // Kept in the zone's cache, which has no daily count of writes for a stranger's searches to use up.
   const kept = new Request(`https://foxing.app/kept/elsewhere?q=${encodeURIComponent(q)}`);
   let found = ((await (await cache?.match(kept))?.json()) ?? null) as ElsewhereBook[] | null;
   if (!found) {
-    found = await works(q, ASKED);
-    if (!found) return null;
+    const answer = await works(q, ASKED);
+    if (!answer) return null;
+    found = isbn ? answer.map((book) => ({ ...book, isbn13: isbn.isbn13 })) : answer;
     await cache?.put(
       kept,
       Response.json(found, { headers: { "Cache-Control": `max-age=${KEPT_S}` } }),
@@ -81,65 +88,96 @@ export async function findElsewhere(
     const had = once.get(same);
     if (!had || (!had.coverId && book.coverId)) once.set(same, book);
   }
-  const listed = [...once.values()];
+  // Open Library answers loosely, with study guides and books that share one word. Once any book has every word of the search in
+  // its title or author, only those are listed: the rest are what is left when Foxing already holds the book looked for.
+  const words = isbn ? [] : norm(q).split(" ").filter(Boolean);
+  const exact = [...once.values()].filter((book) => {
+    const said = new Set(norm(`${book.title} ${book.author}`).split(" "));
+    return words.every((word) => said.has(word));
+  });
+  const listed = exact.length > 0 ? exact : [...once.values()];
   const held = await inCatalog(db, listed);
   return listed.filter((_, i) => !held[i]).slice(0, SHOWN);
 }
 
 /**
- * Puts a work from Open Library on the reader's shelf as the community book every reader shares, made now if Foxing has none.
- * The title, author, and cover are Open Library's own, read again here: nothing a reader's browser says about a book is kept.
+ * The book every reader shares for a work from Open Library, made now if Foxing has none, with what it lacked filled in: the cover,
+ * the description, the page count, and the ISBN it was found by. What the book already has is left as it is.
+ */
+async function shareWork(db: Db, env: { COVERS?: R2Bucket }, work: ElsewhereBook, isbn?: Isbn) {
+  const book = await communityBook(db, {
+    title: work.title,
+    author: work.author,
+    openLibraryKey: work.key,
+    publicationYear: work.year,
+    pageCount: work.pageCount,
+    ...isbn,
+  });
+  const [coverUrl, about] = await Promise.all([
+    // Open Library's own cover for the work, or none: the book's page then draws its title.
+    !book.coverUrl && env.COVERS && work.coverId
+      ? storeCover(env.COVERS, book.slug, [openLibraryCover(work.coverId, "L")])
+      : null,
+    // The search answers no description; the work's own page does, as plain text or as a typed value.
+    book.description
+      ? null
+      : getJson<{ description?: string | { value?: string } }>(
+          `https://openlibrary.org/works/${work.key}.json`,
+          SEARCH_MS,
+        ),
+  ]);
+  const text =
+    typeof about?.description === "string" ? about.description : about?.description?.value;
+  const description = text?.trim().slice(0, ABOUT_MAX);
+  // A book made before Foxing asked for these, or by a curator's pick, lacks them; two readers adding at once keep the first answer.
+  const lacked = Object.entries({
+    coverUrl,
+    description: description && isAllowed(description) ? description : null,
+    pageCount: work.pageCount,
+    ...isbn,
+  }).flatMap(([name, value]) =>
+    value ? [[name, sql`coalesce(${books[name as "coverUrl"]}, ${value})`]] : [],
+  );
+  if (lacked.length)
+    await db.update(books).set(Object.fromEntries(lacked)).where(eq(books.id, book.id));
+  return book;
+}
+
+/**
+ * The shared book for an ISBN Foxing holds no book for, brought in from Open Library. Null when Open Library knows none or did not
+ * answer, when the book it names is not one `fits` takes, and when its title or author is not allowed.
+ */
+export async function shareIsbn(
+  db: Db,
+  env: { COVERS?: R2Bucket },
+  isbn: Isbn,
+  fits: (work: ElsewhereBook) => boolean,
+) {
+  const [work] = (await works(`isbn:${isbn.isbn13}`, 1)) ?? [];
+  if (!work || !fits(work) || !isAllowed(work.title) || !isAllowed(work.author)) return null;
+  return shareWork(db, env, work, isbn);
+}
+
+/**
+ * Puts a work from Open Library on the reader's shelf as the community book every reader shares. The title, author, and cover are
+ * Open Library's own, read again here: nothing a reader's browser says about a book is kept, and an ISBN only when Open Library
+ * files it under this work.
  */
 export async function shelveElsewhere(
   db: Db,
   env: { COVERS?: R2Bucket },
   actor: EventActor,
-  key: string,
-  status: UserBookStatus,
+  { key, status, isbn13 }: { key: string; status: UserBookStatus; isbn13?: string },
 ): Promise<{ slug: string }> {
-  const found = await works(`key:/works/${key}`, 1);
+  const isbn = readIsbn(isbn13) ?? undefined;
+  // One ISBN can be filed under several works, so all of them are read and the reader's one is looked for.
+  const found = await works(isbn ? `isbn:${isbn.isbn13}` : `key:/works/${key}`, isbn ? ASKED : 1);
   if (!found)
     throw new DomainError("lookup_failed", "Could not look that book up. Try again soon.", 503);
   const work = found.find((w) => w.key === key);
   if (!work) throw domainErrors.notFound("Book not found.");
   assertAllowed(work.title, work.author);
-  const book = await communityBook(db, {
-    title: work.title,
-    author: work.author,
-    openLibraryKey: key,
-    publicationYear: work.year,
-    pageCount: work.pageCount,
-  });
-  // A book made before Foxing asked for page counts, or by a curator's pick, has none yet.
-  if (!book.pageCount && work.pageCount)
-    await db
-      .update(books)
-      .set({ pageCount: work.pageCount })
-      .where(and(eq(books.id, book.id), isNull(books.pageCount)));
-  // Open Library's own cover for the work, or none: the book's page then draws its title.
-  if (!book.coverUrl && env.COVERS && work.coverId) {
-    const coverUrl = await storeCover(env.COVERS, book.slug, [openLibraryCover(work.coverId, "L")]);
-    if (coverUrl)
-      await db
-        .update(books)
-        .set({ coverUrl })
-        .where(and(eq(books.id, book.id), isNull(books.coverUrl)));
-  }
-  if (!book.description) {
-    // The search answers no description; the work's own page does, as plain text or as a typed value.
-    const about = await getJson<{ description?: string | { value?: string } }>(
-      `https://openlibrary.org/works/${key}.json`,
-      SEARCH_MS,
-    );
-    const text =
-      typeof about?.description === "string" ? about.description : about?.description?.value;
-    const description = text?.trim().slice(0, ABOUT_MAX);
-    if (description && isAllowed(description))
-      await db
-        .update(books)
-        .set({ description })
-        .where(and(eq(books.id, book.id), isNull(books.description)));
-  }
+  const book = await shareWork(db, env, work, isbn);
   // A book already on the reader's shelf keeps the status it has there.
   const [shelved] = await db
     .select({ id: userBooks.id })

@@ -11,6 +11,11 @@ export const setStatusInput = z.object({
 export const shelveElsewhereInput = z.object({
   key: z.string().regex(/^OL\d{1,12}W$/),
   status: userBookStatus,
+  /** The ISBN the book was searched for by. */
+  isbn13: z
+    .string()
+    .regex(/^97[89]\d{10}$/)
+    .optional(),
 });
 
 /** No book or recording is longer: the longest novels run to a few thousand pages, and a week is 10,080 minutes. */
@@ -85,10 +90,12 @@ export const importShelfInput = z.object({
       z.object({
         title: z.string().trim().min(1).max(300),
         author: z.string().trim().max(200),
-        isbn13: z
+        isbn: z
           .string()
-          .regex(/^97[89]\d{10}$/)
+          .regex(/^(\d{9}[\dX]|\d{13})$/)
           .optional(),
+        pageCount: length.optional(),
+        format: bookFormat.optional(),
         status: userBookStatus,
         finishedAt: z.number().int().positive().optional(),
         ratingHalf: z.number().int().min(1).max(10).optional(),

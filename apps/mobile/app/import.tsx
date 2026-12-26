@@ -67,7 +67,9 @@ export default function ImportScreen() {
     <PickScreen title="Import your books">
       <Line size={14}>
         Bring your shelves, finish dates, ratings, and reviews from Goodreads or StoryGraph. Reviews
-        come in private. Books Foxing does not carry are kept on your shelves too.
+        come in private. A book Foxing does not carry comes in with its cover and details when Open
+        Library knows it, and by title and author when it does not. A long list takes a few minutes,
+        so keep this screen open.
       </Line>
       <Line size={14}>
         Goodreads: My Books, then Import and export, then Export Library. StoryGraph: Manage

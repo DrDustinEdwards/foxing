@@ -3,48 +3,8 @@ import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BLOCKED } from "../../../packages/core/src/config/word-filter";
+import { type Doc, openLibrary, tomLake } from "./open-library";
 import { callApi, db, json, seedBook, seedUser, testApi, wipe } from "./test-api";
-
-type Doc = {
-  key: string;
-  title: string;
-  author_name?: string[];
-  first_publish_year?: number;
-  cover_i?: number;
-  number_of_pages_median?: number;
-};
-const tomLake: Doc = {
-  key: "/works/OL31098954W",
-  title: "Tom Lake",
-  author_name: ["Ann Patchett"],
-  first_publish_year: 2023,
-  cover_i: 13454692,
-  number_of_pages_median: 309,
-};
-
-const png = new Uint8Array(2048);
-png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-/** Open Library as the suite knows it: a search answers `docs`, a work's own key answers that work, and a cover is a picture. */
-function openLibrary(docs: Doc[]) {
-  const asked: { url: string; agent: string | null }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (address: string, init?: RequestInit) => {
-      const url = new URL(address);
-      asked.push({ url: address, agent: new Headers(init?.headers).get("User-Agent") });
-      if (url.host === "covers.openlibrary.org") return new Response(png);
-      if (url.host !== "openlibrary.org") return Response.json({});
-      if (url.pathname.startsWith("/works/"))
-        return Response.json({ description: { value: " A summer in a cherry orchard. " } });
-      const q = url.searchParams.get("q") ?? "";
-      return Response.json({
-        docs: q.startsWith("key:") ? docs.filter((d) => `key:${d.key}` === q) : docs,
-      });
-    }),
-  );
-  return asked;
-}
 
 /** Where a search's answer is kept: the zone cache, under the search's own words. */
 const edge = () => (caches as unknown as { default: Cache }).default;
@@ -54,6 +14,13 @@ const find = (q: string, user?: string) =>
   callApi(testApi(), `/search/elsewhere?q=${encodeURIComponent(q)}`, { user });
 const add = (user: string, body: unknown) =>
   callApi(testApi(), "/library/elsewhere", { method: "POST", user, body });
+const dune: Doc = {
+  key: "/works/OL893414W",
+  title: "Dune",
+  author_name: ["Frank Herbert"],
+  number_of_pages_median: 604,
+  isbn: ["9780441172719"],
+};
 const tomLakes = () => db().select().from(schema.books).where(eq(schema.books.title, "Tom Lake"));
 const shelved = () =>
   db()
@@ -98,14 +65,7 @@ describe("books Foxing does not carry, from Open Library", () => {
           coverId: 13454692,
           pageCount: 309,
         },
-        {
-          key: "OL6W",
-          title: "Two Hands",
-          author: "A One, B Two",
-          year: null,
-          coverId: null,
-          pageCount: null,
-        },
+        // "Two Hands" has neither word of the search, and a book with both was found, so it is not listed.
       ],
     });
     expect(asked).toHaveLength(1);
@@ -114,8 +74,22 @@ describe("books Foxing does not carry, from Open Library", () => {
     expect(asked[0].agent).toMatch(/^Foxing\/.*hello@foxing\.app/);
 
     // The same search again is answered from what was kept.
-    expect((await json<{ books: unknown[] }>(find("tom lake"))).books).toHaveLength(2);
+    expect((await json<{ books: unknown[] }>(find("tom lake"))).books).toHaveLength(1);
     expect(asked).toHaveLength(1);
+  });
+
+  it("lists Open Library's loose matches only when no book has every word of the search", async () => {
+    const loose: Doc = { key: "/works/OL6W", title: "Two Hands", author_name: ["A One", "B Two"] };
+    openLibrary([loose, { key: "/works/OL7W", title: "The Lake", author_name: ["Tom Stone"] }]);
+    // Words in the title and the author together count, and the loose match is dropped.
+    expect((await json<{ books: { key: string }[] }>(find("tom lake"))).books).toEqual([
+      expect.objectContaining({ key: "OL7W" }),
+    ]);
+
+    openLibrary([loose]);
+    expect((await json<{ books: { key: string }[] }>(find("anything"))).books).toEqual([
+      expect.objectContaining({ key: "OL6W", author: "A One, B Two", coverId: null }),
+    ]);
   });
 
   it("passes a listed book's cover on from Open Library, and nothing that is not a picture", async () => {
@@ -344,5 +318,110 @@ describe("books Foxing does not carry, from Open Library", () => {
     expect((await add("el_a", { key: "OL31098954W", status: "want" })).status).toBe(503);
     expect(await db().select().from(schema.books)).toHaveLength(0);
     expect(await shelved()).toHaveLength(0);
+  });
+
+  const search = (q: string) =>
+    json<{ books: { slug: string }[] }>(
+      callApi(testApi(), `/search?q=${encodeURIComponent(q)}`),
+    ).then((r) => r.books.map((b) => b.slug));
+
+  it("finds the book Foxing holds by its ISBN, in either length and however it is spaced", async () => {
+    await seedBook("pp", {
+      title: "Pride and Prejudice",
+      author: "Jane Austen",
+      isbn13: "9780141439518",
+    });
+    await seedBook("old", { title: "An Old Book", isbn: "0306406152" });
+    await seedBook("mine", {
+      title: "Only Mine",
+      slug: "i_abc",
+      source: "import",
+      sourceType: "community",
+      isbn13: "9780441172719",
+    });
+    const asked = openLibrary([]);
+
+    for (const q of ["9780141439518", "978-0-14-143951-8", " 0 14 143951 3 "])
+      expect(await search(q), q).toEqual(["book-pp"]);
+    for (const q of ["0-306-40615-2", "9780306406157"])
+      expect(await search(q), q).toEqual(["book-old"]);
+    // One reader's own book is not found by its ISBN either, and an ISBN is never matched loosely.
+    expect(await search("9780441172719")).toEqual([]);
+    expect(await search("9780063327528")).toEqual([]);
+    expect(asked).toHaveLength(0);
+  });
+
+  it("lists the work Open Library files an ISBN under, and shelves it as one shared book that keeps the ISBN", async () => {
+    await seedUser("el_a");
+    await seedUser("el_b");
+    await edge().delete(kept("isbn:9780063327528"));
+    const asked = openLibrary([tomLake, dune]);
+
+    // Each spelling of the ISBN is one search at Open Library, and the list says which ISBN found the book.
+    for (const q of ["978-0-06-332752-8", "006332752X", "0-06-332752-x"])
+      expect(await json(find(q)), q).toEqual({
+        books: [
+          {
+            key: "OL31098954W",
+            title: "Tom Lake",
+            author: "Ann Patchett",
+            year: 2023,
+            coverId: 13454692,
+            pageCount: 309,
+            isbn13: "9780063327528",
+          },
+        ],
+      });
+    expect(asked).toHaveLength(1);
+    expect(asked[0].url).toContain("q=isbn%3A9780063327528&");
+
+    const added = await add("el_a", {
+      key: "OL31098954W",
+      status: "want",
+      isbn13: "9780063327528",
+    });
+    expect(await json(added)).toEqual({ slug: "tom-lake-patchett" });
+    await add("el_b", { key: "OL31098954W", status: "reading", isbn13: "9780063327528" });
+    const books = await tomLakes();
+    expect(books).toHaveLength(1);
+    expect(books[0]).toMatchObject({
+      isbn13: "9780063327528",
+      isbn: "006332752X",
+      pageCount: 309,
+      coverUrl: "https://covers.foxing.app/tom-lake-patchett.png",
+      source: "community",
+    });
+    expect(await shelved()).toHaveLength(2);
+    // From then on Foxing's own search has it, and "More books" does not.
+    expect(await search("0-06-332752-X")).toEqual(["tom-lake-patchett"]);
+    await edge().delete(kept("isbn:9780063327528"));
+    expect(await json(find("9780063327528"))).toEqual({ books: [] });
+
+    // An ISBN is kept only with the work Open Library files it under, and a book keeps the first it was given.
+    const wrong = { key: "OL893414W", status: "want", isbn13: "9780063327528" };
+    expect((await add("el_a", wrong)).status).toBe(404);
+    await add("el_a", { key: "OL31098954W", status: "want", isbn13: "9780441172719" });
+    expect((await add("el_a", { ...wrong, isbn13: "9780441172719" })).status).toBe(201);
+    expect((await tomLakes())[0].isbn13).toBe("9780063327528");
+    // A number that is no ISBN is not looked up: the work is, by its key.
+    expect((await add("el_a", { ...wrong, isbn13: "9780063327529" })).status).toBe(201);
+    expect((await add("el_a", { ...wrong, isbn13: "0441172717" })).status).toBe(422);
+  });
+
+  it("reads a number with a wrong check digit as plain words, and lists nothing for an ISBN Open Library does not know", async () => {
+    await seedUser("el_a");
+    await seedBook("pp", { title: "Pride and Prejudice", isbn13: "9780141439518" });
+    await Promise.all(["9780141439519", "isbn:9780765326355"].map((q) => edge().delete(kept(q))));
+    const asked = openLibrary([tomLake]);
+
+    expect(await search("9780141439519")).toEqual([]);
+    expect((await json<{ books: unknown[] }>(find("978-0141439519"))).books).toHaveLength(1);
+    expect(asked[0].url).toContain("q=978-0141439519&");
+
+    expect(await json(find("9780765326355"))).toEqual({ books: [] });
+    expect(asked[1].url).toContain("q=isbn%3A9780765326355&");
+    const unknown = { key: "OL31098954W", status: "want", isbn13: "9780765326355" };
+    expect((await add("el_a", unknown)).status).toBe(404);
+    expect(await db().select().from(schema.books)).toHaveLength(1);
   });
 });
