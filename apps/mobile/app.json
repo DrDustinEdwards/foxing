@@ -14,7 +14,48 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["audio"],
-        "NSPhotoLibraryUsageDescription": "Foxing opens your photos when you add a picture to a post."
+        "NSPhotoLibraryUsageDescription": "Foxing opens your photos when you add a picture to a post.",
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Ebook",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.idpf.epub-container",
+              "app.foxing.mobi",
+              "app.foxing.azw3",
+              "app.foxing.azw"
+            ]
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "app.foxing.mobi",
+            "UTTypeDescription": "Mobipocket ebook",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": ["mobi"],
+              "public.mime-type": ["application/x-mobipocket-ebook"]
+            }
+          },
+          {
+            "UTTypeIdentifier": "app.foxing.azw3",
+            "UTTypeDescription": "Kindle ebook",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": ["azw3"]
+            }
+          },
+          {
+            "UTTypeIdentifier": "app.foxing.azw",
+            "UTTypeDescription": "Kindle ebook",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": ["azw"]
+            }
+          }
+        ]
       },
       "associatedDomains": ["applinks:foxing.app"],
       "entitlements": {
@@ -44,6 +85,16 @@
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            { "scheme": "content", "mimeType": "application/epub+zip" },
+            { "scheme": "content", "mimeType": "application/x-mobipocket-ebook" },
+            { "scheme": "content", "mimeType": "application/vnd.amazon.ebook" },
+            { "scheme": "content", "mimeType": "application/vnd.amazon.mobi8-ebook" }
+          ],
+          "category": ["DEFAULT"]
         }
       ]
     },
