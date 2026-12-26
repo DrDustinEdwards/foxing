@@ -33,8 +33,12 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       {
-        text: "Your own DRM-free ebooks, EPUB or Kindle, private to you and yours to download",
+        text: "Your own DRM-free ebooks, EPUB or Kindle, several at once, private to you and yours to download",
         pages: ["own-books"],
+      },
+      {
+        text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
+        pages: ["search"],
       },
       { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },

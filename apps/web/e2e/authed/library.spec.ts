@@ -178,6 +178,28 @@ test.describe("library writes (signed in)", () => {
     await expect(page.getByText("scan.pdf: Choose an EPUB or Kindle file")).toBeVisible();
   });
 
+  test("a book read somewhere else is shelved from a search that finds nothing", async ({
+    page,
+  }) => {
+    // Answered here: a kept title is a book row that only an admin could take back out of the live catalog.
+    let sent: unknown;
+    await page.route("**/api/v1/library/import", (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({
+        json: { matched: 0, kept: 1, already: 0, skipped: 0, full: 0, club: 0 },
+      });
+    });
+    await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
+    await page.getByText("Reading it on a Kindle").click();
+    await expect(page.getByLabel("Book title")).toHaveValue("qzxvjkwpq");
+    await page.getByLabel("Author", { exact: true }).fill("Nobody Atall");
+    await page.getByRole("button", { name: "Add to my shelf" }).click();
+    await expect(page).toHaveURL(/\/library$/);
+    expect(sent).toEqual({
+      rows: [{ title: "qzxvjkwpq", author: "Nobody Atall", status: "reading" }],
+    });
+  });
+
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {
     await failApiWrite(page, /\/api\/v1\/library\//, "PUT");
 
