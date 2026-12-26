@@ -97,7 +97,15 @@ export async function findElsewhere(
   });
   const listed = exact.length > 0 ? exact : [...once.values()];
   const held = await inCatalog(db, listed);
-  return listed.filter((_, i) => !held[i]).slice(0, SHOWN);
+  return listed
+    .flatMap((book, i) => {
+      const ours = held[i];
+      if (!ours) return [book];
+      // Foxing's own search finds its book by the words, and by the ISBN its row has. An ISBN of another edition finds nothing
+      // there, so the book is listed here with its address on Foxing.
+      return isbn && ours.isbn13 !== isbn.isbn13 ? [{ ...book, slug: ours.slug }] : [];
+    })
+    .slice(0, SHOWN);
 }
 
 /**

@@ -69,6 +69,33 @@ test.describe("search depth", () => {
     await expect(page.getByText(/Nothing found for/)).toBeVisible();
   });
 
+  test("an ISBN of another edition of a book Foxing has leads to Foxing's own book", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/search/elsewhere*", (route) =>
+      route.fulfill({
+        json: {
+          books: [
+            {
+              key: "OL1W",
+              title: "Held Here",
+              author: "Some Writer",
+              year: 1813,
+              slug: "held-here",
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/search?q=9780141439518", { waitUntil: "networkidle" });
+    const ours = page.getByRole("region", { name: "On Foxing" });
+    await expect(ours.getByRole("link", { name: "See it on Foxing" })).toHaveAttribute(
+      "href",
+      "/books/held-here",
+    );
+    await expect(page.getByText(/Nothing found|Foxing does not carry these/)).toHaveCount(0);
+  });
+
   test("no list of other books is shown when there are none", async ({ page }) => {
     await page.route("**/api/v1/search/elsewhere*", (route) =>
       route.fulfill({ json: { books: [] } }),
