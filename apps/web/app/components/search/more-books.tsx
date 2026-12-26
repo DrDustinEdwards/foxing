@@ -36,24 +36,28 @@ export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
   if (!found.data?.length)
     return nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null;
 
+  // An ISBN of another edition of a book Foxing has: Open Library names the book, and the card leads to Foxing's own.
+  const ours = found.data.every((book) => book.slug);
   return (
     <section aria-labelledby="results-more" className="cap-stack" data-gap="5">
       <h2 id="results-more" className="group-label">
-        More books
+        {ours ? "On Foxing" : "More books"}
       </h2>
-      <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        Foxing does not carry these, so read them where you have them. On your shelf, your notes,
-        your diary, and your book clubs can follow them here.
-        {signedIn ? null : (
-          <>
-            {" "}
-            <Link to={SIGN_IN_PATH} className="link">
-              Sign in
-            </Link>{" "}
-            to add one.
-          </>
-        )}
-      </p>
+      {ours ? null : (
+        <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+          Foxing does not carry these, so read them where you have them. On your shelf, your notes,
+          your diary, and your book clubs can follow them here.
+          {signedIn ? null : (
+            <>
+              {" "}
+              <Link to={SIGN_IN_PATH} className="link">
+                Sign in
+              </Link>{" "}
+              to add one.
+            </>
+          )}
+        </p>
+      )}
       <BookGrid>
         {found.data.map((book) => (
           <BookFace
@@ -65,7 +69,11 @@ export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
               coverUrl: book.coverId ? `/api/v1/search/elsewhere/cover/${book.coverId}` : null,
             }}
           >
-            {added[book.key] ? (
+            {book.slug ? (
+              <Link to={bookHref(book.slug)} className="link">
+                See it on Foxing
+              </Link>
+            ) : added[book.key] ? (
               // The focus was on the select this link replaces, so it moves here and the reader keeps their place.
               <Link
                 to={bookHref(added[book.key])}

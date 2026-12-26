@@ -397,6 +397,17 @@ describe("books Foxing does not carry, from Open Library", () => {
     await edge().delete(kept("isbn:9780063327528"));
     expect(await json(find("9780063327528"))).toEqual({ books: [] });
 
+    // Another edition's ISBN is not on Foxing's book, so its own search finds nothing: the list leads to the book Foxing has.
+    openLibrary([{ ...tomLake, isbn: ["9780063327528", "9780141439518"] }, dune]);
+    await edge().delete(kept("isbn:9780141439518"));
+    expect(await search("9780141439518")).toEqual([]);
+    expect((await json<{ books: unknown[] }>(find("9780141439518"))).books).toEqual([
+      expect.objectContaining({ key: "OL31098954W", slug: "tom-lake-patchett" }),
+    ]);
+    // A search by its words still leaves it out: Foxing's own results show it.
+    await edge().delete(kept("tom lake"));
+    expect(await json(find("tom lake"))).toEqual({ books: [] });
+
     // An ISBN is kept only with the work Open Library files it under, and a book keeps the first it was given.
     const wrong = { key: "OL893414W", status: "want", isbn13: "9780063327528" };
     expect((await add("el_a", wrong)).status).toBe(404);

@@ -156,6 +156,8 @@ export interface ElsewhereBook {
   pageCount: number | null;
   /** The ISBN the search was for, sent back when the book is shelved so it is kept with the book. */
   isbn13?: string;
+  /** Foxing holds this book, under another edition's ISBN than the one searched for: its address here. */
+  slug?: string;
 }
 
 /** One book from a reader's Goodreads or StoryGraph file. */

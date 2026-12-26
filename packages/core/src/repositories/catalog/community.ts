@@ -90,13 +90,18 @@ export async function communityBook(db: Db, book: NewBook) {
   throw new Error(`no address for the book ${slug}`);
 }
 
-/** Which of these books Foxing already holds as a shared book, by the same rule: the ones a search of Foxing already shows. */
+/**
+ * For each of these books, the shared book Foxing already holds for it by the same rule, or null: the ones a search of Foxing
+ * already shows by their words.
+ */
 export async function inCatalog(db: Db, asked: { key?: string; title: string; author: string }[]) {
   if (asked.length === 0) return [];
   const titles = asked.map((b) => b.title);
   const keys = asked.flatMap((b) => b.key ?? []);
   const held = await db
     .select({
+      slug: books.slug,
+      isbn13: books.isbn13,
       key: books.openLibraryKey,
       title: sql<string>`lower(${books.title})`,
       author: sql<string>`lower(${books.author})`,
@@ -108,12 +113,13 @@ export async function inCatalog(db: Db, asked: { key?: string; title: string; au
         and(shared, sql`${books.title} COLLATE NOCASE IN ${titles}`),
       ),
     );
-  return asked.map((b) =>
-    held.some(
-      (h) =>
-        (b.key && h.key === b.key) ||
-        (h.title === b.title.toLowerCase() &&
-          h.author.includes((lastNameOf(b.author) || b.author).toLowerCase())),
-    ),
+  return asked.map(
+    (b) =>
+      held.find(
+        (h) =>
+          (b.key && h.key === b.key) ||
+          (h.title === b.title.toLowerCase() &&
+            h.author.includes((lastNameOf(b.author) || b.author).toLowerCase())),
+      ) ?? null,
   );
 }
