@@ -1,6 +1,7 @@
 import { UPLOAD_MAX_BYTES } from "@foxing/types";
 import { afterEach, expect, test, vi } from "vitest";
 import { createApiClient } from "../src/http";
+import { ownCopyProblem } from "../src/library";
 import { sendUpload, sendUploads, UPLOAD_WAIT_MS, uploadProblem } from "../src/uploads";
 
 afterEach(() => void vi.useRealTimers());
@@ -61,4 +62,12 @@ test("several files go one after another, and each that does not go is named", a
   expect(problems).toHaveLength(2);
   expect(problems[0]).toMatch(/^scan\.pdf: Choose an EPUB/);
   expect(problems[1]).toMatch(/^full\.epub: /);
+});
+
+test("an own copy that was not shelved says why", () => {
+  const none = { matched: 0, kept: 0, already: 0, skipped: 0, full: 0, club: 0 };
+  expect(ownCopyProblem({ ...none, kept: 1 })).toBeNull();
+  expect(ownCopyProblem({ ...none, already: 1 })).toBeNull();
+  expect(ownCopyProblem({ ...none, skipped: 1 })).toMatch(/not allowed/);
+  expect(ownCopyProblem({ ...none, full: 1 })).toMatch(/full/);
 });

@@ -2,7 +2,7 @@
 import { SHELF_LABELS } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { qs, path } from "./http";
+import { ApiError, qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
@@ -76,6 +76,34 @@ interface SetStatusVars {
 }
 
 const SHELVES = Object.keys(SHELF_LABELS) as W.ShelfStatus[];
+
+/** What became of an own copy, said to the reader; null when it was shelved. */
+export const ownCopyProblem = (r: W.ImportShelfResult) =>
+  r.skipped
+    ? "That title or author is not allowed."
+    : r.full
+      ? "Your shelf of books Foxing does not carry is full."
+      : null;
+
+/**
+ * Shelves, as being read, a book the reader has somewhere else (a Kindle, a library app, paper): Foxing's own book where it has
+ * one, else the title and author alone. The same road a Goodreads file takes, for one book.
+ */
+export function useKeepOwnCopy(onKept: () => void) {
+  const api = useApi();
+  return useWrite<{ title: string; author: string }, W.ImportShelfResult>({
+    write: async (book) => {
+      const result = await api.post<W.ImportShelfResult>("/library/import", {
+        rows: [{ ...book, status: "reading" }],
+      });
+      const problem = ownCopyProblem(result);
+      if (problem) throw new ApiError(422, "not_kept", problem);
+      return result;
+    },
+    invalidates: () => [keys.library],
+    onSuccess: onKept,
+  });
+}
 
 export function useSetBookStatus() {
   const api = useApi();

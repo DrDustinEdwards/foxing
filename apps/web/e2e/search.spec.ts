@@ -26,7 +26,9 @@ test.describe("search depth", () => {
 
   test("a search that finds nothing leads to adding the reader's own book", async ({ page }) => {
     await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
-    await page.getByRole("link", { name: "Add your own book" }).click();
+    await page.getByText("Reading it on a Kindle").click();
+    await expect(page.locator("details").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await page.getByRole("link", { name: "Have it as a file instead?" }).click();
     await expect(page).toHaveURL(/\/own-books$/);
   });
 
