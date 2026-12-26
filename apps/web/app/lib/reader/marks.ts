@@ -37,11 +37,17 @@ const DEFAULT_LAYERS: LayerState = { mine: true, read: true, friends: true, ever
 const fromFriend = (note: ReaderNote) => note.visibility === "friends";
 
 /** How many marks each layer's chip counts; null for a layer there is none of: no seat in a read of this book, or no popular passage. */
-export function layerCounts(others: ReaderNote[], popular: ReaderPopular[], inRead: boolean) {
+/** How many notes each layer holds; null for a layer this reader has none of. `alone` is a book only they can open. */
+export function layerCounts(
+  others: ReaderNote[],
+  popular: ReaderPopular[],
+  inRead: boolean,
+  alone = false,
+) {
   const friends = others.filter(fromFriend).length;
   return {
     read: inRead ? others.length - friends : null,
-    friends,
+    friends: alone ? null : friends,
     everyone: popular.length || null,
   };
 }

@@ -11,21 +11,12 @@ import * as libraryRepo from "../repositories/library";
 import { bookChapters, books } from "../schema";
 import { DAY_MS } from "../time";
 import { fillChapters, storedBookReader } from "./chapters";
-import {
-  explodeEpub,
-  HELD_BYTES,
-  ORIGINAL_FILE,
-  readEntryText,
-  type ExplodeResult,
-  type PutFile,
-} from "./epub-explode";
+import { unpackBook } from "./book-open";
+import { HELD_BYTES, ORIGINAL_FILE, type ExplodeResult, type PutFile } from "./epub-explode";
 import { domainErrors } from "./errors";
 import { bookSlug } from "./text";
-import { isKindle, openKindle } from "./kindle";
-import { BookFileError, DRM, openZip, UNREADABLE, type Zip, type ZipSource } from "./zip";
+import { BookFileError, UNREADABLE, type ZipSource } from "./zip";
 
-const MB = 1024 * 1024;
-const UNPACK_LIMITS = { files: 5000, fileBytes: 50 * MB, totalBytes: 200 * MB };
 const UPLOAD_LIMIT = 50;
 const PUTS_AT_ONCE = 6; // Cloudflare's limit on open connections
 // A run holds its book this long from the row's updated_at; past it, the run is dead and the sweep starts the book again.
@@ -33,25 +24,12 @@ const HOLD_MS = 4.5 * 60_000;
 const GIVE_UP_MS = 60 * 60_000;
 const SWEEP_BOOKS = 5;
 
-// Font obfuscation is the only encryption an open EPUB uses; any other algorithm is a DRM scheme, which Foxing never opens.
-const FONT_ALGORITHMS = new Set([
-  "http://www.idpf.org/2008/embedding",
-  "http://ns.adobe.com/pdf/enc#RC",
-]);
-
 /** Storage failed, not the book: the sweep tries again. */
 class StorageError extends Error {}
 const storage = <T>(work: Promise<T>): Promise<T> =>
   work.catch((err: unknown) => {
     throw new StorageError(errorMessage(err));
   });
-
-export async function refuseDrm(zip: Zip): Promise<void> {
-  const encryption = (await readEntryText(zip, "META-INF/encryption.xml")) ?? "";
-  const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || zip.entries.has("META-INF/rights.xml"))
-    throw new BookFileError(DRM);
-}
 
 /** Stores the file as it arrives and lists the book as preparing; `unpackUpload` does the rest. `size` is the body's exact length. */
 export async function addUpload(
@@ -171,12 +149,6 @@ async function writeBookFiles(
       return new Uint8Array(await storage(part.arrayBuffer()));
     },
   };
-  const kindle = await isKindle(source);
-  const zip = kindle
-    ? await openKindle(source, UNPACK_LIMITS)
-    : await openZip(source, UNPACK_LIMITS);
-  if (!kindle) await refuseDrm(zip);
-
   const pending = new Set<Promise<unknown>>();
   const put: PutFile = async (path, size, chunks) => {
     const key = `${folder}/${path}`;
@@ -192,7 +164,7 @@ async function writeBookFiles(
     );
   };
   try {
-    const { manifest, positionList } = await explodeEpub(zip, put);
+    const { manifest, positionList } = await unpackBook(source, put);
     await Promise.all(pending);
     await storage(
       Promise.all([

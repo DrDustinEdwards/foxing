@@ -11,11 +11,9 @@ import { recordReadThrough } from "../repositories/read-throughs";
 import { books, clubs, userBooks } from "../schema";
 import { addWanted } from "./club-shelf";
 import { DomainError } from "./errors";
-import { bookSlug, normalizeText } from "./text";
+import { norm } from "./book-match";
+import { bookSlug } from "./text";
 import { isAllowed } from "./word-filter";
-
-/** Words with their accents folded and a space for each run of punctuation, in any script. */
-const norm = (s: string) => normalizeText(s.replace(/[^\p{L}\p{M}\p{N}]+/gu, " "));
 
 /** A title or author of punctuation alone is its own words, so two of them are never one book. */
 const key = (title: string, author: string) =>
