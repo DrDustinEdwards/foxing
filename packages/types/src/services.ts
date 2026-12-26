@@ -232,6 +232,8 @@ export type FileStatus = "preparing" | "ready" | "failed";
 /** The largest book file a reader may upload. */
 export const UPLOAD_MAX_BYTES = 40 * 1024 * 1024;
 export const UPLOAD_TOO_BIG = `That file is over ${UPLOAD_MAX_BYTES / 1024 / 1024} MB.`;
+/** The room one reader's uploaded books may take in storage, the files made from them included. */
+export const UPLOAD_STORAGE_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** POST /uploads answers with this at once; the file is unpacked in the background. */
 export interface UploadItem {

@@ -6,7 +6,6 @@ import {
   FINISH_REFUND_MS,
   PLUS_REFUND_MS,
   SELF_PACED_REFUND_MS,
-  TRIAL_DAYS,
 } from "@foxing/core/billing/config";
 import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
@@ -18,7 +17,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-24";
+const UPDATED = "2026-12-26";
 
 /** A small whole number as the terms write it. */
 const inWords = (n: number) =>
@@ -209,10 +208,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Reading is free. Foxing Plus is a paid subscription that renews automatically until
-        canceled. Your first Plus subscription starts with a {inWords(TRIAL_DAYS)}-day free trial.
-        You are charged when it ends unless you cancel first, and canceling before then costs
-        nothing. You can cancel any time from settings. Refunds are at our discretion within{" "}
-        {PLUS_REFUND_DAYS} days of a charge.
+        canceled. You are charged when you subscribe. You can cancel any time from settings. Refunds
+        are at our discretion within {PLUS_REFUND_DAYS} days of a charge.
       </p>
     ),
   },

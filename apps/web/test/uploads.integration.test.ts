@@ -16,7 +16,7 @@ import {
   uploadFilesOf,
   views,
 } from "@foxing/core";
-import { UPLOAD_MAX_BYTES } from "@foxing/types";
+import { UPLOAD_MAX_BYTES, UPLOAD_STORAGE_BYTES } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
@@ -537,25 +537,31 @@ describe("uploaded books", () => {
     });
   });
 
-  it("keeps to 40 MB and 50 books a reader", async () => {
+  it("keeps to 40 MB a book and 2 GB a reader, counting the files made from each book", async () => {
     await seedUser("up-limit");
     const body = new Blob([]).stream();
     await expect(
       addUpload(db(), env.MEDIA, "up-limit", { size: UPLOAD_MAX_BYTES + 1, body }),
     ).rejects.toThrow(/over 40 MB/);
-    for (let i = 0; i < 50; i++)
-      await db()
-        .insert(schema.books)
-        .values({
-          title: `u${i}`,
-          author: "x",
-          slug: `u_fill${i}`,
-          source: "upload",
-          sourceType: "upload",
-          language: "en",
-          addedBy: "up-limit",
-        });
-    await expect(add("up-limit", await epub())).rejects.toThrow(/50 uploaded books/);
+    const file = await epub();
+    const { bookId } = await add("up-limit", file);
+    await unpackUpload(db(), env.MEDIA, bookId);
+    const kept = (await row(bookId))?.fileBytes ?? 0;
+    expect(kept).toBeGreaterThan(file.byteLength);
+    await db()
+      .insert(schema.books)
+      .values({
+        title: "u",
+        author: "x",
+        slug: "u_fill",
+        source: "upload",
+        sourceType: "upload",
+        language: "en",
+        addedBy: "up-limit",
+        fileBytes: UPLOAD_STORAGE_BYTES - kept - file.byteLength,
+      });
+    await add("up-limit", file);
+    await expect(add("up-limit", file)).rejects.toThrow(/can take 2 GB/);
   });
 
   it("removes every upload of a reader whose account is deleted, by an admin or by the reader, and nobody else's", async () => {

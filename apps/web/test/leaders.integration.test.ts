@@ -164,7 +164,7 @@ describe("a leader", () => {
       "your money back within seven days if",
       "all your money back if you have finished no more than one chapter. After that you get back the share for the chapters you had not finished.",
       "within 30 days of your payment",
-      "starts with a seven-day free trial",
+      "You are charged when you subscribe.",
     ])
       expect(text).toContain(promise);
     expect(PAYOUT_AT_LEAST_DAYS).toBe(365); // "paid at least once a year"

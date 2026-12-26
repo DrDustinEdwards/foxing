@@ -75,7 +75,6 @@ export async function sell(
       currency: "usd",
       interval: null,
     },
-    trialDays: null,
     successUrl: `${back}?order=${order.id}`,
     cancelUrl: back,
     refunds: refundsOf(club, order),
