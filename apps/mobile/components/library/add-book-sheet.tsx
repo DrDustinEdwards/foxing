@@ -3,10 +3,11 @@ import { MenuRow } from "@/components/book/bottom-sheet-menu";
 import { useEffect, useRef, useState } from "react";
 import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
 import { useOwnBook } from "@/lib/use-own-book";
+import { webPage } from "@/lib/web-url";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { Alert, View } from "react-native";
+import { Alert, Linking, View } from "react-native";
 import { UPLOAD_HINT, UPLOAD_LABEL } from "@foxing/client/uploads";
-import { Compass, LinkSimple, UploadSimple } from "phosphor-react-native";
+import { Compass, LinkSimple, Question, UploadSimple } from "phosphor-react-native";
 import { Button } from "@/components/ui/button";
 import { Problem, TextField } from "@/components/ui/form-parts";
 
@@ -107,6 +108,11 @@ export function AddBookSheet({
             hint={UPLOAD_HINT}
             disabled={ownBook.pending}
             onPress={() => void upload()}
+          />
+          <MenuRow
+            Icon={Question}
+            label="Where can I get books?"
+            onPress={() => void Linking.openURL(webPage("own-books"))}
           />
           <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 20 }}>
             <Problem error={ownBook.error} />

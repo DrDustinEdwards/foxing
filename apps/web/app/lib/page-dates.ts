@@ -19,6 +19,7 @@ export const TRACKED_PAGES = [
   "/compare",
   "/pricing",
   "/guide",
+  "/own-books",
   "/app-guide",
   "/privacy",
   "/terms",

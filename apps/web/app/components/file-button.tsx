@@ -1,6 +1,10 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { FormError } from "~/components/ui";
 
-/** Opens the file picker. A real button, so the keyboard reaches it; the same file can be chosen twice in a row. */
+/**
+ * Takes a file: from the picker, or dropped anywhere on the page. A real button, so the keyboard reaches it; the same file can be
+ * chosen twice in a row.
+ */
 export function FileButton({
   accept,
   pending,
@@ -13,6 +17,34 @@ export function FileButton({
   children: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [several, setSeveral] = useState(false);
+  const take = (files: FileList | null) => {
+    if (pending || !files?.[0]) return;
+    setSeveral(files.length > 1);
+    if (files.length === 1) onFile(files[0]);
+  };
+  const dropped = useEffectEvent(take);
+  useEffect(() => {
+    const drag = (e: DragEvent) => {
+      // Text and links dragged about the page are the browser's own.
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      setOver(e.type === "dragover");
+      if (e.type === "drop") dropped(e.dataTransfer.files);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setOver(false);
+    };
+    window.addEventListener("dragover", drag);
+    window.addEventListener("drop", drag);
+    window.addEventListener("dragleave", leave);
+    return () => {
+      window.removeEventListener("dragover", drag);
+      window.removeEventListener("drop", drag);
+      window.removeEventListener("dragleave", leave);
+    };
+  }, []);
   return (
     <>
       <button
@@ -29,11 +61,16 @@ export function FileButton({
         accept={accept}
         hidden
         onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
+          take(e.currentTarget.files);
           e.currentTarget.value = "";
-          if (file) onFile(file);
         }}
       />
+      {over && !pending ? (
+        <div className="fx-drop" aria-hidden="true">
+          Drop the file to add it
+        </div>
+      ) : null}
+      <FormError error={several ? "Drop one file at a time." : null} />
     </>
   );
 }

@@ -26,6 +26,7 @@ import { CLOSED_SCREENS } from "@/lib/closed-screens";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { cancelReminders, setReminders } from "@/lib/local-notifications";
 import { safeEvent } from "@/lib/safe-breadcrumb";
+import { openedBook } from "@/lib/opened-book";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
 import { useStoreAge } from "@/lib/store-age";
@@ -117,8 +118,9 @@ function RootLayout() {
     }
     if (inJoin) void AsyncStorage.removeItem(PENDING_JOIN_KEY).catch(() => {});
     if (!inAuthGroup && !inOnboarding) return;
-    // The tabs go under the invite, so Back from it has somewhere to land.
+    // The tabs go under the invite or the opened book, so Back from it has somewhere to land.
     router.replace("/(tabs)");
+    if (openedBook()) router.push("/open-book");
     void AsyncStorage.getItem(PENDING_JOIN_KEY)
       .catch(() => null)
       .then((code) => code && router.push(`/join/${encodeURIComponent(code)}`));

@@ -146,6 +146,38 @@ test.describe("library writes (signed in)", () => {
     await expect(card).toHaveCount(0);
   });
 
+  test("a file dropped on the page is taken, and one that is no book is refused before it is sent", async ({
+    page,
+  }) => {
+    let sent = 0;
+    await page.route("**/api/v1/uploads", (route) => {
+      sent++;
+      return route.abort();
+    });
+    await page.goto("/library", { waitUntil: "networkidle" });
+    const drag = (type: string, names: string[]) =>
+      page.evaluate(
+        ([type, names]) => {
+          const dataTransfer = new DataTransfer();
+          for (const name of names) dataTransfer.items.add(new File(["x"], name));
+          document.body.dispatchEvent(
+            new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }),
+          );
+        },
+        [type, names] as const,
+      );
+    await drag("dragover", ["scan.pdf"]);
+    await expect(page.getByText("Drop the file to add it")).toBeVisible();
+    await drag("drop", ["scan.pdf"]);
+    await expect(page.getByText("Drop the file to add it")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toContainText("Choose an EPUB or Kindle file");
+    await drag("drop", ["one.epub", "two.epub"]);
+    await expect(page.getByText("Drop one file at a time.")).toBeVisible();
+    expect(sent).toBe(0);
+    await drag("drop", ["one.epub"]);
+    await expect.poll(() => sent).toBe(1);
+  });
+
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {
     await failApiWrite(page, /\/api\/v1\/library\//, "PUT");
 

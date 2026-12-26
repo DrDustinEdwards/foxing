@@ -2,28 +2,30 @@ import { OFFLINE_MESSAGE } from "@foxing/client";
 import { uploadProblem, UPLOAD_WAIT_MS, useUploadBook } from "@foxing/client/uploads";
 import { onlineManager } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { useRef, useState } from "react";
+import { openedBook, setOpenedBook } from "@/lib/opened-book";
 
-/** The reader's own DRM-free book, picked from the phone's files and sent to become a private book in their library. */
+/** The reader's own DRM-free book, picked from the phone's files or handed over by another app, sent to become a private book in their library. */
 export function useOwnBook() {
   const upload = useUploadBook(UPLOAD_WAIT_MS);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
 
   /** Whether the picked book was sent; null when there was nothing to send. */
-  async function add(): Promise<boolean | null> {
+  async function send(
+    take: () => Promise<{ name: string; copy: File } | null>,
+  ): Promise<boolean | null> {
     if (busy.current) return null;
     busy.current = true;
     let copy: File | null = null;
     try {
-      // Any file can be picked: phones disagree on what type an .azw3 is, and its name is checked here.
-      const picked = (await DocumentPicker.getDocumentAsync()).assets?.[0];
-      if (!picked) return null;
-      copy = new File(picked.uri);
+      const taken = await take();
+      if (!taken) return null;
+      copy = taken.copy;
       // Said before a long upload is tried.
       const refused = onlineManager.isOnline()
-        ? uploadProblem({ name: picked.name, size: copy.size })
+        ? uploadProblem({ name: taken.name, size: copy.size })
         : OFFLINE_MESSAGE;
       setProblem(refused);
       return refused ? null : !!(await upload.run(copy));
@@ -36,10 +38,37 @@ export function useOwnBook() {
     }
   }
 
-  return { add, pending: upload.pending, error: problem ?? upload.error };
+  return {
+    add: () => send(pick),
+    addOpened: () => send(takeOpened),
+    pending: upload.pending,
+    error: problem ?? upload.error,
+  };
 }
 
-/** The picker's own copy of the book, among the caches. */
+async function pick() {
+  // Any file can be picked: phones disagree on what type an .azw3 is, and its name is checked before it is sent.
+  const picked = (await DocumentPicker.getDocumentAsync()).assets?.[0];
+  return picked ? { name: picked.name, copy: new File(picked.uri) } : null;
+}
+
+/** A copy under a name of ours: the other app's name for the file is not trusted, and the server reads what kind of book it is. */
+async function takeOpened() {
+  const address = openedBook();
+  if (!address) return null;
+  const copy = new File(Paths.cache, "opened.epub");
+  await new File(address).copy(copy, { overwrite: true });
+  return { name: copy.name, copy };
+}
+
+/** Forgets the book another app handed over, and the iPhone's copy of it in the app's inbox. */
+export function forgetOpened(): void {
+  const address = openedBook();
+  setOpenedBook(null);
+  if (address?.startsWith("file:")) discard(new File(address));
+}
+
+/** The book's copy among the caches, or in the inbox. */
 function discard(copy: File | null): void {
   try {
     copy?.delete();

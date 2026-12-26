@@ -226,3 +226,8 @@
     display: none;
   }
 }
+
+.fx-steps {
+  padding-inline-start: var(--space-5);
+  list-style: decimal;
+}
