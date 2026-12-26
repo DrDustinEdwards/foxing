@@ -69,7 +69,7 @@ import {
   queue,
   type CacheJobMessage,
 } from "./companion-jobs";
-import { runPushSweep, runSteps } from "./sweeps";
+import { runGutenbergTitles, runPushSweep, runSteps } from "./sweeps";
 import { hono, under } from "./hono-step";
 import { withSecurityHeaders } from "./security-headers";
 
@@ -115,6 +115,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
+  "gutenberg-titles": (env) => runGutenbergTitles(env),
   "payment-sweep": (env) =>
     withMoney(env, async (m) =>
       Object.assign(

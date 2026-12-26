@@ -43,10 +43,18 @@ export interface BrowsePage {
   genres: GenreFacet[];
 }
 
+/** A Project Gutenberg book the catalog does not hold; `id` is its Gutenberg number. */
+export interface Classic {
+  id: number;
+  title: string;
+  author: string;
+}
+
 export interface SearchPage extends BrowsePage {
   q: string;
   fuzzy: boolean;
   authors: { slug: string; name: string; bookCount: number }[];
+  classics: Classic[];
   people: SearchSuggest["people"];
   clubs: SearchSuggest["clubs"];
 }

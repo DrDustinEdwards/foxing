@@ -3,6 +3,7 @@
 // With no match in either, the term's trigrams are OR'd over books_search: a misspelled author still returns the right book.
 import { ftsLiteral } from "@drdustinedwards/site-helpers/search";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
+import type { Classic } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { clampPageSize } from "./page-size";
@@ -133,6 +134,19 @@ export async function searchCatalog(
   if (!loose) return { ...strict, fuzzy: false };
   const found = await runMatch(db, byTrigram(loose), opts, pageSize);
   return { ...found, fuzzy: found.total > 0 };
+}
+
+/** Project Gutenberg's books that match and the catalog does not hold, for a reader to add as their own (domain/gutenberg.ts). */
+export async function searchClassics(db: Db, rawQuery: string, limit = 5): Promise<Classic[]> {
+  const expr = strictExpr(sanitize(rawQuery));
+  if (!expr) return [];
+  return db.all<Classic>(sql`
+    SELECT rowid AS id, title, author FROM gutenberg_titles
+    WHERE gutenberg_titles MATCH ${expr}
+      AND rowid NOT IN (SELECT gutenberg_id FROM books WHERE source_type = 'catalog' AND gutenberg_id IS NOT NULL)
+    ORDER BY bm25(gutenberg_titles, 10, 8), rowid
+    LIMIT ${limit}
+  `);
 }
 
 /** The query as author_slug spells names, accents folded. D1 refuses a LIKE pattern over 50 bytes, and no author's name is that long. */

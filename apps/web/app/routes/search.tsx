@@ -3,6 +3,7 @@ import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { SearchBox } from "~/components/search-box";
+import { Classics } from "~/components/search/classics";
 import { FilterBar } from "~/components/search/filter-bar";
 import { GroupedResults } from "~/components/search/grouped-results";
 import { Pager } from "~/components/pager";
@@ -76,6 +77,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                 fuzzy={result.fuzzy}
                 authors={result.authors}
               />
+              <Classics classics={result.classics} />
               <Pager
                 page={result.page}
                 pageCount={result.pageCount}

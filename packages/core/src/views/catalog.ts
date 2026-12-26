@@ -141,12 +141,13 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
       pageCount: 1,
       fuzzy: false,
       authors: [],
+      classics: [],
       people: [],
       clubs: [],
       genres: [],
     };
   }
-  const [result, authors, groups, genres] = await Promise.all([
+  const [result, authors, classics, groups, genres] = await Promise.all([
     catalogRepo.searchCatalog(db, term, {
       page: query.page,
       subject: catalogRepo.toGenres([query.subject ?? ""])[0],
@@ -154,6 +155,7 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
       length: query.length,
     }),
     catalogRepo.searchAuthors(db, term, 8),
+    catalogRepo.searchClassics(db, term),
     peopleAndClubs(db, term, 8),
     catalogRepo.getGenreFacets(db, 12),
   ]);
@@ -165,6 +167,7 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
     pageCount: result.pageCount,
     fuzzy: result.fuzzy,
     authors: authors.map((a) => ({ slug: a.authorSlug, name: a.author, bookCount: a.bookCount })),
+    classics,
     ...groups,
     genres,
   };

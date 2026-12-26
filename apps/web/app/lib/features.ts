@@ -54,6 +54,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Search by title, author, or character, even with the author misspelled",
         pages: ["search"],
       },
+      {
+        text: "Free classics from Project Gutenberg that the catalog does not hold, added to your library from search",
+        pages: ["search"],
+      },
       { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
         text: "Award winners and celebrity club picks",

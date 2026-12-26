@@ -23,6 +23,8 @@ export const CRON_TRIGGERS = {
     { name: "leader-payouts", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
     { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000 },
     { name: "club-picks", everyMinutes: 1440, timeoutMs: 6 * 60_000 },
+    // Project Gutenberg's catalog feed, read once a week: the job skips itself on the other days (workers/sweeps.ts).
+    { name: "gutenberg-titles", everyMinutes: 10080, timeoutMs: 60_000 },
   ],
   "* * * * *": [{ name: "site-api-maintenance", everyMinutes: 1, timeoutMs: 50_000 }],
   // Daily; the COVERS copy has its own trigger so the nightly one stays inside its fifteen minutes.

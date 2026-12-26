@@ -53,12 +53,16 @@ export async function refuseDrm(zip: Zip): Promise<void> {
     throw new BookFileError(DRM);
 }
 
-/** Stores the file as it arrives and lists the book as preparing; `unpackUpload` does the rest. `size` is the body's exact length. */
+/**
+ * Stores the file as it arrives and lists the book as preparing; `unpackUpload` does the rest. `size` is the body's exact length.
+ * `gutenbergId` marks a classic fetched for the reader (./gutenberg.ts).
+ */
 export async function addUpload(
   db: Db,
   bucket: R2Bucket,
   userId: string,
   file: { size: number; body: ReadableStream<Uint8Array> },
+  gutenbergId?: number,
 ): Promise<W.UploadItem> {
   if (file.size > UPLOAD_MAX_BYTES) throw domainErrors.validation(UPLOAD_TOO_BIG);
   const [{ n }] = await db
@@ -85,6 +89,7 @@ export async function addUpload(
         sourceType: "upload",
         language: "en",
         addedBy: userId,
+        gutenbergId,
         fileStatus: "preparing",
       })
       .returning({ id: books.id, createdAt: books.createdAt });

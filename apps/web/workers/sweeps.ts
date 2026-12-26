@@ -1,5 +1,6 @@
-// The jobs made of several steps, and the sweep that writes and sends readers' notices.
+// The jobs made of several steps, the sweep that writes and sends readers' notices, and the weekly read of Project Gutenberg's list.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
+import { CRON_SKIPPED } from "@dustinedwards/site-runtime/cron";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import {
   clubMeetingsDomain,
@@ -9,6 +10,7 @@ import {
   push,
   reportNotices,
   seatsDomain,
+  syncGutenbergTitles,
 } from "@foxing/core";
 import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
@@ -58,4 +60,19 @@ export async function runPushSweep(env: Env): Promise<void> {
       }),
     receipts: () => push.sweepPushReceipts(db, deps),
   });
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/**
+ * Project Gutenberg asks that its catalog feed be fetched at most once a week. The job's trigger is daily, so it skips itself until
+ * its last success is a week old (less the hour a run may take), or the titles are gone. A skip records no success, so a failed
+ * week is tried again the next day.
+ */
+export async function runGutenbergTitles(env: Env, now = Date.now()) {
+  const last = await env.DB.prepare(
+    `SELECT last_ok_at AS at, EXISTS (SELECT 1 FROM gutenberg_titles) AS filled FROM cron_runs WHERE name = 'gutenberg-titles'`,
+  ).first<{ at: number | null; filled: number }>();
+  if (last?.filled && (last.at ?? 0) > now - WEEK_MS + 3_600_000) return CRON_SKIPPED;
+  return syncGutenbergTitles(createDb(env.DB), fetch);
 }

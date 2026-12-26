@@ -72,6 +72,16 @@ export function useUploadBook(waitMs?: number) {
   });
 }
 
+/** A classic from Project Gutenberg, by its number there: the server fetches the file and it lands as the reader's own upload. */
+export function useAddClassic(onAdded: () => void) {
+  const api = useApi();
+  return useWrite<{ id: number }, UploadItem>({
+    write: ({ id }) => api.post<UploadItem>(path`/uploads/classic/${id}`),
+    invalidates: () => [keys.library],
+    onSuccess: onAdded,
+  });
+}
+
 type NamedFile = Blob & { name: string };
 
 /**

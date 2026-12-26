@@ -10,6 +10,7 @@ export { changeBookStatus, localDate, localDay, localYear } from "./library";
 
 export * from "./errors";
 export { addUpload, removeUpload, sweepUploads, unpackUpload, uploadFilesOf } from "./uploads";
+export { addClassic, syncGutenbergTitles } from "./gutenberg";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export * as writersDomain from "./writers";
