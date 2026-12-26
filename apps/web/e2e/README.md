@@ -31,7 +31,7 @@ the target D1; `scripts/seed-e2e-passkeys.mjs` makes the key they share, `E2E_PA
 
 | Project         | Runs                                                                                                                                   | Needs                                                                           |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `public`        | the specs in `e2e/`, signed out                                                                                                        | nothing                                                                         |
+| `public`        | the specs in `e2e/`, signed out; `e2e/extension/` builds the Chrome extension and runs it in a browser of its own, asking no site      | nothing                                                                         |
 | `authed`        | `e2e/authed/`, as the free account (`setup`)                                                                                           | the key, `E2E_EMAIL` (`seed-e2e-user.mjs`)                                      |
 | `authed-plus`   | `e2e/authed-plus/`, as the Plus account (`setup-plus`), with the free one as a second reader                                           | also `E2E_PLUS_EMAIL` (`seed-e2e-plus-user.mjs`)                                |
 | `authed-social` | `e2e/authed-social/`, as the Plus account and readers B and C (`setup-social`)                                                         | the key, `E2E_PLUS_EMAIL`, `E2E_B_EMAIL`, `E2E_C_EMAIL` (`seed-e2e-social.mjs`) |

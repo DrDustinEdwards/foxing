@@ -33,7 +33,7 @@ export function OwnCopy({ title: asked }: { title: string }) {
           data-align="start"
           onSubmit={(e) => {
             e.preventDefault();
-            keep.fire({ title: title.trim(), author: author.trim() });
+            keep.fire({ title: title.trim(), author: author.trim(), status: "reading" });
           }}
         >
           <Field id="ownTitle" label="Book title">

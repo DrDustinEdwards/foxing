@@ -48,7 +48,7 @@ function Senses({ senses }: { senses: DictionarySense[] }) {
   );
 }
 
-function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void }) {
+function DictionaryPanel({ text, onMore }: { text: string; onMore: (() => void) | null }) {
   const { data, isPending, isError, refetch } = useDictionary(text);
   const entry = data?.entry;
   return (
@@ -95,22 +95,29 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
           </p>
         </>
       ) : null}
-      <button type="button" className="cap-btn" onClick={onMore}>
-        More about this {/\s/.test(text.trim()) ? "phrase" : "word"}
-      </button>
+      {onMore ? (
+        <button type="button" className="cap-btn" onClick={onMore}>
+          More about this {/\s/.test(text.trim()) ? "phrase" : "word"}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 /**
  * `open` shows the dictionary, which is everyone's, for a word and the companion for anything else; `panel` is whichever is
- * open. `mayAsk` answers whether the companion may open, and asks a signed-out reader to sign in.
+ * open. `mayAsk` answers whether the companion may open, and asks a signed-out reader to sign in; null where there is no companion
+ * (a book kept on the reader's own computer, which Foxing has not read).
  */
-export function useReaderHelp(bookId: string, readId: string | undefined, mayAsk: () => boolean) {
+export function useReaderHelp(
+  bookId: string,
+  readId: string | undefined,
+  mayAsk: (() => boolean) | null,
+) {
   const companion = useCompanionPanel(bookId, readId);
   const [word, setWord] = useState<string | null>(null);
   const ask = (text?: string) => {
-    if (mayAsk()) companion.open(text);
+    if (mayAsk?.()) companion.open(text);
   };
   const open = (text?: string) => (text && isDefinable(text) ? setWord(text) : ask(text));
   const panel = word ? (
@@ -119,10 +126,14 @@ export function useReaderHelp(bookId: string, readId: string | undefined, mayAsk
       <DictionaryPanel
         key={word}
         text={word}
-        onMore={() => {
-          setWord(null);
-          ask(word);
-        }}
+        onMore={
+          mayAsk
+            ? () => {
+                setWord(null);
+                ask(word);
+              }
+            : null
+        }
       />
     </SidePanel>
   ) : (

@@ -14,7 +14,7 @@ import type { ReaderSettings } from "~/lib/reader/settings";
  */
 export function useReaderEngine(
   container: RefObject<HTMLDivElement | null>,
-  book: Pick<CreateEngineOptions, "manifestUrl" | "drawTitles" | "initialLocator">,
+  book: Pick<CreateEngineOptions, "manifestUrl" | "drawTitles" | "files" | "initialLocator">,
   marks: Pick<ReturnType<typeof splitLayers>, "annotations" | "others" | "popular">,
   layers: LayerState,
   settings: ReaderSettings,

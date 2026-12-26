@@ -17,7 +17,7 @@ import {
   heldBytes,
   openZipBytes,
 } from "./release-text";
-import { refuseDrm } from "./uploads";
+import { refuseDrm } from "./book-open";
 
 export interface ImportedRelease {
   title: string;
