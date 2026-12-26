@@ -72,6 +72,7 @@ export const keys = {
   discover: ["books", "discover"] as const,
   browse: (query: CatalogQuery) => ["books", "browse", query] as const,
   search: (q: string) => ["books", "search", q] as const,
+  elsewhere: (q: string) => ["books", "elsewhere", q] as const,
   book: (idOrSlug: string) => ["books", "page", idOrSlug] as const,
   readerPages: ["books", "reader"] as const,
   readerPage: (idOrSlug: string) => ["books", "reader", idOrSlug] as const,

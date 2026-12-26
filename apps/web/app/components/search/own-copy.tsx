@@ -1,5 +1,6 @@
 // "I'm reading my own copy": a book the reader has on a Kindle, in a library app or on paper goes on their shelf by title and
-// author, so their notes, their diary and a group read can follow it. Foxing holds no text for it.
+// author, so their notes, their diary and a group read can follow it. Foxing holds no text for it. The way in for a book that
+// "More books" (more-books.tsx) does not list.
 import { useKeepOwnCopy } from "@foxing/client";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { Link } from "capsomer/react/link";
@@ -18,10 +19,10 @@ export function OwnCopy({ title: asked }: { title: string }) {
 
   return (
     <details className="cap-stack" data-gap="3">
-      <summary className="link">Reading it on a Kindle, in a library app, or on paper?</summary>
+      <summary className="link">Still can't find it? Add it by its title and author.</summary>
       <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        Put it on your shelf and read it where you have it. Your notes, your diary, and your book
-        clubs can follow it here.{" "}
+        A book you are reading on a Kindle, in a library app, or on paper goes on your shelf, and
+        your notes, your diary, and your book clubs can follow it here.{" "}
         <Link to="/own-books" className="link">
           Have it as a file instead?
         </Link>

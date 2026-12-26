@@ -7,10 +7,9 @@ import {
   externalBookClubPicks,
   externalBookClubs,
 } from "../schema";
-import { slugify } from "@drdustinedwards/site-helpers/slug";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { nanoid } from "nanoid";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { visibleTo } from "./catalog/books";
+import { communityBook } from "./catalog/community";
 import { clubKind } from "./clubs";
 import {
   auditCatalog,
@@ -356,38 +355,7 @@ export async function addFoundPick(
     )
     .limit(1);
   if (exists) return false;
-  const lastName = pick.author.split(",")[0].split(" ").pop() ?? "";
-  let [book] = await db
-    .select({ id: books.id })
-    .from(books)
-    .where(
-      and(
-        sql`lower(${books.title}) = lower(${pick.title})`,
-        sql`instr(lower(${books.author}), ${lastName.toLowerCase()}) > 0`,
-        inArray(books.sourceType, ["catalog", "community"]),
-      ),
-    )
-    .limit(1);
-  if (!book) {
-    const slug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
-    const add = (slug: string) =>
-      db
-        .insert(books)
-        .values({
-          title: pick.title,
-          author: pick.author,
-          authorSlug: slugify(pick.author),
-          slug,
-          source: "community",
-          sourceType: "community",
-          language: "en",
-        })
-        .onConflictDoNothing({ target: books.slug })
-        .returning({ id: books.id });
-    // Another book may own the address: this one then gets its own.
-    [book] = await add(slug);
-    if (!book) [book] = await add(`${slug}-${nanoid(8).toLowerCase()}`);
-  }
+  const book = await communityBook(db, { title: pick.title, author: pick.author });
   return changed(
     db
       .insert(externalBookClubPicks)

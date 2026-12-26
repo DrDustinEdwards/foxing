@@ -127,6 +127,16 @@ export interface MyBookState {
   finishedAt: number | null;
 }
 
+/** GET /search/elsewhere: a book Foxing does not carry, as Open Library lists it. `key` is its work there ("OL27448W"). */
+export interface ElsewhereBook {
+  key: string;
+  title: string;
+  author: string;
+  year: number | null;
+  /** Open Library's number for its cover, shown from GET /search/elsewhere/cover/:id. */
+  coverId: number | null;
+}
+
 /** One book from a reader's Goodreads or StoryGraph file. */
 export interface ImportShelfRow {
   title: string;

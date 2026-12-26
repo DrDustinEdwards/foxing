@@ -16,44 +16,61 @@ export type BookCardData = {
 /** Two rows of the most cards a row holds, so the second row is above the fold on a 1440 by 900 screen (web.dev: do not lazy-load the initial viewport). */
 const EAGER_COVERS = 10;
 
+/** A book as a card: its cover, title, author, and date, with `children` under them. */
+export function BookFace({
+  book,
+  position,
+  headingLevel = 3,
+  children,
+}: {
+  book: Omit<BookCardData, "slug">;
+  position?: number;
+  headingLevel?: 2 | 3;
+  children?: React.ReactNode;
+}) {
+  const Title = headingLevel === 2 ? "h2" : "h3";
+  const date = bookDate(book);
+  return (
+    <div className="cap-card fx-book" data-ratio="2/3">
+      <CoverImage
+        className="cap-card-media"
+        src={book.coverUrl}
+        // The title and the author are in the link's own words below.
+        alt=""
+        fallbackLabel={book.title}
+        priority={position === 0}
+        eager={position !== undefined && position < EAGER_COVERS}
+        sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
+      />
+      <Title>{book.title}</Title>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        {book.author}
+        {date ? (
+          <span className="cap-text" data-tone="dim">
+            {/* Held to the author, so no line starts with the dot. */}
+            &nbsp;&middot; {date}
+          </span>
+        ) : null}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /** Capsomer's card as one destination: the link wraps the card's <div> (an <article> there leaves the link with no name). */
 export function BookCard({
   book,
   className,
-  position,
-  headingLevel = 3,
+  ...face
 }: {
   book: BookCardData;
   className?: string;
   position?: number;
   headingLevel?: 2 | 3;
 }) {
-  const Title = headingLevel === 2 ? "h2" : "h3";
-  const date = bookDate(book);
   return (
     <Link to={bookHref(book.slug)} className={className}>
-      <div className="cap-card fx-book" data-ratio="2/3">
-        <CoverImage
-          className="cap-card-media"
-          src={book.coverUrl}
-          // The title and the author are in the link's own words below.
-          alt=""
-          fallbackLabel={book.title}
-          priority={position === 0}
-          eager={position !== undefined && position < EAGER_COVERS}
-          sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
-        />
-        <Title>{book.title}</Title>
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {book.author}
-          {date ? (
-            <span className="cap-text" data-tone="dim">
-              {/* Held to the author, so no line starts with the dot. */}
-              &nbsp;&middot; {date}
-            </span>
-          ) : null}
-        </p>
-      </div>
+      <BookFace book={book} {...face} />
     </Link>
   );
 }

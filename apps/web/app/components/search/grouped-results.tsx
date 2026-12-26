@@ -2,7 +2,7 @@ import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
 import type { SearchPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { BookCard, type BookCardData, BookGrid } from "~/components/book-card";
-import { EmptyState } from "~/components/ui";
+import { MoreBooks } from "./more-books";
 import { OwnCopy } from "./own-copy";
 
 type AuthorResult = SearchPage["authors"][number];
@@ -33,9 +33,7 @@ export function GroupedResults({
             </span>
             . Showing the closest results.
           </>
-        ) : nothing ? (
-          <span className="cap-sr-only">Nothing found for &ldquo;{q}&rdquo;.</span>
-        ) : (
+        ) : nothing ? null : (
           <>
             {plural(bookTotal, "book", undefined, { grouped: true })}
             {authors.length ? ` and ${plural(authors.length, "author")}` : ""} for{" "}
@@ -46,8 +44,6 @@ export function GroupedResults({
           </>
         )}
       </p>
-
-      {nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null}
 
       {nothing ? null : (
         <div className="cap-stack" data-gap="7">
@@ -87,6 +83,7 @@ export function GroupedResults({
           ) : null}
         </div>
       )}
+      <MoreBooks q={q} nothing={nothing} />
       <OwnCopy key={q} title={nothing ? q : ""} />
     </div>
   );

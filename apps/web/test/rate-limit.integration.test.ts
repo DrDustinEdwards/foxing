@@ -148,6 +148,8 @@ describe("the API's rate limit", () => {
       "GET /recommendations: write",
       "GET /releases/:id/epub: read",
       "GET /releases/:id/text: read",
+      "GET /search/elsewhere/cover/:id: suggest",
+      "GET /search/elsewhere: read",
       "GET /search/suggest: suggest",
     ]);
   });

@@ -5,6 +5,12 @@ export const setStatusInput = z.object({
   status: userBookStatus,
 });
 
+/** A work on Open Library, by its key there, and the shelf it goes on. */
+export const shelveElsewhereInput = z.object({
+  key: z.string().regex(/^OL\d{1,12}W$/),
+  status: userBookStatus,
+});
+
 export const libraryQuery = z.object({
   status: userBookStatus,
   sort: librarySort.default("updated"),
