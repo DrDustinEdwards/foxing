@@ -6,3 +6,4 @@ export * from "./botm";
 export * from "./journal";
 export * from "./facets";
 export * from "./search";
+export * from "./community";

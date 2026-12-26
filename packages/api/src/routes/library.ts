@@ -11,6 +11,8 @@ import {
   libraryQuery,
   libraryRepo,
   setStatusInput,
+  shelveElsewhere,
+  shelveElsewhereInput,
   shelfBookInput,
   updateGoalInput,
   updateVocabularyInput,
@@ -56,6 +58,14 @@ libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { rows, clubId } = await parseJson(c, importShelfInput);
   return c.json(await importShelf(c.get("db"), session.id, rows, clubId));
+});
+
+// A book Foxing does not carry, by its Open Library work alone: the server reads the title, author, and cover there itself.
+libraryRoutes.post("/library/elsewhere", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const { key, status } = await parseJson(c, shelveElsewhereInput);
+  const actor = { userId: session.id, timezone: c.get("profile")?.timezone };
+  return c.json(await shelveElsewhere(c.get("db"), c.env, actor, key, status), 201);
 });
 
 libraryRoutes.delete("/library/:bookId", rateLimit("write"), async (c) => {

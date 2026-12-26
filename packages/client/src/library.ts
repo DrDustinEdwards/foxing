@@ -107,6 +107,30 @@ export function useKeepOwnCopy(onKept: () => void) {
   });
 }
 
+/** Books Foxing does not carry, from Open Library, for a search already made. */
+export function useElsewhere(q: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.elsewhere(q),
+    queryFn: ({ signal }) =>
+      api
+        .get<{ books: W.ElsewhereBook[] }>(`/search/elsewhere${qs({ q })}`, signal)
+        .then((r) => r.books),
+    enabled: q !== "",
+    staleTime: 300_000,
+  });
+}
+
+/** Shelves one of those books by its Open Library work; `onShelved` gets the work and the address of its page on Foxing. */
+export function useShelveElsewhere(onShelved: (key: string, slug: string) => void) {
+  const api = useApi();
+  return useWrite<{ key: string; status: W.ShelfStatus }, { slug: string }>({
+    write: (book) => api.post<{ slug: string }>("/library/elsewhere", book),
+    invalidates: () => [keys.library],
+    onSuccess: ({ slug }, { key }) => onShelved(key, slug),
+  });
+}
+
 export function useSetBookStatus() {
   const api = useApi();
   const queued = useStatusWriter();
