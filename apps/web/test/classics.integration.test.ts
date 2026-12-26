@@ -15,17 +15,47 @@ const FEED = [
   `13,Text,2008-06-27,Alice au pays des merveilles,fr,"Carroll, Lewis, 1832-1898",,,`,
   `158,Text,1994-08-01,"Emma\r\nA Novel",en,"Austen, Jane, 1775-1817; Thomson, Hugh, 1860-1920 [Illustrator]",,PR,`,
   `1342,Text,1998-06-01,Pride and Prejudice,en,"Austen, Jane, 1775-1817",,PR,`,
+  `8086,Text,2005-05-01,Down and Out in the Magic Kingdom,en,"Doctorow, Cory, 1971-",,PS,`,
 ];
 
-/** The mirror's answer for the feed: the lines gzipped, as the file is. */
+/** The mirror's index: a C after a number marks a book still in copyright. */
+const INDEX = [
+  "TITLE and AUTHOR                                                     EBOOK NO.",
+  "Alice au pays des merveilles, by Lewis Carroll                              13",
+  "Down and Out in the Magic Kingdom, by Cory Doctorow                       8086C",
+];
+
+/** The mirror's answers: the feed's lines gzipped, as the file is, and the index as plain text. */
 const feed = (lines: string[]) =>
-  (async () =>
-    new Response(
-      new Blob([lines.join("\r\n")]).stream().pipeThrough(new CompressionStream("gzip")),
-    )) as unknown as typeof fetch;
+  (async (url: string) =>
+    url.endsWith("GUTINDEX.ALL")
+      ? new Response(INDEX.join("\r\n"))
+      : new Response(
+          new Blob([lines.join("\r\n")]).stream().pipeThrough(new CompressionStream("gzip")),
+        )) as unknown as typeof fetch;
 
 const titles = () =>
   env.DB.prepare("SELECT rowid AS id, title, author FROM gutenberg_titles ORDER BY rowid").all();
+
+/** A one-page EPUB that says this of its rights. */
+async function epub(rights: string) {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/epub+zip");
+  zip.file(
+    "META-INF/container.xml",
+    `<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>`,
+  );
+  zip.file(
+    "b.opf",
+    `<package><metadata><dc:title>Emma</dc:title><dc:creator>Jane Austen</dc:creator><dc:language>en</dc:language><dc:rights>${rights}</dc:rights></metadata>
+     <manifest><item id="t" href="t.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="t"/></spine></package>`,
+  );
+  zip.file(
+    "t.xhtml",
+    "<html><body><p>Emma Woodhouse, handsome, clever, and rich.</p></body></html>",
+  );
+  return (await zip.generateAsync({ type: "uint8array" })) as Uint8Array<ArrayBuffer>;
+}
 
 describe("Project Gutenberg's classics", () => {
   beforeAll(async () => {
@@ -35,7 +65,7 @@ describe("Project Gutenberg's classics", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("keeps the English texts of the feed, and on the next run only the new ones", async () => {
+  it("keeps the feed's English texts in the public domain, and on the next run only the new ones", async () => {
     expect(await syncGutenbergTitles(db(), feed(FEED))).toEqual({ added: 3 });
     expect((await titles()).results).toEqual([
       { id: 11, title: "Alice's Adventures in Wonderland", author: "Lewis Carroll" },
@@ -43,9 +73,13 @@ describe("Project Gutenberg's classics", () => {
       { id: 1342, title: "Pride and Prejudice", author: "Jane Austen" },
     ]);
 
-    const next = [...FEED, `2701,Text,2001-07-01,Moby Dick,en,"Melville, Herman, 1819-1891",,,`];
+    // A book the index has come to mark as in copyright is taken back out.
+    await env.DB.prepare(
+      "INSERT INTO gutenberg_titles(rowid, title, author) VALUES (8086, 'Down and Out in the Magic Kingdom', 'Cory Doctorow')",
+    ).run();
+    const next = [...FEED, `8087,Text,2005-05-02,Moby Dick,en,"Melville, Herman, 1819-1891",,,`];
     expect(await syncGutenbergTitles(db(), feed(next))).toEqual({ added: 1 });
-    expect((await titles()).results).toHaveLength(4);
+    expect((await titles()).results.map((t) => t.id)).toEqual([11, 158, 1342, 8087]);
     await expect(
       syncGutenbergTitles(db(), (async () => new Response("no", { status: 503 })) as never),
     ).rejects.toThrow("503");
@@ -70,7 +104,7 @@ describe("Project Gutenberg's classics", () => {
     expect(await runGutenbergTitles(env as never, now)).toEqual({ added: 0 });
     await ran(null); // a first run that failed
     expect(await runGutenbergTitles(env as never, now)).toEqual({ added: 0 });
-    expect(asked).toHaveBeenCalledTimes(2);
+    expect(asked).toHaveBeenCalledTimes(4); // the index and the feed, twice
   });
 
   it("offers in search only the classics the catalog does not hold", async () => {
@@ -101,22 +135,7 @@ describe("Project Gutenberg's classics", () => {
     };
 
     it("fetches the book from the mirror and keeps it as that reader's own upload, once", async () => {
-      const zip = new JSZip();
-      zip.file("mimetype", "application/epub+zip");
-      zip.file(
-        "META-INF/container.xml",
-        `<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>`,
-      );
-      zip.file(
-        "b.opf",
-        `<package><metadata><dc:title>Emma</dc:title><dc:creator>Jane Austen</dc:creator><dc:language>en</dc:language></metadata>
-         <manifest><item id="t" href="t.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="t"/></spine></package>`,
-      );
-      zip.file(
-        "t.xhtml",
-        "<html><body><p>Emma Woodhouse, handsome, clever, and rich.</p></body></html>",
-      );
-      const bytes = (await zip.generateAsync({ type: "uint8array" })) as Uint8Array<ArrayBuffer>;
+      const bytes = await epub("Public domain in the USA.");
       const asked = mirror(bytes);
 
       const res = await add(158, "classic-reader");
@@ -157,6 +176,17 @@ describe("Project Gutenberg's classics", () => {
       vi.stubGlobal("fetch", async () => new Response("gone", { status: 404 }));
       expect((await add(11, "classic-reader")).status).toBe(404);
       expect(await mine()).toHaveLength(1);
+    });
+
+    it("refuses a book whose own file says it is still in copyright, and keeps none of it", async () => {
+      mirror(await epub("Copyrighted. Read the copyright notice inside this book for details."));
+      expect((await add(11, "classic-reader")).status).toBe(202);
+      const book = (await mine()).find((b) => b.gutenbergId === 11);
+      expect(book).toMatchObject({
+        fileStatus: "failed",
+        fileProblem: "That book is still in copyright, so Foxing cannot add it.",
+      });
+      expect((await env.MEDIA.list({ prefix: `reader/${book!.slug}/` })).objects).toEqual([]);
     });
   });
 });

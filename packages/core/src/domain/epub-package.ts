@@ -19,6 +19,8 @@ export interface EpubPackage {
   author: string | null;
   language: string;
   identifier: string;
+  /** What the file says of its rights (dc:rights), when it says. */
+  rights: string | null;
   items: PackageItem[];
   spine: { id: string; href: string; type: string; linear: boolean }[];
   navHref: string | null;
@@ -110,6 +112,7 @@ export async function readPackage(read: ReadBookFile): Promise<EpubPackage> {
     author: textNode(meta.creator)?.trim() || null,
     language: textNode(meta.language) ?? "en",
     identifier: textNode(meta.identifier) ?? opfPath,
+    rights: textNode(meta.rights)?.trim() || null,
     items,
     spine,
     navHref: items.filter((it) => it.properties.includes("nav")).at(-1)?.href ?? null,

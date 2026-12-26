@@ -4,6 +4,7 @@ import { useAddClassic } from "@foxing/client/uploads";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import type { SearchPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { useState } from "react";
 import { useNavigate, useRouteLoaderData } from "react-router";
 import type { loader as RootLoader } from "~/root";
 import { FormError } from "../ui";
@@ -12,6 +13,8 @@ export function Classics({ classics }: { classics: SearchPage["classics"] }) {
   const signedIn = !!useRouteLoaderData<typeof RootLoader>("root")?.navUser;
   const navigate = useNavigate();
   const add = useAddClassic(() => void navigate("/library"));
+  // The mirror can take some seconds to send a long book.
+  const [adding, setAdding] = useState<number | null>(null);
   if (classics.length === 0) return null;
 
   return (
@@ -47,9 +50,12 @@ export function Classics({ classics }: { classics: SearchPage["classics"] }) {
                 className="cap-btn cap-keep"
                 data-size="sm"
                 disabled={add.pending}
-                onClick={() => add.fire({ id: book.id })}
+                onClick={() => {
+                  setAdding(book.id);
+                  add.fire({ id: book.id });
+                }}
               >
-                Add to my library
+                {add.pending && adding === book.id ? "Adding..." : "Add to my library"}
               </button>
             ) : null}
           </li>

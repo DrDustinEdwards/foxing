@@ -110,10 +110,14 @@ export async function addUpload(
   };
 }
 
+const IN_COPYRIGHT = "That book is still in copyright, so Foxing cannot add it.";
+/** A Project Gutenberg book in the public domain says so in the file: "Public domain in the USA." */
+const isPublicDomain = (rights?: string | null) => /^public domain/i.test(rights ?? "");
+
 /** Unpacks a stored upload and marks it ready, or failed with what is wrong with it. Throws when storage failed: the sweep retries. */
 export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Promise<void> {
   const [book] = await db
-    .select({ slug: books.slug })
+    .select({ slug: books.slug, gutenbergId: books.gutenbergId })
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")));
   if (!book) return;
@@ -126,6 +130,12 @@ export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Pr
     logEvent("upload_refused", { book_id: bookId, error: err }, { level: "warn" });
     // Anything else a parser throws means the file is malformed.
     await failUpload(db, bucket, bookId, err instanceof BookFileError ? err.message : UNREADABLE);
+    return;
+  }
+  // A classic Foxing fetched is the reader's by being public domain, and only the file says so for certain: the index can lag.
+  if (book.gutenbergId !== null && !isPublicDomain(manifest.metadata.rights)) {
+    logEvent("classic_refused", { book_id: bookId, gutenberg_id: book.gutenbergId });
+    await failUpload(db, bucket, bookId, IN_COPYRIGHT);
     return;
   }
   // The chapters come from the stored, cleaned files, read a few at a time. A contents list that cannot be read does not refuse the

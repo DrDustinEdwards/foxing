@@ -8,7 +8,8 @@ import { books } from "../schema";
 import { domainErrors } from "./errors";
 import { addUpload, uploadsOf } from "./uploads";
 
-const MIRROR = "https://gutenberg.pglaf.org/cache/epub";
+const MIRROR_ROOT = "https://gutenberg.pglaf.org";
+const MIRROR = `${MIRROR_ROOT}/cache/epub`;
 const HEADERS = { "User-Agent": "Foxing/1.0 (+https://foxing.app/about)" };
 /** Titles in one insert, sent as one JSON value: far inside D1's 100 bound parameters and its 2 MB a value. */
 const ROWS_AT_ONCE = 1000;
@@ -65,8 +66,34 @@ export function readingNames(authors: string): string {
     .join(", ");
 }
 
+/** Text that arrives in pieces, as its lines. */
+async function* lines(pieces: AsyncIterable<string>): AsyncGenerator<string> {
+  let rest = "";
+  for await (const piece of pieces) {
+    const parts = (rest + piece).split("\n");
+    rest = parts.pop() ?? "";
+    yield* parts;
+  }
+  if (rest) yield rest;
+}
+
 /**
- * Reads the catalog feed and adds the English texts numbered above the last one held. The feed is in number order, so a run cut
+ * The numbers still in copyright. Project Gutenberg carries a few hundred such books with their writers' leave, and the feed does
+ * not say which: the mirror's index does, with a C after the number ("8086C"). Foxing offers public domain books only.
+ */
+async function copyrighted(fetchImpl: typeof fetch): Promise<number[]> {
+  const res = await fetchImpl(`${MIRROR_ROOT}/GUTINDEX.ALL`, { headers: HEADERS });
+  if (!res.ok || !res.body) throw new Error(`Project Gutenberg's index answered ${res.status}`);
+  const held: number[] = [];
+  for await (const line of lines(res.body.pipeThrough(new TextDecoderStream()))) {
+    const marked = /\s(\d+)C\s*$/.exec(line);
+    if (marked) held.push(Number(marked[1]));
+  }
+  return held;
+}
+
+/**
+ * Reads the catalog feed and adds the English texts in the public domain numbered above the last one held. The feed is in number order, so a run cut
  * short is taken up by the next. The gzip is unpacked and read as a stream: the whole text is over 20 MB.
  */
 export async function syncGutenbergTitles(
@@ -76,6 +103,13 @@ export async function syncGutenbergTitles(
   const [last] = await db.all<{ id: number }>(
     sql`SELECT rowid AS id FROM gutenberg_titles ORDER BY rowid DESC LIMIT 1`,
   );
+  const held = await copyrighted(fetchImpl);
+  const closed = new Set(held);
+  // One the index has come to mark since it was added.
+  await db.run(
+    sql`DELETE FROM gutenberg_titles WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(held)}))`,
+  );
+
   const res = await fetchImpl(`${MIRROR}/feeds/pg_catalog.csv.gz`, { headers: HEADERS });
   if (!res.ok || !res.body) throw new Error(`Project Gutenberg's catalog answered ${res.status}`);
   const text = res.body
@@ -94,7 +128,7 @@ export async function syncGutenbergTitles(
   };
   for await (const [number, type, , title, language, authors] of csvRows(text)) {
     const id = Number(number); // the heading row is no number
-    if (!(id > (last?.id ?? 0)) || type !== "Text" || language !== "en") continue;
+    if (!(id > (last?.id ?? 0)) || type !== "Text" || language !== "en" || closed.has(id)) continue;
     rows.push([id, title.replace(/\s*[\r\n]+\s*/g, ": "), readingNames(authors ?? "")]);
     if (rows.length === ROWS_AT_ONCE) await store();
   }

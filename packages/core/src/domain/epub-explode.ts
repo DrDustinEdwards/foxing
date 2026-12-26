@@ -25,6 +25,8 @@ interface RwpmManifest {
     author: string | null;
     language: string;
     identifier: string;
+    /** What the book's own file says of its rights, when it says. */
+    rights?: string | null;
   };
   links: RwpmLink[];
   readingOrder: RwpmLink[];
@@ -100,7 +102,7 @@ export async function readEntryText(zip: Zip, name: string): Promise<string | nu
 
 export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult> {
   const read = (path: string) => readEntryText(zip, path);
-  const { title, author, language, identifier, items, spine, navHref, ncxHref } =
+  const { title, author, language, identifier, rights, items, spine, navHref, ncxHref } =
     await readPackage(read);
 
   const linear = spine.filter((s) => s.linear);
@@ -183,7 +185,7 @@ export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult
 
   const manifest: RwpmManifest = {
     "@context": "https://readium.org/webpub-manifest/context.jsonld",
-    metadata: { "@type": "http://schema.org/Book", title, author, language, identifier },
+    metadata: { "@type": "http://schema.org/Book", title, author, language, identifier, rights },
     links: [
       { rel: ["self"], href: "manifest.json", type: "application/webpub+json" },
       {
