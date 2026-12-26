@@ -1,3 +1,4 @@
+/// <reference types="chrome" />
 // The extension on a store's page. No store is asked for anything: each page here is written by the test and served in the
 // store's place, and Foxing is the fixture's stand-in.
 import type { BrowserContext, Page } from "@playwright/test";

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Frame, Page } from "@playwright/test";
-import { smallEpub } from "../helpers";
+import { showingFrames, smallEpub } from "../helpers";
 import { expect, test } from "./fixtures";
 
 const WORDS = "The quick brown fox jumps over the lazy dog near the river bank. ";
@@ -27,17 +27,8 @@ async function add(page: Page, name: string, buffer: Buffer) {
 
 /** The page of the book that is showing: Readium keeps the ones before and after it in hidden frames. */
 async function showing(page: Page): Promise<Frame> {
-  let found: Frame | null = null;
-  await expect
-    .poll(async () => {
-      for (const frame of page.frames()) {
-        if (!frame.url().startsWith("blob:")) continue;
-        const element = await frame.frameElement().catch(() => null);
-        if (element && (await element.isVisible())) found = frame;
-      }
-      return !!found;
-    })
-    .toBe(true);
+  let found: Frame | undefined;
+  await expect.poll(async () => !!(found = (await showingFrames(page)).at(-1))).toBe(true);
   return found!;
 }
 

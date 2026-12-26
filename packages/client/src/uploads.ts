@@ -13,7 +13,7 @@ import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 
-export const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
+const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
 /** What a file picker offers: the endings, and the types a phone's picker knows them by. */
 export const UPLOAD_ACCEPT = [
   ...UPLOAD_FORMATS,

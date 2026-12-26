@@ -1,7 +1,7 @@
 // Checks shared by the browser specs: the accessibility scan and the forced API failure.
 import JSZip from "jszip";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
 export async function expectNoSeriousViolations(page: Page, exclude?: string) {
   const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
@@ -129,4 +129,15 @@ export function smallEpub(
     );
   for (const [path, body] of Object.entries(files)) zip.file(path, body);
   return zip.generateAsync({ type: "nodebuffer" });
+}
+
+/** The pages of the open book that are showing. Readium keeps the ones before and after in hidden frames: only a visible one can be clicked. */
+export async function showingFrames(page: Page): Promise<Frame[]> {
+  const showing: Frame[] = [];
+  for (const frame of page.frames()) {
+    if (!frame.url().startsWith("blob:")) continue;
+    const element = await frame.frameElement().catch(() => null);
+    if (element && (await element.isVisible())) showing.push(frame);
+  }
+  return showing;
 }
