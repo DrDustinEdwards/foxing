@@ -4,7 +4,7 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 
 ## Store listing
 
-- **Name:** Foxing: Ebook Reader and Book Club Tools
+- **Name:** Foxing
 - **Category:** Tools
 - **Language:** English (United States)
 - **Summary:** Read EPUB and Kindle books in Chrome, keep highlights and notes, and send any book you find to your Foxing shelf or book club.
