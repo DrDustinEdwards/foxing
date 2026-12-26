@@ -4,7 +4,8 @@
 // goes with the reader's own sign-in there, so the extension never sees or keeps a password.
 import { matchBook } from "@foxing/core/book-match";
 import type { ExtensionBook } from "@foxing/types";
-import type { ApiAnswer, ToWorker } from "./messages";
+import { type ApiAnswer, askPage, type PageAnswer, type ToWorker } from "./messages";
+import { bookSource, keepQuotes } from "./quotes";
 import { FOXING, TAG_SITES } from "./site";
 
 const DAY = 86_400_000;
@@ -73,11 +74,69 @@ async function placePageScript() {
   if (!allowed && placed) await chrome.scripting.unregisterContentScripts({ ids: [PAGE_SCRIPT] });
 }
 
+const QUOTE_MENU = "quote";
+
+/** Keeps the words selected on a page in the reader's commonplace book, and says on the page what became of them. */
+async function keepSelected(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) {
+  if (tab?.id === undefined) return;
+  const page = await askPage<PageAnswer>(tab.id, { type: "read" });
+  // The menu's own copy of the words is cut short on a long passage; the page's is whole.
+  const quote = page?.selected || info.selectionText?.trim();
+  if (!quote) return;
+  const source = page?.book ? bookSource(page.book) : (tab.title ?? "");
+  let said: Extract<Parameters<typeof askPage>[1], { type: "say" }>;
+  try {
+    const kept = await keepQuotes(
+      async (path, body) => {
+        const answer = await api({
+          type: "api",
+          method: "POST",
+          path: `/api/v1${path}`,
+          body: JSON.stringify(body),
+        });
+        if (answer.status !== 200) throw new Error(String(answer.status));
+        return JSON.parse(answer.body);
+      },
+      [{ id: crypto.randomUUID(), quote, source }],
+    );
+    said = kept.saved
+      ? {
+          type: "say",
+          text: "Saved to your commonplace book.",
+          link: { href: `${FOXING}/commonplace`, label: "See it on Foxing" },
+        }
+      : {
+          type: "say",
+          text: "Finish setting up your Foxing account to save quotes.",
+          link: { href: `${FOXING}/onboarding`, label: "Set it up" },
+        };
+  } catch (error) {
+    said =
+      (error as Error).message === "401"
+        ? {
+            type: "say",
+            text: "Sign in to Foxing to save quotes.",
+            link: { href: `${FOXING}/login`, label: "Sign in" },
+          }
+        : { type: "say", text: "Foxing could not be reached, so the quote was not saved." };
+  }
+  await askPage(tab.id, said);
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === QUOTE_MENU) void keepSelected(info, tab);
+});
+
 chrome.permissions.onAdded.addListener(() => void placePageScript());
 chrome.permissions.onRemoved.addListener(() => void placePageScript());
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   void placePageScript();
+  chrome.contextMenus.create({
+    id: QUOTE_MENU,
+    title: "Save quote to Foxing",
+    contexts: ["selection"],
+  });
   // The first thing a new reader sees is their shelf, where a book is added and tags are turned on.
   if (reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL("reader.html") });
 });

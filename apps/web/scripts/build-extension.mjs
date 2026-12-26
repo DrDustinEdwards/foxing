@@ -1,6 +1,7 @@
 // Builds the Chrome extension (extension/README.md) into extension/dist: `npm run build:extension -w web` makes the store build.
 // `-- --site <origin>` points it at a local Foxing instead of foxing.app and adds DEV_KEY, and `-- --out <dir>` builds elsewhere.
-// `-- --tags-on` allows the stores' pages from the start, for the browser tests: a test cannot answer Chrome's own question.
+// `-- --allow <pattern>`, as often as needed, allows those pages from the start, for the browser tests: a test can neither answer
+// Chrome's question nor press the toolbar button.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -8,7 +9,11 @@ import { parseArgs } from "node:util";
 import { build } from "vite";
 
 const { values } = parseArgs({
-  options: { site: { type: "string" }, out: { type: "string" }, "tags-on": { type: "boolean" } },
+  options: {
+    site: { type: "string" },
+    out: { type: "string" },
+    allow: { type: "string", multiple: true },
+  },
 });
 const here = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const out = values.out ?? here("extension/dist");
@@ -64,6 +69,6 @@ if (values.site) {
   manifest.key = DEV_KEY;
   manifest.host_permissions = [`${values.site}/*`];
 }
-if (values["tags-on"]) manifest.host_permissions.push(...manifest.optional_host_permissions);
+manifest.host_permissions.push(...(values.allow ?? []));
 writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
 cpSync(here("extension/icons"), `${out}/icons`, { recursive: true });

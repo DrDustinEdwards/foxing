@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Read EPUB and Kindle books in Chrome, keep highlights and notes, and send any book you find to your Foxing shelf or book club.",
   "minimum_chrome_version": "121",
-  "permissions": ["unlimitedStorage", "storage", "activeTab", "scripting"],
+  "permissions": ["unlimitedStorage", "storage", "activeTab", "scripting", "contextMenus"],
   "optional_host_permissions": [
     "https://www.amazon.com/*",
     "https://www.goodreads.com/*",

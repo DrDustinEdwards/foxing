@@ -1,6 +1,6 @@
 // The Chrome extension's specs run it as Chrome does: the built package, loaded into a browser of its own. Chromium loads an
 // extension only into a lasting profile, so each test gets a new one. The package is built for the tests: it takes FOXING for
-// foxing.app, a small server here that answers as Foxing's API would, and has the stores' pages allowed from the start.
+// foxing.app, a small server here that answers as Foxing's API would, and has the pages the specs stand in for allowed from the start.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -12,6 +12,10 @@ import { type BrowserContext, chromium, expect, type Page, test as base } from "
 const PORT = 4174;
 export const FOXING = `http://localhost:${PORT}`;
 
+const ALLOWED = ["www.amazon.com", "www.goodreads.com", "bookshop.org", "read.amazon.com"].flatMap(
+  (host) => ["--allow", `https://${host}/*`],
+);
+
 interface Asked {
   method: string;
   path: string;
@@ -19,11 +23,11 @@ interface Asked {
 }
 
 /**
- * What stands in for foxing.app: `answers` maps "GET /api/v1/me" to its JSON, and `asked` is every request. A request with no
- * answer is refused as one from a reader who is not signed in.
+ * What stands in for foxing.app: `answers` maps "GET /api/v1/me" to its JSON, or to a function of what was sent, and `asked` is
+ * every request. A request with no answer is refused as one from a reader who is not signed in.
  */
 export interface FakeFoxing {
-  answers: Record<string, unknown>;
+  answers: Record<string, unknown | ((body: never) => unknown)>;
   asked: Asked[];
 }
 
@@ -40,7 +44,7 @@ export const test = base.extend<Fixtures, { pack: string }>({
       const out = mkdtempSync(join(tmpdir(), "foxing-extension-"));
       execFileSync(
         process.execPath,
-        ["scripts/build-extension.mjs", "--site", FOXING, "--tags-on", "--out", out],
+        ["scripts/build-extension.mjs", "--site", FOXING, "--out", out, ...ALLOWED],
         { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "ignore" },
       );
       await provide(out);
@@ -56,12 +60,10 @@ export const test = base.extend<Fixtures, { pack: string }>({
       request.on("data", (part: Buffer) => (sent += part.toString()));
       request.on("end", () => {
         const path = request.url ?? "";
-        fake.asked.push({
-          method: request.method ?? "",
-          path,
-          body: sent ? JSON.parse(sent) : null,
-        });
-        const found = fake.answers[`${request.method} ${path}`];
+        const body: unknown = sent ? JSON.parse(sent) : null;
+        fake.asked.push({ method: request.method ?? "", path, body });
+        const answered = fake.answers[`${request.method} ${path}`];
+        const found = typeof answered === "function" ? answered(body as never) : answered;
         answer.writeHead(found === undefined ? 401 : 200, { "Content-Type": "application/json" });
         answer.end(
           JSON.stringify(found ?? { error: { code: "unauthorized", message: "Sign in" } }),

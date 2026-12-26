@@ -1,7 +1,6 @@
 // The toolbar button's window: the book on the page in front, what Foxing knows of it, and, for a reader signed in to foxing.app,
 // their shelf and their clubs.
 import {
-  ApiError,
   createFoxingQueryClient,
   FoxingDataProvider,
   keys,
@@ -9,7 +8,6 @@ import {
   useApi,
   useCreatePoll,
   useKeepOwnCopy,
-  useMe,
 } from "@foxing/client";
 import { useMyBookClubs } from "@foxing/client/book-clubs";
 import { pollFromWanted } from "@foxing/client/talk-forms";
@@ -18,29 +16,19 @@ import { useQuery } from "@tanstack/react-query";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { FormError } from "~/components/ui";
-import { askWorker, type Match, type PageBook, type ToPage } from "./messages";
+import { askPage, askWorker, type Match, type PageAnswer, type PageBook } from "./messages";
+import { Highlights } from "./popup-kindle";
+import { SignedIn } from "./signed-in";
 import "./popup.css";
 import { FOXING } from "./site";
 import { TagsSwitch } from "./tags-switch";
 import "./theme";
 import { foxingApi } from "./worker-api";
 
-/** The book on the page in front, read by the page script; the script is put into a page that does not have it yet. */
-async function bookInFront(): Promise<PageBook | null> {
+/** What the page in front says of itself. */
+async function pageInFront(): Promise<PageAnswer | null> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) return null;
-  const ask = () => chrome.tabs.sendMessage<ToPage, PageBook | null>(tab.id!, { type: "read" });
-  try {
-    return await ask();
-  } catch {
-    // No script there yet. Chrome's own pages and its store take none, and the page then has no book to give.
-    try {
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["page.js"] });
-      return await ask();
-    } catch {
-      return null;
-    }
-  }
+  return tab?.id === undefined ? null : askPage<PageAnswer>(tab.id, { type: "read" });
 }
 
 const SHELVES: ShelfStatus[] = ["want", "reading", "finished"];
@@ -50,8 +38,13 @@ function Popup() {
   const found = useQuery({
     queryKey: ["page-book"],
     queryFn: async () => {
-      const book = await bookInFront();
-      return { book, match: book ? await askWorker<Match>({ type: "match", book }) : null };
+      const page = await pageInFront();
+      const book = page?.book ?? null;
+      return {
+        book,
+        notebook: page?.notebook ?? null,
+        match: book ? await askWorker<Match>({ type: "match", book }) : null,
+      };
     },
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -67,6 +60,8 @@ function Popup() {
         <p className="fx-small-dim" role="status">
           Reading the page...
         </p>
+      ) : found.data?.notebook ? (
+        <Highlights notebook={found.data.notebook} />
       ) : found.data?.book ? (
         <Book book={found.data.book} match={found.data.match} />
       ) : (
@@ -115,26 +110,15 @@ function Book({ book, match }: { book: PageBook; match: Match }) {
 
 /** Shelving the book, and sending it to a club, for a reader signed in to foxing.app in this browser. */
 function Keep({ book }: { book: PageBook }) {
-  const me = useMe();
-  if (me.isPending) return null;
-  if (!me.data)
-    return me.error instanceof ApiError && me.error.status === 401 ? (
-      <div className="cap-stack" data-gap="2" data-align="start">
-        <p className="cap-text" data-face="ui">
-          Sign in to Foxing to save this book to your shelf or send it to your book club.
-        </p>
-        <a className="cap-btn" href={`${FOXING}/login`} {...outside}>
-          Sign in to Foxing
-        </a>
-      </div>
-    ) : (
-      <FormError error="Foxing could not be reached. Try again in a moment." />
-    );
   return (
-    <>
-      <Shelve book={book} />
-      <Club book={book} />
-    </>
+    <SignedIn ask="Sign in to Foxing to save this book to your shelf or send it to your book club.">
+      {() => (
+        <>
+          <Shelve book={book} />
+          <Club book={book} />
+        </>
+      )}
+    </SignedIn>
   );
 }
 

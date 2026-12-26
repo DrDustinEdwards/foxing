@@ -206,3 +206,128 @@ test.describe("the toolbar button", () => {
     await expect(page.getByRole("button", { name: "Copy the club’s link" })).toBeVisible();
   });
 });
+
+interface Sync {
+  ops: { id: string; payload: Record<string, unknown> }[];
+}
+
+/** Foxing's answer to queued notes: each is kept once, by its id. */
+function keepsNotes(foxing: FakeFoxing) {
+  const kept = new Set<string>();
+  foxing.answers[`POST ${API}/sync`] = ({ ops }: Sync) => ({
+    results: ops.map(({ id }) => {
+      const replay = kept.has(id);
+      kept.add(id);
+      return replay
+        ? { id, status: "skipped", action: "noop", reason: "replay" }
+        : { id, status: "applied", action: "insert" };
+    }),
+  });
+  return () =>
+    foxing.asked.filter((a) => a.path === `${API}/sync`).flatMap((a) => (a.body as Sync).ops);
+}
+
+const NOTEBOOK = `<!doctype html><title>Kindle: Your Notes and Highlights</title>
+  <div id="B00TEST" class="kp-notebook-library-each-book">
+    <h2 class="kp-notebook-searchable">Emma</h2><p class="kp-notebook-searchable">By: Jane Austen</p>
+  </div>
+  <input type="hidden" id="kp-notebook-annotations-asin" value="B00TEST" />
+  <h3 class="kp-notebook-metadata">Emma</h3>
+  <p class="kp-notebook-metadata a-spacing-none">Jane Austen</p>
+  <input type="hidden" class="kp-notebook-annotations-next-page-start" value="" />
+  <div id="kp-notebook-annotations">
+    <div class="a-row a-spacing-base" id="QID1">
+      <input type="hidden" id="kp-annotation-location" value="101" />
+      <div class="kp-notebook-highlight"><span id="highlight">Seldom, very seldom, does complete truth belong to any human disclosure.</span></div>
+      <span id="note">Her best line.</span>
+    </div>
+    <div class="a-row a-spacing-base" id="QID2">
+      <input type="hidden" id="kp-annotation-location" value="230" />
+      <div class="kp-notebook-highlight"><span id="highlight">I may have lost my heart, but not my self-control.</span></div>
+      <span id="note"></span>
+    </div>
+  </div>`;
+
+test.describe("quotes", () => {
+  test("a reader's Kindle highlights come into their commonplace book once, however often they are brought", async ({
+    context,
+    foxing,
+    extensionUrl,
+  }) => {
+    foxing.answers[`GET ${API}/me`] = {
+      user: { id: "u1", email: "reader@example.com" },
+      profile: null,
+    };
+    const sent = keepsNotes(foxing);
+    await open(context, "https://read.amazon.com/notebook", NOTEBOOK);
+    // The notebook is no store with tags on: the page script goes in as the button's press would put it.
+    const worker = context.serviceWorkers()[0];
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: "https://read.amazon.com/*" });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: ["page.js"] });
+    });
+    let page = await popup(context, extensionUrl, "https://read.amazon.com");
+    await expect(page.getByRole("heading", { name: "Emma" })).toBeVisible();
+    await page.getByRole("button", { name: "Bring 2 highlights into Foxing" }).click();
+    await expect(page.getByText("Saved 2 highlights.")).toBeVisible();
+    expect(sent().map((op) => op.payload)).toEqual([
+      {
+        type: "commonplace",
+        bookId: null,
+        visibility: "private",
+        quote: "Seldom, very seldom, does complete truth belong to any human disclosure.",
+        body: "Her best line.",
+        sourceTitle: "Emma, Jane Austen",
+      },
+      {
+        type: "commonplace",
+        bookId: null,
+        visibility: "private",
+        quote: "I may have lost my heart, but not my self-control.",
+        sourceTitle: "Emma, Jane Austen",
+      },
+    ]);
+
+    page = await popup(context, extensionUrl, "https://read.amazon.com");
+    await page.getByRole("button", { name: "Bring 2 highlights into Foxing" }).click();
+    await expect(page.getByText("Saved 0 highlights. 2 were on Foxing already.")).toBeVisible();
+    const ids = sent().map((op) => op.id);
+    expect(ids.slice(2)).toEqual(ids.slice(0, 2));
+  });
+
+  test("words selected on a page are kept by the right-click menu, with the page's book as their source", async ({
+    context,
+    foxing,
+  }) => {
+    list(foxing);
+    const sent = keepsNotes(foxing);
+    const page = await open(
+      context,
+      "https://www.goodreads.com/book/show/1885",
+      `${GOODREADS("Pride and Prejudice", "Jane Austen")}<p>I declare after all there is no enjoyment like reading!</p>`,
+    );
+    await page.getByText("I declare after all").selectText();
+    // A test cannot open Chrome's menu, so the worker is told the menu's line was pressed, as Chrome tells it.
+    await context.serviceWorkers()[0].evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: "https://www.goodreads.com/*" });
+      const pressed = chrome.contextMenus.onClicked as unknown as {
+        dispatch: (info: Partial<chrome.contextMenus.OnClickData>, tab: chrome.tabs.Tab) => void;
+      };
+      pressed.dispatch({ menuItemId: "quote", selectionText: "I declare" }, tab);
+    });
+    await expect(page.getByRole("status")).toHaveText("Saved to your commonplace book.");
+    await expect(page.getByRole("link", { name: "See it on Foxing" })).toHaveAttribute(
+      "href",
+      `${FOXING}/commonplace`,
+    );
+    expect(sent().map((op) => op.payload)).toEqual([
+      {
+        type: "commonplace",
+        bookId: null,
+        visibility: "private",
+        quote: "I declare after all there is no enjoyment like reading!",
+        sourceTitle: "Pride and Prejudice, Jane Austen",
+      },
+    ]);
+  });
+});
