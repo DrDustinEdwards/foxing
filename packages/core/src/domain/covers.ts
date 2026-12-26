@@ -73,7 +73,11 @@ export async function fetchCover(src: string) {
 }
 
 /** The first of `sources` that is a picture, stored under the book's slug: its address, or null when none is. */
-export async function storeCover(bucket: R2Bucket, slug: string, sources: AsyncIterable<string>) {
+export async function storeCover(
+  bucket: R2Bucket,
+  slug: string,
+  sources: AsyncIterable<string> | Iterable<string>,
+) {
   try {
     for await (const src of sources) {
       const cover = await fetchCover(src);

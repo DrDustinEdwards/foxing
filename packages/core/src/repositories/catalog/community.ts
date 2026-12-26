@@ -108,7 +108,7 @@ export async function inCatalog(db: Db, asked: { key?: string; title: string; au
       (h) =>
         (b.key && h.key === b.key) ||
         (h.title === b.title.toLowerCase() &&
-          h.author.includes(lastNameOf(b.author).toLowerCase())),
+          h.author.includes((lastNameOf(b.author) || b.author).toLowerCase())),
     ),
   );
 }

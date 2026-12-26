@@ -7,12 +7,11 @@ import type { UserBookStatus } from "../enums";
 import type { EventActor } from "../events";
 import { communityBook, inCatalog } from "../repositories/catalog";
 import { books, userBooks } from "../schema";
-import { coverSources, getJson, openLibraryCover, storeCover } from "./covers";
+import { getJson, openLibraryCover, storeCover } from "./covers";
 import { DomainError, domainErrors } from "./errors";
 import { changeBookStatus } from "./library";
 import { assertAllowed, isAllowed } from "./word-filter";
 
-type Kv = Pick<KVNamespace, "get" | "put">;
 type Doc = {
   key?: string;
   title?: string;
@@ -54,17 +53,21 @@ async function works(query: string, limit: number): Promise<ElsewhereBook[] | nu
  */
 export async function findElsewhere(
   db: Db,
-  kv: Kv | undefined,
+  cache: Cache | undefined,
   query: string,
 ): Promise<ElsewhereBook[] | null> {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
   if (q.length < 2) return [];
-  const kept = `elsewhere:${q}`;
-  let found = JSON.parse((await kv?.get(kept)) ?? "null") as ElsewhereBook[] | null;
+  // Kept in the zone's cache, which has no daily count of writes for a stranger's searches to use up.
+  const kept = new Request(`https://foxing.app/kept/elsewhere?q=${encodeURIComponent(q)}`);
+  let found = ((await (await cache?.match(kept))?.json()) ?? null) as ElsewhereBook[] | null;
   if (!found) {
     found = await works(q, ASKED);
     if (!found) return null;
-    await kv?.put(kept, JSON.stringify(found), { expirationTtl: KEPT_S });
+    await cache?.put(
+      kept,
+      Response.json(found, { headers: { "Cache-Control": `max-age=${KEPT_S}` } }),
+    );
   }
   const once = new Map<string, ElsewhereBook>();
   for (const book of found) {
@@ -85,7 +88,7 @@ export async function findElsewhere(
  */
 export async function shelveElsewhere(
   db: Db,
-  env: { COVERS?: R2Bucket; GOOGLE_BOOKS_API_KEY?: string },
+  env: { COVERS?: R2Bucket },
   actor: EventActor,
   key: string,
   status: UserBookStatus,
@@ -102,16 +105,9 @@ export async function shelveElsewhere(
     openLibraryKey: key,
     publicationYear: work.year,
   });
-  if (!book.coverUrl && env.COVERS) {
-    const { coverId } = work;
-    const coverUrl = await storeCover(
-      env.COVERS,
-      book.slug,
-      (async function* sources() {
-        if (coverId) yield openLibraryCover(coverId, "L");
-        yield* coverSources(env.GOOGLE_BOOKS_API_KEY, work.title, work.author);
-      })(),
-    );
+  // Open Library's own cover for the work, or none: the book's page then draws its title.
+  if (!book.coverUrl && env.COVERS && work.coverId) {
+    const coverUrl = await storeCover(env.COVERS, book.slug, [openLibraryCover(work.coverId, "L")]);
     if (coverUrl)
       await db
         .update(books)

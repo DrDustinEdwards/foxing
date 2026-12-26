@@ -43,7 +43,12 @@ catalogRoutes.get("/search", async (c) => {
 // Books Foxing does not carry, from Open Library. The same for every reader, so a browser may keep the answer; one Open Library
 // did not give is an empty list that nothing keeps.
 catalogRoutes.get("/search/elsewhere", rateLimit("read"), async (c) => {
-  const books = await findElsewhere(c.get("db"), c.env.APP_KV, queryText(c, "q") ?? "");
+  const books = await findElsewhere(
+    c.get("db"),
+    // The zone cache is not in the ambient CacheStorage type.
+    (caches as unknown as { default: Cache }).default,
+    queryText(c, "q") ?? "",
+  );
   return c.json({ books: books ?? [] }, 200, {
     "Cache-Control": books ? "public, max-age=300" : "no-store",
   });

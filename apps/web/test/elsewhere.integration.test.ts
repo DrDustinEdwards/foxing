@@ -44,6 +44,10 @@ function openLibrary(docs: Doc[]) {
   return asked;
 }
 
+/** Where a search's answer is kept: the zone cache, under the search's own words. */
+const edge = () => (caches as unknown as { default: Cache }).default;
+const kept = (q: string) => `https://foxing.app/kept/elsewhere?q=${encodeURIComponent(q)}`;
+
 const find = (q: string, user?: string) =>
   callApi(testApi(), `/search/elsewhere?q=${encodeURIComponent(q)}`, { user });
 const add = (user: string, body: unknown) =>
@@ -60,8 +64,7 @@ const shelved = () =>
 
 beforeEach(async () => {
   await wipe();
-  const kept = await env.APP_KV.list({ prefix: "elsewhere:" });
-  await Promise.all(kept.keys.map((k) => env.APP_KV.delete(k.name)));
+  await Promise.all(["tom lake", "anything", "lake and pride"].map((q) => edge().delete(kept(q))));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -142,7 +145,7 @@ describe("books Foxing does not carry, from Open Library", () => {
       }),
     );
     expect(await json(find("anything"))).toEqual({ books: [] });
-    expect(await env.APP_KV.get("elsewhere:anything")).toBeNull();
+    expect(await edge().match(kept("anything"))).toBeUndefined();
     // A dropped connection is tried once more, and no further.
     expect(fetch).toHaveBeenCalledTimes(2);
 
