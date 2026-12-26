@@ -12,6 +12,8 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 
 **Description**
 
+Just Finish the Foxing Book
+
 Read your own ebooks in Chrome, and send the books and quotes you find to Foxing.
 
 Read EPUB and Kindle files. Add an EPUB, MOBI, or AZW3 file that has no copy lock and read it in a clean reader with highlights, notes, a dictionary, fonts, and themes. Your books stay on your computer. You need no account.
