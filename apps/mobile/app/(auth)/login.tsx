@@ -82,7 +82,7 @@ export default function Login() {
           <Text className="font-wordmark text-2xl text-text-primary-light dark:text-text-primary-dark">
             Foxing
           </Text>
-          <Title size={56}>Just finish the foxing book.</Title>
+          <Title size={56}>Just Finish the Foxing Book</Title>
         </View>
 
         <View className="gap-4">

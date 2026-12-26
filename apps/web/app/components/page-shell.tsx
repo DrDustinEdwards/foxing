@@ -149,7 +149,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
         <div className="cap-stack fx-footer-brand" data-gap="4" data-align="start">
-          <p className="fx-footer-motto">Just finish the foxing book.</p>
+          <p className="fx-footer-motto">Just Finish the Foxing Book</p>
           <p className="cap-text measure-xs" data-size="small" data-tone="dim">
             Some text on Foxing, such as book descriptions, may be written with AI help.
           </p>

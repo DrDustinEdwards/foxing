@@ -47,7 +47,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <section className="fx-wrap fx-home-poster">
         <h1 className="fx-head" data-size="poster">
-          Just finish the foxing book.
+          Just Finish the Foxing Book
         </h1>
         <div className="fx-home-lead">
           <p>Classics, your own ebooks, and a book club that reads at your speed.</p>

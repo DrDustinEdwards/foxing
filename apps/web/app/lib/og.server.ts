@@ -9,7 +9,7 @@ import { FOX, FOX_LETTER, GROUND } from "~/lib/brand";
 import { OG_CACHE_ORIGIN } from "~/lib/origins";
 
 /** Raise it when a card's look changes, so none drawn before is served. */
-const VERSION = 6;
+const VERSION = 7;
 
 /** The site's light colors (Capsomer's Foxing layer): the card renderer reads no CSS variables. */
 const INK = "#1b1b1d";
