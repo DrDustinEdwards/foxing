@@ -18,7 +18,7 @@ import {
 } from "@foxing/core";
 import { UPLOAD_MAX_BYTES, UPLOAD_STORAGE_BYTES } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import JSZip from "jszip";
 import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -562,6 +562,27 @@ describe("uploaded books", () => {
       });
     await add("up-limit", file);
     await expect(add("up-limit", file)).rejects.toThrow(/can take 2 GB/);
+    // Two sent at once both pass the first look; the second look, with the rows written, refuses and leaves no file behind.
+    await seedUser("up-race");
+    await db()
+      .insert(schema.books)
+      .values({
+        title: "u",
+        author: "x",
+        slug: "u_race",
+        source: "upload",
+        sourceType: "upload",
+        language: "en",
+        addedBy: "up-race",
+        fileBytes: UPLOAD_STORAGE_BYTES - file.byteLength,
+      });
+    const both = await Promise.allSettled([add("up-race", file), add("up-race", file)]);
+    expect(both.filter((r) => r.status === "fulfilled").length).toBeLessThan(2);
+    const [{ used }] = await db()
+      .select({ used: sql<number>`sum(${schema.books.fileBytes})` })
+      .from(schema.books)
+      .where(eq(schema.books.addedBy, "up-race"));
+    expect(used).toBeLessThanOrEqual(UPLOAD_STORAGE_BYTES);
   });
 
   it("removes every upload of a reader whose account is deleted, by an admin or by the reader, and nobody else's", async () => {

@@ -30,6 +30,18 @@ const storage = <T>(work: Promise<T>): Promise<T> =>
     throw new StorageError(errorMessage(err));
   });
 
+/** Refuses when the reader's uploads and `more` bytes take more than their room. */
+async function holdToRoom(db: Db, userId: string, more = 0): Promise<void> {
+  const [{ used }] = await db
+    .select({ used: sql<number>`coalesce(sum(${books.fileBytes}), 0)` })
+    .from(books)
+    .where(uploadsOf(userId));
+  if (used + more > UPLOAD_STORAGE_BYTES)
+    throw domainErrors.conflict(
+      `Your own books can take ${UPLOAD_STORAGE_BYTES / 1024 ** 3} GB, and this one would go past it. Remove one first.`,
+    );
+}
+
 /** Stores the file as it arrives and lists the book as preparing; `unpackUpload` does the rest. `size` is the body's exact length. */
 export async function addUpload(
   db: Db,
@@ -38,14 +50,7 @@ export async function addUpload(
   file: { size: number; body: ReadableStream<Uint8Array> },
 ): Promise<W.UploadItem> {
   if (file.size > UPLOAD_MAX_BYTES) throw domainErrors.validation(UPLOAD_TOO_BIG);
-  const [{ used }] = await db
-    .select({ used: sql<number>`coalesce(sum(${books.fileBytes}), 0)` })
-    .from(books)
-    .where(uploadsOf(userId));
-  if (used + file.size > UPLOAD_STORAGE_BYTES)
-    throw domainErrors.conflict(
-      `Your own books can take ${UPLOAD_STORAGE_BYTES / 1024 ** 3} GB, and this one would go past it. Remove one first.`,
-    );
+  await holdToRoom(db, userId, file.size);
 
   const slug = bookSlug("u");
   await bucket.put(
@@ -68,6 +73,8 @@ export async function addUpload(
         fileBytes: file.size,
       })
       .returning({ id: books.id, createdAt: books.createdAt });
+    // Again with the row written: two uploads sent at once both pass the first look.
+    await holdToRoom(db, userId);
     await libraryRepo.upsertStatus(db, userId, book.id, "reading"); // no feed event: the book is private
   } catch (err) {
     if (book) await db.delete(books).where(eq(books.id, book.id));
