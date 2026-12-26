@@ -79,11 +79,13 @@ const SHELVES = Object.keys(SHELF_LABELS) as W.ShelfStatus[];
 
 /** What became of an own copy, said to the reader; null when it was shelved. */
 export const ownCopyProblem = (r: W.ImportShelfResult) =>
-  r.skipped
-    ? "That title or author is not allowed."
-    : r.full
-      ? "Your shelf of books Foxing does not carry is full."
-      : null;
+  r.already
+    ? "That book is already on your shelf. You can change its status there."
+    : r.skipped
+      ? "That title or author is not allowed."
+      : r.full
+        ? "Your shelf of books Foxing does not carry is full."
+        : null;
 
 /**
  * Shelves, as being read, a book the reader has somewhere else (a Kindle, a library app, paper): Foxing's own book where it has
