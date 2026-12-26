@@ -1,6 +1,7 @@
 import { sentence } from "@/lib/words";
 // The top of a book's page: the cover beside what it is and how long it takes, and its subjects.
 import { useBookChapters } from "@foxing/client";
+import { seriesText } from "@foxing/client/book-date";
 import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
 import { type BookPage, GENRES } from "@foxing/types";
 import { useRouter } from "expo-router";
@@ -23,6 +24,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
     chapters.length > 1 ? `${chapters.length} chapters` : null,
     minutes ? sentence(readingTime(minutes)) : null,
   ].filter(Boolean);
+  const series = seriesText(book);
   const subjects = (book.subjects ?? []).slice(0, 8);
   const byline = { fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary };
   return (
@@ -62,10 +64,9 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
               {[book.author, book.publicationYear].filter(Boolean).join(", ")}
             </Text>
           </Pressable>
-          {book.seriesName ? (
+          {series ? (
             <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
-              {book.seriesName}
-              {book.seriesOrder ? `, book ${book.seriesOrder}` : ""}
+              {series}
             </Text>
           ) : null}
           {facts.length > 0 ? (

@@ -42,6 +42,8 @@ const shelf = (userId: string) =>
       title: schema.books.title,
       source: schema.books.source,
       slug: schema.books.slug,
+      seriesName: schema.books.seriesName,
+      seriesOrder: schema.books.seriesOrder,
       status: schema.userBooks.status,
       finishedAt: schema.userBooks.finishedAt,
     })
@@ -119,11 +121,17 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect(pride).toMatchObject({ source: "gutenberg", status: "finished" });
     expect(pride?.finishedAt?.getTime()).toBe(new Date(2024, 2, 9, 12).getTime());
     const kept = books.filter((b) => b.source === "import");
+    // Goodreads writes the series after the title: it is kept apart, on the reader's own book.
     expect(kept.map((b) => b.title).sort()).toEqual([
       "A Book Nobody Carries",
-      "Dune (Dune, #1)",
+      "Dune",
       "On My List",
     ]);
+    expect(kept.find((b) => b.title === "Dune")).toMatchObject({
+      seriesName: "Dune",
+      seriesOrder: 1,
+    });
+    expect(kept.filter((b) => b.seriesName)).toHaveLength(1);
     // Private until looked at: its address is not one a catalog book can have.
     expect(kept.every((b) => b.slug.startsWith("i_"))).toBe(true);
 
@@ -414,5 +422,37 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     ]);
     expect(seen).toEqual([0, 6, 9]);
     expect(await copies("imp_k")).toHaveLength(9);
+  });
+
+  it("reads a series out of a Goodreads title for the reader's own book, and finds a book kept with it in the title", async () => {
+    await seedUser("imp_l");
+    await seedBook("old", {
+      title: "Words of Radiance (The Stormlight Archive, #2)",
+      author: "Brandon Sanderson",
+      slug: "i_old",
+      source: "import",
+      sourceType: "community",
+      addedBy: "imp_l",
+    });
+    asked = openLibrary([], { name: "From Wikidata", n: "9" });
+    const result = await bring("imp_l", [
+      read("Words of Radiance (The Stormlight Archive, #2)", "Brandon Sanderson"),
+      read("Edgedancer (The Stormlight Archive, #2.5)", "Brandon Sanderson"),
+      read("Mort (Discworld, #4; Death, #1)", "Terry Pratchett"),
+      read("Candide (Penguin Classics)", "Voltaire"),
+    ]);
+    expect(result).toEqual({ ...NONE, done: 4, kept: 4 });
+    const mine = (await copies("imp_l")).map((c) => c.book);
+    expect(mine).toHaveLength(4);
+    const kept = (title: string) => {
+      const book = mine.find((b) => b.title === title);
+      return book && { name: book.seriesName, order: book.seriesOrder };
+    };
+    expect(kept("Edgedancer")).toEqual({ name: "The Stormlight Archive", order: 2.5 });
+    expect(kept("Mort")).toEqual({ name: "Discworld", order: 4 });
+    expect(kept("Candide (Penguin Classics)")).toEqual({ name: null, order: null });
+    // The book kept before is the same book, left as it was.
+    expect(mine.find((b) => b.id === "old")?.seriesName).toBeNull();
+    expect(asked).toHaveLength(0);
   });
 });

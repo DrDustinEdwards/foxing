@@ -2,7 +2,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { useMyBook, useShelves } from "@foxing/client";
-import { bookDate } from "@foxing/client/book-date";
+import { bookDate, seriesText } from "@foxing/client/book-date";
 import { readingTime, WORDS_PER_MINUTE } from "@foxing/client/read-words";
 import { catalogRepo, type Db, finishedChapterIds, views } from "@foxing/core";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -149,6 +149,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         coverUrl: book.coverUrl,
         publicationYear: book.publicationYear,
         yearLabel: book.yearLabel,
+        series: seriesText(book),
         language: book.language,
         wordCount: book.wordCount,
         pageCount: book.pageCount,
@@ -245,6 +246,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                       book.author
                     )}
                   </p>
+                  {book.series ? <p className="fx-book-detail-text">{book.series}</p> : null}
                   <p className="fx-book-detail-text">
                     {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
                     {book.yearLabel

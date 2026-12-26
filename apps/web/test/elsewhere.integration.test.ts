@@ -424,4 +424,55 @@ describe("books Foxing does not carry, from Open Library", () => {
     expect((await add("el_a", unknown)).status).toBe(404);
     expect(await db().select().from(schema.books)).toHaveLength(1);
   });
+
+  it("gives a shared book its series from Wikidata, and none when Wikidata has none or is down", async () => {
+    await seedUser("el_a");
+    const body = { key: "OL893414W", status: "want" };
+    const series = async () => {
+      const [book] = await db().select().from(schema.books).where(eq(schema.books.title, "Dune"));
+      return { name: book.seriesName, order: book.seriesOrder };
+    };
+
+    // Wikidata failing does not fail the add: the book is made with no series.
+    let asked = openLibrary([dune], "down");
+    expect((await add("el_a", body)).status).toBe(201);
+    expect(await series()).toEqual({ name: null, order: null });
+    const wikidata = asked.filter((a) => a.url.startsWith("https://query.wikidata.org/sparql?"));
+    expect(wikidata).toHaveLength(1);
+    // The book is asked for by its Open Library key, by an app that says who it is.
+    expect(decodeURIComponent(wikidata[0].url)).toContain('wdt:P648 "OL893414W"; p:P179');
+    expect(wikidata[0].agent).toMatch(/^Foxing\/.*hello@foxing\.app/);
+
+    // A book with no series yet is asked about again when the next reader adds it.
+    openLibrary([dune]);
+    await add("el_a", body);
+    expect(await series()).toEqual({ name: null, order: null });
+    asked = openLibrary([dune], { name: " Dune ", n: "1" });
+    await add("el_a", body);
+    expect(await series()).toEqual({ name: "Dune", order: 1 });
+    // Its page says so, and a book with its series is not asked about again.
+    const page = await json<{ book: { seriesName: string; seriesOrder: number } }>(
+      callApi(testApi(), "/books/dune-herbert"),
+    );
+    expect(page.book).toMatchObject({ seriesName: "Dune", seriesOrder: 1 });
+    asked = openLibrary([dune], { name: "Another" });
+    await add("el_a", body);
+    expect(await series()).toEqual({ name: "Dune", order: 1 });
+    expect(asked.filter((a) => a.url.includes("wikidata"))).toHaveLength(0);
+  });
+
+  it("keeps a series with no place in it, and not one whose name is not allowed", async () => {
+    await seedUser("el_a");
+    const named = async (name: string, doc: Doc) => {
+      openLibrary([doc], { name, n: "first" });
+      await add("el_a", { key: doc.key.slice(7), status: "want" });
+      const [book] = await db()
+        .select()
+        .from(schema.books)
+        .where(eq(schema.books.title, doc.title));
+      return { name: book.seriesName, order: book.seriesOrder };
+    };
+    expect(await named("Dune Chronicles", dune)).toEqual({ name: "Dune Chronicles", order: null });
+    expect(await named(`The ${BLOCKED[0]} Cycle`, tomLake)).toEqual({ name: null, order: null });
+  });
 });

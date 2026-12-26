@@ -91,7 +91,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["library", "shelves/:id"],
       },
       {
-        text: "Bring your Goodreads or StoryGraph shelves with you, covers and page counts included",
+        text: "Bring your Goodreads or StoryGraph shelves with you, with covers, page counts, and series",
         pages: ["import"],
       },
       {

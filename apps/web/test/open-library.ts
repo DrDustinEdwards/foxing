@@ -1,4 +1,4 @@
-// Open Library as the suites know it, in place of the network: no test asks the real one.
+// Open Library and Wikidata as the suites know them, in place of the network: no test asks the real ones.
 import { vi } from "vitest";
 
 export type Doc = {
@@ -25,10 +25,10 @@ const png = new Uint8Array(2048);
 png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /**
- * A search answers `docs`, a work's own key or one of its ISBNs answers that work, and a cover is a picture. Every address asked
- * is returned, in order.
+ * A search answers `docs`, a work's own key or one of its ISBNs answers that work, and a cover is a picture. Wikidata answers
+ * `series` for every work, nothing without one, and an error when it is "down". Every address asked is returned, in order.
  */
-export function openLibrary(docs: Doc[]) {
+export function openLibrary(docs: Doc[], series?: { name: string; n?: string } | "down") {
   const asked: { url: string; agent: string | null }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -36,6 +36,17 @@ export function openLibrary(docs: Doc[]) {
       const url = new URL(address);
       asked.push({ url: address, agent: new Headers(init?.headers).get("User-Agent") });
       if (url.host === "covers.openlibrary.org") return new Response(png);
+      if (url.host === "query.wikidata.org") {
+        if (series === "down") return new Response("down", { status: 503 });
+        const part = series && {
+          name: { "xml:lang": "en", type: "literal", value: series.name },
+          ...(series.n && { n: { type: "literal", value: series.n } }),
+        };
+        return Response.json({
+          head: { vars: ["name", "n"] },
+          results: { bindings: part ? [part] : [] },
+        });
+      }
       if (url.host !== "openlibrary.org") return Response.json({});
       if (url.pathname.startsWith("/works/"))
         return Response.json({ description: { value: " A summer in a cherry orchard. " } });
