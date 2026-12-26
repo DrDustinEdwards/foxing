@@ -42,8 +42,8 @@ export const NOT_OPEN: NotOpen[] = [
   { text: "Saved words", needs: "The phone app, which fills the list", pages: ["vocabulary"] },
   // Opening it also takes the store's address in apps/web/app/routes/extension.tsx.
   {
-    text: "The Chrome extension: your own ebooks in Chrome, tags on store pages, and books and quotes sent to Foxing",
-    needs: "Its listing in the Chrome Web Store (apps/web/extension/CHROMEWEBSTORE.md)",
+    text: "The Chrome extension",
+    needs: "Its Chrome Web Store listing",
     pages: ["extension"],
   },
   {

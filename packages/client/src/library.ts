@@ -104,9 +104,10 @@ export function useKeepOwnCopy(onKept?: () => void) {
   const api = useApi();
   return useWrite<OwnCopy, W.ImportShelfResult>({
     write: async ({ clubId, ...row }) => {
+      // A club that is not named is left out of what is sent.
       const result = await api.post<W.ImportShelfResult>("/library/import", {
         rows: [row],
-        ...(clubId ? { clubId } : {}),
+        clubId,
       });
       const problem = ownCopyProblem(result, !!clubId);
       if (problem) throw new ApiError(422, "not_kept", problem);
