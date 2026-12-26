@@ -54,6 +54,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Search by title, author, or character, even with the author misspelled",
         pages: ["search"],
       },
+      {
+        text: "Search finds books Foxing does not carry too, with their covers, and one tap puts one on your shelf",
+        pages: ["search"],
+      },
       { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
         text: "Award winners and celebrity club picks",

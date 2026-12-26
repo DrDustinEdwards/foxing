@@ -18,6 +18,7 @@ export * as bookForum from "./book-forum";
 export * as clubShelf from "./club-shelf";
 export * as invites from "./invites";
 export * as postPhotos from "./post-photos";
+export * as covers from "./covers";
 export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";
 export {
@@ -66,6 +67,7 @@ export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
 export { importShelf } from "./shelf-import";
+export { findElsewhere, shelveElsewhere } from "./elsewhere";
 export * from "./read-gate";
 export { bookFile } from "./book-file";
 export * as dictionaryDomain from "./dictionary";

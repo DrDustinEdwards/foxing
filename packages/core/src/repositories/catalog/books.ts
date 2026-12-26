@@ -205,13 +205,15 @@ export async function getBookById(
   return rows[0] ?? null;
 }
 
-export async function getBooksByIds(db: Db, ids: string[]): Promise<BookCard[]> {
+/** `shared` also gives the community books among them, which Foxing holds no text for. */
+export async function getBooksByIds(db: Db, ids: string[], shared = false): Promise<BookCard[]> {
   if (ids.length === 0) return [];
+  const held = eq(books.sourceType, "catalog");
   // A reading list can hold more books than one D1 statement may bind, so the ids go as one JSON parameter.
   const rows = await db
     .select(CARD_COLUMNS)
     .from(books)
-    .where(and(inList(books.id, ids), eq(books.sourceType, "catalog")));
+    .where(and(inList(books.id, ids), shared ? or(held, eq(books.source, "community")) : held));
   const byId = new Map(rows.map((r) => [r.id, toCard(r)]));
   return ids.map((id) => byId.get(id)).filter((b): b is BookCard => !!b);
 }
