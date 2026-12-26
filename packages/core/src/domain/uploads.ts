@@ -3,9 +3,9 @@
 // every other read that shows a book to somebody carries `visibleTo` (repositories/catalog/books.ts). It has no epub_url until its
 // files are ready, so nothing can open it before.
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { UPLOAD_MAX_BYTES, UPLOAD_TOO_BIG } from "@foxing/types";
+import { UPLOAD_MAX_BYTES, UPLOAD_STORAGE_BYTES, UPLOAD_TOO_BIG } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { and, asc, count, eq, lt } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { inList, type Db } from "../db";
 import * as libraryRepo from "../repositories/library";
 import { bookChapters, books } from "../schema";
@@ -26,7 +26,6 @@ import { BookFileError, DRM, openZip, UNREADABLE, type Zip, type ZipSource } fro
 
 const MB = 1024 * 1024;
 const UNPACK_LIMITS = { files: 5000, fileBytes: 50 * MB, totalBytes: 200 * MB };
-const UPLOAD_LIMIT = 50;
 const PUTS_AT_ONCE = 6; // Cloudflare's limit on open connections
 // A run holds its book this long from the row's updated_at; past it, the run is dead and the sweep starts the book again.
 const HOLD_MS = 4.5 * 60_000;
@@ -61,12 +60,14 @@ export async function addUpload(
   file: { size: number; body: ReadableStream<Uint8Array> },
 ): Promise<W.UploadItem> {
   if (file.size > UPLOAD_MAX_BYTES) throw domainErrors.validation(UPLOAD_TOO_BIG);
-  const [{ n }] = await db
-    .select({ n: count() })
+  const [{ used }] = await db
+    .select({ used: sql<number>`coalesce(sum(${books.fileBytes}), 0)` })
     .from(books)
-    .where(and(eq(books.addedBy, userId), eq(books.sourceType, "upload")));
-  if (n >= UPLOAD_LIMIT)
-    throw domainErrors.conflict(`You can keep ${UPLOAD_LIMIT} uploaded books. Remove one first.`);
+    .where(uploadsOf(userId));
+  if (used + file.size > UPLOAD_STORAGE_BYTES)
+    throw domainErrors.conflict(
+      `Your own books can take ${UPLOAD_STORAGE_BYTES / 1024 ** 3} GB, and this one would go past it. Remove one first.`,
+    );
 
   const slug = bookSlug("u");
   await bucket.put(
@@ -86,6 +87,7 @@ export async function addUpload(
         language: "en",
         addedBy: userId,
         fileStatus: "preparing",
+        fileBytes: file.size,
       })
       .returning({ id: books.id, createdAt: books.createdAt });
     await libraryRepo.upsertStatus(db, userId, book.id, "reading"); // no feed event: the book is private
@@ -113,8 +115,9 @@ export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Pr
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")));
   if (!book) return;
   let manifest: ExplodeResult["manifest"];
+  let fileBytes: number;
   try {
-    manifest = await writeBookFiles(bucket, `reader/${book.slug}`);
+    ({ manifest, fileBytes } = await writeBookFiles(bucket, `reader/${book.slug}`));
   } catch (err) {
     if (await clearIfRemoved(db, bucket, bookId, book.slug)) return;
     if (err instanceof StorageError) throw err;
@@ -137,6 +140,7 @@ export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Pr
       language: language.slice(0, 12),
       epubUrl: `reader/${book.slug}/manifest.json`,
       fileStatus: "ready",
+      fileBytes,
       updatedAt: new Date(),
     })
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")))
@@ -159,7 +163,7 @@ async function clearIfRemoved(
 async function writeBookFiles(
   bucket: R2Bucket,
   folder: string,
-): Promise<ExplodeResult["manifest"]> {
+): Promise<{ manifest: ExplodeResult["manifest"]; fileBytes: number }> {
   const original = `${folder}/${ORIGINAL_FILE}`;
   const stored = await storage(bucket.head(original));
   if (!stored) throw new StorageError("the uploaded file is missing");
@@ -178,8 +182,10 @@ async function writeBookFiles(
   if (!kindle) await refuseDrm(zip);
 
   const pending = new Set<Promise<unknown>>();
+  let fileBytes = stored.size;
   const put: PutFile = async (path, size, chunks) => {
     const key = `${folder}/${path}`;
+    fileBytes += size;
     if (size > HELD_BYTES) return putStream(bucket, key, size, chunks);
     const held: Uint8Array[] = [];
     for await (const chunk of chunks) held.push(chunk);
@@ -200,7 +206,7 @@ async function writeBookFiles(
         bucket.put(`${folder}/manifest.json`, JSON.stringify(manifest)),
       ]),
     );
-    return manifest;
+    return { manifest, fileBytes };
   } finally {
     await Promise.allSettled(pending); // nothing may land after a failed book's files are deleted
   }
@@ -235,7 +241,7 @@ async function failUpload(
 ): Promise<void> {
   const [failed] = await db
     .update(books)
-    .set({ fileStatus: "failed", fileProblem: problem, updatedAt: new Date() })
+    .set({ fileStatus: "failed", fileProblem: problem, fileBytes: 0, updatedAt: new Date() })
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")))
     .returning({ slug: books.slug });
   if (failed) await deleteFiles(bucket, failed.slug);

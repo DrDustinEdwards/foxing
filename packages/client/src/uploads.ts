@@ -3,6 +3,7 @@
 import {
   type LibraryEntry,
   UPLOAD_MAX_BYTES,
+  UPLOAD_STORAGE_BYTES,
   UPLOAD_TOO_BIG,
   type UploadItem,
 } from "@foxing/types";
@@ -15,7 +16,7 @@ import { useWrite } from "./query";
 
 export const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
 export const UPLOAD_LABEL = "Add your own book";
-export const UPLOAD_HINT = `A DRM-free EPUB or Kindle file (MOBI or AZW3), up to ${UPLOAD_MAX_BYTES / 1024 / 1024} MB. It stays private to you.`;
+export const UPLOAD_HINT = `A DRM-free EPUB or Kindle file (MOBI or AZW3), up to ${UPLOAD_MAX_BYTES / 1024 / 1024} MB. It stays private to you, and your own books can take ${UPLOAD_STORAGE_BYTES / 1024 ** 3} GB.`;
 export const UPLOAD_REMOVE = {
   label: "Remove upload",
   title: (book: string) => `Remove ${book}?`,

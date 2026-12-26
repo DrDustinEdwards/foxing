@@ -58,6 +58,8 @@ export const books = sqliteTable(
     // An upload or an imported release being unpacked; null when nothing had to be.
     fileStatus: text("file_status"), // preparing | ready | failed
     fileProblem: text("file_problem"),
+    // What an upload takes in storage: the file as it came, then that and the files made from it.
+    fileBytes: integer("file_bytes"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
