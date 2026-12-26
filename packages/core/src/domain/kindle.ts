@@ -5,6 +5,7 @@
 // Every place in the text is a byte offset, so the text is held as one character a byte (latin1) until a page is written out.
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { decodeHTML } from "entities";
+import { byteText, textBytes, utf8ByteText } from "./byte-text";
 import {
   contentsLinks,
   EXTENSIONS,
@@ -37,12 +38,9 @@ const MAX_TAGS = 64;
 const MAX_LABEL_BYTES = 1024;
 const MAX_FIELDS = 1000;
 
-const latin1 = (bytes: Uint8Array) =>
-  Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
-
 /** Whether the file says it is a Kindle book, or one of Amazon's locked kind, which is refused here. */
 export async function isKindle(source: ZipSource): Promise<boolean> {
-  const head = latin1(await source.read(0, Math.min(68, source.size)));
+  const head = byteText(await source.read(0, Math.min(68, source.size)));
   if (head.startsWith("\xeaDRMION")) throw new BookFileError(DRM);
   return head.slice(60) === "BOOKMOBI";
 }
@@ -83,7 +81,7 @@ export async function openKindle(source: ZipSource, limits?: ZipLimits): Promise
     if (size > MAX_TEXT_BYTES) throw new BookFileError(TOO_LARGE);
     parts.push(part);
   }
-  const text = Buffer.concat(parts).toString("latin1");
+  const text = parts.map(byteText).join("");
   const words = new TextDecoder(head.charset);
   const index = (n: number) => readIndex((i) => record(base + n + i), words);
   const contents = head.contents === NONE ? [] : contentsLinks(await index(head.contents));
@@ -95,7 +93,7 @@ export async function openKindle(source: ZipSource, limits?: ZipLimits): Promise
   >();
   for (let at = firstPicture; at < total; at++) {
     const { offset, length } = place(at);
-    const type = pictureType(latin1(await bytes(offset, Math.min(4, length))));
+    const type = pictureType(byteText(await bytes(offset, Math.min(4, length))));
     const n = at - firstPicture + 1;
     if (type) pictures.set(n, { name: `picture-${n}.${EXTENSIONS[type]}`, type, offset, length });
   }
@@ -134,16 +132,15 @@ export async function openKindle(source: ZipSource, limits?: ZipLimits): Promise
   items.push(`<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`);
   const field = (tag: number) =>
     escapeHtml((extra.get(tag) ?? []).map((v) => decodeHTML(words.decode(v))).join(", "));
-  const utf8 = (s: string) => Buffer.from(s).toString("latin1");
   made.set(
     "toc.ncx",
-    utf8(
+    utf8ByteText(
       `${XML}<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${toc.map((l, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(l.title)}</text></navLabel><content src="${l.href}"/></navPoint>`).join("")}</navMap></ncx>`,
     ),
   );
   made.set(
     "book.opf",
-    utf8(
+    utf8ByteText(
       `${XML}<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:kindle:${head.id}</dc:identifier><dc:title>${field(503) || escapeHtml(words.decode(head.title))}</dc:title><dc:creator>${field(100)}</dc:creator><dc:language>${field(524) || "en"}</dc:language></metadata><manifest>${items.join("")}</manifest><spine toc="ncx">${spine.join("")}</spine></package>`,
     ),
   );
@@ -159,7 +156,7 @@ export async function openKindle(source: ZipSource, limits?: ZipLimits): Promise
     entries,
     async *read({ name, offset, size: length }) {
       const file = made.get(name);
-      yield file === undefined ? await bytes(offset, length) : Buffer.from(file, "latin1");
+      yield file === undefined ? await bytes(offset, length) : textBytes(file);
     },
   };
 }
@@ -177,7 +174,7 @@ function readHead(record: Uint8Array) {
   const packing = u16(record, 0);
   if (packing === 17480)
     throw new BookFileError("This Kindle file is packed in a way Foxing cannot open yet.");
-  if ((packing !== 1 && packing !== 2) || latin1(record.subarray(16, 20)) !== "MOBI")
+  if ((packing !== 1 && packing !== 2) || byteText(record.subarray(16, 20)) !== "MOBI")
     throw new BookFileError(UNREADABLE);
   const length = u32(record, 20);
   const has = (at: number, none: number) => (at + 4 <= 16 + length ? u32(record, at) : none);
@@ -254,7 +251,7 @@ async function readIndex(
   words: TextDecoder,
 ): Promise<IndexEntry[]> {
   const head = await record(0);
-  if (latin1(head.subarray(0, 4)) !== "INDX") throw new BookFileError(UNREADABLE);
+  if (byteText(head.subarray(0, 4)) !== "INDX") throw new BookFileError(UNREADABLE);
   const count = u32(head, 24);
   const labels: Uint8Array[] = [];
   for (let i = 0; i < u32(head, 52); i++) labels.push(await record(1 + count + i));
@@ -307,7 +304,7 @@ async function readIndex(
         }
         tags.set(tag, read);
       }
-      entries.push({ name: latin1(data.subarray(at + 1, control)), tags, label });
+      entries.push({ name: byteText(data.subarray(at + 1, control)), tags, label });
     }
   }
   return entries;

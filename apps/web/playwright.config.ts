@@ -22,7 +22,12 @@ export default defineConfig({
     { name: "setup", testMatch: "**/auth.setup.ts" },
     { name: "setup-plus", testMatch: "**/auth-plus.setup.ts" },
     { name: "setup-social", testMatch: "**/auth-social.setup.ts" },
-    { name: "public", testIgnore: ["**/authed*/**", "**/onboarding-flow.spec.ts"] },
+    {
+      name: "public",
+      testIgnore: ["**/authed*/**", "**/extension/**", "**/onboarding-flow.spec.ts"],
+    },
+    // The Chrome extension, built first (`npm run build:extension`), in a browser of its own.
+    { name: "extension", testDir: "./e2e/extension" },
     { name: "onboarding", testMatch: "**/onboarding-flow.spec.ts" },
     {
       name: "authed",

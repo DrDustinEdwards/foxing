@@ -17,7 +17,8 @@
     "./billing/config": "./src/billing/config.ts",
     "./origins": "./src/origins.ts",
     "./catalog-buckets": "./src/catalog-buckets.ts",
-    "./chapter-title-style": "./src/domain/chapter-title-style.ts"
+    "./chapter-title-style": "./src/domain/chapter-title-style.ts",
+    "./book-open": "./src/domain/book-open.ts"
   },
   "scripts": {
     "test": "vitest run",

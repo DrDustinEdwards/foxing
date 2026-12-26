@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Foxing: Ebook Reader and Book Club Tools",
+  "short_name": "Foxing",
+  "version": "1.0.0",
+  "description": "Read EPUB and Kindle books in Chrome, keep highlights and notes, and send any book you find to your Foxing shelf or book club.",
+  "minimum_chrome_version": "121",
+  "permissions": ["unlimitedStorage"],
+  "action": {
+    "default_title": "Open Foxing",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "host_permissions": ["https://foxing.app/*"]
+}
