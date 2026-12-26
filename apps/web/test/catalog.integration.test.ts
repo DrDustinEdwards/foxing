@@ -77,6 +77,13 @@ describe("catalog search", () => {
     expect(res.books[0]?.slug).toBe("the-brothers-karamazov-dostoyevsky");
   });
 
+  it("keeps the closest books to one short list, however many share letters with the query", async () => {
+    for (let i = 0; i < 12; i++) await seedBook(`gothic-${i}`, { title: `Gothic Tales ${i}` });
+    const res = await catalogRepo.searchCatalog(db(), "Gothik", { page: 2 });
+    expect(res).toMatchObject({ fuzzy: true, total: 8, page: 1, pageCount: 1 });
+    expect(res.books).toHaveLength(8);
+  });
+
   it("finds a title by a word too short for the index, and clamps a page past the end", async () => {
     await seedBook("oz", { title: "The Wizard of Oz", author: "L. Frank Baum" });
     const oz = await catalogRepo.searchCatalog(db(), "Oz", { page: 9 });
