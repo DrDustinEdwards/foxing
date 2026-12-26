@@ -28,8 +28,8 @@ const NAV_ANCHORS = [
 const SHOPS = [
   {
     name: "Bookshop.org",
-    href: "https://bookshop.org/lists/drm-free-ebooks",
-    text: "keeps a list of ebooks without a copy lock, and your purchase supports local bookstores.",
+    href: "https://bookshop.org/ebooks",
+    text: "marks its unlocked ebooks DRM-free, and your purchase supports local bookstores.",
   },
   {
     name: "Smashwords",
