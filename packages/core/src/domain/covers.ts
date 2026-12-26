@@ -8,8 +8,12 @@ import { photoKind } from "./post-photos";
 /** Who is asking: Open Library asks each app to name itself and a contact (openlibrary.org/developers/api). */
 const USER_AGENT = "Foxing/1.0 (https://foxing.app; hello@foxing.app)";
 
-const get = (url: string, ms = 8000) =>
-  fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(ms) });
+/** One ask, tried once more inside the same time limit when the connection drops, as Open Library's sometimes does. */
+const get = (url: string, ms = 8000) => {
+  const signal = AbortSignal.timeout(ms);
+  const ask = () => fetch(url, { headers: { "User-Agent": USER_AGENT }, signal });
+  return ask().catch((error: unknown) => (signal.aborted ? Promise.reject(error) : ask()));
+};
 
 /** A catalog's answer, or null, logged by host alone since the address may carry a key. */
 export async function getJson<T>(url: string, ms?: number): Promise<T | null> {

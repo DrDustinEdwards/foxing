@@ -3,6 +3,7 @@
 import { useElsewhere, useShelveElsewhere } from "@foxing/client";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { Link } from "capsomer/react/link";
+import { useState } from "react";
 import { useNavigate, useRouteLoaderData } from "react-router";
 import { BookFace, BookGrid } from "~/components/book-card";
 import { bookHref } from "~/lib/book-href";
@@ -14,6 +15,7 @@ export function MoreBooks({ q }: { q: string }) {
   const navigate = useNavigate();
   const found = useElsewhere(q);
   const shelve = useShelveElsewhere((slug) => void navigate(bookHref(slug)));
+  const [adding, setAdding] = useState("");
 
   if (found.isPending)
     return (
@@ -59,9 +61,12 @@ export function MoreBooks({ q }: { q: string }) {
                 data-size="sm"
                 disabled={shelve.pending}
                 aria-label={`Add ${book.title} to my shelf`}
-                onClick={() => shelve.fire({ key: book.key })}
+                onClick={() => {
+                  setAdding(book.key);
+                  shelve.fire({ key: book.key });
+                }}
               >
-                Add to my shelf
+                {shelve.pending && adding === book.key ? "Adding..." : "Add to my shelf"}
               </button>
             ) : null}
           </BookFace>

@@ -6,7 +6,7 @@ import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import type { EventActor } from "../events";
 import { communityBook, inCatalog } from "../repositories/catalog";
-import { books } from "../schema";
+import { books, userBooks } from "../schema";
 import { coverSources, getJson, openLibraryCover, storeCover } from "./covers";
 import { DomainError, domainErrors } from "./errors";
 import { changeBookStatus } from "./library";
@@ -116,6 +116,11 @@ export async function shelveElsewhere(
         .set({ coverUrl })
         .where(and(eq(books.id, book.id), isNull(books.coverUrl)));
   }
-  await changeBookStatus(db, actor, book.id, status);
+  // A book already on the reader's shelf keeps the status it has there.
+  const [shelved] = await db
+    .select({ id: userBooks.id })
+    .from(userBooks)
+    .where(and(eq(userBooks.userId, actor.userId), eq(userBooks.bookId, book.id)));
+  if (!shelved) await changeBookStatus(db, actor, book.id, status);
   return { slug: book.slug };
 }

@@ -136,15 +136,27 @@ describe("books Foxing does not carry, from Open Library", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
-        throw new Error("timed out");
+        throw new Error("connection reset");
       }),
     );
     expect(await json(find("anything"))).toEqual({ books: [] });
     expect(await env.APP_KV.get("elsewhere:anything")).toBeNull();
+    // A dropped connection is tried once more, and no further.
+    expect(fetch).toHaveBeenCalledTimes(2);
 
     // One letter is no search.
     expect(await json(find("a"))).toEqual({ books: [] });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    // A search whose first ask drops is answered by the second.
+    const asked = openLibrary([tomLake]);
+    const answers = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementationOnce(async (...args) => {
+      await answers(...args);
+      throw new Error("connection reset");
+    });
+    expect((await json<{ books: unknown[] }>(find("tom lake"))).books).toHaveLength(1);
+    expect(asked).toHaveLength(2);
   });
 
   it("makes one community book with its cover, shelves it, and a second reader shares it", async () => {
@@ -195,6 +207,17 @@ describe("books Foxing does not carry, from Open Library", () => {
       { userId: "el_a", bookId: book.id, status: "reading" },
       { userId: "el_b", bookId: book.id, status: "want" },
     ]);
+    // A book already on the shelf keeps its status: the button sends "want" for every book.
+    for (const status of ["reading", "finished"] as const) {
+      await db()
+        .update(schema.userBooks)
+        .set({ status })
+        .where(eq(schema.userBooks.userId, "el_a"));
+      expect(await json(add("el_a", { key: "OL31098954W", status: "want" }))).toEqual({
+        slug: "tom-lake-patchett",
+      });
+      expect((await shelved()).find((s) => s.userId === "el_a")?.status).toBe(status);
+    }
     // The cover is fetched once.
     expect(asked.filter((a) => a.url.includes("covers.openlibrary.org"))).toHaveLength(covers);
   });
