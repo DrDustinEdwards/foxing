@@ -380,14 +380,14 @@ const scenarios = {
     check("a donation is paid", (await orderOf("fay", give.orderId)).status === "paid");
   },
 
-  /** Foxing Plus: the trial starts, Stripe's billing pages open, and deleting the account removes the Stripe customer. */
+  /** Foxing Plus: the first payment is taken, Stripe's billing pages open, and deleting the account removes the Stripe customer. */
   async plus() {
     const { url } = await must("hal", "POST", "/billing/checkout", { plan: "monthly" });
     await pay(url);
     await eventsUntil("customer.subscription.created");
     const me = await must("hal", "GET", "/me");
     check(
-      "a started trial makes the reader Plus",
+      "a paid subscription makes the reader Plus",
       me.profile?.subscriptionTier === "plus",
       me.profile?.subscriptionTier,
     );

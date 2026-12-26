@@ -91,7 +91,6 @@ describe("the Stripe client", () => {
   };
   const session = {
     orderId: "o_1",
-    trialDays: null,
     customerEmail: "reader@example.com",
     clientReferenceId: "user_1",
     existingCustomerId: null,
@@ -137,11 +136,11 @@ describe("the Stripe client", () => {
     expect(fields.has("line_items[0][price_data][recurring][interval]")).toBe(false);
   });
 
-  it("opens a subscription checkout for a monthly seat and for Plus, with the trial only when given", async () => {
+  it("opens a subscription checkout for a monthly seat and for Plus, with no free trial", async () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
     const monthly = { ...line, interval: "month" as const };
     await client.createCheckoutSession({ ...session, line: monthly, existingCustomerId: "cus_1" });
-    await client.createCheckoutSession({ ...session, line: { priceId: "price_m" }, trialDays: 7 });
+    await client.createCheckoutSession({ ...session, line: { priceId: "price_m" } });
     const [seat, plus] = sent.map((s) => Object.fromEntries(new URLSearchParams(s.body)));
     expect(seat).toMatchObject({
       mode: "subscription",
@@ -154,8 +153,8 @@ describe("the Stripe client", () => {
     expect(plus).toMatchObject({
       mode: "subscription",
       "line_items[0][price]": "price_m",
-      "subscription_data[trial_period_days]": "7",
     });
+    expect(plus).not.toHaveProperty("subscription_data[trial_period_days]");
   });
 
   it("reads a payment's card fee from its charge, null until Stripe has written it", async () => {

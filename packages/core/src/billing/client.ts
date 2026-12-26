@@ -24,8 +24,6 @@ type BillingCheckoutArgs = {
   /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
   orderId: string;
   line: CheckoutLine;
-  /** Free days before the first charge; Plus only, for a reader who has never subscribed. */
-  trialDays: number | null;
   customerEmail: string;
   clientReferenceId: string;
   existingCustomerId: string | null;
@@ -88,7 +86,7 @@ export interface BillingClient extends ConnectClient {
     customerId: string,
     subscriptionIds: string[],
   ): Promise<{ paid: number; owed: number }>;
-  /** Whether the subscription has ever been paid any money: a trial's free first invoice is not that. */
+  /** Whether the subscription has ever been paid any money: a free first invoice (a store's or an old trial's) is not that. */
   hasPaid(subscriptionId: string): Promise<boolean>;
   /** Accepts a dispute as lost, with no evidence sent. It cannot be undone. One already closed is left as it is. */
   closeDispute(disputeId: string): Promise<void>;
@@ -213,12 +211,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           ],
           metadata,
           ...(recurring
-            ? {
-                subscription_data: {
-                  metadata,
-                  ...(a.trialDays ? { trial_period_days: a.trialDays } : {}),
-                },
-              }
+            ? { subscription_data: { metadata } }
             : // One customer per reader, so a seat bought once and Plus share the reader's billing page.
               {
                 payment_intent_data: { metadata },

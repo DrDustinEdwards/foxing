@@ -21,7 +21,7 @@ test.describe("Plus offer (signed in, free tier)", () => {
     await upgrade.click();
     await expect(page.getByRole("dialog", { name: /foxing plus/i })).toBeVisible();
     await expectNoSeriousViolations(page);
-    await page.getByRole("button", { name: /start free .* trial/i }).click();
+    await page.getByRole("button", { name: /subscribe to plus/i }).click();
     await page.waitForURL((url) => url.hostname === "checkout.stripe.com");
   });
 });

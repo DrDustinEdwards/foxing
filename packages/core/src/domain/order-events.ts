@@ -28,7 +28,7 @@ import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep 
 
 /**
  * The five-minute job. After the money is moved, a subscription whose card is still failing is ended before it would be charged for
- * a second month or year, and one that has never been paid (a Plus trial whose first charge failed) is ended at once. Stripe is
+ * a second month or year, and one that has never been paid (its first charge failed) is ended at once. Stripe is
  * read again first and decides: a card that has paid since is left alone, and so is one Stripe says was paid before, whose
  * payments were never written down here. Ending cancels what is still owed, so nothing can be paid for it.
  */

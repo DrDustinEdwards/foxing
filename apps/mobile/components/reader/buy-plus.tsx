@@ -2,7 +2,6 @@
 // phone. Where the store does not sell it in the app, that is said.
 import { webPage } from "@/lib/web-url";
 import { keys, useMe } from "@foxing/client";
-import { TRIAL_DAYS } from "@foxing/core/billing/config";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
@@ -22,10 +21,6 @@ import { useAdult } from "@/lib/store-age";
 import { useStorePurchase } from "@/lib/store-buy";
 
 const PLANS = { yearly: "a year", monthly: "a month" } as const;
-
-/** Whether the store gives this product's first days free: Apple as its opening offer, Google as a phase of the plan. */
-const hasTrial = (p: PurchasesStoreProduct) =>
-  p.introPrice?.price === 0 || !!p.defaultOption?.freePhase;
 
 export function BuyPlus({ onBought }: { onBought: () => void }) {
   const colors = useColors();
@@ -127,9 +122,6 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
           <Line tone="crit">{`${STORE_NAME_FIRST} did not send its prices.`}</Line>
           <Button quiet label="Try again" onPress={() => void store.refetch()} />
         </>
-      ) : null}
-      {offered.some(({ product }) => hasTrial(product)) ? (
-        <Line tone="dim">{`The first ${TRIAL_DAYS} days are free if you are new to Plus.`}</Line>
       ) : null}
       {offered.length > 0 ? (
         <Line tone="dim" style={{ textAlign: "center" }}>
