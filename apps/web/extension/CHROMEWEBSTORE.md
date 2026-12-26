@@ -12,7 +12,7 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 
 **Description**
 
-Just finish the foxing book.
+Just Finish the Foxing Book
 
 Read your own ebooks in Chrome, and send the books and quotes you find to Foxing.
 
