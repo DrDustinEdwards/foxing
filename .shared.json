@@ -22,9 +22,7 @@
     ],
     "skip": ["packages/core/migrations/**"]
   },
-  "tokens": {
-    "--dim": "Foxing keeps its own look on its own domain (Dustin 2026-10-26)"
-  },
+  "tokens": {},
   "copies": {
     "apps/mobile/lib/epub-content.ts": "htmlToText here keeps a line break after each block, which the reader's text-to-speech splits sentences on; Prelum's htmlToText flattens all white space to one space"
   }

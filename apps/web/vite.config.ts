@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
           groups: [
             {
               name: "shared",
-              test: /(hooks\.react|theme-server|status\.react|sign-in-path|trusted-html|site-helpers\/text|render\/format)\.m?js$|\/app\/lib\/dates\.ts$/,
+              test: /(hooks\.react|theme-server|status\.react|sign-in-path|trusted-html|site-helpers\/text|render\/format)\.m?js$/,
             },
           ],
         },
