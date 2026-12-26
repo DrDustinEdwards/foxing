@@ -1,6 +1,7 @@
 // changeBookStatus is the single write path for shelf status: it upserts user_books AND emits the events (reading -> started_book,
 // finished -> finished_book + books_finished streak total + goal_met), on the core write path so web and mobile feeds stay in parity.
 import { dayKey } from "@dustinedwards/site-runtime/time";
+import type { LogProgressInput } from "@foxing/types";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { emit, type EventActor } from "../events";
@@ -8,6 +9,7 @@ import { getBookById } from "../repositories/catalog";
 import * as goalsRepo from "../repositories/goals";
 import * as libraryRepo from "../repositories/library";
 import * as profilesRepo from "../repositories/profiles";
+import { openTripPct } from "../repositories/read-throughs";
 import { DAY_MS } from "../time";
 import { domainErrors } from "./errors";
 import { knownZone } from "./push";
@@ -58,6 +60,63 @@ export async function changeBookStatus(
   await announceStatus(db, actor, bookId, status, before);
 
   return row;
+}
+
+/**
+ * Where a reader says they are in a book Foxing holds no text for: a page of their copy, a percent, or the minutes of an audiobook
+ * they have listened to. It moves the shelf row as the reader's own place does (upsertProgress), counts the pages since the last
+ * time as a reading session, so the streak and the week's pages take it, and shelves the book as finished at its end.
+ */
+export async function logProgress(
+  db: Db,
+  actor: EventActor,
+  bookId: string,
+  { page, percent, minutes, ...copy }: LogProgressInput,
+): Promise<void> {
+  const { userId } = actor;
+  const [book, shelved] = await Promise.all([
+    getBookById(db, bookId, userId),
+    libraryRepo.getUserBook(db, userId, bookId),
+  ]);
+  if (!book || !shelved) throw domainErrors.notFound("Book not found.");
+  // A book with its text here is read here, and the reader's page turns keep its place.
+  if (book.sourceType !== "community")
+    throw domainErrors.conflict("Foxing keeps your place in this book as you read it.");
+
+  const own = { ...shelved, ...copy };
+  const pages = own.pageCountOverride ?? book.pageCount;
+  const [at, of] =
+    minutes !== undefined ? [minutes, own.audioMinutes] : page !== undefined ? [page, pages] : [];
+  if (at !== undefined && !of)
+    throw domainErrors.validation(
+      minutes === undefined
+        ? "Say how many pages your copy has first."
+        : "Say how long the audiobook is first.",
+    );
+  if (at !== undefined && at > of!)
+    throw domainErrors.validation("That is past the end of the book.");
+  if (Object.keys(copy).length) await libraryRepo.setCopy(db, shelved.id, copy);
+  const pct = at === undefined ? percent : (at / of!) * 100;
+  if (pct === undefined) return;
+
+  // While a book is being read, its open trip knows how far this reading has come: a book read again starts from nothing,
+  // whatever the shelf last said.
+  const trip = shelved.status === "reading" ? await openTripPct(db, userId, bookId) : null;
+  const before = trip ?? shelved.progressPct;
+  const place = { bookId, locator: null, progressPct: pct };
+  const row = await libraryRepo.upsertProgress(db, userId, place);
+  // Going back is a correction, not reading. Forward with no page count is still a day read: the session has no pages.
+  if (pct > before) {
+    const pageAt = (p: number) => (pages ? Math.round((p / 100) * pages) : 0);
+    await recordReadingSession(db, {
+      userId,
+      bookId,
+      startedAt: new Date(),
+      pagesRead: pageAt(pct) - pageAt(before),
+    });
+  }
+  if (pct >= 100 && row.status !== "finished")
+    await changeBookStatus(db, actor, bookId, "finished");
 }
 
 /** The reader's calendar day as a number, one more for each day. */

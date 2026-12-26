@@ -18,6 +18,15 @@ export const SHELF_LABELS: Record<ShelfStatus, string> = {
   abandoned: "Abandoned",
 };
 
+/** How a reader has a book Foxing holds no text for. */
+export const BOOK_FORMATS = ["print", "ebook", "audiobook"] as const;
+export type BookFormat = (typeof BOOK_FORMATS)[number];
+export const FORMAT_LABELS: Record<BookFormat, string> = {
+  print: "Paper",
+  ebook: "Ebook",
+  audiobook: "Audiobook",
+};
+
 export type Visibility = "private" | "friends" | "public";
 
 export const REACTION_TARGETS = ["annotation", "club_post", "diary_entry", "reader_list"] as const;

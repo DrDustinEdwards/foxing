@@ -18,6 +18,7 @@ type Doc = {
   author_name?: string[];
   first_publish_year?: number;
   cover_i?: number;
+  number_of_pages_median?: number;
 };
 
 /** A reader waits on this answer, so a slow one is given up on. */
@@ -33,7 +34,7 @@ const ABOUT_MAX = 2000;
 /** Open Library's works for a query, the best match first: those with a title and an author. Null when it did not answer. */
 async function works(query: string, limit: number): Promise<ElsewhereBook[] | null> {
   const found = await getJson<{ docs?: Doc[] }>(
-    `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&fields=key,title,author_name,first_publish_year,cover_i&limit=${limit}`,
+    `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median&limit=${limit}`,
     SEARCH_MS,
   );
   if (!found) return null;
@@ -43,7 +44,10 @@ async function works(query: string, limit: number): Promise<ElsewhereBook[] | nu
     const author = doc.author_name?.slice(0, 3).join(", ").slice(0, 200);
     if (!key || !title || !author) return [];
     const coverId = doc.cover_i && doc.cover_i > 0 ? doc.cover_i : null;
-    return [{ key, title, author, year: doc.first_publish_year ?? null, coverId }];
+    // The middle page count of the work's editions: no one edition's, and near enough to any of them.
+    const pages = doc.number_of_pages_median;
+    const pageCount = pages && pages > 0 ? Math.round(pages) : null;
+    return [{ key, title, author, year: doc.first_publish_year ?? null, coverId, pageCount }];
   });
 }
 
@@ -104,7 +108,14 @@ export async function shelveElsewhere(
     author: work.author,
     openLibraryKey: key,
     publicationYear: work.year,
+    pageCount: work.pageCount,
   });
+  // A book made before Foxing asked for page counts, or by a curator's pick, has none yet.
+  if (!book.pageCount && work.pageCount)
+    await db
+      .update(books)
+      .set({ pageCount: work.pageCount })
+      .where(and(eq(books.id, book.id), isNull(books.pageCount)));
   // Open Library's own cover for the work, or none: the book's page then draws its title.
   if (!book.coverUrl && env.COVERS && work.coverId) {
     const coverUrl = await storeCover(env.COVERS, book.slug, [openLibraryCover(work.coverId, "L")]);

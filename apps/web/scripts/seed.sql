@@ -14,6 +14,12 @@ INSERT OR IGNORE INTO books
   (id, title, author, author_slug, slug, source, source_type, language, publication_year, subjects, is_staff_pick, rating_count, created_at, updated_at)
 SELECT 'seed_volume_' || i, 'The Seed Library, Volume ' || i, 'Sample Author', 'sample-author', 'the-seed-library-' || i, 'gutenberg', 'catalog', 'en', 1850 + i, '["adventure"]', 0, 0, unixepoch() * 1000, unixepoch() * 1000 FROM n;
 
+-- A book Foxing holds no text for, as a book club pick makes one: e2e/authed/progress.spec.ts says a page in it by hand.
+INSERT OR IGNORE INTO books
+  (id, title, author, slug, source, source_type, language, rating_count, created_at, updated_at)
+VALUES
+  ('seed_community_1', 'Tom Lake', 'Ann Patchett', 'tom-lake-patchett', 'community', 'community', 'en', 0, unixepoch() * 1000, unixepoch() * 1000);
+
 -- Recommendations offer only books with a file and a cover. The file is not in the local R2, so /read answers 404.
 UPDATE books SET epub_url = '/epubs/' || slug || '.epub', cover_url = '/icon.svg' WHERE id LIKE 'seed_book_%';
 

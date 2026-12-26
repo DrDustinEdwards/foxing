@@ -19,6 +19,7 @@ const card = {
   slug: books.slug,
   coverUrl: books.coverUrl,
   description: books.description,
+  pageCount: books.pageCount,
 };
 
 type NewBook = {
@@ -26,6 +27,7 @@ type NewBook = {
   author: string;
   openLibraryKey?: string;
   publicationYear?: number | null;
+  pageCount?: number | null;
 };
 
 /**

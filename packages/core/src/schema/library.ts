@@ -76,6 +76,10 @@ export const userBooks = sqliteTable(
     status: text("status").notNull(), // want | reading | finished | paused | abandoned
     progress: json<Locator>("progress"),
     progressPct: real("progress_pct").notNull().default(0),
+    // The reader's own copy of a book Foxing holds no text for (domain/library.ts logProgress).
+    pageCountOverride: integer("page_count_override"), // its pages, when they are not books.page_count
+    format: text("format"), // print | ebook | audiobook
+    audioMinutes: integer("audio_minutes"), // an audiobook's length
     startedAt: ts("started_at"),
     finishedAt: ts("finished_at"),
     pausedAt: ts("paused_at"),

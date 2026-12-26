@@ -24,6 +24,7 @@ import { PauseNoteSheet } from "@/components/book/pause-note-sheet";
 import { ExpandableText, SectionHeading } from "@/components/book/book-detail-parts";
 import { BookHero } from "@/components/book/book-hero";
 import { BookLength } from "@/components/book/book-length";
+import { HandProgress } from "@/components/book/hand-progress";
 import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { BookCommunity } from "@/components/book/book-community";
 import { BookSocialSections } from "@/components/book/book-social-sections";
@@ -115,6 +116,9 @@ export default function BookDetail() {
             />
           </View>
           <Problem error={setBookStatus.error ?? toggleShelfBook.error} />
+          {book.community && userBook?.status ? (
+            <HandProgress bookId={book.id} mine={userBook} pageCount={book.pageCount} />
+          ) : null}
           <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
             {/* Without the book's text the button on top says this already. */}
             {userBook?.status && book.readable ? (

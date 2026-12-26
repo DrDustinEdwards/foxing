@@ -250,6 +250,7 @@ export async function bookFacts(
       description: isTemplateDescription(book.description) ? null : book.description,
       language: book.language,
       wordCount: book.wordCount,
+      pageCount: book.pageCount,
       subjects: catalogRepo.toGenres(book.subjects),
       seriesName: book.seriesName,
       seriesOrder: book.seriesOrder,

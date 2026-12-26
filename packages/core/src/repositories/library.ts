@@ -54,11 +54,23 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
-/** First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade status. */
+/** What a reader says of their own copy of a book: only the values given change. */
+export async function setCopy(
+  db: Db,
+  id: string,
+  copy: Partial<Pick<UserBook, "pageCountOverride" | "format" | "audioMinutes">>,
+): Promise<void> {
+  await db.update(userBooks).set(copy).where(eq(userBooks.id, id));
+}
+
+/**
+ * First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade
+ * status. A place said by hand, in a book with no text, has no locator.
+ */
 export async function upsertProgress(
   db: Db,
   userId: string,
-  input: SaveProgressInput,
+  input: Omit<SaveProgressInput, "locator"> & { locator: SaveProgressInput["locator"] | null },
 ): Promise<UserBook> {
   const now = new Date();
   const place = { progress: input.locator, progressPct: input.progressPct };

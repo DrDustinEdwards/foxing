@@ -30,6 +30,8 @@ export const books = sqliteTable(
     language: text("language").notNull(),
     subjects: json<string[]>("subjects"),
     wordCount: integer("word_count"),
+    /** Its length in pages, as Open Library gives it: the median of the work's editions. */
+    pageCount: integer("page_count"),
     publicationYear: integer("publication_year"),
     /** Shown instead of the year: an approximate date or a span. */
     yearLabel: text("year_label"),

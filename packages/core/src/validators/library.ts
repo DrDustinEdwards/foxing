@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { goalPeriod, goalType, librarySort, userBookStatus } from "../enums";
+import type { LogProgressInput } from "@foxing/types";
+import { bookFormat, goalPeriod, goalType, librarySort, userBookStatus } from "../enums";
+import { wire } from "./wire";
 
 export const setStatusInput = z.object({
   status: userBookStatus,
@@ -10,6 +12,24 @@ export const shelveElsewhereInput = z.object({
   key: z.string().regex(/^OL\d{1,12}W$/),
   status: userBookStatus,
 });
+
+/** No book or recording is longer: the longest novels run to a few thousand pages, and a week is 10,080 minutes. */
+const place = z.number().int().min(0).max(20_000);
+const length = place.min(1);
+
+export const logProgressInput = wire<LogProgressInput>()(
+  z
+    .object({
+      page: place.optional(),
+      percent: z.number().min(0).max(100).optional(),
+      minutes: place.optional(),
+      pageCountOverride: length.nullable().optional(),
+      format: bookFormat.nullable().optional(),
+      audioMinutes: length.nullable().optional(),
+    })
+    // A place is said one way.
+    .refine((v) => [v.page, v.percent, v.minutes].filter((n) => n !== undefined).length <= 1),
+);
 
 export const libraryQuery = z.object({
   status: userBookStatus,

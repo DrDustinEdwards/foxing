@@ -1,11 +1,18 @@
 // The values of every text-enum column, as zod enums. A list a screen needs too is declared in @foxing/types.
-import { GROUP_BELLS, HIGHLIGHT_COLORS, REACTION_TARGETS, REPORT_TARGETS } from "@foxing/types";
+import {
+  BOOK_FORMATS,
+  GROUP_BELLS,
+  HIGHLIGHT_COLORS,
+  REACTION_TARGETS,
+  REPORT_TARGETS,
+} from "@foxing/types";
 import { z } from "zod";
 
 const tuple = <T extends readonly [string, ...string[]]>(v: T) => v;
 
 export const userBookStatus = z.enum(["want", "reading", "finished", "paused", "abandoned"]);
 export type UserBookStatus = z.infer<typeof userBookStatus>;
+export const bookFormat = z.enum(BOOK_FORMATS);
 export const librarySort = z.enum(["updated", "title", "author", "finished"]);
 
 export const diaryVisibility = z.enum(["private", "friends", "public"]);

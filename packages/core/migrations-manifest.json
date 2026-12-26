@@ -74,6 +74,7 @@
     "0072_drop_unused_columns.sql": "e507ee77e3017714def80816bc06d8dd23b9da903a14a91bd6ac603559b3798f",
     "0073_books_words.sql": "d2b13abac4d0d17b320cf11405e682ef0c2fb734f69a06943561d8294f3bcb78",
     "0074_books_file_bytes.sql": "b55ffb16a9eb902bdd46c9292427af5e8b1bfb6eb279ed49e61ea560331117e2",
-    "0075_books_open_library_key.sql": "903b0d5959298afb0318d230be956c8f6cd73188bf31309b99341ff714438e14"
+    "0075_books_open_library_key.sql": "903b0d5959298afb0318d230be956c8f6cd73188bf31309b99341ff714438e14",
+    "0076_page_counts.sql": "840a25350de9377f1659231e7d27d49f8e50e814d3112fe85dbbd8abbd33477b"
   }
 }

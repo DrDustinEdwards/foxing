@@ -88,6 +88,8 @@ interface BookDetail extends BookCard {
   description: string | null;
   language: string;
   wordCount: number | null;
+  /** Its length in pages, where Open Library gave one. */
+  pageCount: number | null;
   subjects: string[];
   seriesName: string | null;
   seriesOrder: number | null;
