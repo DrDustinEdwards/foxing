@@ -8,7 +8,6 @@ import {
   type BillingPriceConfig,
   PLUS_PRICING,
   SEAT_HOLD_MS,
-  TRIAL_DAYS,
   priceIdForPlan,
   recurs,
   refundAsk,
@@ -94,8 +93,6 @@ export async function startPlusCheckout(
   );
   return openCheckout(m, order, buyer, {
     line: { priceId: priceIdForPlan(plan, prices) },
-    // The free trial is for a reader who has never subscribed. Having a Stripe customer does not say so: buying a seat makes one.
-    trialDays: profile?.subscriptionStatus ? null : TRIAL_DAYS,
     successUrl: `${origin}/settings?billing=success`,
     cancelUrl: `${origin}/settings?billing=canceled`,
     refunds: refundTerms(order),
@@ -184,7 +181,6 @@ export async function startSeatCheckout(
       currency: "usd",
       interval: recurs(club.priceKind) ? (club.priceKind === "yearly" ? "year" : "month") : null,
     },
-    trialDays: null,
     successUrl: `${page}?order=${claimed.id}`,
     cancelUrl: page,
     refunds: refundsOf(club, claimed),

@@ -39,7 +39,6 @@ describe("Plus", () => {
     );
     expect(f.asked.sessions[0]).toMatchObject({
       line: { priceId: "price_monthly" },
-      trialDays: 7,
       orderId: first.orderId,
     });
     expect(f.asked.sessions[0].expiresAt).toBeGreaterThan(Date.now() / 1000);
@@ -235,7 +234,7 @@ describe("Plus", () => {
     expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
   });
 
-  it("ends at once when the trial's first charge fails: a card that never paid gets no grace", async () => {
+  it("ends at once when the first charge fails: a card that never paid gets no grace", async () => {
     const f = fakeStripe();
     await subscribed(f);
     fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400 });
@@ -382,15 +381,10 @@ describe("Plus", () => {
       stripeCustomerId: "cus_first",
       subscriptionStatus: "canceled",
     });
-    // Someone who only ever bought a seat has a Stripe customer too, and has never had the trial.
-    await seedUser("seated", "free", { stripeCustomerId: "cus_seat" });
-    await post(f, "/billing/checkout", "seated", { plan: "monthly" });
-    expect(f.asked.sessions.pop()).toMatchObject({ trialDays: 7, existingCustomerId: "cus_seat" });
     const { orderId } = await json<{ orderId: string }>(
       await post(f, "/billing/checkout", "reader", { plan: "monthly" }),
     );
-    // No free trial the second time, and the session is opened on their customer.
-    expect(f.asked.sessions[0]).toMatchObject({ trialDays: null, existingCustomerId: "cus_first" });
+    expect(f.asked.sessions[0]).toMatchObject({ existingCustomerId: "cus_first" });
     await paid(f, orderId, { customer: "cus_second", subscription: "sub_1", payment_intent: null });
     expect((await profileOf("reader")).stripeCustomerId).toBe("cus_first");
   });

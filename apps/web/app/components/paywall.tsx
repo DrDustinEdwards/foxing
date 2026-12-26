@@ -1,14 +1,12 @@
 // Soft Plus paywall: a modal Capsomer dialog that NEVER blocks the reader. Prices come from core's billing config alone, never the Stripe layer.
 import { useCheckout } from "@foxing/client";
-import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
+import { PLUS_PRICING } from "@foxing/core/billing/config";
 import { useId, useState } from "react";
-import { useRouteLoaderData } from "react-router";
 import { Dialog, DialogClose } from "capsomer/react/dialog";
 import { Link } from "capsomer/react/link";
 import { PlanChoice } from "capsomer/react/price-card";
 import { PLUS_FEATURES } from "~/lib/features";
 import { useCheckoutLeave } from "~/components/update-card";
-import type { loader as RootLoader } from "~/root";
 import planChoiceCss from "capsomer/plan-choice.css?url";
 import "~/styles/account.css";
 
@@ -28,8 +26,6 @@ const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
 export function Paywall({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan>("annual");
   const { run, pending, error } = useCheckoutLeave(useCheckout());
-  // The free trial is for a reader who has never subscribed (core startPlusCheckout).
-  const trial = !useRouteLoaderData<typeof RootLoader>("root")?.navUser?.hadPlus;
   const titleId = useId();
 
   return (
@@ -88,15 +84,10 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
               data-variant="primary"
               data-size="lg"
             >
-              {pending
-                ? "Starting..."
-                : trial
-                  ? `Start free ${TRIAL_DAYS}-day trial`
-                  : "Subscribe to Plus"}
+              {pending ? "Starting..." : "Subscribe to Plus"}
             </button>
             <p className="cap-text fx-ui-small fx-paywall-text-2" data-align="center">
-              {trial ? "No charge until the trial ends. " : ""}Cancel anytime. Sales tax is added
-              where it applies.
+              Cancel anytime. Sales tax is added where it applies.
             </p>
           </div>
 

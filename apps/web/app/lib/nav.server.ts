@@ -8,8 +8,6 @@ export interface NavUser {
   displayName: string;
   avatarUrl: string | null;
   subscriptionTier: "free" | "plus";
-  /** They have subscribed to Plus before, so its free trial is not for them. */
-  hadPlus: boolean;
   isAdmin: boolean;
   stats: {
     booksThisYear: number;
@@ -38,7 +36,6 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
     displayName: profile.displayName ?? profile.username,
     avatarUrl: profile.avatarUrl,
     subscriptionTier: profile.subscriptionTier === "plus" ? "plus" : "free",
-    hadPlus: !!profile.subscriptionStatus,
     isAdmin: profile.isAdmin,
     stats: {
       booksThisYear,

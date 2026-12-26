@@ -47,7 +47,7 @@ test("a transfer that hangs, even when stopped, ends as a failure", async () => 
 test("several files go one after another, and each that does not go is named", async () => {
   const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
     init && (init.body as File).name === "full.epub"
-      ? Response.json({ error: { message: "You can keep 50 uploaded books." } }, { status: 409 })
+      ? Response.json({ error: { message: "Your own books can take 2 GB." } }, { status: 409 })
       : Response.json({ bookId: "b1" }, { status: 202 }),
   );
   const named = (name: string) => new File(["book"], name);

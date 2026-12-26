@@ -38,7 +38,6 @@ describe("what Stripe is asked for", () => {
       await client.createCheckoutSession({
         orderId: "o_1",
         line: { ...sold, name: "Seat in Emma", interval: null },
-        trialDays: null,
         customerEmail: "reader@example.com",
         clientReferenceId: "user_1",
         existingCustomerId,
