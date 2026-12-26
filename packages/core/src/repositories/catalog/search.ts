@@ -124,6 +124,9 @@ async function runMatch(
   return { books, total: at.total, page: at.page, pageSize: at.perPage, pageCount: at.pageCount };
 }
 
+/** A misspelled title or author comes first among the closest books; past the first few they only share letters with the query. */
+const CLOSEST = 8;
+
 export async function searchCatalog(
   db: Db,
   rawQuery: string,
@@ -139,8 +142,10 @@ export async function searchCatalog(
   const strict = await runMatch(db, strictHits(q), opts, pageSize);
   const loose = strict.total === 0 ? fuzzyExpr(q) : null;
   if (!loose) return { ...strict, fuzzy: false };
-  const found = await runMatch(db, byTrigram(loose), opts, pageSize);
-  return { ...found, fuzzy: found.total > 0 };
+  const few = Math.min(pageSize, CLOSEST);
+  const { books } = await runMatch(db, byTrigram(loose), { ...opts, page: 1 }, few);
+  const total = books.length;
+  return { books, total, fuzzy: total > 0, page: 1, pageSize: few, pageCount: 1 };
 }
 
 /** The query as author_slug spells names, accents folded. D1 refuses a LIKE pattern over 50 bytes, and no author's name is that long. */
