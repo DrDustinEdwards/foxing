@@ -9,10 +9,10 @@ const isbn13 = (value: unknown) => {
   return /^97[89]\d{10}$/.test(digits) ? digits : null;
 };
 
-type Labelled = Record<string, unknown>;
+type Labeled = Record<string, unknown>;
 
-/** Every labelled thing in the page's JSON-LD, lists and graphs opened out. */
-function* labelled(doc: Document): Generator<Labelled> {
+/** Every labeled thing in the page's JSON-LD, lists and graphs opened out. */
+function* labeled(doc: Document): Generator<Labeled> {
   for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
     let data: unknown;
     try {
@@ -25,8 +25,8 @@ function* labelled(doc: Document): Generator<Labelled> {
       const next = open.pop();
       if (Array.isArray(next)) open.push(...next);
       else if (next && typeof next === "object") {
-        yield next as Labelled;
-        open.push((next as Labelled)["@graph"], (next as Labelled).mainEntity);
+        yield next as Labeled;
+        open.push((next as Labeled)["@graph"], (next as Labeled).mainEntity);
       }
     }
   }
@@ -34,15 +34,15 @@ function* labelled(doc: Document): Generator<Labelled> {
 
 const names = (value: unknown): string =>
   (Array.isArray(value) ? value : [value])
-    .map((v) => (typeof v === "string" ? v : ((v as Labelled | null)?.name ?? "")))
+    .map((v) => (typeof v === "string" ? v : ((v as Labeled | null)?.name ?? "")))
     .filter((v): v is string => typeof v === "string" && !!v)
     .join(", ");
 
 function fromLabel(doc: Document): PageBook | null {
-  for (const thing of labelled(doc)) {
+  for (const thing of labeled(doc)) {
     const types = ([] as unknown[]).concat(thing["@type"] ?? []);
     if (!types.includes("Book") || typeof thing.name !== "string") continue;
-    const editions = ([] as unknown[]).concat(thing.workExample ?? []) as Labelled[];
+    const editions = ([] as unknown[]).concat(thing.workExample ?? []) as Labeled[];
     return {
       title: thing.name,
       author: names(thing.author),

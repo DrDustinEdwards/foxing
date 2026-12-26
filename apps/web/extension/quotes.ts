@@ -1,5 +1,6 @@
 // A passage kept in the reader's commonplace book on Foxing: words selected on a web page, or a Kindle highlight. They go the way
 // the phone app's queued notes go (POST /sync), private to the reader.
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { SaveNoteInput } from "@foxing/types";
 
 export interface Quote {
@@ -62,13 +63,5 @@ export const bookSource = ({ title, author }: { title: string; author: string })
   author ? `${title}, ${author}` : title;
 
 /** An id that is the same each time for the same reader and the same words, so a highlight brought in twice is kept once. */
-export async function sameId(...parts: string[]): Promise<string> {
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(parts.join("\u0000")),
-  );
-  return [...new Uint8Array(hash)]
-    .slice(0, 20)
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
+export const sameId = async (...parts: string[]): Promise<string> =>
+  (await sha256Hex(parts.join("\u0000"))).slice(0, 40);
