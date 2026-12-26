@@ -108,7 +108,7 @@ export default function OwnBooks() {
           <Steps
             steps={[
               "Open your library on Foxing.",
-              "Choose Add your own book, and pick the file. On a computer, you can drop it on the page.",
+              "Choose Add your own book, and pick the file, or several at once. On a computer, you can drop them on the page.",
               "Start reading. The book is private to you.",
             ]}
           />

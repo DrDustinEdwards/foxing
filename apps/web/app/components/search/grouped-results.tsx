@@ -46,7 +46,17 @@ export function GroupedResults({
         )}
       </p>
 
-      {nothing ? <EmptyState title={`Nothing found for \u201c${q}\u201d`} /> : null}
+      {nothing ? (
+        <EmptyState title={`Nothing found for \u201c${q}\u201d`}>
+          <p className="cap-text" data-face="ui">
+            Have it as a file?{" "}
+            <Link to="/own-books" className="link">
+              Add your own book
+            </Link>
+            .
+          </p>
+        </EmptyState>
+      ) : null}
 
       {nothing ? null : (
         <div className="cap-stack" data-gap="7">

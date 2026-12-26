@@ -146,7 +146,7 @@ test.describe("library writes (signed in)", () => {
     await expect(card).toHaveCount(0);
   });
 
-  test("a file dropped on the page is taken, and one that is no book is refused before it is sent", async ({
+  test("files dropped on the page are each sent, and one that is no book is refused before it is sent", async ({
     page,
   }) => {
     let sent = 0;
@@ -167,15 +167,15 @@ test.describe("library writes (signed in)", () => {
         [type, names] as const,
       );
     await drag("dragover", ["scan.pdf"]);
-    await expect(page.getByText("Drop the file to add it")).toBeVisible();
+    await expect(page.getByText("Drop your books to add them")).toBeVisible();
     await drag("drop", ["scan.pdf"]);
-    await expect(page.getByText("Drop the file to add it")).toHaveCount(0);
+    await expect(page.getByText("Drop your books to add them")).toHaveCount(0);
     await expect(page.getByRole("alert")).toContainText("Choose an EPUB or Kindle file");
-    await drag("drop", ["one.epub", "two.epub"]);
-    await expect(page.getByText("Drop one file at a time.")).toBeVisible();
     expect(sent).toBe(0);
-    await drag("drop", ["one.epub"]);
-    await expect.poll(() => sent).toBe(1);
+    // Several at once: each book is sent in turn, and the one that is no book is named.
+    await drag("drop", ["one.epub", "scan.pdf", "two.epub"]);
+    await expect.poll(() => sent).toBe(2);
+    await expect(page.getByText("scan.pdf: Choose an EPUB or Kindle file")).toBeVisible();
   });
 
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {

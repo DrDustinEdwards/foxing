@@ -24,6 +24,12 @@ test.describe("search depth", () => {
     await expect(books.first()).toBeVisible();
   });
 
+  test("a search that finds nothing leads to adding the reader's own book", async ({ page }) => {
+    await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Add your own book" }).click();
+    await expect(page).toHaveURL(/\/own-books$/);
+  });
+
   test("results paginate with crawlable prev/next links", async ({ page }) => {
     await page.goto(`/search?q=${broad}`, { waitUntil: "networkidle" });
     const next = page.getByRole("link", { name: /next/i });

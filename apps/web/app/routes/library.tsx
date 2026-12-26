@@ -14,11 +14,10 @@ import {
   UPLOAD_HINT,
   UPLOAD_LABEL,
   UPLOAD_REMOVE,
-  uploadProblem,
   uploadWaiting,
   uploadWords,
   useDeleteUpload,
-  useUploadBook,
+  useUploadBooks,
 } from "@foxing/client/uploads";
 import { views } from "@foxing/core";
 import { SHELF_LABELS } from "@foxing/types";
@@ -240,28 +239,31 @@ const ACCEPT = [...UPLOAD_FORMATS, "application/epub+zip", "application/x-mobipo
 );
 
 function UploadBook() {
-  const upload = useUploadBook();
-  const [problem, setProblem] = useState<string | null>(null);
-  const add = (file: File) => {
-    const refused = uploadProblem(file);
-    setProblem(refused);
-    if (!refused) upload.fire(file);
-  };
+  const upload = useUploadBooks();
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       <div className="cap-cluster" data-gap="3">
-        <FileButton accept={ACCEPT} pending={upload.pending} onFile={add}>
-          {upload.pending ? "Uploading..." : UPLOAD_LABEL}
+        <FileButton accept={ACCEPT} pending={upload.pending} onFiles={(f) => void upload.fire(f)}>
+          {upload.pending
+            ? upload.left > 1
+              ? `Uploading, ${upload.left} to go...`
+              : "Uploading..."
+            : UPLOAD_LABEL}
         </FileButton>
         <ButtonLink to="/diary">Diary</ButtonLink>
       </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {UPLOAD_HINT} <span className="fx-drop-hint">You can also drop the file on this page.</span>{" "}
+        {UPLOAD_HINT}{" "}
+        <span className="fx-drop-hint">
+          You can add several at once, or drop them on this page.
+        </span>{" "}
         <Link to="/own-books" className="link">
           Where can I get books?
         </Link>
       </p>
-      <FormError error={problem ?? upload.error} />
+      {upload.problems.map((problem) => (
+        <FormError key={problem} error={problem} />
+      ))}
     </div>
   );
 }
