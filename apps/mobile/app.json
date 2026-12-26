@@ -23,15 +23,15 @@
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": [
               "org.idpf.epub-container",
-              "app.foxing.mobi",
-              "app.foxing.azw3",
-              "app.foxing.azw"
+              "org.mobipocket.mobi",
+              "com.amazon.azw3",
+              "com.amazon.azw"
             ]
           }
         ],
         "UTImportedTypeDeclarations": [
           {
-            "UTTypeIdentifier": "app.foxing.mobi",
+            "UTTypeIdentifier": "org.mobipocket.mobi",
             "UTTypeDescription": "Mobipocket ebook",
             "UTTypeConformsTo": ["public.data"],
             "UTTypeTagSpecification": {
@@ -40,7 +40,7 @@
             }
           },
           {
-            "UTTypeIdentifier": "app.foxing.azw3",
+            "UTTypeIdentifier": "com.amazon.azw3",
             "UTTypeDescription": "Kindle ebook",
             "UTTypeConformsTo": ["public.data"],
             "UTTypeTagSpecification": {
@@ -48,7 +48,7 @@
             }
           },
           {
-            "UTTypeIdentifier": "app.foxing.azw",
+            "UTTypeIdentifier": "com.amazon.azw",
             "UTTypeDescription": "Kindle ebook",
             "UTTypeConformsTo": ["public.data"],
             "UTTypeTagSpecification": {
