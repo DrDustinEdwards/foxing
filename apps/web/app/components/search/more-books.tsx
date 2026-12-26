@@ -15,6 +15,9 @@ import { EmptyState, FormError, Status } from "../ui";
 /** The shelves a book is added to from a search; the rest are set on the book's own page. */
 const SHELVES = ["want", "reading", "finished"] as const;
 
+/** One function for every render, so React calls it when the link appears and not again each time the list renders. */
+const takeFocus = (link: HTMLAnchorElement | null) => link?.focus();
+
 /** `nothing`: Foxing's own search found no book or author, so this section says so when it finds none either. */
 export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
   const signedIn = !!useRouteLoaderData<typeof RootLoader>("root")?.navUser;
@@ -67,7 +70,7 @@ export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
               <Link
                 to={bookHref(added[book.key])}
                 className="link"
-                ref={adding === book.key ? (link) => link?.focus() : undefined}
+                ref={adding === book.key ? takeFocus : undefined}
               >
                 On your shelf
               </Link>
