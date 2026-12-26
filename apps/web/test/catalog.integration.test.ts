@@ -411,3 +411,64 @@ describe("journal series", () => {
     expect(parts.map((p) => p.slug)).toEqual(["part-one", "part-two", "afterword"]);
   });
 });
+
+describe("the Chrome extension's list", () => {
+  beforeEach(async () => {
+    await wipe();
+    await seed();
+  });
+
+  it("lists what Foxing has the text of, and what a club picked or an award went to", async () => {
+    const d = db();
+    const [community] = await d
+      .select({ id: schema.books.id })
+      .from(schema.books)
+      .where(eq(schema.books.slug, "a-modern-community-title"));
+    const [pride] = await d
+      .select({ id: schema.books.id })
+      .from(schema.books)
+      .where(eq(schema.books.slug, "pride-and-prejudice-austen"));
+    await seedBook("mine", { title: "My Own File", sourceType: "upload", addedBy: null });
+    await d
+      .insert(schema.externalBookClubs)
+      .values({ id: "reese", slug: "reese", name: "Reese's Book Club", shortName: "Reese" });
+    await d.insert(schema.externalBookClubPicks).values([
+      { clubId: "reese", bookId: community.id, pickYear: 2026, pickMonth: 1 },
+      { clubId: "reese", bookId: pride.id, pickYear: 2026, pickMonth: 2, isPublished: false },
+    ]);
+    await d.insert(schema.bookAwards).values({
+      bookId: pride.id,
+      awardSlug: "pulitzer-fiction",
+      awardName: "Pulitzer Prize for Fiction",
+      year: 1929,
+      distinction: "winner",
+      scope: "work",
+    });
+
+    const books = await catalogRepo.listExtensionBooks(d);
+    expect(books).toEqual([
+      {
+        slug: "a-modern-community-title",
+        title: "A Modern Community Title",
+        author: "Some Author",
+        free: false,
+        marks: ["Reese's Book Club pick"],
+      },
+      {
+        slug: "pride-and-prejudice-austen",
+        title: "Pride and Prejudice",
+        author: "Jane Austen",
+        free: true,
+        // The pick was never published, and Karamazov's Nobel is its author's, not the book's.
+        marks: ["Pulitzer Prize for Fiction, 1929"],
+      },
+      {
+        slug: "the-brothers-karamazov-dostoyevsky",
+        title: "The Brothers Karamazov",
+        author: "Fyodor Dostoyevsky",
+        free: true,
+        marks: [],
+      },
+    ]);
+  });
+});

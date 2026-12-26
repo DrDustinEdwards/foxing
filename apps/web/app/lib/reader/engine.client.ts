@@ -13,7 +13,12 @@ import literataItalic from "capsomer/fonts/literata-latin-wght-italic.woff2?url"
 import literataNormal from "capsomer/fonts/literata-latin-wght-normal.woff2?url";
 import { allowDocumentParsing } from "@dustinedwards/site-runtime/trusted-types";
 import { drawingRule, literataRule } from "./book-font";
-import { nonceReadiumInjectables, pageNonce, readerFramePolicy } from "./frame-policy.client";
+import {
+  nonceReadiumInjectables,
+  dropReadiumScripts,
+  pageNonce,
+  readerFramePolicy,
+} from "./frame-policy.client";
 import {
   decorationStyleFor,
   noteOutlineStyleFor,
@@ -74,6 +79,11 @@ export interface CreateEngineOptions {
   manifestUrl: string;
   /** A release: each chapter's title, from the contents, is drawn above its text. */
   drawTitles?: boolean;
+  /**
+   * A book kept on the reader's computer (the Chrome extension): reads its files, in place of the network. Its page's policy takes no
+   * nonce and asks for no Trusted Types.
+   */
+  files?: typeof fetch;
   initialLocator: Locator | null;
   settings: ReaderSettings;
   listeners: EngineListeners;
@@ -241,15 +251,16 @@ function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectable
 }
 
 async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
-  const { container, manifestUrl, initialLocator, settings, listeners } = opts;
+  const { container, manifestUrl, files, initialLocator, settings, listeners } = opts;
 
-  const answer = await fetch(manifestUrl);
+  const get = files ?? window.fetch.bind(window);
+  const answer = await get(manifestUrl);
   if (!answer.ok) throw new Error(`the book's manifest answered ${answer.status}`);
   const manifest = Manifest.deserialize(await answer.json());
   if (!manifest) throw new Error("invalid manifest");
   manifest.setSelfLink(manifestUrl);
 
-  const fetcher = new HttpFetcher(window.fetch.bind(window), manifest.baseURL);
+  const fetcher = new HttpFetcher(get, manifest.baseURL);
   const pub = new Publication({ manifest, fetcher });
 
   let positions = await pub.positionsFromManifest();
@@ -327,7 +338,7 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     defaults: {},
     injectables: {
       rules: [
-        readerFramePolicy(pageNonce()),
+        ...(files ? [] : [readerFramePolicy(pageNonce())]),
         literataRule(literata, manifest.metadata.languages?.[0] ?? ""),
         drawingRule(READING_CANVAS.dark.bg),
         ...(opts.drawTitles ? chapterTitleRules(manifest.toc?.items ?? []) : []),
@@ -336,7 +347,8 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
       allowedDomains: Object.values(literata),
     },
   });
-  await nonceReadiumInjectables(nav);
+  if (files) await dropReadiumScripts(nav);
+  else await nonceReadiumInjectables(nav);
   await nav.load().catch((error: unknown) => {
     host.remove();
     throw error;

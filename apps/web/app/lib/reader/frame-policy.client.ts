@@ -33,6 +33,21 @@ export async function nonceReadiumInjectables(nav: EpubNavigator): Promise<void>
   }
 }
 
+/**
+ * For a book in the Chrome extension, whose page policy takes no nonce and runs only files of the extension's own package: Readium's
+ * built-in frame scripts are left out. A frame there runs no script at all, so there is none of the book's to hold back, and Readium's
+ * own frame code, which the page runs, brings the selector generator itself. Reaches the same private field.
+ */
+export async function dropReadiumScripts(nav: EpubNavigator): Promise<void> {
+  const rulesPromise = (nav as unknown as { _readiumRulesPromise?: Promise<IInjectableRule[]> })
+    ._readiumRulesPromise;
+  if (!rulesPromise) throw new Error("Readium's built-in injectables were not found");
+  for (const rule of await rulesPromise) {
+    rule.prepend = rule.prepend?.filter((injectable) => injectable.as !== "script");
+    rule.append = rule.append?.filter((injectable) => injectable.as !== "script");
+  }
+}
+
 /** The one markup Readium writes inside a book frame (@readium/navigator-html-injectables), matched whole so nothing else rides along. */
 const READIUM_DECORATION =
   /^<div data-readium="true" class="readium-[\w-]+" style="[^"<>]*"><\/div>$/;

@@ -1,0 +1,7 @@
+/* The extension's pages wear the site's own styles: the shelf is the site's library, and the reader is the site's reader. */
+@import "~/app.css";
+@import "capsomer/confirm-dialog.css";
+@import "~/styles/stats.css";
+@import "~/styles/reader-panels.css";
+@import "~/styles/reader-popovers.css";
+@import "~/styles/reader-view.css";

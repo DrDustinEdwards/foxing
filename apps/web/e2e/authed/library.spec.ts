@@ -1,28 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
-import { failApiWrite, removeAndWait } from "../helpers";
+import { failApiWrite, removeAndWait, smallEpub } from "../helpers";
 
 const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
-
-/** A one-page book, as a reader's own file. */
-function smallEpub(title: string) {
-  const zip = new JSZip();
-  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
-  zip.file(
-    "META-INF/container.xml",
-    `<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-  );
-  zip.file(
-    "c.opf",
-    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">e2e</dc:identifier><dc:title>${title}</dc:title><dc:language>en</dc:language></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
-  );
-  zip.file(
-    "c1.xhtml",
-    `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><p>A page of my own.</p></body></html>`,
-  );
-  return zip.generateAsync({ type: "nodebuffer" });
-}
 
 test.describe("library writes (signed in)", () => {
   let shelf = "";

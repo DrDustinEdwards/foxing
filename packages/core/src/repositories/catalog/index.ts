@@ -1,6 +1,7 @@
 export * from "./books";
 export * from "./authors";
 export * from "./awards";
+export * from "./extension";
 export * from "./picks";
 export * from "./botm";
 export * from "./journal";

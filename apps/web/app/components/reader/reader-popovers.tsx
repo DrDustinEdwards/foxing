@@ -255,8 +255,8 @@ export function SelectionToolbar({
 }: {
   onColor: (c: HighlightColor, share: boolean) => void;
   onNote: (share: boolean) => void;
-  /** "Define" for a word (the free dictionary), "Explain" for a passage (the companion). */
-  explainLabel: string;
+  /** "Define" for a word (the free dictionary), "Explain" for a passage (the companion); null where neither can help with it. */
+  explainLabel: string | null;
   onExplain: () => void;
   onDismiss: () => void;
   canShare: boolean;
@@ -276,9 +276,11 @@ export function SelectionToolbar({
       >
         Note
       </button>
-      <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
-        {explainLabel}
-      </button>
+      {explainLabel ? (
+        <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
+          {explainLabel}
+        </button>
+      ) : null}
       {canShare ? (
         <button
           type="button"

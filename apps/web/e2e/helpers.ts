@@ -1,6 +1,7 @@
 // Checks shared by the browser specs: the accessibility scan and the forced API failure.
+import JSZip from "jszip";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
 export async function expectNoSeriousViolations(page: Page, exclude?: string) {
   const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
@@ -85,3 +86,58 @@ export async function handleFromMe(page: Page): Promise<string> {
 /** Where the reader stands (reader-view sets it on each position change), so a page turn is waited on by its landing. */
 export const readerPosition = (page: Page) =>
   page.getByTestId("reader-container").getAttribute("data-position");
+
+/**
+ * A small book, as a reader's own file: one page, or the chapters given (each a title and its markup). `files` are more files of the
+ * book, by path: a stylesheet is linked from every chapter, and one under META-INF/ is left out of the book's own list.
+ */
+export function smallEpub(
+  title: string,
+  {
+    chapters = [["One", "<p>A page of my own.</p>"]],
+    files = {},
+  }: { chapters?: [title: string, body: string][]; files?: Record<string, string | Buffer> } = {},
+) {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+  zip.file(
+    "META-INF/container.xml",
+    `<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
+  );
+  const ids = chapters.map((_, i) => `c${i + 1}`);
+  zip.file(
+    "c.opf",
+    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">e2e</dc:identifier><dc:title>${title}</dc:title><dc:language>en</dc:language></metadata><manifest>${ids.map((id) => `<item id="${id}" href="${id}.xhtml" media-type="application/xhtml+xml"/>`).join("")}${Object.keys(
+      files,
+    )
+      .filter((path) => !path.startsWith("META-INF/"))
+      .map(
+        (path, i) =>
+          `<item id="f${i}" href="${path}" media-type="${path.endsWith(".css") ? "text/css" : "image/svg+xml"}"/>`,
+      )
+      .join(
+        "",
+      )}</manifest><spine>${ids.map((id) => `<itemref idref="${id}"/>`).join("")}</spine></package>`,
+  );
+  for (const [i, [name, body]] of chapters.entries())
+    zip.file(
+      `${ids[i]}.xhtml`,
+      `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${name}</title>${Object.keys(files)
+        .filter((path) => path.endsWith(".css"))
+        .map((path) => `<link rel="stylesheet" href="${path}"/>`)
+        .join("")}</head><body><h1>${name}</h1>${body}</body></html>`,
+    );
+  for (const [path, body] of Object.entries(files)) zip.file(path, body);
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+
+/** The pages of the open book that are showing. Readium keeps the ones before and after in hidden frames: only a visible one can be clicked. */
+export async function showingFrames(page: Page): Promise<Frame[]> {
+  const showing: Frame[] = [];
+  for (const frame of page.frames()) {
+    if (!frame.url().startsWith("blob:")) continue;
+    const element = await frame.frameElement().catch(() => null);
+    if (element && (await element.isVisible())) showing.push(frame);
+  }
+  return showing;
+}

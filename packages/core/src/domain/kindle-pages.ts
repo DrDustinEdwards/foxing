@@ -2,6 +2,7 @@
 // as one character a byte (latin1) until a page is written out.
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { decodeHTML } from "entities";
+import { textBytes, utf8ByteText } from "./byte-text";
 import { Parser } from "htmlparser2";
 import { BookFileError, TOO_LARGE } from "./zip";
 
@@ -201,10 +202,7 @@ export function olderPages(
   let hasContent = false;
   let inHead = false;
   const open: { name: string; tag: string }[] = [];
-  const utf8 = (raw: string) =>
-    Buffer.from(escapeHtml(decodeHTML(words.decode(Buffer.from(raw, "latin1"))))).toString(
-      "latin1",
-    );
+  const utf8 = (raw: string) => utf8ByteText(escapeHtml(decodeHTML(words.decode(textBytes(raw)))));
   const turn = () => {
     if (hasContent)
       pages.push(

@@ -13,7 +13,13 @@ import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 
-export const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
+const UPLOAD_FORMATS = [".epub", ".mobi", ".azw3", ".azw"];
+/** What a file picker offers: the endings, and the types a phone's picker knows them by. */
+export const UPLOAD_ACCEPT = [
+  ...UPLOAD_FORMATS,
+  "application/epub+zip",
+  "application/x-mobipocket-ebook",
+].join(",");
 export const UPLOAD_LABEL = "Add your own book";
 export const UPLOAD_HINT = `A DRM-free EPUB or Kindle file (MOBI or AZW3), up to ${UPLOAD_MAX_BYTES / 1024 / 1024} MB. It stays private to you.`;
 export const UPLOAD_REMOVE = {

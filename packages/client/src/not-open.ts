@@ -40,6 +40,12 @@ export const NOT_OPEN: NotOpen[] = [
   },
   { text: "Book of the Month", needs: "A published pick", pages: ["book-of-the-month"] },
   { text: "Saved words", needs: "The phone app, which fills the list", pages: ["vocabulary"] },
+  // Opening it also takes the store's address in apps/web/app/routes/extension.tsx.
+  {
+    text: "The Chrome extension",
+    needs: "Its Chrome Web Store listing",
+    pages: ["extension"],
+  },
   {
     text: "iPhone and Android apps",
     needs: "Store accounts and release",

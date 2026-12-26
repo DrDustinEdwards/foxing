@@ -11,7 +11,7 @@ import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-23";
+const UPDATED = "2026-12-26";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -83,6 +83,16 @@ const policy = privacyPolicy({
       title: "The phone app",
       blocks: [
         "When you turn on notifications, Foxing sends each notification's title and text to Expo's push service, with your device's push token, so it reaches your phone. The phone app also sends Sentry error reports from your device; Foxing keeps that Sentry project's console output off, so the text you read and write is not attached.",
+      ],
+    },
+    {
+      id: "chrome",
+      title: "The Chrome extension",
+      blocks: [
+        "The ebooks you open in the extension stay on your computer. The files, your place in each book, and your highlights and notes are kept in the extension's own storage in Chrome and are not sent to Foxing. Removing a book deletes them, and removing the extension deletes them all. When you look up a word, that word is sent to Foxing's dictionary.",
+        "If you turn on book tags, the extension reads the title, author, and ISBN on book pages at Amazon, Goodreads, and Bookshop. It compares them, on your computer, with a list of books it downloads from Foxing once a day. The pages you visit are not sent to Foxing.",
+        "When you press the extension's button, it reads the same details from the page in front of you. They are sent to Foxing only when you save the book to your shelf or send it to a book club. A quote you save from the right-click menu is sent with the page's title or the book's, and the Kindle highlights you bring in are sent with their notes and the book's title and author. Foxing keeps quotes and highlights with your account, private to you. A book you send to a club goes on that club's list, where its members see it.",
+        "The extension uses the sign-in you already have on foxing.app in the same browser. It keeps no password, and it sends no usage or error reports.",
       ],
     },
   ],

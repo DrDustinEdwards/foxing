@@ -425,7 +425,8 @@ export function ReaderTopBar({
   onBookmark: () => void;
   /** The page being read holds one of the reader's bookmarks. */
   bookmarked: boolean;
-  onAsk: () => void;
+  /** Null where there is no companion to ask. */
+  onAsk: (() => void) | null;
   layers: LayerState;
   onToggleLayer: (key: keyof LayerState) => void;
   counts: ReturnType<typeof layerCounts>;
@@ -464,9 +465,11 @@ export function ReaderTopBar({
       >
         Aa
       </ChromeButton>
-      <ChromeButton onClick={onAsk} label="Ask about this book">
-        Ask
-      </ChromeButton>
+      {onAsk ? (
+        <ChromeButton onClick={onAsk} label="Ask about this book">
+          Ask
+        </ChromeButton>
+      ) : null}
       <ChromeButton onClick={onBookmark} pressed={bookmarked}>
         Bookmark
       </ChromeButton>
