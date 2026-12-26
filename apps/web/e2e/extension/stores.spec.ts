@@ -51,6 +51,12 @@ test.describe("the tag on a store's page", () => {
   }) => {
     expect(extensionUrl).toContain("chrome-extension://");
     list(foxing);
+    // Everything the browser asks for, from a page or from the extension, but the three pages served here.
+    const elsewhere: string[] = [];
+    context.on("request", (request) => {
+      if (!/^https:\/\/(www\.amazon\.com|www\.goodreads\.com|bookshop\.org)\//.test(request.url()))
+        elsewhere.push(request.url());
+    });
     const amazon = await open(
       context,
       "https://www.amazon.com/dp/0141439513",
@@ -80,6 +86,9 @@ test.describe("the tag on a store's page", () => {
     // The list is fetched once for all three pages, and no page's book is sent anywhere.
     expect(foxing.asked.map((a) => `${a.method} ${a.path}`)).toEqual([
       "GET /api/v1/extension/books",
+    ]);
+    expect(elsewhere.filter((url) => url.startsWith("http"))).toEqual([
+      `${FOXING}/api/v1/extension/books`,
     ]);
   });
 });

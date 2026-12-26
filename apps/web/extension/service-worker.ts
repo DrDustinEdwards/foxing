@@ -55,8 +55,12 @@ chrome.runtime.onMessage.addListener((message: ToWorker, sender, answer) => {
     void (async () => answer(matchBook(message.book, await listed())))();
     return true;
   }
-  // Only the extension's own pages speak for the reader, never a script in a store's page.
-  if (message.type === "api" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
+  // Only the extension's own pages speak for the reader, never a script in a store's page, and only to Foxing's API.
+  if (
+    message.type === "api" &&
+    message.path.startsWith("/api/v1/") &&
+    sender.url?.startsWith(chrome.runtime.getURL(""))
+  ) {
     void (async () => answer(await api(message)))();
     return true;
   }
