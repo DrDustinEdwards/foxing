@@ -1,6 +1,6 @@
 // Catalog endpoints: public, viewer-independent reads (books, authors, search), so
 // each answer is cacheable at the edge, but for a book's reader page and recommendations.
-import { catalogRepo, getRecommendations, views } from "@foxing/core";
+import { catalogRepo, covers, findElsewhere, getRecommendations, views } from "@foxing/core";
 import type { JournalPost } from "@foxing/types";
 import { parsePage } from "capsomer/behavior/pagination";
 import { Hono } from "hono";
@@ -38,6 +38,30 @@ catalogRoutes.get("/discover", async (c) => {
 catalogRoutes.get("/search", async (c) => {
   const page = await views.search(c.get("db"), queryText(c, "q") ?? "", catalogQuery(c));
   return c.json(page, 200, EDGE_CACHE);
+});
+
+// Books Foxing does not carry, from Open Library. The same for every reader, so a browser may keep the answer; one Open Library
+// did not give is an empty list that nothing keeps.
+catalogRoutes.get("/search/elsewhere", rateLimit("read"), async (c) => {
+  const books = await findElsewhere(c.get("db"), c.env.APP_KV, queryText(c, "q") ?? "");
+  return c.json({ books: books ?? [] }, 200, {
+    "Cache-Control": books ? "public, max-age=300" : "no-store",
+  });
+});
+
+// A listed book's cover, passed on from Open Library by the cover's own number. Its pictures reach a browser by way of archive.org's
+// many file hosts, which the pages' image policy cannot name, so the page asks here. A cover never changes: a browser keeps it.
+catalogRoutes.get("/search/elsewhere/cover/:id", rateLimit("suggest"), async (c) => {
+  const id = c.req.param("id");
+  const cover = /^[1-9]\d{0,11}$/.test(id)
+    ? await covers.fetchCover(covers.openLibraryCover(Number(id), "M")).catch(() => null)
+    : null;
+  if (!cover) throw errors.notFound("Cover not found.");
+  // Read whole from the answer, so never a shared buffer.
+  return c.body(cover.bytes as Uint8Array<ArrayBuffer>, 200, {
+    "Content-Type": cover.contentType,
+    "Cache-Control": "public, max-age=2592000, immutable",
+  });
 });
 
 catalogRoutes.get("/books", async (c) => {

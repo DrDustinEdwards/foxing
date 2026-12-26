@@ -190,7 +190,7 @@ test.describe("library writes (signed in)", () => {
       });
     });
     await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
-    await page.getByText("Reading it on a Kindle").click();
+    await page.getByText("Still can't find it?").click();
     await expect(page.getByLabel("Book title")).toHaveValue("qzxvjkwpq");
     await page.getByLabel("Author", { exact: true }).fill("Nobody Atall");
     await page.getByRole("button", { name: "Add to my shelf" }).click();
@@ -198,6 +198,26 @@ test.describe("library writes (signed in)", () => {
     expect(sent).toEqual({
       rows: [{ title: "qzxvjkwpq", author: "Nobody Atall", status: "reading" }],
     });
+  });
+
+  test("a book Foxing does not carry is shelved from the search in one tap", async ({ page }) => {
+    // Both answered here: a shelved work is a community book that only an admin could take back out of the live catalog.
+    let sent: unknown;
+    await page.route("**/api/v1/search/elsewhere*", (route) =>
+      route.fulfill({
+        json: {
+          books: [{ key: "OL1W", title: "A Book From Afar", author: "Some Writer", year: 2023 }],
+        },
+      }),
+    );
+    await page.route("**/api/v1/library/elsewhere", (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: { slug } });
+    });
+    await page.goto("/search?q=afar", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add A Book From Afar to my shelf" }).click();
+    await expect(page).toHaveURL(new RegExp(`/books/${slug}$`));
+    expect(sent).toEqual({ key: "OL1W", status: "want" });
   });
 
   test("a failed status write is surfaced, not silently swallowed", async ({ page }) => {

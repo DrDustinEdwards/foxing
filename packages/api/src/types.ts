@@ -27,6 +27,9 @@ type Bindings = RoomEnv & {
   APP_KV: KVNamespace;
   // The foxing-epubs bucket: a reader's uploaded EPUB is stored and unpacked in it under reader/ (routes/uploads.ts).
   MEDIA?: R2Bucket;
+  // Where a community book's cover is kept, and the key Google Books is asked for one with (core domain/covers.ts).
+  COVERS?: R2Bucket;
+  GOOGLE_BOOKS_API_KEY?: string;
   // The companion queue; the route hands it the chapter digests one request should not wait for (routes/companion.ts).
   COMPANION_CACHE_QUEUE?: Queue<{ bookId: string; chapterId: string }>;
   // site-runtime's RateLimiter Durable Object (middleware/rate-limit.ts).

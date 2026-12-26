@@ -26,10 +26,43 @@ test.describe("search depth", () => {
 
   test("a search that finds nothing leads to adding the reader's own book", async ({ page }) => {
     await page.goto("/search?q=qzxvjkwpq", { waitUntil: "networkidle" });
-    await page.getByText("Reading it on a Kindle").click();
+    await page.getByText("Still can't find it?").click();
     await expect(page.locator("details").getByRole("link", { name: "Sign in" })).toBeVisible();
     await page.getByRole("link", { name: "Have it as a file instead?" }).click();
     await expect(page).toHaveURL(/\/own-books$/);
+  });
+
+  test("a search lists the books Foxing does not carry, to add after signing in", async ({
+    page,
+  }) => {
+    // Answered here, so the run does not rest on Open Library being up; elsewhere.integration.test.ts proves the lookup.
+    await page.route("**/api/v1/search/elsewhere*", (route) =>
+      route.fulfill({
+        json: {
+          books: [
+            { key: "OL1W", title: "A Book From Afar", author: "Some Writer", year: 2023 },
+            { key: "OL2W", title: "Another One", author: "Some Writer", year: null },
+          ],
+        },
+      }),
+    );
+    await page.goto(`/search?q=${encodeURIComponent(query)}`, { waitUntil: "networkidle" });
+    const more = page.getByRole("region", { name: "More books" });
+    await expect(more.getByRole("heading", { name: "A Book From Afar" })).toBeVisible();
+    await expect(more.getByText(/Some Writer\s·\s2023/)).toBeVisible();
+    await expect(more.getByRole("button")).toHaveCount(0);
+    await expect(more.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test("no list of other books is shown when there are none", async ({ page }) => {
+    await page.route("**/api/v1/search/elsewhere*", (route) =>
+      route.fulfill({ json: { books: [] } }),
+    );
+    await page.goto(`/search?q=${encodeURIComponent(query)}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /^books/i })).toBeVisible();
+    await expect(page.getByText("More books")).toHaveCount(0);
+    await expect(page.getByText("Looking for more books")).toHaveCount(0);
   });
 
   test("results paginate with crawlable prev/next links", async ({ page }) => {

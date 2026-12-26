@@ -38,6 +38,8 @@ export const books = sqliteTable(
     seriesOrder: real("series_order"),
     isbn: text("isbn"),
     isbn13: text("isbn13"),
+    /** The work on Open Library ("OL27448W") a reader added this book from (domain/elsewhere.ts). */
+    openLibraryKey: text("open_library_key"),
     amazonUrl: text("amazon_url"),
     bookshopUrl: text("bookshop_url"),
     isStaffPick: bool("is_staff_pick").notNull().default(false),
@@ -64,6 +66,7 @@ export const books = sqliteTable(
   (t) => [
     index("books_source_title_idx").on(t.sourceType, sql`title COLLATE NOCASE`),
     index("books_isbn13_idx").on(t.isbn13),
+    uniqueIndex("books_open_library_key_uq").on(t.openLibraryKey),
     index("books_on_page_idx")
       .on(t.addedBy)
       .where(sql`free_chapters IS NOT NULL`),

@@ -11,7 +11,7 @@ import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-23";
+const UPDATED = "2026-12-26";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -121,6 +121,11 @@ const policy = privacyPolicy({
       name: "Anthropic",
       does: "checks shared writing and messages before others see them, and runs the AI features, using what the section above lists",
       policy: "https://www.anthropic.com/legal/privacy",
+    },
+    {
+      name: "The Internet Archive",
+      does: "runs Open Library, where a search looks for books Foxing does not carry. Foxing sends it the words you searched for and nothing about you",
+      policy: "https://archive.org/about/terms",
     },
     {
       name: "Expo",
