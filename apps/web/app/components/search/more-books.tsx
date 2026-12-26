@@ -10,7 +10,7 @@ import { useRouteLoaderData } from "react-router";
 import { BookFace, BookGrid } from "~/components/book-card";
 import { bookHref } from "~/lib/book-href";
 import type { loader as RootLoader } from "~/root";
-import { EmptyState, FormError } from "../ui";
+import { EmptyState, FormError, Status } from "../ui";
 
 /** The shelves a book is added to from a search; the rest are set on the book's own page. */
 const SHELVES = ["want", "reading", "finished"] as const;
@@ -63,30 +63,35 @@ export function MoreBooks({ q, nothing }: { q: string; nothing: boolean }) {
             }}
           >
             {added[book.key] ? (
-              <Link to={bookHref(added[book.key])} className="link">
+              // The focus was on the select this link replaces, so it moves here and the reader keeps their place.
+              <Link
+                to={bookHref(added[book.key])}
+                className="link"
+                ref={adding === book.key ? (link) => link?.focus() : undefined}
+              >
                 On your shelf
               </Link>
-            ) : shelve.pending && adding === book.key ? (
-              <p role="status" className="fx-small-dim">
-                Adding...
-              </p>
             ) : signedIn ? (
-              <NativeSelect
-                aria-label={`Add ${book.title} to my shelf`}
-                disabled={shelve.pending}
-                value=""
-                onChange={(e) => {
-                  setAdding(book.key);
-                  shelve.fire({
-                    key: book.key,
-                    status: e.target.value as (typeof SHELVES)[number],
-                  });
-                }}
-                options={[
-                  { value: "", label: "Add to my shelf", disabled: true },
-                  ...SHELVES.map((value) => ({ value, label: SHELF_LABELS[value] })),
-                ]}
-              />
+              <>
+                {/* Never disabled or taken away while a book is added, which would drop the focus. */}
+                <NativeSelect
+                  aria-label={`Add ${book.title} to my shelf`}
+                  value=""
+                  onChange={(e) => {
+                    if (shelve.pending) return;
+                    setAdding(book.key);
+                    shelve.fire({
+                      key: book.key,
+                      status: e.target.value as (typeof SHELVES)[number],
+                    });
+                  }}
+                  options={[
+                    { value: "", label: "Add to my shelf", disabled: true },
+                    ...SHELVES.map((value) => ({ value, label: SHELF_LABELS[value] })),
+                  ]}
+                />
+                <Status>{shelve.pending && adding === book.key ? "Adding..." : null}</Status>
+              </>
             ) : null}
           </BookFace>
         ))}

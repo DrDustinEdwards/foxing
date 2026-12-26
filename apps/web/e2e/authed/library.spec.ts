@@ -224,6 +224,8 @@ test.describe("library writes (signed in)", () => {
       "href",
       `/books/${slug}`,
     );
+    // The reader's place is kept: the focus moves from the select to the link that replaced it.
+    await expect(more.getByRole("link", { name: "On your shelf" })).toBeFocused();
     expect(sent).toEqual({ key: "OL1W", status: "finished" });
   });
 
