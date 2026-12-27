@@ -299,7 +299,7 @@ export function ContentsList({
       {marks.length > 0 ? (
         <div className="cap-stack" data-gap="3">
           <h3 className="fx-small-dim">Highlights & notes</h3>
-          <ul className="cap-stack" data-gap="2">
+          <ul className="fx-reader-panels-stack">
             {marks.map((a) => (
               <li key={a.id}>
                 <button
@@ -474,8 +474,8 @@ export function ReaderTopBar({
         Bookmark
       </ChromeButton>
 
-      {/* Social layer toggles: read your book with optional social layers overlaid. */}
-      {signedIn || others.length > 0 ? (
+      {/* Social layer toggles: read your book with optional social layers overlaid. With no one else's, there is nothing to choose. */}
+      {others.length > 0 ? (
         <div className="fx-reader-panels-row-4" role="group" aria-label="Reading layers">
           <span className="fx-reader-panels-label-12">Layers</span>
           {signedIn ? (

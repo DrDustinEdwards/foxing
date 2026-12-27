@@ -2,3 +2,8 @@
 body {
   font: var(--weight-regular) var(--title-6) / var(--leading-relaxed) var(--ui);
 }
+/* A button inside a sentence keeps the sentence's size and line. */
+.cap-text .fx-text-btn {
+  min-block-size: 0;
+  font-size: inherit;
+}

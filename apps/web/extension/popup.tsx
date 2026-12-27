@@ -104,15 +104,18 @@ function Book({ book, match }: { book: PageBook; match: Match }) {
           </a>
         </div>
       ) : null}
-      <Keep book={book} />
+      <Keep book={book} matched={!!match} />
     </>
   );
 }
 
 /** Shelving the book, and sending it to a club, for a reader signed in to foxing.app in this browser. */
-function Keep({ book }: { book: PageBook }) {
+function Keep({ book, matched }: { book: PageBook; matched: boolean }) {
   return (
-    <SignedIn ask="Sign in to Foxing to save this book to your shelf or send it to your book club.">
+    <SignedIn
+      ask="Sign in to Foxing to save this book to your shelf or send it to your book club."
+      beside={matched}
+    >
       {() => (
         <>
           <Shelve book={book} />
@@ -143,6 +146,8 @@ function Shelve({ book }: { book: PageBook }) {
             type="button"
             className="cap-btn"
             data-size="sm"
+            data-variant={saved === status ? "primary" : undefined}
+            aria-pressed={saved === status}
             disabled={keep.pending}
             onClick={() =>
               void (async () => {

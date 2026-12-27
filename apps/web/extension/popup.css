@@ -13,6 +13,9 @@ body {
   display: block;
   inline-size: calc(100% + 2 * var(--space-4));
   max-inline-size: none;
-  block-size: auto;
+  /* Cut under the tip, where the drawing is plain color. */
+  block-size: 9.5rem;
+  object-fit: cover;
+  object-position: top;
   margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
 }

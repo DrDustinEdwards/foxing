@@ -21,11 +21,11 @@ function Reads() {
   if (today.reads.length === 0)
     return (
       <div className="cap-stack" data-gap="2" data-align="start">
-        <p className="cap-text" data-face="ui">
+        <p className="cap-text" data-size="small" data-face="ui">
           Nothing to read today. Open a book’s page in a store to save it or send it to your book
           club.
         </p>
-        <a className="cap-btn" href={`${FOXING}/books`} {...outside}>
+        <a className="cap-btn" data-variant="primary" href={`${FOXING}/books`} {...outside}>
           Browse the books
         </a>
       </div>
@@ -37,14 +37,24 @@ function Reads() {
         const next = continueWith ?? chapter;
         return (
           <div key={read.id} className="cap-stack" data-gap="1">
-            <a className="fx-item-title link" href={`${FOXING}${readPath(read)}`} {...outside}>
-              {read.book.title}
-            </a>
+            <h2 className="fx-item-title">{read.book.title}</h2>
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
               {[next?.title, behind > 0 ? `${count(behind, "chapter")} behind` : null]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            <div>
+              <a
+                className="cap-btn"
+                data-variant="primary"
+                data-size="sm"
+                aria-label={`Continue reading ${read.book.title}`}
+                href={`${FOXING}${readPath(read)}`}
+                {...outside}
+              >
+                Continue reading
+              </a>
+            </div>
           </div>
         );
       })}
