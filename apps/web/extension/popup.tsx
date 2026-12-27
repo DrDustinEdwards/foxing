@@ -22,6 +22,7 @@ import { Today } from "./popup-today";
 import { SignedIn } from "./signed-in";
 import "./popup.css";
 import { FOXING } from "./site";
+import tail from "./tail.svg";
 import { TagsSwitch } from "./tags-switch";
 import "./theme";
 import wordmark from "./wordmark.svg";
@@ -70,6 +71,7 @@ function Popup() {
         <Today />
       )}
       <TagsSwitch />
+      <img className="popup-tail" src={tail} alt="" width={352} height={171} />
     </main>
   );
 }

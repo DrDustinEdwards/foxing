@@ -340,7 +340,7 @@ test.describe("quotes", () => {
 
     page = await popup(context, extensionUrl, "https://read.amazon.com");
     await page.getByRole("button", { name: "Bring 2 highlights into Foxing" }).click();
-    await expect(page.getByText("Saved 0 highlights. 2 were on Foxing already.")).toBeVisible();
+    await expect(page.getByText("These highlights are already on Foxing.")).toBeVisible();
     const ids = sent().map((op) => op.id);
     expect(ids.slice(2)).toEqual(ids.slice(0, 2));
   });

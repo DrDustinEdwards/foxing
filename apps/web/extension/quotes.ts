@@ -14,8 +14,6 @@ export interface Quote {
 
 export interface Kept {
   saved: number;
-  /** On Foxing already, from an earlier time. */
-  already: number;
   /** Not taken: Foxing keeps notes for a reader whose account is set up. */
   refused: number;
 }
@@ -31,7 +29,7 @@ const AT_ONCE = 100;
 const LONGEST = { quote: 20_000, source: 500 };
 
 export async function keepQuotes(post: Post, quotes: Quote[]): Promise<Kept> {
-  const kept: Kept = { saved: 0, already: 0, refused: 0 };
+  const kept: Kept = { saved: 0, refused: 0 };
   for (let from = 0; from < quotes.length; from += AT_ONCE) {
     const { results } = await post<{ results: Result[] }>("/sync", {
       ops: quotes.slice(from, from + AT_ONCE).map(({ id, quote, note, source }) => ({
@@ -51,8 +49,8 @@ export async function keepQuotes(post: Post, quotes: Quote[]): Promise<Kept> {
     });
     for (const { status, reason } of results) {
       if (status === "applied") kept.saved++;
-      else if (reason === "replay") kept.already++;
-      else kept.refused++;
+      // A replay is on Foxing already, from an earlier time.
+      else if (reason !== "replay") kept.refused++;
     }
   }
   return kept;

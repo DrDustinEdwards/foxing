@@ -24,9 +24,12 @@ function box(): { host: HTMLElement; card: HTMLElement } {
   const host = document.createElement("foxing-tag");
   const root = host.attachShadow({ mode: "open" });
   const sheet = new CSSStyleSheet();
+  // The family's colors sit in a layer, as on the site, so Foxing's own win over them.
   // Capsomer hangs its scales on the page's root, which a shadow root has none of: here they hang on the box itself.
   sheet.replaceSync(
-    [tokens, family, site, button, text, own].join("\n").replaceAll(":root", ":host"),
+    [tokens, `@layer cap.tokens {${family}}`, site, button, text, own]
+      .join("\n")
+      .replaceAll(":root", ":host"),
   );
   root.adoptedStyleSheets = [sheet];
 

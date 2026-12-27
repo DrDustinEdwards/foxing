@@ -55,7 +55,9 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
         <p className="cap-text" data-face="ui" role="status">
           {kept.refused
             ? "Finish setting up your Foxing account, then press the button again."
-            : `Saved ${count(kept.saved, "highlight")}.${kept.already ? ` ${kept.already} were on Foxing already.` : ""}`}
+            : kept.saved === 0
+              ? "These highlights are already on Foxing."
+              : `Saved ${count(kept.saved, "highlight")}.`}
         </p>
       ) : (
         <button
