@@ -182,7 +182,7 @@ test.describe("the toolbar button", () => {
       "<!doctype html><title>Books</title><h1>Books</h1>",
     );
     const page = await popup(context, extensionUrl, "https://bookshop.org");
-    await expect(page.getByRole("link", { name: "Emma" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Continue reading Emma" })).toHaveAttribute(
       "href",
       `${FOXING}/reads/emma-in-spring`,
     );
@@ -229,6 +229,10 @@ test.describe("the toolbar button", () => {
 
     await page.getByRole("button", { name: "Want to read" }).click();
     await expect(page.getByText("Saved to Want to read.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Want to read" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     const row = { title: "A New Novel", author: "Someone New", isbn: "9780141439518" };
     expect(sent("/library/import")).toEqual([{ rows: [{ ...row, status: "want" }] }]);
 

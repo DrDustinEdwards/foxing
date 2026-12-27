@@ -18,7 +18,7 @@ export function Highlights({ notebook }: { notebook: Notebook }) {
         </p>
       </div>
       {notebook.highlights.length === 0 ? (
-        <p className="cap-text" data-face="ui">
+        <p className="cap-text" data-size="small" data-face="ui">
           This book has no highlights on the page. Pick a book with highlights in the list there.
         </p>
       ) : (
@@ -52,7 +52,7 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
   return (
     <section className="cap-stack" data-gap="2" data-align="start">
       {kept ? (
-        <p className="cap-text" data-face="ui" role="status">
+        <p className="cap-text" data-size="small" data-face="ui" role="status">
           {kept.refused
             ? "Finish setting up your Foxing account, then press the button again."
             : kept.saved === 0
@@ -73,9 +73,11 @@ function Bring({ notebook, readerId }: { notebook: Notebook; readerId: string })
         </button>
       )}
       {kept && !kept.refused ? (
-        <a className="link" href={`${FOXING}/commonplace`} target="_blank" rel="noopener">
-          See them on Foxing
-        </a>
+        <p className="cap-text" data-size="small" data-face="ui">
+          <a className="link" href={`${FOXING}/commonplace`} target="_blank" rel="noopener">
+            See them on Foxing
+          </a>
+        </p>
       ) : null}
       {notebook.more ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">

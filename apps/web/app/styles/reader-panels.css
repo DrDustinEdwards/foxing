@@ -28,10 +28,13 @@
   line-height: var(--line-box-5);
   font-variant-numeric: tabular-nums;
 }
+/* A dialog gives its lists bullets and an indent; a list of buttons has neither. */
 .fx-reader-panels-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  padding: 0;
+  list-style: none;
 }
 .fx-reader-panels-btn-5,
 .fx-reader-panels-btn-6 {
