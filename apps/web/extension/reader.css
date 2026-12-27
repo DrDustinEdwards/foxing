@@ -5,3 +5,8 @@
 @import "~/styles/reader-panels.css";
 @import "~/styles/reader-popovers.css";
 @import "~/styles/reader-view.css";
+
+/* The name is never drawn narrower than 120px, so it is taller than the mark the header makes room for. */
+.cap-site-header-logo img {
+  block-size: 44px;
+}
