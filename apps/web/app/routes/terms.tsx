@@ -17,7 +17,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-26";
+const UPDATED = "2026-12-27";
 
 /** A small whole number as the terms write it. */
 const inWords = (n: number) =>
