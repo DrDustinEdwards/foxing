@@ -1,4 +1,5 @@
 @import "~/app.css";
+@import "./body.css";
 
 /* Chrome sizes the toolbar window to its page. */
 body {
@@ -6,4 +7,12 @@ body {
 }
 .popup {
   padding: var(--space-4);
+}
+/* The fox's tail runs along the window's bottom edge, out to its sides. */
+.popup-tail {
+  display: block;
+  inline-size: calc(100% + 2 * var(--space-4));
+  max-inline-size: none;
+  block-size: auto;
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
 }

@@ -22,8 +22,10 @@ import { Today } from "./popup-today";
 import { SignedIn } from "./signed-in";
 import "./popup.css";
 import { FOXING } from "./site";
+import tail from "./tail.svg";
 import { TagsSwitch } from "./tags-switch";
 import "./theme";
+import wordmark from "./wordmark.svg";
 import { foxingApi } from "./worker-api";
 
 /** What the page in front says of itself. */
@@ -52,7 +54,7 @@ function Popup() {
   return (
     <main className="popup cap-stack" data-gap="4">
       <div className="cap-spread" data-align="center">
-        <span className="fx-wordmark">Foxing</span>
+        <img src={wordmark} alt="Foxing" width={124} height={44} />
         <a className="link" href={chrome.runtime.getURL("reader.html")} {...outside}>
           My books
         </a>
@@ -69,6 +71,7 @@ function Popup() {
         <Today />
       )}
       <TagsSwitch />
+      <img className="popup-tail" src={tail} alt="" width={352} height={171} />
     </main>
   );
 }

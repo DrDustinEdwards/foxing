@@ -9,6 +9,7 @@ import { Container, EmptyState, FormError } from "~/components/ui";
 import { FOXING } from "./site";
 import { TagsSwitch } from "./tags-switch";
 import { addBook, bookFile, listBooks, type LocalBook, onShelfChange, removeBook } from "./books";
+import wordmark from "./wordmark.svg";
 
 const SHELF = ["local-shelf"];
 
@@ -41,11 +42,7 @@ export function Shelf() {
         logo={{
           href: "/library",
           label: "Foxing",
-          wordmark: (
-            <span className="fx-wordmark" aria-hidden="true">
-              Foxing
-            </span>
-          ),
+          wordmark: <img src={wordmark} alt="" width={124} height={44} />,
         }}
         sections={[]}
         extras={[{ id: "site", label: "foxing.app", href: FOXING }]}

@@ -1,0 +1,4 @@
+/* Chrome gives an extension's pages a small type of its own, which beats the site's layered styles: this puts the site's back. */
+body {
+  font: var(--weight-regular) var(--title-6) / var(--leading-relaxed) var(--ui);
+}

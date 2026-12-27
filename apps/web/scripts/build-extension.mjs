@@ -32,8 +32,22 @@ const shared = {
   define: values.site ? { "import.meta.env.VITE_FOXING_ORIGIN": JSON.stringify(values.site) } : {},
 };
 
+/** The site shows its fallback font when its own is late; here the fonts are on the computer, so the page waits the moment they take. */
+const waitForFonts = {
+  name: "wait-for-fonts",
+  generateBundle(_, files) {
+    for (const file of Object.values(files))
+      if (file.fileName.endsWith(".css"))
+        file.source = String(file.source).replaceAll(
+          /font-display:\s*optional/g,
+          "font-display:block",
+        );
+  },
+};
+
 await build({
   ...shared,
+  plugins: [waitForFonts],
   build: {
     outDir: out,
     emptyOutDir: true,
