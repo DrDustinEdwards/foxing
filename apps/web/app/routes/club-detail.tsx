@@ -52,7 +52,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         signIn: signInFrom(request),
         origin: url.origin,
       },
-      { headers: clubPageHeaders(false) },
+      // An address carrying a code is that visitor's own, so its page is not stored.
+      { headers: clubPageHeaders(!!code) },
     );
   }
   if (!page) {

@@ -50,6 +50,29 @@ describe("edge page cache", () => {
     expect(signedIn.get("Cloudflare-CDN-Cache-Control")).toBeNull();
   });
 
+  it("stores a club's page for a signed-out reader whose address carries no code", async () => {
+    await signInHarness((env as unknown as Env).BETTER_AUTH_SECRET).then((h) =>
+      h.signIn("leader@example.com"),
+    );
+    const { id } = await userByEmail("leader@example.com");
+    await db()
+      .insert(schema.clubs)
+      .values({ id: "open", slug: "open", name: "Open", creatorId: id, publishedAt: new Date() });
+
+    const { headers: anonymous } = await openHome(undefined, "/clubs/open");
+    expect(anonymous.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "max-age=60, stale-while-revalidate=0",
+    );
+    for (const [cookie, path] of [
+      [undefined, "/clubs/open?code=abc"],
+      ["__Secure-better-auth.session_token=x", "/clubs/open"],
+    ] as const) {
+      const { headers } = await openHome(cookie ? { Cookie: cookie } : undefined, path);
+      expect(headers.get("Cache-Control")).toBe("private, no-store, no-transform");
+      expect(headers.get("Cloudflare-CDN-Cache-Control") ?? "no-store").toBe("no-store");
+    }
+  });
+
   it("counts a visitor who is signed out, and never a reader, onboarded or not", async () => {
     expect((await openHome()).html).toContain("data-cf-beacon");
 
