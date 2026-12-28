@@ -35,7 +35,7 @@ import {
   parseJson,
   parseOptionalJson,
   queryText,
-  readFile,
+  readUpload,
   requireSession,
 } from "../http";
 import { readBilling } from "./reads";
@@ -165,7 +165,7 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
 readTalkRoutes.post("/posts/photos", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.env.MEDIA) throw errors.serviceUnavailable("Pictures are not set up.");
-  const bytes = new Uint8Array(await readFile(c, postPhotos.PHOTO_MAX_BYTES));
+  const bytes = new Uint8Array(await readUpload(c, postPhotos.PHOTO_MAX_BYTES));
   return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, bytes), 201);
 });
 

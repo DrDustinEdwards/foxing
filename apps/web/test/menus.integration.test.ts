@@ -95,6 +95,6 @@ describe("account-menu vocabulary count", () => {
         { ...base, id: "v2", word: "two", mastered: false },
         { ...base, id: "v3", word: "three", mastered: true },
       ]);
-    expect(await vocabularyRepo.countWords(db(), "learner", false)).toBe(2);
+    expect(await vocabularyRepo.countSavedWords(db(), "learner", false)).toBe(2);
   });
 });

@@ -134,7 +134,7 @@ export async function pageAccess(
 }
 
 /** Whether every chapter of a book is written: one with a draft in it is not sold. */
-export async function isFinished(db: Db, bookId: string): Promise<boolean> {
+export async function allChaptersReady(db: Db, bookId: string): Promise<boolean> {
   const chapters = await listChapters(db, bookId);
   return chapters.length > 0 && chapters.every((c) => c.status === "ready");
 }

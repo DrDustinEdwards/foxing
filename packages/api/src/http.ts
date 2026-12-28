@@ -77,7 +77,7 @@ export function parseOptionalJson<S extends z.ZodTypeAny>(
 }
 
 /** A file sent as the raw request body, read to `max` as it arrives: a missing or false Content-Length cannot get past it. 413 over it. */
-export async function readFile(c: Context<Env>, max: number): Promise<ArrayBuffer> {
+export async function readUpload(c: Context<Env>, max: number): Promise<ArrayBuffer> {
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
   for await (const chunk of c.req.raw.body ?? []) {

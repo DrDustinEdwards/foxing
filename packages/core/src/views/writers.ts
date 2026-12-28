@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "dr
 import type { Db } from "../db";
 import { bookAccess } from "../domain/read-gate";
 import { bookRef } from "../domain/release-books";
-import { isFinished, isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
+import { allChaptersReady, isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
 import { writerRow } from "../domain/writers";
 import { ownsBook } from "../repositories/bought";
 import * as clubsRepo from "../repositories/clubs";
@@ -102,7 +102,7 @@ export async function writerPage(
     .orderBy(desc(books.createdAt));
   const onPage = releases.filter(isOnPage);
   const finished = new Set<string>();
-  for (const b of onPage) if (await isFinished(db, b.id)) finished.add(b.id);
+  for (const b of onPage) if (await allChaptersReady(db, b.id)) finished.add(b.id);
   const [chapters, reads, recommends, follow, seat, me, pays, orders] = await Promise.all([
     pageChapters(db, page.id, onPage),
     db
@@ -300,7 +300,7 @@ export async function afterChapter(
       !!book.priceCents &&
       !owned &&
       !!(await paysTo(db, book.addedBy, isAdmin)) &&
-      (await isFinished(db, book.id)),
+      (await allChaptersReady(db, book.id)),
     recommends,
   };
 }

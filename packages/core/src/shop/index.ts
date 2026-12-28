@@ -143,7 +143,7 @@ export function shopSettings(env: {
 }
 
 /** Sends the buyer to Stripe. The price is read from Printful here, never taken from the caller. Null: not for sale. */
-export async function startCheckout(
+export async function startShopCheckout(
   settings: ShopSettings,
   wanted: { productId: number; variantId: number; quantity: number },
   origin: string,

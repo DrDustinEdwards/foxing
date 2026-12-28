@@ -13,7 +13,7 @@ import {
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono, type Context } from "hono";
 import { errors } from "../error";
-import { hasVersion, parseJson, readFile, requireOpen, requireSession } from "../http";
+import { hasVersion, parseJson, readUpload, requireOpen, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { readBilling } from "./reads";
@@ -46,7 +46,7 @@ async function chapterInput(c: Context<Env>): Promise<PutReleaseChapter> {
     return { ...fields, source: { format, content } };
   }
   const fields = putReleaseChapterQuery.parse(c.req.query());
-  return { ...fields, source: { format: "docx", bytes: await readFile(c, DOCX_MAX_BYTES) } };
+  return { ...fields, source: { format: "docx", bytes: await readUpload(c, DOCX_MAX_BYTES) } };
 }
 
 releaseRoutes.get("/releases", async (c) => {
@@ -115,7 +115,7 @@ releaseRoutes.delete("/releases/:id/page", rateLimit("write"), async (c) => {
 releaseRoutes.post("/releases/:id/import", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const bucket = files(c);
-  const bytes = await readFile(c, RELEASE_IMPORT_MAX_BYTES);
+  const bytes = await readUpload(c, RELEASE_IMPORT_MAX_BYTES);
   const { release, job } = await releasesDomain.startReleaseImport(
     c.get("db"),
     bucket,

@@ -32,7 +32,7 @@ export async function writerRow(db: Db, writerId: string): Promise<clubsRepo.Clu
  * keep what they pay for. Taking the price away ends the membership: nobody new joins, and each member is charged no more and reads on
  * to the end of the month they paid for.
  */
-export async function savePage(
+export async function saveWriterPage(
   db: Db,
   actor: EventActor,
   input: z.infer<typeof writerPageInput>,
