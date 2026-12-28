@@ -6,7 +6,7 @@ import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
 import type { BookClubMemberPage, BookClubPublicPage, ClubMemberCan } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { redirect, useNavigate } from "react-router";
+import { data, redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
 import { MONEY_OPEN } from "@foxing/client/not-open";
@@ -25,7 +25,7 @@ import { Muted } from "~/components/reads/posts";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
 import { UpdateCard } from "~/components/update-card";
-import { affiliateConfig } from "~/lib/loader.server";
+import { affiliateConfig, clubPageHeaders } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
@@ -43,14 +43,18 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   // Signed out, only a listed club opens; anything else asks for the sign-in first.
   if (!reader) {
     if (page?.club.visibility !== "public") throw redirect(signInFrom(request));
-    return {
-      page,
-      code,
-      viewerId: "",
-      adult: false,
-      signIn: signInFrom(request),
-      origin: url.origin,
-    };
+    return data(
+      {
+        page,
+        code,
+        viewerId: "",
+        adult: false,
+        signIn: signInFrom(request),
+        origin: url.origin,
+      },
+      // An address carrying a code is that visitor's own, so its page is not stored.
+      { headers: clubPageHeaders(!!code) },
+    );
   }
   if (!page) {
     // An old club address whose club became a read lands on the read.
@@ -59,15 +63,20 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
-  return {
-    page,
-    code,
-    viewerId: reader.user.id,
-    adult: !!reader.profile.adultConfirmedAt,
-    signIn: null,
-    origin: url.origin,
-  };
+  return data(
+    {
+      page,
+      code,
+      viewerId: reader.user.id,
+      adult: !!reader.profile.adultConfirmedAt,
+      signIn: null,
+      origin: url.origin,
+    },
+    { headers: clubPageHeaders(true) },
+  );
 }
+
+export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
 /** Search engines may find a club only when anyone may open it, and never by a link that carries its code. */
 export function meta({ loaderData, location }: Route.MetaArgs) {

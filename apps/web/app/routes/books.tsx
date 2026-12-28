@@ -257,7 +257,8 @@ export default function Books({ loaderData }: Route.ComponentProps) {
               <div className="cap-stack" data-gap="8">
                 <BookGrid six>
                   {result.books.map((b, i) => (
-                    <BookCard key={b.slug} book={b} position={i} />
+                    // Discover, when shown, fills the first screen, so the grid under it waits to be scrolled to.
+                    <BookCard key={b.slug} book={b} position={discover ? undefined : i} />
                   ))}
                 </BookGrid>
                 <Pager

@@ -79,7 +79,17 @@ const PUBLIC_EXACT = new Set<string>([
   "/sitemap.xml",
   ...TRACKED_PAGES.filter((path) => path !== "/writers"),
 ]);
-const PUBLIC_PREFIXES = ["/books", "/authors", "/awards", "/picks", "/journal", "/search", "/og"];
+// A route under one of these that sends no shared headers stays uncached (a club's year, the form for a new one).
+const PUBLIC_PREFIXES = [
+  "/books",
+  "/authors",
+  "/awards",
+  "/picks",
+  "/journal",
+  "/search",
+  "/og",
+  "/clubs",
+];
 
 const isPublicPath = (pathname: string) =>
   PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((prefix) => under(pathname, prefix));

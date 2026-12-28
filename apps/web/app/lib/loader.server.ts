@@ -1,6 +1,6 @@
 import type { AffiliateConfig } from "@foxing/core";
 import { createDb, localYear } from "@foxing/core";
-import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { PRIVATE_PAGE_HEADERS, publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import type { RouterContextProvider } from "react-router";
 import { cloudflareContext } from "~/context";
 
@@ -38,3 +38,10 @@ export const staticPageHeaders = () =>
   publicPageHeaders({ freshSeconds: 3600, staleSeconds: 604800 });
 export const listingPageHeaders = () =>
   publicPageHeaders({ freshSeconds: 600, staleSeconds: 86400 });
+
+/**
+ * A club page's headers: stored for a signed-out reader, private when it is one person's own. A minute and no stale copy, since a
+ * club's own writes purge nothing and one taken off the list must not stay up.
+ */
+export const clubPageHeaders = (personal: boolean): Record<string, string> =>
+  personal ? PRIVATE_PAGE_HEADERS : publicPageHeaders({ freshSeconds: 60, staleSeconds: 0 });
