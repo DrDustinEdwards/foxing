@@ -37,6 +37,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["own-books"],
       },
       {
+        text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
+        pages: ["extension"],
+      },
+      {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
         pages: ["search"],
       },

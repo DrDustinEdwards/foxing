@@ -33,6 +33,12 @@ const HUBS = [
     title: "Where can I get books?",
     description: "Shops with ebooks you can read in Foxing, and how to add your own.",
   },
+  {
+    path: "/extension",
+    title: "Foxing for Chrome",
+    description:
+      "A free extension that reads your own ebooks and saves books and quotes to Foxing.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",

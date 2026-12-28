@@ -1,7 +1,5 @@
 import { Link } from "capsomer/react/link";
-import { PageShell } from "~/components/page-shell";
-import { FeatureList, GuideFooter, GuideNav, Prose, Section } from "~/components/guide-page";
-import { Container, PageHeader } from "~/components/ui";
+import { FeatureList, GuidePage, Prose, Section } from "~/components/guide-page";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/guide";
@@ -28,83 +26,74 @@ const NAV_ANCHORS = [
 
 export default function Guide() {
   return (
-    <PageShell>
-      <Container className="measure-prose cap-stack" data-gap="8">
-        <PageHeader title="Using Foxing on the web" />
+    <GuidePage title="Using Foxing on the web" anchors={NAV_ANCHORS}>
+      <Section id="find" heading="Finding what to read next">
+        <Prose>
+          The catalog is public-domain literature. No account is needed to open a book. Browse by
+          genre, era, or book length, or use search, which finds a book by its title, its author, or
+          a character in it and forgives a misspelled author name.
+        </Prose>
+        <FeatureList
+          items={[
+            "Literary award winners, organized by award",
+            "Celebrity picks, organized by club",
+            "A command palette (Ctrl+K or Cmd+K) for jumping anywhere fast",
+          ]}
+        />
+      </Section>
 
-        <GuideNav anchors={NAV_ANCHORS} />
+      <Section id="read" heading="Reading in the browser">
+        <Prose>
+          Open any book to read it in the web reader. Your place is saved as you go, so you return
+          to where you left off.
+        </Prose>
+        <p>
+          <Link to="/own-books" className="link">
+            Read your own ebooks here too
+          </Link>
+        </p>
+      </Section>
 
-        <Section id="find" heading="Finding what to read next">
-          <Prose>
-            The catalog is public-domain literature. No account is needed to open a book. Browse by
-            genre, era, or book length, or use search, which finds a book by its title, its author,
-            or a character in it and forgives a misspelled author name.
-          </Prose>
-          <FeatureList
-            items={[
-              "Literary award winners, organized by award",
-              "Celebrity picks, organized by club",
-              "A command palette (Ctrl+K or Cmd+K) for jumping anywhere fast",
-            ]}
-          />
-        </Section>
+      <Section id="track" heading="Keeping track of your reading">
+        <Prose>
+          Every book has a shelf selector. Set its status, and it appears in your library.
+        </Prose>
+        <FeatureList
+          items={[
+            "Shelf status per book: Want to read, Reading, Finished, Paused, and Abandoned",
+            "A reading diary, a dated log of what you finished, with private, close friends, or public entries",
+            "Reading goals: a target per year, month, or week that fills in as you finish books",
+            "Reading stats: books finished, pages read, average rating, and current streak",
+          ]}
+        />
+      </Section>
 
-        <Section id="read" heading="Reading in the browser">
-          <Prose>
-            Open any book to read it in the web reader. Your place is saved as you go, so you return
-            to where you left off.
-          </Prose>
-          <p>
-            <Link to="/own-books" className="link">
-              Read your own ebooks here too
-            </Link>
-          </p>
-        </Section>
+      <Section id="clubs" heading="Joining a book club">
+        <Prose>
+          foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads one
+          book after another, and every member gets a seat in the book it is reading. Clubs are
+          separate from the celebrity picks at foxing.app/picks. A club can be listed or link only.
+        </Prose>
+      </Section>
 
-        <Section id="track" heading="Keeping track of your reading">
-          <Prose>
-            Every book has a shelf selector. Set its status, and it appears in your library.
-          </Prose>
-          <FeatureList
-            items={[
-              "Shelf status per book: Want to read, Reading, Finished, Paused, and Abandoned",
-              "A reading diary, a dated log of what you finished, with private, close friends, or public entries",
-              "Reading goals: a target per year, month, or week that fills in as you finish books",
-              "Reading stats: books finished, pages read, average rating, and current streak",
-            ]}
-          />
-        </Section>
+      <Section id="follow" heading="Following other readers">
+        <Prose>
+          Follow any reader from a public profile, and their activity appears under Friends. A
+          public profile shows favorite books, recent reviews, and reading stats. You control what
+          others see from Settings.
+        </Prose>
+      </Section>
 
-        <Section id="clubs" heading="Joining a book club">
-          <Prose>
-            foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads
-            one book after another, and every member gets a seat in the book it is reading. Clubs
-            are separate from the celebrity picks at foxing.app/picks. A club can be listed or link
-            only.
-          </Prose>
-        </Section>
-
-        <Section id="follow" heading="Following other readers">
-          <Prose>
-            Follow any reader from a public profile, and their activity appears under Friends. A
-            public profile shows favorite books, recent reviews, and reading stats. You control what
-            others see from Settings.
-          </Prose>
-        </Section>
-
-        <Section id="account" heading="Your account and settings">
-          <FeatureList
-            items={[
-              "Edit your profile, change your email or username, and set light or dark mode",
-              "Toggle whether your reading profile and progress are visible to others",
-              "See your plan and upgrade to Plus",
-              "Download your account data as JSON, or delete your account permanently",
-            ]}
-          />
-        </Section>
-
-        <GuideFooter />
-      </Container>
-    </PageShell>
+      <Section id="account" heading="Your account and settings">
+        <FeatureList
+          items={[
+            "Edit your profile, change your email or username, and set light or dark mode",
+            "Toggle whether your reading profile and progress are visible to others",
+            "See your plan and upgrade to Plus",
+            "Download your account data as JSON, or delete your account permanently",
+          ]}
+        />
+      </Section>
+    </GuidePage>
   );
 }

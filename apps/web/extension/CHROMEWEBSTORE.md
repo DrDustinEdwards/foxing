@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Not published. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension -w web`.
+Public since December 28, 2026: https://chromewebstore.google.com/detail/foxing/giahneiapfgjnicjhjfidfnaallloaka. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension -w web`.
 
 ## Store listing
 
@@ -8,7 +8,8 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 - **Category:** Tools
 - **Language:** English (United States)
 - **Summary:** Read DRM-free EPUB and Kindle (MOBI, AZW3) ebooks in Chrome, keep notes, and send books you find to your Foxing shelf or book club.
-- **Website:** https://foxing.app/extension
+- **Homepage:** https://foxing.app
+- **Support:** https://foxing.app/support
 
 **Description**
 
@@ -62,14 +63,8 @@ Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads
 - **Not sold, not used for anything but the reader's own shelf and notes, not used for credit decisions.**
 - **Policy URL:** https://foxing.app/privacy#chrome
 
-## Before the first submission
+## For the reviewer
 
-- A developer account for Foxing LLC, with its contact email verified.
-- At least one 1280 by 800 screenshot, and the 440 by 280 promotional tile.
-- The privacy page's Chrome extension section live.
-- A Foxing test account in the notes for the reviewer, so they can try the shelf, the club, quotes, and highlights.
-- A check by hand in Chrome of what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
+The Test instructions tab says how to try it: the ebook reader and the tags need no account, and saving takes a free Foxing account, made with any email and no password.
 
-## After it is public
-
-- Put the listing's address in `apps/web/app/routes/extension.tsx`, delete the extension's entry in `packages/client/src/not-open.ts`, and add its line to `apps/web/app/lib/features.ts`.
+Before an upload, check by hand in Chrome what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
