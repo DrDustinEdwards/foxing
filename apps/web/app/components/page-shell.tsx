@@ -181,6 +181,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
             { to: "/compare", label: "Compare apps" },
             { to: "/guide", label: "Web guide" },
             { to: "/app-guide", label: "App guide" },
+            { to: "/extension", label: "Foxing for Chrome" },
           ]}
         />
         <FooterCol

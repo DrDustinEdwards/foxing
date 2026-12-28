@@ -36,7 +36,6 @@ const DEFAULT_LAYERS: LayerState = { mine: true, read: true, friends: true, ever
 
 const fromFriend = (note: ReaderNote) => note.visibility === "friends";
 
-/** How many marks each layer's chip counts; null for a layer there is none of: no seat in a read of this book, or no popular passage. */
 /** How many notes each layer holds; null for a layer this reader has none of. `alone` is a book only they can open. */
 export function layerCounts(
   others: ReaderNote[],
