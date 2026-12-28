@@ -6,11 +6,11 @@ export const COVER_SIZE = { width: 484, height: 726 };
 
 export const images = defineImages({
   uses: {
-    coverThumb: { layout: "constrained", width: 80 },
-    cover: { layout: "constrained", width: 240 },
+    // Covers come in three widths (130, 260, and 480), so the whole catalog fits Cloudflare's free 5,000 resizes a month.
+    coverThumb: { layout: "constrained", width: 130, sizes: "80px" },
+    cover: { layout: "constrained", width: 260 },
     journal: { layout: "constrained", width: 768 },
   },
-  // 260 is the detail cover's width, so a 1x screen is not sent the 480.
   breakpoints: [260, 480],
   shareImages: true,
 });

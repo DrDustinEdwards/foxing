@@ -274,14 +274,14 @@ describe("Covers: each size is made once", () => {
     await env.COVERS.put("emma.jpg", "cover bytes", {
       httpMetadata: { contentType: "image/jpeg" },
     });
-    const res = await fetchWorker("/media/covers/emma.jpg.webp?w=240");
+    const res = await fetchWorker("/media/covers/emma.jpg.webp?w=260");
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain(MARK);
 
     const { objects } = await env.MEDIA.list({ prefix: "sizes/" });
     expect(objects.map((o) => o.key)).toEqual([
-      expect.stringMatching(/^sizes\/media\/covers\/emma\.jpg\?w=240&/),
+      expect.stringMatching(/^sizes\/media\/covers\/emma\.jpg\?w=260&/),
     ]);
     expect(await (await env.MEDIA.get(objects[0].key))?.text()).toBe(body);
     expect((await env.COVERS.list()).objects.map((o) => o.key)).toEqual(["emma.jpg"]);
