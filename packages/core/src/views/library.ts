@@ -105,7 +105,7 @@ export async function streak(
     known ?? profilesRepo.getProfileById(db, userId),
     libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
-    vocabularyRepo.countWords(db, userId),
+    vocabularyRepo.countSavedWords(db, userId),
   ]);
   const tz = profile?.timezone ?? null;
   const lapsed = !s?.lastReadDate || localDay(now, tz) - localDay(s.lastReadDate.getTime(), tz) > 1;

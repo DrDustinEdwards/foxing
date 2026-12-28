@@ -31,7 +31,7 @@ writerRoutes.put("/writers/me", rateLimit("write"), async (c) => {
   const input = await parseJson(c, writerPageInput);
   const page = await writersDomain.writerRow(c.get("db"), actor.userId);
   requireOpen(c, "writers", input.price ? page?.priceCents : page);
-  await writersDomain.savePage(c.get("db"), actor, input, readBilling(c));
+  await writersDomain.saveWriterPage(c.get("db"), actor, input, readBilling(c));
   return c.json(await views.myWriterPage(c.get("db"), actor.userId));
 });
 

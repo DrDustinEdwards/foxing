@@ -28,7 +28,7 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
   const [streak, booksThisYear, vocabularyToMaster] = await Promise.all([
     views.streak(db, user.id),
     goalsRepo.countFinishedInPeriod(db, user.id, { periodType: "year", year }),
-    vocabularyRepo.countWords(db, user.id, false),
+    vocabularyRepo.countSavedWords(db, user.id, false),
   ]);
 
   return {

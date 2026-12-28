@@ -6,7 +6,7 @@ import { books, vocabulary } from "../schema";
 type SavedWord = typeof vocabulary.$inferSelect;
 
 /** Every word looked up, or those of them (not) mastered. */
-export async function countWords(db: Db, userId: string, mastered?: boolean): Promise<number> {
+export async function countSavedWords(db: Db, userId: string, mastered?: boolean): Promise<number> {
   const of = mastered === undefined ? undefined : eq(vocabulary.mastered, mastered);
   return db.$count(vocabulary, and(eq(vocabulary.userId, userId), of));
 }

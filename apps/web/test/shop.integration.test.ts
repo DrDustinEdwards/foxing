@@ -106,7 +106,7 @@ describe("shop", () => {
       "POST /v1/checkout/sessions": { url: "https://stripe.test/pay" },
     });
     const wanted = { productId: 7, variantId: 70, quantity: 2 };
-    expect(await shop.startCheckout(settings, wanted, "https://foxing.app")).toEqual({
+    expect(await shop.startShopCheckout(settings, wanted, "https://foxing.app")).toEqual({
       url: "https://stripe.test/pay",
     });
     expect(sent.at(-1)?.body).toMatchObject({
@@ -120,7 +120,7 @@ describe("shop", () => {
       "metadata[shop_quantity]": "2",
       "shipping_address_collection[allowed_countries][0]": "US",
     });
-    expect(await shop.startCheckout(settings, { ...wanted, variantId: 71 }, "x")).toBeNull();
+    expect(await shop.startShopCheckout(settings, { ...wanted, variantId: 71 }, "x")).toBeNull();
   });
 
   it("orders a paid checkout from Printful", async () => {

@@ -20,7 +20,7 @@ shopRoutes.post("/shop/checkout", rateLimit("shop"), async (c) => {
   const settings = shop.shopSettings(c.env);
   if (!settings) throw errors.serviceUnavailable("The shop is not open yet.");
   const wanted = await parseJson(c, checkoutInput);
-  const checkout = await shop.startCheckout(settings, wanted, origin(c));
+  const checkout = await shop.startShopCheckout(settings, wanted, origin(c));
   if (!checkout) throw errors.conflict("That item is not for sale right now.");
   return c.json(checkout);
 });
