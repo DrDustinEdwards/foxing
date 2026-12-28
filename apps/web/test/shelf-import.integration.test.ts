@@ -193,7 +193,8 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
       body: { name: "Import club" },
     });
     const clubId = ((await made.json()) as { club: { id: string } }).club.id;
-    const rows = readShelfFile(GOODREADS) ?? [];
+    // One book read and one to read: the import waits a second between the books it looks up.
+    const rows = (readShelfFile(GOODREADS) ?? []).slice(-2);
     const sendTo = (user: string) =>
       callApi(testApi(), "/library/import", { method: "POST", user, body: { rows, clubId } });
 
@@ -205,7 +206,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect((await want()).map((w) => w.book.title)).toEqual(["On My List"]);
 
     // A second run finds the book on the list and on the shelf, and adds neither again.
-    expect(await (await sendTo("imp_d")).json()).toMatchObject({ already: 4, club: 0 });
+    expect(await (await sendTo("imp_d")).json()).toMatchObject({ already: 2, club: 0 });
     expect(await want()).toHaveLength(1);
 
     expect((await sendTo("imp_e")).status).toBe(404);

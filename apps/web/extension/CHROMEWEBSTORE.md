@@ -7,20 +7,20 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 - **Name:** Foxing
 - **Category:** Tools
 - **Language:** English (United States)
-- **Summary:** Read EPUB and Kindle books in Chrome, keep highlights and notes, and send any book you find to your Foxing shelf or book club.
+- **Summary:** Read DRM-free EPUB and Kindle (MOBI, AZW3) ebooks in Chrome, keep notes, and send books you find to your Foxing shelf or book club.
 - **Website:** https://foxing.app/extension
 
 **Description**
 
 Just Finish the Foxing Book
 
-Read your own ebooks in Chrome, and send the books and quotes you find to Foxing.
+Foxing is an EPUB and Kindle ebook reader for Chrome. Read your own ebooks and send the books and quotes you find to Foxing.
 
-Read EPUB and Kindle files. Add an EPUB, MOBI, or AZW3 file that has no copy lock and read it in a clean reader with highlights, notes, a dictionary, fonts, and themes. Your books stay on your computer. You need no account.
+Read EPUB, MOBI, and AZW3 files. Add an ebook file that has no copy lock (DRM) and read it in a clean reader with highlights, notes, a dictionary, fonts, and themes. Your books stay on your computer. You need no account.
 
 See what is free to read. Turn on book tags, and book pages on Amazon, Goodreads, and Bookshop show a small tag when the book is free to read on Foxing, a celebrity book club pick, or an award winner.
 
-Save a book in one click. On a book's page, press the Foxing button to save it to your Foxing shelf as Want to read, Reading, or Finished.
+Save books you find. On a book's page, press the Foxing button to save it to your Foxing shelf as Want to read, Reading, or Finished.
 
 Pick your book club's next read. Add the book to your club's list, then start a ranked vote between the books on it and copy the link for your members.
 
@@ -32,7 +32,7 @@ See today's reading. On any other page, the button shows the chapter you are on 
 
 Foxing is a free reading app at foxing.app, with free classics and book clubs. The shelf, clubs, quotes, and highlights need a free Foxing account. The ebook reader and the tags do not.
 
-Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads, or Bookshop.
+Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads, or Bookshop. Kindle is a trademark of Amazon.
 
 ## Permissions
 
