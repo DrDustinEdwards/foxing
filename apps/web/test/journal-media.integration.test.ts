@@ -1,6 +1,7 @@
 // The Journal's media library through the real Worker entry: Carrel's site API and the /media route that serves
 // what it stores. Images has no local emulation, so its stand-in measures by the size given and appends the steps
 // asked, so its output differs from its input.
+import { coverAttributes } from "~/lib/images";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import type { ErrorBody, MediaDetail, MediaItem, WriteResult } from "@dustinedwards/site-api";
 import { adminRepo, schema } from "@foxing/core";
@@ -274,6 +275,11 @@ describe("Covers: each size is made once", () => {
     await env.COVERS.put("emma.jpg", "cover bytes", {
       httpMetadata: { contentType: "image/jpeg" },
     });
+    // Three widths in all, so the whole catalog fits the free resize limit.
+    const offered = (["cover", "coverThumb"] as const).flatMap((use) =>
+      coverAttributes("https://covers.foxing.app/a.jpg", { use }).srcset?.match(/\d+w/g),
+    );
+    expect(new Set(offered)).toEqual(new Set(["130w", "260w", "480w"]));
     const res = await fetchWorker("/media/covers/emma.jpg.webp?w=260");
     expect(res.status).toBe(200);
     const body = await res.text();
