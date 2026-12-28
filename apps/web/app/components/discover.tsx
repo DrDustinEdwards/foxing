@@ -49,10 +49,12 @@ export function Discover({
             Clubs starting soon
           </h2>
           <ul className="fx-discover-reads">
-            {reads.map((r) => (
+            {reads.map((r, i) => (
               <li key={r.id} className="fx-block fx-ink fx-cover-row">
                 <CoverImage
                   src={r.coverUrl ?? r.book?.coverUrl ?? null}
+                  priority={i === 0}
+                  eager
                   alt=""
                   fallbackLabel={r.book?.title ?? r.title}
                   sizes="120px"
@@ -79,11 +81,14 @@ export function Discover({
             Done in a weekend
           </h2>
           <ul className="fx-discover-short">
-            {short.map((b) => (
+            {short.map((b, i) => (
               <li key={b.slug}>
                 <Link to={bookHref(b.slug)} className="cap-stack" data-gap="2">
                   <CoverImage
                     src={b.coverUrl}
+                    // The first row of covers on the page, unless a club starting soon sits above it.
+                    priority={reads.length === 0 && i === 0}
+                    eager={reads.length === 0}
                     alt=""
                     fallbackLabel={b.title}
                     sizes="(min-width: 64rem) 200px, 30vw"
@@ -109,6 +114,7 @@ export function Discover({
                   src={r.book.coverUrl}
                   alt=""
                   fallbackLabel={r.book.title}
+                  use="coverThumb"
                   sizes="64px"
                 />
                 <span className="fx-row-main">

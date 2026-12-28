@@ -102,10 +102,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="fx-wrap fx-home-split">
           <img
             src="/home/harvest.webp"
+            srcSet="/home/harvest-400.webp 400w, /home/harvest.webp 600w"
+            sizes="(min-width: 64rem) 600px, 92vw"
             alt="Bruegel's harvesters resting under a tree"
             width={600}
             height={442}
             loading="lazy"
+            decoding="async"
           />
           <div className="cap-stack" data-gap="5" data-align="start">
             <h2 className="fx-head">Nobody finishes Middlemarch alone.</h2>
@@ -129,10 +132,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </div>
             <img
               src="/home/flowers.webp"
+              srcSet="/home/flowers-400.webp 400w, /home/flowers.webp 600w"
+              sizes="(min-width: 64rem) 600px, 92vw"
               alt="Degas: a woman sitting beside a large vase of flowers"
               width={600}
               height={488}
               loading="lazy"
+              decoding="async"
             />
           </div>
         </section>

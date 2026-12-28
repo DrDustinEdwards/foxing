@@ -43,7 +43,10 @@ export function meta({ location }: Route.MetaArgs) {
       });
 }
 
-function ClubRow({ club }: { club: BookClubCard }) {
+/** The first rows of the first list, which are above the fold. */
+const EAGER_ROWS = 6;
+
+function ClubRow({ club, position }: { club: BookClubCard; position?: number }) {
   const [now] = club.reading;
   return (
     <Link to={`/clubs/${club.slug ?? club.id}`}>
@@ -53,6 +56,8 @@ function ClubRow({ club }: { club: BookClubCard }) {
           src={now?.book?.coverUrl ?? null}
           alt=""
           fallbackLabel={now?.book?.title ?? club.name}
+          use="coverThumb"
+          eager={position !== undefined && position < EAGER_ROWS}
           sizes="64px"
         />
         <div className="cap-stack" data-gap="2">
@@ -104,8 +109,8 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
               <EmptyState title="You are not in a book club yet." />
             ) : (
               <div className="fx-clubs-grid">
-                {mine.map((club) => (
-                  <ClubRow key={club.id} club={club} />
+                {mine.map((club, i) => (
+                  <ClubRow key={club.id} club={club} position={i} />
                 ))}
               </div>
             )}
@@ -127,8 +132,8 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             </p>
           ) : (
             <div className="fx-clubs-grid">
-              {listed.map((club) => (
-                <ClubRow key={club.id} club={club} />
+              {listed.map((club, i) => (
+                <ClubRow key={club.id} club={club} position={signedIn ? undefined : i} />
               ))}
             </div>
           )}
