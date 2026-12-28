@@ -8,7 +8,9 @@ import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FormError } from "~/components/ui";
+import { clubPageHeaders } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
+import { data } from "react-router";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/clubs";
 import "~/styles/clubs.css";
@@ -22,14 +24,19 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     userId ? views.clubsForYou(db, userId) : { shelf: [], friends: [] },
   ]);
   const mine = new Set(own.mine.map((c) => c.id));
-  return {
-    own,
-    found,
-    listed: listed.filter((c) => !mine.has(c.id)),
-    forYou,
-    signedIn: !!userId,
-  };
+  return data(
+    {
+      own,
+      found,
+      listed: listed.filter((c) => !mine.has(c.id)),
+      forYou,
+      signedIn: !!userId,
+    },
+    { headers: clubPageHeaders(!!userId) },
+  );
 }
+
+export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
 export function meta({ location }: Route.MetaArgs) {
   // The list itself may be found by a search engine; a search of it is not a page of its own.
