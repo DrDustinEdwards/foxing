@@ -82,7 +82,10 @@ adminNoticeRoutes.post("/admin/announcements", rateLimit("write"), async (c) => 
 adminNoticeRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  const input = inOrder(await parseJson(c, somethingIn(announcementInput.partial())));
+  const input = await parseJson(c, somethingIn(announcementInput.partial()));
+  // A date sent alone is weighed against the one already there.
+  if ("startsAt" in input || "endsAt" in input)
+    inOrder({ ...(await adminRepo.announcementDates(c.get("db"), id)), ...input });
   found(await adminRepo.updateAnnouncement(c.get("db"), id, input));
   await audit(c, "announcement.update", { id });
   return c.json({ ok: true });

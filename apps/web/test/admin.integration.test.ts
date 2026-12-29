@@ -158,13 +158,17 @@ describe("admin write surface gate + audit log", () => {
     expect((await send("PATCH", id, { title: "  " })).status).toBe(422);
     const now = Date.now();
     expect((await send("PATCH", id, { startsAt: now, endsAt: now - 1 })).status).toBe(422);
+    // So is one date sent alone that falls on the wrong side of the stored one.
+    expect((await send("PATCH", id, { startsAt: now })).status).toBe(200);
+    expect((await send("PATCH", id, { endsAt: now - 1 })).status).toBe(422);
+    expect((await send("PATCH", id, { endsAt: now + 1 })).status).toBe(200);
     expect((await send("PATCH", id, { title: "Tomorrow" })).status).toBe(200);
     expect(await db().select().from(schema.announcements)).toMatchObject([
       { title: "Tomorrow", body: "Offline." },
     ]);
     expect((await send("DELETE", id)).status).toBe(200);
     expect(await db().select().from(schema.announcements)).toEqual([]);
-    expect(await auditRows("announcement.update")).toHaveLength(1);
+    expect(await auditRows("announcement.update")).toHaveLength(3);
     expect(await auditRows("announcement.delete")).toHaveLength(1);
   });
 
