@@ -20,7 +20,7 @@ import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { excerpt, htmlToText, plural } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
-import { bookLd, buildMeta } from "~/lib/seo";
+import { bookLd, buildMeta, searchDescription } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
@@ -170,13 +170,14 @@ export const headers: Route.HeadersFunction = ({ loaderHeaders }) => {
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Book not found | Foxing" }];
   const { book, community, readable } = data;
-  const description =
-    (book.description ? excerpt(book.description, 200) : null) ??
-    `${book.title} by ${book.author} on Foxing.${readable ? " Read it in your browser." : ""}`;
+  const byline = `${book.title} by ${book.author} on Foxing.`;
+  const plain = `${byline}${readable ? " Read it in your browser." : ""}`;
+  const description = (book.description ? excerpt(book.description, 200) : null) ?? plain;
   return [
     ...buildMeta({
       title: `${book.title} by ${book.author}`,
       description,
+      fallbackDescription: searchDescription(plain, byline),
       pathname: location.pathname,
       image: {
         url: `/og/book/${book.slug}`,

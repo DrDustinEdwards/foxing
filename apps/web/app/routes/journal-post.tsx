@@ -108,6 +108,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   const meta = buildMeta({
     title: post.ogTitle ?? post.title,
     description: post.ogDescription ?? post.excerpt ?? `${post.title}, from the Foxing Journal.`,
+    fallbackDescription: `${post.title}, from the Foxing Journal.`,
     pathname: location.pathname,
     image: post.ogImageUrl ?? post.coverImageUrl ?? undefined,
     imageAlt: (post.ogImageUrl ? post.ogImageAlt : post.coverImageAlt) ?? undefined,

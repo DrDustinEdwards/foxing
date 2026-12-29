@@ -102,3 +102,36 @@ describe("a book's structured data", () => {
     expect(bookLd({ ...book, yearLabel: "c. 380 BC" }).datePublished).toBeUndefined();
   });
 });
+
+describe("what a search result shows", () => {
+  const head = (input: Parameters<typeof buildMeta>[0]) => buildMeta(input);
+  const title = (meta: ReturnType<typeof buildMeta>) =>
+    meta.flatMap((m) => ("title" in m ? [m.title] : []))[0];
+  const content = (meta: ReturnType<typeof buildMeta>, key: string) =>
+    meta.flatMap((m) =>
+      "content" in m && (("name" in m && m.name === key) || ("property" in m && m.property === key))
+        ? [m.content]
+        : [],
+    )[0];
+
+  it("names the site once when a stored search title already ends in it", () => {
+    const meta = head({ title: "How to read War and Peace | Foxing", pathname: "/journal/a" });
+    expect(title(meta)).toBe("How to read War and Peace | Foxing");
+    expect(content(meta, "og:title")).toBe("How to read War and Peace");
+    expect(content(meta, "twitter:title")).toBe("How to read War and Peace");
+  });
+
+  it("ends a long description on a whole sentence, and keeps it all for a share card", () => {
+    const first = "Dr. Nikola meets P. G. Wodehouse in London.";
+    const description = `${first} ${"Then a great many other things happen to them both ".repeat(4)}.`;
+    const meta = head({ title: "T", pathname: "/a", description });
+    expect(content(meta, "description")).toBe(first);
+    expect(content(meta, "og:description")).toBe(description);
+  });
+
+  it("takes the fallback when not even the first sentence fits", () => {
+    const description = `${"A very long opening sentence that never seems to stop ".repeat(4)}.`;
+    const meta = head({ title: "T", pathname: "/a", description, fallbackDescription: "T by A." });
+    expect(content(meta, "description")).toBe("T by A.");
+  });
+});
