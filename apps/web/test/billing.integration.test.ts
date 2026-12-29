@@ -272,8 +272,13 @@ describe("Plus", () => {
     fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 365 * 86400 });
     await db().update(schema.orders).set({ priceKind: "annual" });
     await f.send("customer.subscription.updated", { id: "sub_plus", customer: "cus_1" });
+    await db()
+      .update(schema.orders)
+      .set({ updatedAt: new Date(0) });
     await sweep(f, new Date(Date.now() + 26 * DAY));
     expect(f.asked.ended).toEqual([]);
+    // Looked at and left, it goes behind the others waiting to be looked at.
+    expect((await orderOf(orderId)).updatedAt.getTime()).toBeGreaterThan(0);
     expect((await profileOf("reader")).subscriptionTier).toBe("plus");
     // A year's subscription gets the same 27 days, not a year of them.
     await sweep(f, new Date(Date.now() + 27 * DAY + 60_000));

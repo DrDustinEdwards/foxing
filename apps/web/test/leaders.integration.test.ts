@@ -241,6 +241,9 @@ describe("the nightly compare", () => {
       stripeSubscriptionId: "sub_gone",
     });
     await db().insert(schema.clubMembers).values({ clubId: "r2", userId: "reader" });
+    // The order never heard when its paid time ends: that is written, once.
+    expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 1 });
+    expect((await orderOf("o_monthly")).periodEnd).not.toBeNull();
     expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 0 });
 
     // Stripe refunded the seat and ended the subscription, and neither event arrived.
