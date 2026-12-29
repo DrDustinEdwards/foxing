@@ -53,6 +53,11 @@ export async function communityBook(db: Db, book: NewBook) {
             lastName
               ? sql`instr(lower(${books.author}), ${lastName.toLowerCase()}) > 0`
               : sql`${books.author} COLLATE NOCASE = ${book.author}`,
+            // A book that is another Open Library work is this one only under the same whole name: two poets named
+            // Thomas each have a Collected Poems.
+            book.openLibraryKey
+              ? sql`(${books.openLibraryKey} IS NULL OR ${books.author} COLLATE NOCASE = ${book.author})`
+              : undefined,
             shared,
           ),
         ),
@@ -119,7 +124,8 @@ export async function inCatalog(db: Db, asked: { key?: string; title: string; au
         (h) =>
           (b.key && h.key === b.key) ||
           (h.title === b.title.toLowerCase() &&
-            h.author.includes((lastNameOf(b.author) || b.author).toLowerCase())),
+            h.author.includes((lastNameOf(b.author) || b.author).toLowerCase()) &&
+            (!b.key || !h.key || h.author === b.author.toLowerCase())),
       ) ?? null,
   );
 }
