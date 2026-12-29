@@ -96,7 +96,10 @@ describe("interpretStripeEvent", () => {
       amountCents: 1000,
       taxCents: 0,
       retried: false,
+      paidAt: null,
     });
+    const settled = { ...invoice, status_transitions: { paid_at: 1_800_000_000 } };
+    expect(event("invoice.paid", settled)).toMatchObject({ paidAt: 1_800_000_000 });
     expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
     expect(event("invoice.paid", { ...invoice, attempt_count: 3 })).toMatchObject({
       retried: true,
