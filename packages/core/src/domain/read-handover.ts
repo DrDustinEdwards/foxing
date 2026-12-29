@@ -39,9 +39,9 @@ function handOverStatements(
 ): BatchItem<"sqlite">[] {
   const inRead = (t: { clubId: SQLiteColumn }) => eq(t.clubId, read.id);
   const now = new Date();
-  // The read moves only while the one handing it over still leads it, and the rest follows only where it moved: a second hand-over
-  // in the same moment changes nothing.
-  const moved = sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${read.id} AND creator_id = ${toId})`;
+  // The read moves only while the one handing it over still leads it, and the rest follows only where this write moved it (its
+  // own stamp says so): a second hand-over in the same moment, to the same person or another, changes nothing.
+  const moved = sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${read.id} AND creator_id = ${toId} AND updated_at = ${now.getTime()})`;
   return [
     db
       .update(clubs)
