@@ -1,7 +1,8 @@
 // What a payment provider's event does to Foxing's copy. Stripe is the record: an event is read, any Stripe lookups it needs are
 // made, and then its event id and every change it causes are written in ONE batch, each change conditional on the state it expects.
-// Whatever must then be done at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone
-// (sweepPayments), which repeats it until it has happened, and compareWithStripe reads Stripe again every night.
+// Moving money at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone (sweepPayments),
+// which repeats it until it has happened, and compareWithStripe reads Stripe again every night. The one thing an event does
+// at Stripe itself is end a subscription nobody owns any longer.
 import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {

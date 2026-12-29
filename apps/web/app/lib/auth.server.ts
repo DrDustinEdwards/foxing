@@ -2,6 +2,7 @@
 // phone uses (a link would open in the phone's browser), held to three a minute; the Expo plugin hands a Google or
 // Apple sign-in back through foxing://.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { expo } from "@better-auth/expo";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
@@ -112,8 +113,19 @@ async function buildAuth(env: Env) {
           if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, left.successors, left.billing, adminEmails(env));
-          await removeFiles();
-          await Promise.all(recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)));
+          // The data is gone by now, so storage failing here must not stop the sign-in rows going too: that would leave
+          // an empty account still signed in. What was left behind is logged for a person.
+          const stored = await Promise.allSettled([
+            removeFiles(),
+            ...recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)),
+          ]);
+          for (const { status, reason } of stored as PromiseRejectedResult[])
+            if (status === "rejected")
+              logEvent(
+                "account_files_left",
+                { userId: user.id, error: String(reason) },
+                { level: "error" },
+              );
         },
       },
     },

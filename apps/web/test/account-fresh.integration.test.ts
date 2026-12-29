@@ -92,6 +92,18 @@ describe("a real session", () => {
     expect(await userByEmail(email)).toBeUndefined();
   });
 
+  it("is deleted, sign-in rows and all, when storage fails after the data has gone", async () => {
+    const email = "storage-down@example.com";
+    const { call, testEnv } = await signedIn("test-secret-value-for-storage-down", email);
+    (testEnv as { APP_KV: unknown }).APP_KV = {
+      delete: async () => {
+        throw new Error("KV is down");
+      },
+    };
+    expect((await call("/account", "DELETE")).status).toBe(204);
+    expect(await userByEmail(email)).toBeUndefined();
+  });
+
   it("is not fresh for a caller with no session at all", async () => {
     const { testEnv } = await signInHarness("test-secret-value-for-no-session");
     expect(await isFreshSession(new Request("https://foxing.app/account/export"), testEnv)).toBe(
