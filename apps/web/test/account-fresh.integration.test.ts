@@ -92,6 +92,29 @@ describe("a real session", () => {
     expect(await userByEmail(email)).toBeUndefined();
   });
 
+  it("is deleted, sign-in rows and all, when storage fails after the data has gone", async () => {
+    const email = "storage-down@example.com";
+    const { call, testEnv, user } = await signedIn("test-secret-value-for-storage-down", email);
+    // An upload of theirs, so there are files to remove, and both stores refuse.
+    await db().insert(schema.books).values({
+      id: "up-down",
+      slug: "u_abcdefghijklmn",
+      title: "Mine",
+      author: "Me",
+      language: "en",
+      source: "upload",
+      sourceType: "upload",
+      addedBy: user.id,
+    });
+    const down = async () => {
+      throw new Error("storage is down");
+    };
+    Object.assign(testEnv, { APP_KV: { delete: down }, MEDIA: { list: down, delete: down } });
+    expect((await call("/account", "DELETE")).status).toBe(204);
+    expect(await userByEmail(email)).toBeUndefined();
+    expect(await db().select().from(schema.books)).toEqual([]);
+  });
+
   it("is not fresh for a caller with no session at all", async () => {
     const { testEnv } = await signInHarness("test-secret-value-for-no-session");
     expect(await isFreshSession(new Request("https://foxing.app/account/export"), testEnv)).toBe(

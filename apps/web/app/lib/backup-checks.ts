@@ -22,9 +22,9 @@ export const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {
 };
 
 // Written by the operator alone, so the count read after the dump matches unless it lost rows; reader-written tables
-// and cron-inserted ones change between the reads and are left out. A run whose counted tables all dumped empty fails too.
+// and cron-inserted ones change between the reads and are left out: `books` among them, since a reader adding a book from
+// Open Library or importing one writes a row. A run whose counted tables all dumped empty fails too.
 export const BACKUP_COUNTED_TABLES = [
-  "books",
   "book_awards",
   "book_of_the_month",
   "external_book_clubs",
