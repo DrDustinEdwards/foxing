@@ -284,6 +284,35 @@ describe("books Foxing does not carry, from Open Library", () => {
     });
   });
 
+  it("keeps two works with one title apart when their authors only share a last name", async () => {
+    await seedUser("el_a");
+    const poems = { title: "Collected Poems", number_of_pages_median: 240 };
+    openLibrary([
+      { ...poems, key: "/works/OL9W", author_name: ["R. S. Thomas"] },
+      { ...poems, key: "/works/OL8W", author_name: ["Dylan Thomas"] },
+    ]);
+    await seedBook("dylan", {
+      title: "Collected Poems",
+      author: "Dylan Thomas",
+      slug: "collected-poems-thomas",
+      source: "community",
+      sourceType: "community",
+      openLibraryKey: "OL1W",
+    });
+    const listed = await json<{ books: { key: string }[] }>(find("anything"));
+    expect(listed.books.map((b) => b.key)).toEqual(["OL9W"]);
+
+    const other = await json<{ slug: string }>(add("el_a", { key: "OL9W", status: "want" }));
+    expect(other.slug).not.toBe("collected-poems-thomas");
+    const dylan = () => db().select().from(schema.books).where(eq(schema.books.id, "dylan"));
+    expect((await dylan())[0].pageCount).toBeNull();
+    // Open Library files one work twice under one author: that is still the same book.
+    expect(await json(add("el_a", { key: "OL8W", status: "want" }))).toEqual({
+      slug: "collected-poems-thomas",
+    });
+    expect((await dylan())[0].pageCount).toBe(240);
+  });
+
   it("gives a book in another alphabet, or with a taken address, an address of its own", async () => {
     await seedUser("el_a");
     openLibrary([
