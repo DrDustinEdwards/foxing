@@ -2,6 +2,7 @@
 // made, and then its event id and every change it causes are written in ONE batch, each change conditional on the state it expects.
 // Whatever must then be done at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone
 // (sweepPayments), which repeats it until it has happened, and compareWithStripe reads Stripe again every night.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
   type BillingEventLite,
@@ -47,7 +48,7 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
         if (!over && (paid || (await m.client.hasPaid(id)))) return;
         await m.client.endSubscription(id, "now");
       }
-      await ordersRepo.runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
+      await runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
     },
   );
   return swept;
@@ -358,7 +359,7 @@ export async function handleStripeEvent(
   if (await ordersRepo.eventSeen(m.db, event.id)) return "duplicate";
   const stmts = await intentStmts(m, interpretStripeEvent(event), now);
   try {
-    await ordersRepo.runBatch(m.db, [ordersRepo.recordEvent(m.db, event.id, event.type), ...stmts]);
+    await runBatch(m.db, [ordersRepo.recordEvent(m.db, event.id, event.type), ...stmts]);
   } catch (err) {
     // The same event, delivered twice at once: the other delivery's batch holds the id.
     if (await ordersRepo.eventSeen(m.db, event.id)) return "duplicate";
@@ -396,7 +397,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
       const sub = await client.getSubscription(order.stripeSubscriptionId);
       if (ordersRepo.statusOf(sub.status) === order.status) return;
       fixed({ orderId: order.id, stripe: sub.status });
-      await ordersRepo.runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
+      await runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
     },
   );
   const legacy = await listPlusWithoutOrder(db, COMPARE_LIMIT);
@@ -408,7 +409,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
       if (!reader.customerId) return;
       const sub = await client.getCurrentSubscription(reader.customerId);
       if (sub && tierForStatus(sub.status) === "plus")
-        await ordersRepo.runBatch(db, await plusStmts(m, reader.id, reader.customerId, sub));
+        await runBatch(db, await plusStmts(m, reader.id, reader.customerId, sub));
     },
   );
   const lapsed = await plusRepo.listLapsedStoreOrders(
@@ -421,7 +422,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     (o) => o.id,
     async (order) => {
       fixed({ orderId: order.id, store: "lapsed" });
-      await ordersRepo.runBatch(db, [
+      await runBatch(db, [
         ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, [
           "paid",
           "past_due",
@@ -450,7 +451,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     "compare_leader",
     leaders,
     (l) => l.userId,
-    async (row) => ordersRepo.runBatch(db, await leaderAccountStmts(m, row)),
+    async (row) => runBatch(db, await leaderAccountStmts(m, row)),
   );
   return { subscriptions: subscriptions.length, payments: payments.length, corrected };
 }

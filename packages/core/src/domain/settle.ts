@@ -1,6 +1,7 @@
 // What is done at Stripe after a payment, all of it by the five-minute job: a payment that bought nothing is refunded, each payment's
 // split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
 // twice at once, and still happen once.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
   StripeError,
@@ -74,7 +75,7 @@ export async function applyRefund(
   stripeCents: number,
   now: Date,
 ): Promise<void> {
-  await ordersRepo.runBatch(db, await refundStmts(db, paymentIntentId, stripeCents, now));
+  await runBatch(db, await refundStmts(db, paymentIntentId, stripeCents, now));
 }
 
 /** Runs `run` for each row. One row's failure is logged and never stops the rest, so one bad row cannot hold up the others. */
@@ -176,7 +177,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
     // Stripe has not written the charge to the balance yet; the next run reads it.
     if (paid.cardFeeCents === null) return;
     const shared = payment.leaderId !== null || payment.leaderAccount !== null;
-    await ordersRepo.runBatch(
+    await runBatch(
       db,
       paymentsRepo.splitStmts(
         db,

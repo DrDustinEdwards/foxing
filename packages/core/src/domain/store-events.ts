@@ -1,3 +1,4 @@
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { STORE_ORDER_ATTRIBUTE } from "@foxing/types";
 import { sql } from "drizzle-orm";
@@ -87,7 +88,7 @@ export async function handleRevenueCatEvent(
         : await saleStmts(db, event, now);
   if (!stmts) return "ignored";
   try {
-    await ordersRepo.runBatch(db, [
+    await runBatch(db, [
       ordersRepo.recordEvent(db, event.id, `revenuecat.${event.type}`),
       ...stmts,
     ]);
@@ -290,7 +291,7 @@ export async function endPaidTime(db: Db, now = new Date()): Promise<number> {
     over,
     (order) => order.id,
     (order) =>
-      ordersRepo.runBatch(db, [
+      runBatch(db, [
         ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
         ...boughtRepo.endStmts(db, order),
       ]),

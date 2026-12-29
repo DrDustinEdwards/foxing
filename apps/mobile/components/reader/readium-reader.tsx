@@ -87,7 +87,7 @@ interface ReadiumReaderProps {
 
 export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
   function ReadiumReader(props, ref) {
-    const { bookKey, initialSpot, initialSettings } = props;
+    const { bookKey, initialSpot, initialSettings, onTap } = props;
     // Read through a ref: the callbacks change every render, and an effect that ran again for them would remount ReadiumView at
     // initialLocation (chapter 1 with no saved position).
     const host = useRef(props);
@@ -346,10 +346,10 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
           .maxDuration(250)
           .maxDistance(10)
           .onEnd((_e, success) => {
-            if (success) host.current.onTap();
+            if (success) onTap();
           })
           .runOnJS(true),
-      [],
+      [onTap],
     );
 
     // A new `file` would reload the publication at initialLocation.
