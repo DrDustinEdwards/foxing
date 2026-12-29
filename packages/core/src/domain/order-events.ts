@@ -24,7 +24,7 @@ import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { moneyBackNotice, noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
 
 import { disputeStmts, fraudWarningStmts } from "./disputes";
-import type { Money } from "./orders";
+import { endLeftBilling, type Money } from "./orders";
 import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep } from "./settle";
 
 /**
@@ -35,6 +35,7 @@ import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep 
  */
 export async function sweepPayments(m: Money, clock = () => new Date()) {
   const swept = await sweep(m, clock);
+  await endLeftBilling(m);
   const now = clock();
   await each(
     "overdue",

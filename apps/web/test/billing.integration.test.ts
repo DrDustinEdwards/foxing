@@ -431,6 +431,7 @@ describe("Plus", () => {
 
     // Stripe refusing to stop one does not keep the account: it is logged, and the deletion goes on.
     await seedUser("other", "plus", { stripeCustomerId: "cus_2" });
+    f.set.current = undefined;
     f.client.endSubscription = async () => {
       throw new Error("Stripe said no");
     };
@@ -442,8 +443,24 @@ describe("Plus", () => {
     f.client.getCurrentSubscription = async () => {
       throw new Error("Stripe is down");
     };
+    f.client.deleteCustomer = async () => {
+      throw new Error("Stripe is down");
+    };
     const third = await callApi(f.api, "/account", { method: "DELETE", user: "third", body: {} });
     expect(third.status).toBe(204);
+
+    // What Stripe would not end is tried again by the five-minute job until it is, and then let go.
+    const left = async () =>
+      (await db().select().from(schema.leftBilling)).map((r) => r.stripeId).sort();
+    expect(await left()).toEqual(["cus_3", "sub_plus"]);
+    await sweep(f);
+    expect(await left()).toEqual(["cus_3", "sub_plus"]);
+    const ended: string[] = [];
+    f.client.endSubscription = async (id) => void ended.push(id);
+    f.client.deleteCustomer = async (id) => void ended.push(id);
+    await sweep(f);
+    expect(ended.sort()).toEqual(["cus_3", "sub_plus"]);
+    expect(await left()).toEqual([]);
   });
 });
 
