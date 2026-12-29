@@ -169,7 +169,7 @@ describe("Plus bought in the phone app", () => {
       f,
       event("rc_4", "EXPIRATION", { app_user_id: "other", event_timestamp_ms: t0 + 2 }),
     );
-    expect(await owners()).toEqual(["apple:other:cancelled", "google:reader:paid"]);
+    expect(await owners()).toEqual([`apple:other:${ordersRepo.CANCELED}`, "google:reader:paid"]);
     // An event with no time of its own is no event.
     const undated = await hook(f, event("rc_5", "RENEWAL", { event_timestamp_ms: "soon" }));
     expect(undated.status).toBe(422);
