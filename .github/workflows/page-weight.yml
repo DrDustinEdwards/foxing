@@ -34,16 +34,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # wrangler.jsonc is gitignored; the Cloudflare Vite plugin needs a config
-      # present to build. Placeholder ids are fine: nothing is deployed.
-      - name: Stage wrangler config
-        run: cp apps/web/wrangler.jsonc.example apps/web/wrangler.jsonc
       - name: Build web
         run: npm run build:web
       - name: Page weight
         run: npm run check:page-weight
       - name: Reading engine weight
         run: |
-          bytes=$(cat apps/web/build/client/assets/engine.client-*.js | gzip -9 | wc -c)
+          bytes=$(cat apps/web/.cloudflare/output/v1/workers/default/assets/assets/engine.client-*.js | gzip -9 | wc -c)
           echo "The reading engine is $bytes bytes (gzip); the limit is 105000."
           [ "$bytes" -gt 20000 ] && [ "$bytes" -le 105000 ]

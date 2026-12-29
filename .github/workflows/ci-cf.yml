@@ -49,10 +49,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # wrangler.jsonc is gitignored; typegen + vitest-pool need a config present.
-      # Placeholder IDs are fine for local D1 (miniflare) and typegen.
-      - name: Stage wrangler config
-        run: cp apps/web/wrangler.jsonc.example apps/web/wrangler.jsonc
       # Every workspace and scripts/. The web app's part writes the Worker types the packages and the lint read.
       - name: Type check
         run: npm run type-check
@@ -87,7 +83,7 @@ jobs:
   # refused with the command to run it by hand), so a build that fails leaves the live database alone, deploys with DEPLOY_SHA set to this commit, waits for /health to
   # report it, checks the home page answers, and rolls the deploy back if it does not. A rollback never
   # undoes a migration; the bookmark in the run's summary does. Dormant until CF_DEPLOY is 'true'.
-  # The staged wrangler.jsonc carries the real IDs and BETTER_AUTH_URL, which the build bakes in.
+  # The build reads the D1 and KV ids from the environment (apps/web/cloudflare.config.ts) and this commit for DEPLOY_SHA.
   deploy:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_DEPLOY == 'true'
@@ -96,6 +92,7 @@ jobs:
       cancel-in-progress: false
     uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@d4e5cd35a5978e7a86d5d26d77a8c4111a4b08d1 # v1.1.0
     with:
+      cf: true
       worker-name: foxing
       # Minted once by the deploy and never shown (devkit "generated-secrets"): site-runtime withAdminIdle's key, and the key that
       # signs the unsubscribe links in notification emails.
@@ -107,22 +104,18 @@ jobs:
         --page / --page /books --page /books/sailing-alone-around-the-world-slocum
         --page /read/sailing-alone-around-the-world-slocum --page "/api/v1/books?limit=1"
       working-directory: apps/web
-      keep-assets: build/client
+      keep-assets: .cloudflare/output/v1/workers/default/assets
       pre-deploy: >-
-        sed -e "s|<D1_DATABASE_ID>|${{ vars.D1_DATABASE_ID }}|"
-        -e "s|<KV_NAMESPACE_ID>|${{ vars.KV_NAMESPACE_ID }}|"
-        -e "s|https://<your-worker>.workers.dev|${{ vars.BETTER_AUTH_URL }}|"
-        wrangler.jsonc.example > wrangler.jsonc &&
+        test -n '${{ vars.D1_DATABASE_ID }}' && test -n '${{ vars.KV_NAMESPACE_ID }}' &&
+        FOXING_D1_DATABASE_ID='${{ vars.D1_DATABASE_ID }}' FOXING_KV_NAMESPACE_ID='${{ vars.KV_NAMESPACE_ID }}'
         npm run build &&
-        npx devkit-migrations ../../packages/core/migrations --apply foxing
-      sha-var: DEPLOY_SHA
+        npx devkit-migrations ../../packages/core/migrations --apply foxing --cf
       d1-database: foxing
-      # Gradual rollout (D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
-      # takes all traffic; a refused one is rolled back to the version it shared traffic with. A deploy that adds a
-      # Durable Object migration (wrangler.jsonc) sets gradual-percent to 0 for that deploy.
-      gradual-percent: 10
-      # No preview per pull request (D6): Cloudflare makes no preview URL for a Worker that has a Durable Object, and
-      # foxing has one (ClubRoom, RateLimiter). Stated, so it is not mistaken for forgotten.
+      # No gradual rollout (devkit D4): Cloudflare does not offer it for a Worker that declares Durable Objects in
+      # `exports` (cloudflare.config.ts), so the new version takes all traffic at once, the live gate judges it, and a
+      # refused one is rolled back to the version it replaced.
+      gradual-percent: 0
+      # No preview per pull request (D6): Cloudflare makes no preview URL for a Worker that has a Durable Object.
       preview: false
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

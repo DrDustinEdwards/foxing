@@ -1,11 +1,19 @@
-// Secrets are set via `wrangler secret put`; they are not in wrangler.jsonc, so
-// `wrangler types` does not include them. Augment the generated global Env.
+// Secrets are set with `cf workers secrets`; they are not in cloudflare.config.ts, so
+// `cf workers types` does not include them. Augment the generated global Env.
 // The secrets every site shares are site-runtime's SiteSecrets (./worker): MAINTENANCE, the admin list (ADMIN_EMAIL,
 // CO_OWNER_EMAILS), Cloudflare Access (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ACCESS_DEV_BYPASS), ADMIN_IDLE_SECRET,
 // OPERATOR_TOKEN, CARREL_SITE_KEY, ANTHROPIC_API_KEY and Turnstile's two keys. Below are only Foxing's own.
 type SiteSecrets = import("@dustinedwards/site-runtime/worker").SiteSecrets;
 
 interface Env extends SiteSecrets {
+  // The config's Durable Object bindings, with the classes behind them (workers/app.ts).
+  CLUB_ROOM: DurableObjectNamespace<import("../workers/club-room").ClubRoom>;
+  RATE_LIMITER: DurableObjectNamespace<
+    import("@dustinedwards/site-runtime/rate-limit/durable-object").RateLimiter
+  >;
+  CRON_LOCK: DurableObjectNamespace<
+    import("@dustinedwards/site-runtime/cron-lock/durable-object").CronLock
+  >;
   BETTER_AUTH_SECRET: string;
   // Google and Apple sign-in (site-runtime ./sign-in). Each button shows only when its
   // settings are all set. APPLE_CLIENT_ID is the Services ID; APPLE_PRIVATE_KEY the .p8 text.
