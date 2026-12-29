@@ -66,7 +66,10 @@ export async function saveWriterPage(
     currency: priceCents ? "usd" : null,
     priceKind: priceCents ? "monthly" : null,
   });
-  return saved ?? before;
+  // The page went between the read and the write. Saying so beats handing back the old page as if it were saved,
+  // with a price whose billing may just have been stopped.
+  if (!saved) throw domainErrors.notFound("Your page is no longer there. Open it again.");
+  return saved;
 }
 
 /** An admin closes a page: memberships end with their unused days back, and nothing on it is read or sold until its writer puts it back. */

@@ -347,17 +347,20 @@ export function setSeatStmt(
   from: string[],
   when?: SQL,
 ): Stmt {
-  return db
-    .update(clubMembers)
-    .set({ status: to, payBy: null })
-    .where(
-      and(
-        eq(clubMembers.clubId, clubId),
-        eq(clubMembers.userId, userId),
-        inArray(clubMembers.status, from),
-        when,
-      ),
-    );
+  return (
+    db
+      .update(clubMembers)
+      // An ended seat gives up the leader's leave to see the money, as one left or banned does: coming back is not that leave.
+      .set({ status: to, payBy: null, ...(to === "ended" && { seesMoney: false }) })
+      .where(
+        and(
+          eq(clubMembers.clubId, clubId),
+          eq(clubMembers.userId, userId),
+          inArray(clubMembers.status, from),
+          when,
+        ),
+      )
+  );
 }
 
 /**

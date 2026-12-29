@@ -339,6 +339,9 @@ describe("admin 404 report and catalog health", () => {
 
     expect((await patch({ publisher: "Penguin" })).status).toBe(200);
     expect(await label()).toBe("c. 380 BC");
+    // The edit form sends the year it was shown with every save: the same year is no new year.
+    expect((await patch({ publisher: "Oxford", publicationYear: -380 })).status).toBe(200);
+    expect(await label()).toBe("c. 380 BC");
     expect((await patch({ publicationYear: 1813 })).status).toBe(200);
     expect(await label()).toBeNull();
   });
