@@ -47,7 +47,11 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
       const sub = await m.client.getSubscription(id);
       if (ordersRepo.statusOf(sub.status) === "past_due") {
         const over = ordersRepo.graceOver(seconds(sub.currentPeriodEnd), order.priceKind, now);
-        if (!over && (paid || (await m.client.hasPaid(id)))) return;
+        if (!over && (paid || (await m.client.hasPaid(id)))) {
+          // Looked at, it goes to the back of the line: 200 still inside their grace cannot hold up the rest.
+          await ordersRepo.setOrder(m.db, order.id, {}, "past_due");
+          return;
+        }
         await m.client.endSubscription(id, "now");
       }
       await runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
@@ -409,9 +413,15 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     async (order) => {
       if (!order.stripeSubscriptionId) return;
       const sub = await client.getSubscription(order.stripeSubscriptionId);
-      if (ordersRepo.statusOf(sub.status) === order.status) return;
-      fixed({ orderId: order.id, stripe: sub.status });
+      // All three an event would have brought: whether it runs, to when, and whether it stops there.
+      const same =
+        ordersRepo.statusOf(sub.status) === order.status &&
+        sub.cancelAtPeriodEnd === order.endsAtPeriodEnd &&
+        seconds(sub.currentPeriodEnd)?.getTime() === order.periodEnd?.getTime();
+      if (same) return;
+      // Counted once it is written: a correction that failed is tried again, not reported as made.
       await runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
+      fixed({ orderId: order.id, stripe: sub.status });
     },
   );
   const legacy = await listPlusWithoutOrder(db, COMPARE_LIMIT);

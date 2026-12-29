@@ -407,15 +407,24 @@ describe("uploaded books", () => {
   it("leaves a book to the sweep when storage fails, and clears one removed meanwhile", async () => {
     await seedUser("up-storage");
     const { bookId, slug } = await add("up-storage", await epub());
-    const failing = new Proxy(env.MEDIA, {
-      get(target, property) {
-        if (property === "put") return () => Promise.reject(new Error("R2 is down"));
-        const value = Reflect.get(target, property) as unknown;
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    /** Storage where one thing fails. */
+    const down = (method: string) =>
+      new Proxy(env.MEDIA, {
+        get(target, property) {
+          if (property === method) return () => Promise.reject(new Error("R2 is down"));
+          const value = Reflect.get(target, property) as unknown;
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    const failing = down("put");
     await expect(unpackUpload(db(), failing, bookId)).rejects.toThrow(/R2 is down/);
     expect((await row(bookId)).fileStatus).toBe("preparing");
+
+    // A refused book whose files storage will not delete still counts toward the reader's room.
+    const kept = await add("up-storage", new TextEncoder().encode("not a book"));
+    await expect(unpackUpload(db(), down("delete"), kept.bookId)).rejects.toThrow(/R2 is down/);
+    expect(await row(kept.bookId)).toMatchObject({ fileStatus: "failed" });
+    expect((await row(kept.bookId)).fileBytes).toBeGreaterThan(0);
 
     const removing = new Proxy(env.MEDIA, {
       get(target, property) {

@@ -229,10 +229,14 @@ async function failUpload(
 ): Promise<void> {
   const [failed] = await db
     .update(books)
-    .set({ fileStatus: "failed", fileProblem: problem, fileBytes: 0, updatedAt: new Date() })
+    .set({ fileStatus: "failed", fileProblem: problem, updatedAt: new Date() })
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")))
     .returning({ slug: books.slug });
-  if (failed) await deleteFiles(bucket, failed.slug);
+  if (!failed) return;
+  await deleteFiles(bucket, failed.slug);
+  // Only once its files are gone do they stop counting: stored files that storage would not delete still take the reader's room,
+  // until the reader removes the book.
+  await db.update(books).set({ fileBytes: 0 }).where(eq(books.id, bookId));
 }
 
 /**
