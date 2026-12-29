@@ -1,4 +1,4 @@
-import { dailyMessage, releasesDomain, schema, views } from "@foxing/core";
+import { dailyMessage, releasesDomain, schema, views, writersDomain } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser, DAY, db, json, seatOf } from "./test-api";
@@ -193,6 +193,25 @@ describe("a membership", () => {
       reason: "spam",
     });
     expect(res.status).toBe(201);
+  });
+
+  it("says so when the page goes while its price is being taken away", async () => {
+    const id = await writer();
+    const gone = {
+      payoutsEnabled: async () => true,
+      closeReadBilling: async () => {
+        await db().delete(schema.clubs).where(eq(schema.clubs.id, id));
+        return 0;
+      },
+    };
+    await expect(
+      writersDomain.saveWriterPage(
+        db(),
+        { userId: "ada" },
+        { about: "Sea stories.", adultsOnly: false, isOpen: true, price: null },
+        gone as never,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it("ends, with the rest of the page, when an admin closes it", async () => {
