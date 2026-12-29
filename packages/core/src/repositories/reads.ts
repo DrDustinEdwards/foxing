@@ -147,7 +147,14 @@ export async function endSeats(
 ): Promise<void> {
   await db
     .update(clubMembers)
-    .set({ status: "ended", role: "member", payBy: null, shareEmail: false, shareEmailAt: null })
+    .set({
+      status: "ended",
+      role: "member",
+      payBy: null,
+      shareEmail: false,
+      shareEmailAt: null,
+      seesMoney: false,
+    })
     .where(
       and(
         eq(clubMembers.clubId, readId),

@@ -154,10 +154,15 @@ export async function updateBookAdmin(db: Db, id: string, patch: BookMetaPatch):
   return changed(
     db
       .update(books)
-      // A hand-set year replaces the label that described the old one.
+      // A hand-set year replaces the label that described the old one. The edit form sends the year it was shown
+      // with every save, so the same year keeps its label.
       .set({
         ...patch,
-        ...(patch.publicationYear === undefined ? {} : { yearLabel: null }),
+        ...(patch.publicationYear === undefined
+          ? {}
+          : {
+              yearLabel: sql`case when ${books.publicationYear} is ${patch.publicationYear} then ${books.yearLabel} end`,
+            }),
         updatedAt: new Date(),
       })
       .where(and(eq(books.id, id), inCatalog))
