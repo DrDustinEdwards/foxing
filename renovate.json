@@ -7,6 +7,12 @@
       "matchPackageNames": ["react-native"],
       "matchUpdateTypes": ["minor", "major"],
       "enabled": false
+    },
+    {
+      "description": "Reanimated and Worklets pair by minor, and Expo's native code compiles against Worklets: 0.15 fails the Android build on SDK 58.",
+      "matchPackageNames": ["react-native-reanimated", "react-native-worklets"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
     }
   ]
 }
