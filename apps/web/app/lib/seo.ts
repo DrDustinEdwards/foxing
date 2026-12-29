@@ -1,11 +1,6 @@
 // SEO helpers emitted through React Router's meta(). Canonical, OG and JSON-LD URLs always name https://foxing.app, never
 // the request's origin: a local run or any other host must not claim to be the page. The JSON-LD builders are Prelum's.
-import {
-  SERP_DESCRIPTION,
-  absoluteUrl as prelumAbsoluteUrl,
-  defineHead,
-  serpWidth,
-} from "@drdustinedwards/site-helpers/head";
+import { defineHead, absoluteUrl as prelumAbsoluteUrl } from "@drdustinedwards/site-helpers/head";
 import {
   article,
   organization,
@@ -52,31 +47,11 @@ const head = defineHead({
   sections: { "/books": "Books", "/awards": "Awards", "/picks": "Picks", "/journal": "Journal" },
 });
 
-// A stored search title may already end in the site's name, which the head adds itself.
-const OWN_SUFFIX = new RegExp(`\\s*\\|\\s*${SITE_NAME}\\s*$`);
-
-// A period after an initial or a title ("P. G.", "Dr.") does not end a sentence.
-const SENTENCE_END =
-  /(?<!\b(?:[A-Z]|Dr|Mr|Mrs|Ms|St|Jr|Sr|Col|Gen|Capt|Rev|Prof|Sgt|Lt|Mt|Sir|vs))[.!?]["”’)]?(?=\s+["“‘(]?[\p{Lu}\p{N}]|\s*$)/gu;
-
-const fitsSerp = (text: string) => serpWidth(text, SERP_DESCRIPTION.font) <= SERP_DESCRIPTION.px;
-
-/** The first of `texts` that a search result can show uncut, whole or as its leading whole sentences; else the last one. */
-export function searchDescription(...texts: string[]): string {
-  for (const text of texts) {
-    if (fitsSerp(text)) return text;
-    const ends = [...text.matchAll(SENTENCE_END)].map((m) => m.index + m[0].length);
-    const end = ends.filter((at) => fitsSerp(text.slice(0, at))).pop();
-    if (end) return text.slice(0, end);
-  }
-  return texts.at(-1) ?? "";
-}
-
 type MetaInput = {
   title: string;
   description?: string;
-  /** Used in search where not even the first sentence of `description` fits. */
-  fallbackDescription?: string;
+  /** The whole text for a share card, where `description` was shortened for search (`searchDescription`). */
+  socialDescription?: string;
   pathname: string;
   image?: string | { url: string; width: number; height: number; type?: string };
   imageAlt?: string;
@@ -122,23 +97,15 @@ export function buildMeta({
   pathname,
   canonical,
   title,
-  description = DEFAULT_DESCRIPTION,
-  fallbackDescription,
   page = 1,
   ...rest
 }: MetaInput): MetaDescriptor[] {
   const path = canonicalPathname(pathname);
-  // The home page's title is the whole <title>, so it keeps the name it ends in.
-  const name = path === "/" ? title : title.replace(OWN_SUFFIX, "");
+  // A stored search title may already end in the site's name, which the head adds itself.
+  const name = title.replace(/ \| Foxing$/, "");
   return head({
     ...rest,
     title: page > 1 ? `${name}, page ${page}` : name,
-    description: searchDescription(
-      description,
-      ...(fallbackDescription ? [fallbackDescription] : []),
-    ),
-    // A share card has room for the whole text.
-    socialDescription: description,
     canonical:
       safeCanonicalUrl(canonical) ?? (page > 1 ? absoluteUrl(pageHref(path, {}, page)) : undefined),
     path,

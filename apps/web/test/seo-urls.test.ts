@@ -8,6 +8,7 @@ import {
   journalTagPath,
   safeCanonicalUrl,
 } from "../app/lib/seo";
+import { searchDescription } from "../app/lib/search-description";
 
 // Journal tags are free text from posts. One tag with "&" made the whole sitemap invalid XML,
 // and a space made a broken link.
@@ -121,17 +122,25 @@ describe("what a search result shows", () => {
     expect(content(meta, "twitter:title")).toBe("How to read War and Peace");
   });
 
-  it("ends a long description on a whole sentence, and keeps it all for a share card", () => {
+  it("ends a long description on a whole sentence", () => {
     const first = "Dr. Nikola meets P. G. Wodehouse in London.";
-    const description = `${first} ${"Then a great many other things happen to them both ".repeat(4)}.`;
-    const meta = head({ title: "T", pathname: "/a", description });
-    expect(content(meta, "description")).toBe(first);
-    expect(content(meta, "og:description")).toBe(description);
+    const long = `${first} ${"Then a great many other things happen to them both ".repeat(4)}.`;
+    expect(searchDescription(long)).toBe(first);
   });
 
-  it("takes the fallback when not even the first sentence fits", () => {
-    const description = `${"A very long opening sentence that never seems to stop ".repeat(4)}.`;
-    const meta = head({ title: "T", pathname: "/a", description, fallbackDescription: "T by A." });
-    expect(content(meta, "description")).toBe("T by A.");
+  it("takes the next text when not even the first sentence fits", () => {
+    const long = `${"A very long opening sentence that never seems to stop ".repeat(4)}.`;
+    expect(searchDescription(long, "T by A.")).toBe("T by A.");
+  });
+
+  it("keeps the whole text for a share card", () => {
+    const meta = head({
+      title: "T",
+      pathname: "/a",
+      description: "S.",
+      socialDescription: "S. T.",
+    });
+    expect(content(meta, "description")).toBe("S.");
+    expect(content(meta, "og:description")).toBe("S. T.");
   });
 });

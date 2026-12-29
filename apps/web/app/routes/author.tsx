@@ -6,7 +6,8 @@ import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd, thing } from "@drdustinedwards/site-helpers/schema";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { SITE_NAME, absoluteUrl, buildMeta, searchDescription } from "~/lib/seo";
+import { SITE_NAME, absoluteUrl, buildMeta } from "~/lib/seo";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/author";
 import { listText } from "capsomer/behavior/hooks";
 

@@ -20,12 +20,13 @@ import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { excerpt, htmlToText, plural } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
-import { bookLd, buildMeta, searchDescription } from "~/lib/seo";
+import { bookLd, buildMeta } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import "~/styles/prose.css";
@@ -176,8 +177,8 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   return [
     ...buildMeta({
       title: `${book.title} by ${book.author}`,
-      description,
-      fallbackDescription: searchDescription(plain, byline),
+      description: searchDescription(description, plain, byline),
+      socialDescription: description,
       pathname: location.pathname,
       image: {
         url: `/og/book/${book.slug}`,
