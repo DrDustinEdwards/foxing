@@ -560,6 +560,11 @@ describe("uploaded books", () => {
         addedBy: "up-limit",
         fileBytes: UPLOAD_STORAGE_BYTES - kept - file.byteLength,
       });
+    // The file itself fits; the files made from it do not, which is known once it is unpacked.
+    const tight = await add("up-limit", file);
+    await unpackUpload(db(), env.MEDIA, tight.bookId);
+    expect(await row(tight.bookId)).toMatchObject({ fileStatus: "failed", fileBytes: 0 });
+    expect((await row(tight.bookId))?.fileProblem).toMatch(/can take 2 GB/);
     await add("up-limit", file);
     await expect(add("up-limit", file)).rejects.toThrow(/can take 2 GB/);
     // Two sent at once both pass the first look; the second look, with the rows written, refuses and leaves no file behind.

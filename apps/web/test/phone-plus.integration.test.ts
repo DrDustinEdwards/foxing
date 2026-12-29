@@ -143,6 +143,38 @@ describe("Plus bought in the phone app", () => {
     expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(200);
   });
 
+  it("moves the orders of that store alone, and still hears what the store says late", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await seedUser("other");
+    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
+    const play = { store: "PLAY_STORE", original_transaction_id: "play_1" };
+    await hook(f, event("rc_2", "INITIAL_PURCHASE", play));
+    await hook(f, {
+      id: "rc_3",
+      type: "TRANSFER",
+      environment: "PRODUCTION",
+      store: "APP_STORE",
+      event_timestamp_ms: t0 + 1,
+      transferred_from: ["reader"],
+      transferred_to: ["other"],
+    });
+    const owners = async () =>
+      (await db().select().from(schema.orders))
+        .map((o) => `${o.provider}:${o.userId}:${o.status}`)
+        .sort();
+    expect(await owners()).toEqual(["apple:other:paid", "google:reader:paid"]);
+    // Dated after the purchase and before the move was heard of.
+    await hook(
+      f,
+      event("rc_4", "EXPIRATION", { app_user_id: "other", event_timestamp_ms: t0 + 2 }),
+    );
+    expect(await owners()).toEqual(["apple:other:cancelled", "google:reader:paid"]);
+    // An event with no time of its own is no event.
+    const undated = await hook(f, event("rc_5", "RENEWAL", { event_timestamp_ms: "soon" }));
+    expect(undated.status).toBe(422);
+  });
+
   it("follows a reader who deleted their account and came back", async () => {
     const f = fakeStripe();
     await seedUser("reader");

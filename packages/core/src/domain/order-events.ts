@@ -295,7 +295,8 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         stripePaymentIntentId: paymentIntentId,
         amountCents: intent.amountCents - intent.taxCents,
         taxCents: intent.taxCents,
-        paidAt: now,
+        // Stripe's own time for it: an event that comes late is not a payment made late.
+        paidAt: intent.paidAt ? new Date(intent.paidAt * 1000) : now,
         // Paid after its card had failed: by Stripe's retry, by the reader's new card, or by whoever chases failed payments. The
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
         recovered: order.status === "past_due" || intent.retried,

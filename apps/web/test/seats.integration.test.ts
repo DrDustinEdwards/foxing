@@ -294,6 +294,21 @@ describe("a refund", () => {
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 
+  it("is written as Stripe has it: nothing when Stripe refuses, and all of it when it went back there already", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 3);
+    const orderId = await buySeat(f, "r1", "reader");
+    f.set.refuseRefund = true;
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(500);
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 0 });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+    // Refunded in Stripe's dashboard, and its event not yet heard: asking again finds it there.
+    f.set.refunded.set(`pi_${orderId}`, 1000);
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+  });
+
   it("counts a chapter still a draft on its day as not opened", async () => {
     const f = fakeStripe();
     await pricedRead("r1");
@@ -418,9 +433,12 @@ describe("a monthly seat", () => {
       stripeSubscriptionId: "sub_seat",
     });
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await invoice(f, "in_2", { orderId });
+    // Heard of an hour late, it was still paid when Stripe says.
+    const paidAt = Math.floor(Date.now() / 1000) - 3600;
+    await invoice(f, "in_2", { orderId, status_transitions: { paid_at: paidAt } });
     await sweep(f);
     expect(await paymentsOf(orderId)).toHaveLength(2);
+    expect((await paymentsOf(orderId)).map((p) => p.paidAt.getTime())).toContain(paidAt * 1000);
     expect(f.asked.transfers).toHaveLength(2);
     await f.send("customer.subscription.updated", {
       id: "sub_seat",

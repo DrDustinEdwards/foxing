@@ -44,6 +44,8 @@ export type BillingIntent =
       taxCents: number;
       /** Stripe had to try the card again before it paid (https://docs.stripe.com/api/invoices/object: attempt_count). */
       retried: boolean;
+      /** When Stripe says it was paid, in seconds (status_transitions.paid_at); null when it does not say. */
+      paidAt: number | null;
     }
   | { op: "refund"; paymentIntentId: string; refundedCents: number }
   | {
@@ -128,6 +130,7 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
         retried:
           (typeof o.attempt_count === "number" && o.attempt_count > 1) ||
           obj(o.metadata).recovered === "1",
+        paidAt: num(obj(o.status_transitions).paid_at) || null,
       };
     }
     case "charge.refunded": {
