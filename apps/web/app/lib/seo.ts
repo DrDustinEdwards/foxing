@@ -50,6 +50,8 @@ const head = defineHead({
 type MetaInput = {
   title: string;
   description?: string;
+  /** The whole text for a share card, where `description` was shortened for search (`searchDescription`). */
+  socialDescription?: string;
   pathname: string;
   image?: string | { url: string; width: number; height: number; type?: string };
   imageAlt?: string;
@@ -99,9 +101,11 @@ export function buildMeta({
   ...rest
 }: MetaInput): MetaDescriptor[] {
   const path = canonicalPathname(pathname);
+  // A stored search title may already end in the site's name, which the head adds itself.
+  const name = title.replace(/ \| Foxing$/, "");
   return head({
     ...rest,
-    title: page > 1 ? `${title}, page ${page}` : title,
+    title: page > 1 ? `${name}, page ${page}` : name,
     canonical:
       safeCanonicalUrl(canonical) ?? (page > 1 ? absoluteUrl(pageHref(path, {}, page)) : undefined),
     path,

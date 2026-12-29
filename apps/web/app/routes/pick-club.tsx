@@ -6,6 +6,7 @@ import { PageShell } from "~/components/page-shell";
 import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/pick-club";
 import "~/styles/clubs.css";
 
@@ -21,9 +22,12 @@ export const headers = staticPageHeaders;
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Book club not found | Foxing" }];
   const { club } = data;
+  const plain = `${club.name} book club picks on Foxing.`;
+  const description = club.description ?? plain;
   return buildMeta({
     title: `${club.name} picks`,
-    description: club.description ?? `${club.name} book club picks on Foxing.`,
+    description: searchDescription(description, plain),
+    socialDescription: description,
     pathname: location.pathname,
     pageType: "CollectionPage",
   });

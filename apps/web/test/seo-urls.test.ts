@@ -8,6 +8,7 @@ import {
   journalTagPath,
   safeCanonicalUrl,
 } from "../app/lib/seo";
+import { searchDescription } from "../app/lib/search-description";
 
 // Journal tags are free text from posts. One tag with "&" made the whole sitemap invalid XML,
 // and a space made a broken link.
@@ -100,5 +101,46 @@ describe("a book's structured data", () => {
   it("claims no publication date for a labeled book", () => {
     expect(bookLd(book).datePublished).toBe("1813");
     expect(bookLd({ ...book, yearLabel: "c. 380 BC" }).datePublished).toBeUndefined();
+  });
+});
+
+describe("what a search result shows", () => {
+  const head = (input: Parameters<typeof buildMeta>[0]) => buildMeta(input);
+  const title = (meta: ReturnType<typeof buildMeta>) =>
+    meta.flatMap((m) => ("title" in m ? [m.title] : []))[0];
+  const content = (meta: ReturnType<typeof buildMeta>, key: string) =>
+    meta.flatMap((m) =>
+      "content" in m && (("name" in m && m.name === key) || ("property" in m && m.property === key))
+        ? [m.content]
+        : [],
+    )[0];
+
+  it("names the site once when a stored search title already ends in it", () => {
+    const meta = head({ title: "How to read War and Peace | Foxing", pathname: "/journal/a" });
+    expect(title(meta)).toBe("How to read War and Peace | Foxing");
+    expect(content(meta, "og:title")).toBe("How to read War and Peace");
+    expect(content(meta, "twitter:title")).toBe("How to read War and Peace");
+  });
+
+  it("ends a long description on a whole sentence", () => {
+    const first = "Dr. Nikola meets P. G. Wodehouse in London.";
+    const long = `${first} ${"Then a great many other things happen to them both ".repeat(4)}.`;
+    expect(searchDescription(long)).toBe(first);
+  });
+
+  it("takes the next text when not even the first sentence fits", () => {
+    const long = `${"A very long opening sentence that never seems to stop ".repeat(4)}.`;
+    expect(searchDescription(long, "T by A.")).toBe("T by A.");
+  });
+
+  it("keeps the whole text for a share card", () => {
+    const meta = head({
+      title: "T",
+      pathname: "/a",
+      description: "S.",
+      socialDescription: "S. T.",
+    });
+    expect(content(meta, "description")).toBe("S.");
+    expect(content(meta, "og:description")).toBe("S. T.");
   });
 });

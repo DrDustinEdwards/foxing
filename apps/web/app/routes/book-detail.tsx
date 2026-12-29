@@ -26,6 +26,7 @@ import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import "~/styles/prose.css";
@@ -170,13 +171,14 @@ export const headers: Route.HeadersFunction = ({ loaderHeaders }) => {
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Book not found | Foxing" }];
   const { book, community, readable } = data;
-  const description =
-    (book.description ? excerpt(book.description, 200) : null) ??
-    `${book.title} by ${book.author} on Foxing.${readable ? " Read it in your browser." : ""}`;
+  const byline = `${book.title} by ${book.author} on Foxing.`;
+  const plain = `${byline}${readable ? " Read it in your browser." : ""}`;
+  const description = (book.description ? excerpt(book.description, 200) : null) ?? plain;
   return [
     ...buildMeta({
       title: `${book.title} by ${book.author}`,
-      description,
+      description: searchDescription(description, plain, byline),
+      socialDescription: description,
       pathname: location.pathname,
       image: {
         url: `/og/book/${book.slug}`,

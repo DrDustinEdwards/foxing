@@ -14,6 +14,7 @@ import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { articleLd, buildMeta, journalSeriesPath, journalTagPath } from "~/lib/seo";
 import { SeriesNav } from "capsomer/react/series-nav";
 import seriesCss from "~/styles/journal-series.css?url";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/journal-post";
 import { markup } from "capsomer/behavior/trusted-html";
 import "~/styles/journal.css";
@@ -105,9 +106,12 @@ export const headers = listingPageHeaders;
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Essay not found | Foxing" }];
   const { post, articleImages, author } = data;
+  const description =
+    post.ogDescription ?? post.excerpt ?? `${post.title}, from the Foxing Journal.`;
   const meta = buildMeta({
     title: post.ogTitle ?? post.title,
-    description: post.ogDescription ?? post.excerpt ?? `${post.title}, from the Foxing Journal.`,
+    description: searchDescription(description, `${post.title}, from the Foxing Journal.`),
+    socialDescription: description,
     pathname: location.pathname,
     image: post.ogImageUrl ?? post.coverImageUrl ?? undefined,
     imageAlt: (post.ogImageUrl ? post.ogImageAlt : post.coverImageAlt) ?? undefined,
