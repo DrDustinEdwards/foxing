@@ -1,5 +1,6 @@
 // Buying: a seat in a read, or Plus. An order is opened here and paid by Stripe's event (order-events.ts);
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
@@ -226,7 +227,7 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
       leftLeadersRepo.noLeaderStmt(m.db, payment.id),
       ...boughtRepo.endStmts(m.db, order),
     ];
-    await ordersRepo.runBatch(m.db, [
+    await runBatch(m.db, [
       ...(stays ? [] : end()),
       ...(order.userId ? [askStoreNotice(m.db, order, order.userId)] : []),
     ]);

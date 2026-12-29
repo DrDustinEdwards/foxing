@@ -28,11 +28,6 @@ export type Stmt = BatchItem<"sqlite">;
 /** The order status of a subscription that has ended, spelled as the stored rows and the contract spell it. */
 export const CANCELED = "cancelled"; // codespell:ignore
 
-/** Runs the statements as one transaction; nothing is written when any of them fails. */
-export async function runBatch(db: Db, stmts: Stmt[]): Promise<void> {
-  if (stmts.length > 0) await db.batch(stmts as [Stmt, ...Stmt[]]);
-}
-
 export async function eventSeen(db: Db, eventId: string): Promise<boolean> {
   const rows = await db
     .select({ id: billingEvents.id })
