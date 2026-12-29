@@ -137,6 +137,8 @@ export async function writerPage(
   const bought = new Set(
     orders.flatMap((o) => (o.status === "paid" || o.status === "disputed" ? (o.bookId ?? []) : [])),
   );
+  // A page for adults tells nobody else what is on it: its name and the step to say so are all they get.
+  const shut = page.adultsOnly && !isOwner && !me?.adultConfirmedAt;
   return {
     id: page.id,
     writer: {
@@ -145,12 +147,12 @@ export async function writerPage(
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
     },
-    about: page.description,
+    about: shut ? null : page.description,
     adultsOnly: page.adultsOnly,
     isOpen: page.visibility === "public",
     price: seatPrice(page.priceCents, "monthly"),
     takesSupport: !!pays && seat?.status !== "banned",
-    books: onPage.map((b) => ({
+    books: (shut ? [] : onPage).map((b) => ({
       book: bookRef(b),
       description: b.description,
       freeChapters: b.freeChapters ?? 0,
@@ -168,7 +170,7 @@ export async function writerPage(
           isOpen: isOwner || (bought.has(b.id) && c.isReady) || openTo(c, viewer, now),
         })),
     })),
-    reads: reads.filter((r) => r.canJoin),
+    reads: shut ? [] : reads.filter((r) => r.canJoin),
     recommends,
     viewer: {
       isOwner,
@@ -345,7 +347,10 @@ export async function writerAt(
 /** For the sitemap: the open writers' pages with a release on them, but not the ones for adults. */
 export async function sitemapWriters(db: Db): Promise<{ username: string; updatedAt: Date }[]> {
   const rows = await db
-    .select({ username: profiles.username, updatedAt: sql<number>`max(${books.updatedAt})` })
+    .select({
+      username: profiles.username,
+      updatedAt: sql<number>`max(max(${books.updatedAt}), ${clubs.updatedAt})`,
+    })
     .from(clubs)
     .innerJoin(profiles, eq(profiles.id, clubs.creatorId))
     .innerJoin(books, eq(books.addedBy, clubs.creatorId))

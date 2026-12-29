@@ -177,7 +177,8 @@ export default function Writer({ loaderData, params }: Route.ComponentProps) {
         <div className="fx-club-detail-grid">
           <div className="cap-stack" data-gap="7">
             <AdultsOnly page={page} loginHref={signedIn ? null : loginHref} />
-            {page.books.length === 0 ? (
+            {page.adultsOnly && !page.viewer.adult && !page.viewer.isOwner ? null : page.books
+                .length === 0 ? (
               <p className="cap-text" data-tone="dim">
                 No books here yet.
               </p>

@@ -1,5 +1,6 @@
 // Attaches the profile (tier, timezone, suspension); a suspended reader's writes are a 403, but for the ways out: stopping a charge,
-// leaving, blocking, turning email off, taking a phone off the account and erasing the account are theirs whatever they did.
+// leaving, blocking, turning email off, no longer sharing an address with a writer, taking a phone off the account and erasing the
+// account are theirs whatever they did.
 import { createMiddleware } from "hono/factory";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { profilesRepo } from "@foxing/core";
@@ -10,7 +11,7 @@ const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const WAYS_OUT = [
   /^DELETE \/(account|reads\/[^/]+\/seats\/me|blocks\/[^/]+|push\/[^/]+)$/,
   /^POST \/(billing\/portal|orders\/[^/]+\/(cancel|refund)|blocks\/[^/]+)$/,
-  /^PATCH \/me\/notification-prefs$/,
+  /^PATCH \/(me\/notification-prefs|follows\/[^/]+)$/,
 ];
 
 export const profileMw = createMiddleware<Env>(async (c, next) => {

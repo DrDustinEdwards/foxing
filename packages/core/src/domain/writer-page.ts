@@ -106,7 +106,8 @@ export async function pageFor(db: Db, writerId: string, viewerId: string | null)
   const { page, status, adult } = row;
   return {
     page,
-    member: !!status && isActiveMember(status),
+    // A page made adults only after someone joined is closed to them too until they are known to be an adult.
+    member: !!status && isActiveMember(status) && (!page.adultsOnly || !!adult),
     free: page.visibility === "public" && (!page.adultsOnly || !!adult),
   };
 }

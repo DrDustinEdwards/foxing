@@ -229,7 +229,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
     from: "account",
     to: "deleted",
     target: { id, username, displayName },
-    summary: `The account @${username} and all of its data are erased. This cannot be undone.`,
+    summary: `The account @${username} and its data are erased, except the safety reports and held records Foxing must keep. This cannot be undone.`,
     auditAction: "user.delete",
     async apply() {
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
@@ -271,14 +271,25 @@ adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) =>
   return c.json({ ok: true });
 });
 
+/** A retailer link goes to that retailer and nowhere else. */
+const shopUrl = (host: RegExp, shop: string) =>
+  webUrl(1000).refine((u) => host.test(new URL(u).hostname), `Paste a link to ${shop}.`);
+
 const botmInput = z.object({
   bookId: z.string().nullable().optional(),
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(1).max(12),
   category: z.string().max(200).nullable().optional(),
   curatorNote: z.string().max(5000).nullable().optional(),
-  amazonUrl: webUrl(1000).nullable().optional(),
-  bookshopUrl: webUrl(1000).nullable().optional(),
+  amazonUrl: shopUrl(
+    /(^|\.)(amazon\.(com|ca|co\.uk|de|fr|es|it|nl|se|pl|in|sg|ae|sa|eg|co\.jp|com\.(au|br|mx|tr|be))|amzn\.to|a\.co)$/,
+    "Amazon",
+  )
+    .nullable()
+    .optional(),
+  bookshopUrl: shopUrl(/(^|\.)bookshop\.org$/, "Bookshop.org")
+    .nullable()
+    .optional(),
   isPublished: z.boolean().optional(),
 });
 
@@ -470,7 +481,8 @@ adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
     summary: `${name}, its talk, and its seats are erased, and its paid seats are refunded. This cannot be undone.`,
     auditAction: "club.delete",
     async apply() {
-      // Its paid seats are refunded and its monthly seats stopped before its rows go.
+      // Canceled first, so no checkout opens while its paid seats are refunded and its monthly seats stopped, before its rows go.
+      await clubsRepo.updateClub(c.get("db"), id, { cancelledAt: new Date() });
       await readBilling(c).closeReadBilling(id, "canceled");
       return (await clubsRepo.deleteClub(c.get("db"), id)) ? { id } : null;
     },

@@ -80,6 +80,15 @@ export async function createAnnouncement(
   return row.id;
 }
 
+/** The dates an announcement has now, for an edit that sends one of them. Null when there is none with that id. */
+export async function announcementDates(db: Db, id: string) {
+  const [row] = await db
+    .select({ startsAt: announcements.startsAt, endsAt: announcements.endsAt })
+    .from(announcements)
+    .where(eq(announcements.id, id));
+  return row ?? null;
+}
+
 export async function updateAnnouncement(
   db: Db,
   id: string,
