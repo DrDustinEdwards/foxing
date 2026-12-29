@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>DrDustinEdwards/devkit"]
+  "extends": ["local>DrDustinEdwards/devkit"],
+  "packageRules": [
+    {
+      "description": "React Native's version is the Expo SDK's: a 0.x minor is a breaking release, and it moves with the SDK upgrade.",
+      "matchPackageNames": ["react-native"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
+    }
+  ]
 }
