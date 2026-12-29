@@ -44,5 +44,4 @@ function withBackupRules(config) {
   });
 }
 
-module.exports = withBackupRules;
-module.exports.FILES = FILES;
+module.exports = Object.assign(withBackupRules, { FILES });
