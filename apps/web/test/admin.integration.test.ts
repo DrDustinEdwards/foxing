@@ -618,6 +618,7 @@ describe("admin operator bearer", () => {
     const linked = (amazonUrl: string) =>
       post("/admin/botm", "admin", { bookId: "botm-book", year: 2027, month: 3, amazonUrl });
     expect((await linked("https://amazon.com.evil.example/dp/1")).status).toBe(422);
+    expect((await linked("https://amazon.online/dp/1")).status).toBe(422);
     expect((await linked("https://www.amazon.com/dp/1")).status).toBe(201);
   });
 

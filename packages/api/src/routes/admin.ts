@@ -281,7 +281,10 @@ const botmInput = z.object({
   month: z.number().int().min(1).max(12),
   category: z.string().max(200).nullable().optional(),
   curatorNote: z.string().max(5000).nullable().optional(),
-  amazonUrl: shopUrl(/(^|\.)(amazon\.[a-z.]{2,6}|amzn\.to|a\.co)$/, "Amazon")
+  amazonUrl: shopUrl(
+    /(^|\.)(amazon\.(com|ca|co\.uk|de|fr|es|it|nl|se|pl|in|sg|ae|sa|eg|co\.jp|com\.(au|br|mx|tr|be))|amzn\.to|a\.co)$/,
+    "Amazon",
+  )
     .nullable()
     .optional(),
   bookshopUrl: shopUrl(/(^|\.)bookshop\.org$/, "Bookshop.org")
