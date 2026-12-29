@@ -104,7 +104,7 @@ export async function listAuditLog(db: Db, limit = 50, offset = 0): Promise<Audi
   return db
     .select()
     .from(adminAuditLog)
-    .orderBy(desc(adminAuditLog.performedAt))
+    .orderBy(desc(adminAuditLog.performedAt), adminAuditLog.id)
     .limit(Math.min(limit, 200))
     .offset(offset);
 }
@@ -140,7 +140,7 @@ export async function listUsers(
     .where(
       q ? or(likeContains(profiles.username, q), likeContains(profiles.displayName, q)) : undefined,
     )
-    .orderBy(desc(profiles.createdAt))
+    .orderBy(desc(profiles.createdAt), profiles.id)
     .limit(limit)
     .offset(opts.offset ?? 0);
   return rows.map(({ email, ...row }) => ({

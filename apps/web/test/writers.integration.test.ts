@@ -92,7 +92,13 @@ describe("a writer's page", () => {
     expect(await views.writerChapterPath(db(), id, book.ids[0])).toBe(
       `/read/${book.slug}?chapter=${book.ids[0]}`,
     );
-    expect(await views.sitemapWriters(db())).toMatchObject([{ username: "ada" }]);
+    // The page's own edits date it in the sitemap, not its books alone.
+    await db()
+      .update(schema.books)
+      .set({ updatedAt: new Date(1000) });
+    const [listed] = await views.sitemapWriters(db());
+    expect(listed.username).toBe("ada");
+    expect(listed.updatedAt.getTime()).toBeGreaterThan(1000);
   });
 
   it("frees later chapters after the days the writer chose, and a late chapter from when it was ready", async () => {
@@ -159,6 +165,9 @@ describe("a writer's page", () => {
     expect((await opens(null, book))[0]).toBe(false);
     expect((await opens("kid", book))[0]).toBe(false);
     expect((await opens("grown", book))[0]).toBe(true);
+    // Nor is anyone else told what is on it.
+    expect(await pageOf("kid")).toMatchObject({ about: null, books: [], adultsOnly: true });
+    expect((await pageOf("grown"))?.books).toHaveLength(1);
     const listed = async (user?: string) =>
       (await json<WritersIndex>(await as(user, "/writers"))).newest.length;
     expect([await listed(), await listed("kid"), await listed("grown")]).toEqual([0, 0, 1]);
@@ -585,8 +594,14 @@ describe("followers", () => {
     const csv = await (await post(f, `/reads/${id}/emails/export`, "ada")).text();
     expect(csv.trim().split("\n")).toHaveLength(3);
     expect((await as("mem", `/reads/${id}/emails`)).status).toBe(403);
-    await share("fan", false);
+    // Suspended, a follower can still take their email back, and cannot hand it over.
+    await db()
+      .update(schema.profiles)
+      .set({ isSuspended: true })
+      .where(eq(schema.profiles.id, "fan"));
+    expect((await share("fan", false)).status).toBe(200);
     expect(await emails()).toHaveLength(1);
+    expect((await share("fan")).status).toBe(403);
   });
 
   it("hear in the daily message when a chapter is free to them, once", async () => {

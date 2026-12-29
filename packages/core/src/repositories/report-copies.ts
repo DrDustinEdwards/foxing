@@ -109,9 +109,11 @@ export async function dropCopy(db: Db, id: string): Promise<boolean> {
 }
 
 /** Those still waiting for an answer first, then the newest sent. */
-export async function listCopies(db: Db) {
+/** The copies still waiting first, then the newest sent: at most `limit`, so years of sent ones never load at once. */
+export async function listCopies(db: Db, limit = 100) {
   return db
     .select()
     .from(reportCopies)
-    .orderBy(desc(sql`${unanswered}`), desc(reportCopies.sentAt));
+    .orderBy(desc(sql`${unanswered}`), desc(reportCopies.sentAt))
+    .limit(limit);
 }

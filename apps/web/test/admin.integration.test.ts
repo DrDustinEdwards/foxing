@@ -154,6 +154,10 @@ describe("admin write surface gate + audit log", () => {
     expect((await send("PATCH", "gone", { title: "x" })).status).toBe(404);
     expect((await send("DELETE", "gone")).status).toBe(404);
     expect((await send("PATCH", id, {})).status).toBe(422);
+    // A blank title, or an end before the start, is refused.
+    expect((await send("PATCH", id, { title: "  " })).status).toBe(422);
+    const now = Date.now();
+    expect((await send("PATCH", id, { startsAt: now, endsAt: now - 1 })).status).toBe(422);
     expect((await send("PATCH", id, { title: "Tomorrow" })).status).toBe(200);
     expect(await db().select().from(schema.announcements)).toMatchObject([
       { title: "Tomorrow", body: "Offline." },
@@ -201,6 +205,7 @@ describe("admin write surface gate + audit log", () => {
     expect(((await listed.json()) as Page<{ id: string }>).items.map((c) => c.id)).toEqual(["c1"]);
     expect((await post("/admin/clubs/c1/verify", "reader", { on: true })).status).toBe(403);
     expect((await post("/admin/clubs/gone/verify", "admin", { on: true })).status).toBe(404);
+    expect((await post("/admin/clubs/f1/verify", "admin", { on: true })).status).toBe(404);
     expect(await verified()).toBe(false);
     expect((await post("/admin/clubs/c1/verify", "admin", { on: true })).status).toBe(200);
     expect(await verified()).toBe(true);
@@ -605,6 +610,11 @@ describe("admin operator bearer", () => {
       month: 2,
     });
     expect(taken.status).toBe(409);
+    // A retailer link goes to that retailer.
+    const linked = (amazonUrl: string) =>
+      post("/admin/botm", "admin", { bookId: "botm-book", year: 2027, month: 3, amazonUrl });
+    expect((await linked("https://amazon.com.evil.example/dp/1")).status).toBe(422);
+    expect((await linked("https://www.amazon.com/dp/1")).status).toBe(201);
   });
 
   it("lets only an admin delete a Book of the Month, and writes it to the audit log", async () => {

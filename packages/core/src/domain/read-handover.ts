@@ -39,21 +39,30 @@ function handOverStatements(
 ): BatchItem<"sqlite">[] {
   const inRead = (t: { clubId: SQLiteColumn }) => eq(t.clubId, read.id);
   const now = new Date();
+  // The read moves only while the one handing it over still leads it, and the rest follows only where it moved: a second hand-over
+  // in the same moment changes nothing.
+  const moved = sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${read.id} AND creator_id = ${toId})`;
   return [
-    db.update(clubs).set({ creatorId: toId, updatedAt: now }).where(eq(clubs.id, read.id)),
+    db
+      .update(clubs)
+      .set({ creatorId: toId, updatedAt: now })
+      .where(and(eq(clubs.id, read.id), eq(clubs.creatorId, fromId)))
+      .returning({ id: clubs.id }),
     // The list of books it wants to read is the club's, whoever leads it.
     db
       .update(readingLists)
       .set({ userId: toId })
-      .where(sql`${readingLists.id} = (SELECT want_list_id FROM clubs WHERE id = ${read.id})`),
+      .where(
+        sql`${readingLists.id} = (SELECT want_list_id FROM clubs WHERE id = ${read.id}) AND ${moved}`,
+      ),
     db
       .update(clubMembers)
       .set({ role: "moderator" })
-      .where(and(inRead(clubMembers), eq(clubMembers.userId, fromId))),
+      .where(and(inRead(clubMembers), eq(clubMembers.userId, fromId), moved)),
     db
       .update(clubMembers)
       .set({ role: "owner", status: "active", payBy: null })
-      .where(and(inRead(clubMembers), eq(clubMembers.userId, toId))),
+      .where(and(inRead(clubMembers), eq(clubMembers.userId, toId), moved)),
     db
       .update(clubThreads)
       .set({
@@ -68,6 +77,7 @@ function handOverStatements(
           inRead(clubThreads),
           eq(clubThreads.authorId, fromId),
           leaving ? undefined : isNotNull(clubThreads.chapterId),
+          moved,
         ),
       ),
     ...(leaving
@@ -75,11 +85,11 @@ function handOverStatements(
           db
             .update(clubPolls)
             .set({ createdBy: toId })
-            .where(and(inRead(clubPolls), eq(clubPolls.createdBy, fromId))),
+            .where(and(inRead(clubPolls), eq(clubPolls.createdBy, fromId), moved)),
           db
             .update(clubMeetings)
             .set({ createdBy: toId })
-            .where(and(inRead(clubMeetings), eq(clubMeetings.createdBy, fromId))),
+            .where(and(inRead(clubMeetings), eq(clubMeetings.createdBy, fromId), moved)),
         ]
       : []),
     db.insert(notifications).values({
@@ -145,7 +155,9 @@ export async function handOverRead(
     );
   }
   const stmts = handOverStatements(db, read, actor.userId, toUserId, false);
-  await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  const [led] = await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  if (!(led as unknown[]).length)
+    throw domainErrors.conflict("This read changed hands. Open it again.");
   await billing.leaderChanged(readId, toUserId);
   return requireClub(db, readId);
 }

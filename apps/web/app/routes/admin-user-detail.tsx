@@ -204,7 +204,8 @@ function OperatorControls({
         <div className="cap-stack fx-admin-user-detail-box-2" data-gap="3">
           <p className="fx-ui fx-admin-user-detail-text-2">Delete account</p>
           <p className="cap-text" data-size="tiny" data-tone="muted" data-face="ui">
-            Permanently erases this account and all of its data.
+            Permanently erases this account and its data, except the safety reports and held records
+            Foxing must keep.
           </p>
           <AdminButton
             variant="danger"
