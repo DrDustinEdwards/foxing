@@ -199,25 +199,27 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
     // A leader who has deleted their Foxing account is still sent what was theirs, at the Stripe account that outlives it.
     const accountId = account?.stripeAccountId ?? split.leaderAccount;
     if (!accountId) {
+      // Their account went between this payment's read and theirs: the deletion marks the payment with the Stripe account
+      // that outlives it, so the next run sends the share there. Settled now, it would stay with Foxing.
       logEvent(
         "billing_leader_gone",
         { paymentId: split.id, cents: split.transferCents },
         { level: "error" },
       );
-    } else {
-      const transfer = await client.createTransfer({
-        group: paid.transferGroup,
-        accountId,
-        amountCents: split.transferCents,
-        currency: order.currency,
-        chargeId: paid.chargeId,
-        orderId: order.id,
-        // Stripe answers a repeated key with its first answer, a refusal for want of balance included, so a store sale's key
-        // changes each day; its group finds the transfer already made.
-        idempotencyKey: `transfer:${split.id}${paid.chargeId ? "" : `:${Math.floor(now.getTime() / (24 * HOUR_MS))}`}`,
-      });
-      transferId = transfer.id;
+      return;
     }
+    const transfer = await client.createTransfer({
+      group: paid.transferGroup,
+      accountId,
+      amountCents: split.transferCents,
+      currency: order.currency,
+      chargeId: paid.chargeId,
+      orderId: order.id,
+      // Stripe answers a repeated key with its first answer, a refusal for want of balance included, so a store sale's key
+      // changes each day; its group finds the transfer already made.
+      idempotencyKey: `transfer:${split.id}${paid.chargeId ? "" : `:${Math.floor(now.getTime() / (24 * HOUR_MS))}`}`,
+    });
+    transferId = transfer.id;
   }
   await paymentsRepo.setSettled(db, split.id, transferId, now);
 }

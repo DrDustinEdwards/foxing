@@ -246,8 +246,18 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
-  if (order.stripeSubscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
-    await m.client.endSubscription(order.stripeSubscriptionId, "now");
+  const subscriptionId = order.stripeSubscriptionId;
+  if (subscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
+    // The money is back already, so Stripe failing here must not leave the next month to be charged: the five-minute job
+    // goes on trying.
+    await m.client.endSubscription(subscriptionId, "now").catch(async (err) => {
+      logEvent(
+        "billing_end_failed",
+        { orderId: order.id, stripeId: subscriptionId, error: String(err) },
+        { level: "error" },
+      );
+      await ordersRepo.leaveToEnd(m.db, subscriptionId);
+    });
   return payment?.stripePaymentIntentId ? cents : 0;
 }
 
