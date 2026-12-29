@@ -15,6 +15,7 @@ import {
   clubs,
   leaderAccounts,
   orderPayments,
+  leftBilling,
   orders,
   readChapters,
   notifications,
@@ -94,6 +95,13 @@ export async function listChargeableOrders(db: Db, userId: string): Promise<Orde
       ),
     );
 }
+
+/** A subscription or customer Stripe would not end as its owner left (schema/billing.ts leftBilling). */
+export const leaveToEnd = (db: Db, stripeId: string, now = new Date()) =>
+  db.insert(leftBilling).values({ stripeId, leftAt: now }).onConflictDoNothing();
+export const listLeftToEnd = (db: Db) => db.select().from(leftBilling);
+export const endedAtStripe = (db: Db, stripeId: string) =>
+  db.delete(leftBilling).where(eq(leftBilling.stripeId, stripeId));
 
 /** A person's tickets and shares for a club's or read's meetings, paid or with a checkout still open. */
 export async function listTickets(db: Db, clubId: string, userId: string): Promise<Order[]> {
