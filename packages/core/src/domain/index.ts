@@ -42,7 +42,13 @@ export * as diaryDomain from "./diary";
 export * as reactionsDomain from "./reactions";
 export * as recapDomain from "./recap";
 
-export { getRecommendations, groupRecommendations, recsKey } from "./recommendations";
+export {
+  getRecommendations,
+  groupRecommendations,
+  recommendationKeys,
+  recsKey,
+  suggestedKey,
+} from "./recommendations";
 export type { Recommendation, RecommendationSet } from "./recommendations";
 
 export * as syncDomain from "./sync";

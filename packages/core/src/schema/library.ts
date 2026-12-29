@@ -3,6 +3,7 @@ import type { Locator } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
+  check,
   integer,
   primaryKey,
   real,
@@ -96,7 +97,6 @@ export const userBooks = sqliteTable(
 );
 
 // One row per time a reader goes through a book, so a re-read keeps the first finish date. user_books holds the shelf state.
-// The migration also adds CHECK (finished_at IS NULL OR finished_at >= started_at).
 export const readThroughs = sqliteTable(
   "read_throughs",
   {
@@ -113,6 +113,10 @@ export const readThroughs = sqliteTable(
       .on(t.userId, t.bookId)
       .where(sql`finished_at IS NULL`),
     index("read_throughs_book_idx").on(t.bookId),
+    check(
+      "read_throughs_finish_after_start",
+      sql`finished_at IS NULL OR finished_at >= started_at`,
+    ),
   ],
 );
 

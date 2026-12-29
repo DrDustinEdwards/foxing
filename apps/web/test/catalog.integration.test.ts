@@ -170,6 +170,15 @@ describe("author search + starter set", () => {
     ]);
   });
 
+  it("counts an author's books in the database, not from the page it lists", async () => {
+    await seedBook("a2", { author: "Jane Austen", authorSlug: "jane-austen" });
+    expect(await catalogRepo.getAuthor(db(), "jane-austen")).toMatchObject({ bookCount: 2 });
+    expect(await catalogRepo.listBooksByAuthorSlug(db(), "jane-austen", 1)).toHaveLength(1);
+    expect(await catalogRepo.countBooksByAuthorSlug(db(), "jane-austen")).toMatchObject({
+      bookCount: 2,
+    });
+  });
+
   it("finds an accented name typed with or without its accents", async () => {
     await seedBook("z1", { author: "Émile Zola", authorSlug: "emile-zola" });
     for (const q of ["émile", "Emile Zola", "ÉMILE"])

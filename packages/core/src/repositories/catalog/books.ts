@@ -218,13 +218,35 @@ export async function getBooksByIds(db: Db, ids: string[], shared = false): Prom
   return ids.map((id) => byId.get(id)).filter((b): b is BookCard => !!b);
 }
 
-export async function listBooksByAuthorSlug(db: Db, authorSlug: string): Promise<BookCard[]> {
+const byAuthor = (authorSlug: string) =>
+  and(eq(books.authorSlug, authorSlug), eq(books.sourceType, "catalog"));
+
+/** An author's catalog books, newest first: at most `limit`, so one author's page never reads the whole catalog. */
+export async function listBooksByAuthorSlug(
+  db: Db,
+  authorSlug: string,
+  limit = 200,
+): Promise<BookCard[]> {
   const rows = await db
     .select(CARD_COLUMNS)
     .from(books)
-    .where(and(eq(books.authorSlug, authorSlug), eq(books.sourceType, "catalog")))
-    .orderBy(desc(books.publicationYear), asc(books.title));
+    .where(byAuthor(authorSlug))
+    .orderBy(desc(books.publicationYear), asc(books.title))
+    .limit(limit);
   return rows.map(toCard);
+}
+
+/** How many catalog books an author has and the years they span, counted in the database, not from the listed page. */
+export async function countBooksByAuthorSlug(db: Db, authorSlug: string) {
+  const [row] = await db
+    .select({
+      bookCount: sql<number>`count(*)`,
+      first: sql<number | null>`min(${books.publicationYear})`,
+      last: sql<number | null>`max(${books.publicationYear})`,
+    })
+    .from(books)
+    .where(byAuthor(authorSlug));
+  return row;
 }
 
 /**
