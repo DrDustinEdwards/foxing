@@ -188,6 +188,24 @@ describe("Plus", () => {
     f.set.current = now;
   };
 
+  it("gives back a first month paid after its reader deleted their account, whichever event comes first", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    const { orderId } = await json<{ orderId: string }>(
+      await post(f, "/billing/checkout", "reader", { plan: "monthly" }),
+    );
+    await callApi(f.api, "/account", { method: "DELETE", user: "reader", body: {} });
+    // Paid in another tab all the same, and the invoice is heard of before the checkout.
+    await db().update(schema.orders).set({ status: "pending" });
+    await invoice(f, "in_1", { ...plus, orderId, amount_paid: 799 });
+    expect(await paymentsOf(orderId)).toHaveLength(1);
+    expect(f.asked.refunds).toEqual([]);
+    await paid(f, orderId, { customer: "cus_1", subscription: "sub_plus", payment_intent: null });
+    expect(f.asked.ended).toContainEqual({ id: "sub_plus", when: "now" });
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_1", amountCents: 799 }]);
+    expect((await paymentsOf(orderId))[0].refundedCents).toBe(799);
+  });
+
   it("writes each payment down as a seat's is, and keeps all of it", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);

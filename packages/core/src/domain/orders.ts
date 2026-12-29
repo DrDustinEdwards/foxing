@@ -11,11 +11,10 @@ import {
   SEAT_HOLD_MS,
   priceIdForPlan,
   recurs,
-  refundAsk,
+  beforeTax,
   refundTerms,
   taxCode,
   tierForStatus,
-  withTax,
 } from "../billing";
 import type { Db } from "../db";
 import {
@@ -45,7 +44,7 @@ import {
   sellsFor,
 } from "./checkout";
 import { orderViews } from "./order-views";
-import { applyRefund, each } from "./settle";
+import { applyRefund, each, refundAtStripe } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
@@ -235,14 +234,16 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   }
   if (cents > 0 && payment?.stripePaymentIntentId) {
     const total = payment.refundedCents + cents;
-    await m.client.createRefund({
-      paymentIntentId: payment.stripePaymentIntentId,
-      amountCents: refundAsk(payment, total),
-      // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
-      // with another amount, which Stripe would refuse.
-      idempotencyKey: `refund:${payment.id}:${total}:${cents}`,
-    });
-    await applyRefund(m.db, payment.stripePaymentIntentId, withTax(payment, total), now);
+    // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
+    // with another amount, which Stripe would refuse.
+    const key = `${payment.id}:${total}:${cents}`;
+    // What Stripe says went back is what is written down, not what was asked for.
+    const back = await refundAtStripe(m, payment, cents, key);
+    await applyRefund(m.db, payment.stripePaymentIntentId, back, now);
+    if (beforeTax(payment, back) < total) {
+      logEvent("billing_refund_failed", { orderId: order.id, cents }, { level: "error" });
+      throw new Error(`Stripe would not refund ${payment.stripePaymentIntentId}.`);
+    }
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;

@@ -6,7 +6,8 @@ describe("the cron triggers", () => {
     "%s fits the fifteen minutes Cloudflare gives one invocation",
     (_cron, jobs) => {
       const total = jobs.reduce((sum, job) => sum + job.timeoutMs, 0);
-      expect(total).toBeLessThanOrEqual(15 * 60_000);
+      // Under it, not at it: the jobs' own starts and stops take time too.
+      expect(total).toBeLessThan(15 * 60_000);
     },
   );
 });

@@ -13,7 +13,7 @@ import { DAY_MS } from "../time";
 import { fillChapters, storedBookReader } from "./chapters";
 import { unpackBook } from "./book-open";
 import { HELD_BYTES, ORIGINAL_FILE, type ExplodeResult, type PutFile } from "./epub-explode";
-import { domainErrors } from "./errors";
+import { DomainError, domainErrors } from "./errors";
 import { bookSlug } from "./text";
 import { BookFileError, UNREADABLE, type ZipSource } from "./zip";
 
@@ -95,7 +95,7 @@ export async function addUpload(
 /** Unpacks a stored upload and marks it ready, or failed with what is wrong with it. Throws when storage failed: the sweep retries. */
 export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Promise<void> {
   const [book] = await db
-    .select({ slug: books.slug })
+    .select({ slug: books.slug, addedBy: books.addedBy, fileBytes: books.fileBytes })
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.fileStatus, "preparing")));
   if (!book) return;
@@ -111,6 +111,15 @@ export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Pr
     await failUpload(db, bucket, bookId, err instanceof BookFileError ? err.message : UNREADABLE);
     return;
   }
+  // The files made from it count too, and are known only now: a small file can unpack past the reader's room.
+  const full = await holdToRoom(db, book.addedBy ?? "", fileBytes - (book.fileBytes ?? 0)).then(
+    () => null,
+    (err: unknown) => {
+      if (!(err instanceof DomainError)) throw err;
+      return err.message;
+    },
+  );
+  if (full) return failUpload(db, bucket, bookId, full);
   // The chapters come from the stored, cleaned files, read a few at a time. A contents list that cannot be read does not refuse the
   // book: it has no chapters until they are next asked for.
   await fillChapters(db, bookId, storedBookReader(bucket, book.slug)).catch((err: unknown) =>

@@ -214,6 +214,17 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         // The reader deleted their account with the checkout still open and then paid: nobody is left to have Plus.
         if (!order.userId && intent.subscriptionId) {
           await m.client.endSubscription(intent.subscriptionId, "now");
+          // Its first invoice, when that was heard of before this and written down as paid, goes back: one heard of after
+          // finds the subscription ended, and goes back there.
+          for (const payment of await ordersRepo.listPayments(db, [order.id])) {
+            const back = await refundAtStripe(
+              m,
+              payment,
+              payment.amountCents - payment.refundedCents,
+            );
+            if (payment.stripePaymentIntentId)
+              await applyRefund(db, payment.stripePaymentIntentId, back, now);
+          }
           logEvent("billing_ownerless_plus", { orderId: order.id }, { level: "error" });
         }
         if (!order.userId || !intent.customerId || !intent.subscriptionId) return stmts;
@@ -295,7 +306,8 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         stripePaymentIntentId: paymentIntentId,
         amountCents: intent.amountCents - intent.taxCents,
         taxCents: intent.taxCents,
-        paidAt: now,
+        // Stripe's own time for it: an event that comes late is not a payment made late.
+        paidAt: intent.paidAt ? new Date(intent.paidAt * 1000) : now,
         // Paid after its card had failed: by Stripe's retry, by the reader's new card, or by whoever chases failed payments. The
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
         recovered: order.status === "past_due" || intent.retried,

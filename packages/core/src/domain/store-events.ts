@@ -144,9 +144,10 @@ async function orderStmts(db: Db, event: RevenueCatEvent, now: Date) {
 function transferStmts(db: Db, event: RevenueCatEvent) {
   const from = event.transferred_from ?? [];
   const to = event.transferred_to?.[0];
-  if (from.length === 0 || !to) return null;
+  const provider = STORES[event.store ?? ""];
+  if (from.length === 0 || !to || !provider) return null;
   return [
-    plusRepo.moveStoreOrdersStmt(db, from, to),
+    plusRepo.moveStoreOrdersStmt(db, from, to, provider),
     ...[...from, to].map((userId) => plusRepo.plusTierStatusStmt(db, userId)),
   ];
 }
@@ -170,6 +171,8 @@ async function saleClosed(db: Db, order: Order, soldAt: Date): Promise<boolean> 
     if (!meeting || meeting.cancelledAt || meeting.meetingDate <= soldAt) return true;
     if (!isActiveMember(seat?.status)) return true;
   }
+  // Its price taken away since the checkout opened, a seat is no longer sold.
+  if (order.kind === "seat" && !club.priceCents) return true;
   if (order.kind === "seat" || order.kind === "gift") {
     const open = await requireOpenTo(db, club, userId, soldAt).then(
       () => true,

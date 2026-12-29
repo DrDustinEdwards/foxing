@@ -53,16 +53,19 @@ export function plusTierStatusStmt(db: Db, userId: string): Stmt {
     .where(eq(profiles.id, userId));
 }
 
-/** A store account's Plus orders go to the reader who now holds its purchases, if that reader exists. */
-export function moveStoreOrdersStmt(db: Db, from: string[], to: string): Stmt {
+/**
+ * A store account's Plus orders, in the store the news came from, go to the reader who now holds its purchases, if that reader
+ * exists. `updatedAt` stays the time of the order's last event, so an event the store sends late is still weighed against it.
+ */
+export function moveStoreOrdersStmt(db: Db, from: string[], to: string, provider: string): Stmt {
   return db
     .update(orders)
-    .set({ userId: to, updatedAt: new Date() })
+    .set({ userId: to })
     .where(
       and(
         inList(orders.userId, from),
         eq(orders.kind, "plus"),
-        inArray(orders.provider, STORES),
+        eq(orders.provider, provider),
         sql`EXISTS (SELECT 1 FROM profiles WHERE id = ${to})`,
       ),
     );

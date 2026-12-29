@@ -1,5 +1,6 @@
 // A read's chapters and its seats: data access only. The read is a row of `clubs`, a seat a row of `club_members`
 // (repositories/clubs.ts holds the reads of those two tables that the polls, meetings and talk share).
+import type { BatchItem } from "drizzle-orm/batch";
 import {
   and,
   asc,
@@ -79,6 +80,8 @@ export async function writeSchedule(
   readId: string,
   rows: { chapterId: string; opensAt: Date | null }[],
   bookId?: string,
+  /** What must land with the schedule or not at all. */
+  also: BatchItem<"sqlite">[] = [],
 ): Promise<void> {
   const keep = rows.map((r) => r.chapterId);
   const now = new Date();
@@ -115,6 +118,7 @@ export async function writeSchedule(
           },
         }),
     ),
+    ...also,
   ]);
 }
 

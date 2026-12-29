@@ -75,11 +75,20 @@ export function statusOf(status: string): "paid" | "past_due" | typeof CANCELED 
 }
 
 export async function listOrdersForUser(db: Db, userId: string): Promise<Order[]> {
-  return db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.userId, userId), sql`${orders.status} NOT IN ('pending', 'expired')`))
-    .orderBy(desc(orders.createdAt));
+  return (
+    db
+      .select()
+      .from(orders)
+      // An expired one a store took money for is listed too: its buyer is told there to ask the store for it back.
+      .where(
+        and(
+          eq(orders.userId, userId),
+          sql`(${orders.status} NOT IN ('pending', 'expired')
+          OR (${orders.status} = 'expired' AND ${orders.provider} != 'stripe' AND ${orders.providerRef} IS NOT NULL))`,
+        ),
+      )
+      .orderBy(desc(orders.createdAt))
+  );
 }
 
 /** Every order of the buyer's that can still take money: an open checkout, or a subscription that may still be charging. */

@@ -24,7 +24,7 @@ import {
   startSeat,
   sweep,
 } from "./money";
-import { DAY, db, json, seatOf, wipe } from "./test-api";
+import { callApi, DAY, db, json, seatOf, wipe } from "./test-api";
 
 let n = 0;
 /** The store's report of one sale or refund, at Apple's small-business 15% with no tax unless `extra` says otherwise. */
@@ -439,6 +439,11 @@ describe("which order a sale pays", () => {
       .where(eq(schema.clubs.id, "r1"));
     expect(await report("ann", productId)).toBe("done");
     expect(await orderOf(orderId)).toMatchObject({ status: "expired", providerRef: `tx_${n}` });
+    // The buyer finds it among their orders, with word that the store owes them.
+    const mine = await json<{ orders: { id: string; storeOwesRefund: boolean }[] }>(
+      await callApi(f.api, "/orders", { user: "ann" }),
+    );
+    expect(mine.orders).toMatchObject([{ id: orderId, storeOwesRefund: true }]);
     expect(await paymentsOf(orderId)).toHaveLength(1);
     expect((await seatOf("r1", "ann")).status).not.toBe("active");
     await sweep(f, after(1));
@@ -451,6 +456,14 @@ describe("which order a sale pays", () => {
       await call(f, "GET", "/reads/r1/earnings", "leader"),
     );
     expect(earnings.grossCents).toBe(0);
+  });
+
+  it("keeps closed an order for a seat whose price was taken away since", async () => {
+    const asked = await gaveUp(fakeStripe());
+    await db().update(schema.clubs).set({ priceCents: null });
+    await report("ann", asked.productId);
+    expect((await orderOf(asked.orderId)).status).toBe("expired");
+    expect((await seatOf("r1", "ann")).status).not.toBe("active");
   });
 
   it("keeps closed an order for a seat its buyer has since paid for by card", async () => {

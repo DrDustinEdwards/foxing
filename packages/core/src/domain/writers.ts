@@ -140,16 +140,18 @@ export async function setReleasePage(
     const opensAt = opened ?? (at ? new Date(Math.max(at, now.getTime())) : null);
     return opensAt ? [{ chapterId: c.chapterId, opensAt }] : [];
   });
-  await readsRepo.writeSchedule(db, page.id, rows, bookId);
-  await db
-    .update(books)
-    .set({
-      freeChapters: input.freeChapters,
-      freeAfterDays: input.freeAfterDays,
-      priceCents,
-      updatedAt: now,
-    })
-    .where(eq(books.id, bookId));
+  // The days and the price in one write: a book is never on the page at a price with no chapter days, or the other way round.
+  await readsRepo.writeSchedule(db, page.id, rows, bookId, [
+    db
+      .update(books)
+      .set({
+        freeChapters: input.freeChapters,
+        freeAfterDays: input.freeAfterDays,
+        priceCents,
+        updatedAt: now,
+      })
+      .where(eq(books.id, bookId)),
+  ]);
 }
 
 /** Off the page: closed there to everyone but its buyers, members too, until it is put back. Its chapters keep their days. */
@@ -194,23 +196,27 @@ export async function setRecommendations(
       throw domainErrors.notFound(`${name} has no writer's page here.`);
     wanted.push(id);
   }
-  await db
-    .delete(writerRecommendations)
-    .where(
-      and(
-        eq(writerRecommendations.writerId, writerId),
-        notInList(writerRecommendations.recommendedId, wanted),
-      ),
-    );
   const values = wanted.map((recommendedId, position) => ({ writerId, recommendedId, position }));
-  for (const row of values)
-    await db
-      .insert(writerRecommendations)
-      .values(row)
-      .onConflictDoUpdate({
-        target: [writerRecommendations.writerId, writerRecommendations.recommendedId],
-        set: { position: row.position },
-      });
+  // One write, so a fault part way leaves the list as it was and not half of the new one.
+  await db.batch([
+    db
+      .delete(writerRecommendations)
+      .where(
+        and(
+          eq(writerRecommendations.writerId, writerId),
+          notInList(writerRecommendations.recommendedId, wanted),
+        ),
+      ),
+    ...values.map((row) =>
+      db
+        .insert(writerRecommendations)
+        .values(row)
+        .onConflictDoUpdate({
+          target: [writerRecommendations.writerId, writerRecommendations.recommendedId],
+          set: { position: row.position },
+        }),
+    ),
+  ]);
 }
 
 /** A follower gives the writer their email, or takes it back. Theirs alone to choose, and only once they have confirmed they are 18. */

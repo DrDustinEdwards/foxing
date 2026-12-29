@@ -30,7 +30,7 @@ export const CRON_TRIGGERS = {
     { name: "prune-expired-auth", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "companion-cache", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "companion-fact-check", everyMinutes: 1440, timeoutMs: 60_000 },
-    { name: "page-dates", everyMinutes: 1440, timeoutMs: 2 * 60_000 },
+    { name: "page-dates", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "covers-backup", backup: true, everyMinutes: 1440, timeoutMs: 6 * 60_000 },
     // Writers' releases, readers' uploads and the pictures in their posts.
     { name: "reader-backup", backup: true, everyMinutes: 1440, timeoutMs: 4 * 60_000 },
