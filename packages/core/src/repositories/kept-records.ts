@@ -22,13 +22,17 @@ export const listKept = (db: Db) =>
 
 /** False when there is no such report. */
 export async function keep(db: Db, id: string): Promise<boolean> {
-  const [[report], [copy]] = await db.batch([
-    db.select({ id: reports.id }).from(reports).where(eq(reports.id, id)),
-    db.select({ id: reportCopies.id }).from(reportCopies).where(eq(reportCopies.id, id)),
+  // One statement, so the nightly clean-up cannot take the record between the look and the hold.
+  const there = sql`EXISTS (SELECT 1 FROM ${reports} WHERE ${reports.id} = ${id})
+    OR EXISTS (SELECT 1 FROM ${reportCopies} WHERE ${reportCopies.id} = ${id})`;
+  const [, [kept]] = await db.batch([
+    db
+      .insert(keptRecords)
+      .select(sql`SELECT ${id}, ${Date.now()} WHERE ${there}`)
+      .onConflictDoNothing(),
+    db.select({ id: keptRecords.id }).from(keptRecords).where(eq(keptRecords.id, id)),
   ]);
-  if (!report && !copy) return false;
-  await db.insert(keptRecords).values({ id }).onConflictDoNothing();
-  return true;
+  return !!kept;
 }
 
 export async function letGo(db: Db, id: string): Promise<boolean> {

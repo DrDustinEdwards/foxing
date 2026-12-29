@@ -177,6 +177,27 @@ describe("a leader's share", () => {
     await sweep(f);
     expect(f.asked.transfers).toHaveLength(3);
   });
+
+  it("is not settled without its leader's Stripe account, and is sent once the deletion has named it", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    const orderId = await pay(f, "r1", "one");
+    // The leader's account goes while the job is at Stripe with their payment, between its two reads.
+    const read = f.client.getPayment;
+    f.client.getPayment = async (intent) => {
+      await db().delete(schema.leaderAccounts);
+      return read(intent);
+    };
+    await sweep(f);
+    f.client.getPayment = read;
+    expect(f.asked.transfers).toEqual([]);
+    expect((await paymentsOf(orderId))[0].settledAt).toBeNull();
+
+    await db().update(schema.orderPayments).set({ leaderId: null, leaderAccount: "acct_gone" });
+    await sweep(f);
+    expect(f.asked.transfers).toMatchObject([{ accountId: "acct_gone", orderId }]);
+    expect((await paymentsOf(orderId))[0].settledAt).not.toBeNull();
+  });
 });
 
 describe("a payment that bought nothing", () => {
@@ -234,7 +255,7 @@ describe("a payment that bought nothing", () => {
 });
 
 describe("a refund asked for twice", () => {
-  it("stops a monthly seat on the second ask when the first could only give the money back", async () => {
+  it("stops a monthly seat from the five-minute job when Stripe would only give the money back, and never refunds twice", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
     await invoice(f, "in_1", { orderId });
@@ -242,12 +263,15 @@ describe("a refund asked for twice", () => {
     f.client.endSubscription = async () => {
       throw new Error("Stripe is down");
     };
-    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(500);
-    // The money went back first, so a subscription that could not be stopped never leaves the buyer charged and unrefunded.
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
+    // The money went back first, and the subscription that could not be stopped is written down to be stopped.
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+    expect(await db().select().from(schema.leftBilling)).toMatchObject([{ stripeId: "sub_seat" }]);
     f.client.endSubscription = end;
-    await post(f, `/orders/${orderId}/refund`, "reader");
+    await sweep(f);
     expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
+    expect(await db().select().from(schema.leftBilling)).toEqual([]);
+    await post(f, `/orders/${orderId}/refund`, "reader");
     expect(f.asked.refunds).toHaveLength(1);
   });
 
