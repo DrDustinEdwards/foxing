@@ -767,7 +767,7 @@ describe("what goes with a seat, and who may call a meeting off", () => {
       .update(schema.clubMembers)
       .set({ status: "active", seesMoney: true })
       .where(eq(schema.clubMembers.userId, "ann"));
-    await ordersRepo.setSeatStmt(db(), "c1", "ann", "ended", ["active"]);
+    await db().batch([ordersRepo.setSeatStmt(db(), "c1", "ann", "ended", ["active"])]);
     expect(await seatOf("c1", "ann")).toMatchObject({ status: "ended", seesMoney: false });
   });
 

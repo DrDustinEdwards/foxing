@@ -344,6 +344,13 @@ describe("admin 404 report and catalog health", () => {
     expect(await label()).toBe("c. 380 BC");
     expect((await patch({ publicationYear: 1813 })).status).toBe(200);
     expect(await label()).toBeNull();
+    // No year stored and none sent is the same year too.
+    await db()
+      .update(schema.books)
+      .set({ publicationYear: null, yearLabel: "undated" })
+      .where(eq(schema.books.id, "old"));
+    expect((await patch({ publisher: "Penguin", publicationYear: null })).status).toBe(200);
+    expect(await label()).toBe("undated");
   });
 
   it("finds the catalog's problems: counts for every check, findings for the one asked", async () => {
