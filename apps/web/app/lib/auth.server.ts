@@ -114,7 +114,8 @@ async function buildAuth(env: Env) {
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, left.successors, left.billing, adminEmails(env));
           // The data is gone by now, so storage failing here must not stop the sign-in rows going too: that would leave
-          // an empty account still signed in. What was left behind is logged for a person.
+          // an empty account still signed in. Files left behind go in the daily look for folders with no book
+          // (sweepOrphanFiles) and the cached picks expire on their own; the failure is logged too.
           const stored = await Promise.allSettled([
             removeFiles(),
             ...recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)),
