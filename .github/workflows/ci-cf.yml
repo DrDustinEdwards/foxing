@@ -105,7 +105,10 @@ jobs:
         --page /read/sailing-alone-around-the-world-slocum --page "/api/v1/books?limit=1"
       working-directory: apps/web
       keep-assets: .cloudflare/output/v1/workers/default/assets
+      # devkit v1.1.0 looks for cf in this folder's node_modules, and npm workspaces put it at the root, so the first
+      # step links it here. Goes when the devkit that finds it is pinned.
       pre-deploy: >-
+        mkdir -p node_modules/.bin && ln -sfn ../../../../node_modules/.bin/cf node_modules/.bin/cf &&
         test -n '${{ vars.D1_DATABASE_ID }}' && test -n '${{ vars.KV_NAMESPACE_ID }}' &&
         FOXING_D1_DATABASE_ID='${{ vars.D1_DATABASE_ID }}' FOXING_KV_NAMESPACE_ID='${{ vars.KV_NAMESPACE_ID }}'
         npm run build &&
