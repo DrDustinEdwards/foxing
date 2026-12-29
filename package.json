@@ -18,7 +18,7 @@
     "check:bloat": "devkit-no-bloat",
     "check:console": "devkit-console",
     "check:migrations": "devkit-migrations packages/core/migrations --manifest packages/core/migrations-manifest.json --min 57",
-    "check:page-weight": "devkit-route-weight --client apps/web/build/client",
+    "check:page-weight": "devkit-route-weight --client apps/web/.cloudflare/output/v1/workers/default/assets",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
