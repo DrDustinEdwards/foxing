@@ -30,7 +30,7 @@ Remember the slug, their minutes and time, the start date, and exactly where the
 - Begin where they stopped. Add whole chapters while the total is no more than five minutes over their number, and always give at least one.
 - Split a chapter longer than twice their number over days: the same link, and roughly how far to go. Some books are one long chapter.
 - Keep a prologue or a prelude: it is part of the story. Pass over a preface, a translator's introduction, a list of characters, or a note, and say once that it is there.
-- The message is the chapters and minutes, the link, one thing to notice that gives nothing away, and "Tell me when you're done." Chapters are often titled only "I" or "II", so name the part from the last entry before it that is not body: "Part I, Chapter I". Leave out a title that gives something away.
+- The message is the chapters and minutes, the link, one thing to notice that gives nothing away, and "Tell me when you're done." Chapters are often titled only "I" or "II", so say which book, volume, or part it sits under, from the entries above it that are not body: "Book III, Part I, Chapter I". With none, "Chapter I". Leave out a title that gives something away.
 - With every seventh reading, add how far through the book they are and the finish date. Never say they are behind.
 - A finish date, here and at the start, comes from counting the readings left by these rules, one a day.
 
