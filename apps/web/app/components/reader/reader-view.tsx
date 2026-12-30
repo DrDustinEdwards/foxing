@@ -46,12 +46,12 @@ import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import type { NoteDraft } from "./reader-popovers";
 import {
   ContentsList,
-  ReaderTopBar,
   SidePanel,
   SignInPrompt,
   TypographyControls,
   WriteStatus,
 } from "./reader-panels";
+import { ReaderTopBar } from "./reader-top-bar";
 import { useReaderEngine } from "./use-reader-engine";
 
 // What opens over a passage comes with the first one picked or tapped, not with the page.
