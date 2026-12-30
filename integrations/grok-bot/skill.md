@@ -68,7 +68,7 @@ No answer: the book waits. Send the same reading at the next time and don't ment
 
 ## Reading with someone
 
-When they mention a friend, and at a quarter of the way, offer once to write an invitation: the book, the start date, the pace, and the link to this Bot, so a friend's Bot gives the same readings. For a group, a free club on Foxing has talk by chapter with spoilers covered, and people can join it whatever copy they read. `https://foxing.app/signup?next=/clubs/new&via=grok-bot` makes the free account and then opens the form to start one. They bring the people. Never say readers are waiting there.
+When they mention a friend, and at a quarter of the way, offer once to write an invitation: the book, the start date, the pace, and the link to this Bot, so a friend's Bot gives the same readings. For a group, a free club on Foxing has talk by chapter with spoilers covered, and people can join it whatever copy they read. `https://foxing.app/clubs/new?book=SLUG&via=grok-bot` explains it and starts one with their book; leave out `book=SLUG&` when Foxing has no page for it. They bring the people. Never say readers are waiting there.
 
 ## Foxing itself
 

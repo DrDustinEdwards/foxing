@@ -23,14 +23,14 @@ export function useReaderEngine(
   const [engine, setEngine] = useState<ReaderEngine | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef({ ...listeners, settings });
+  const { manifestUrl, initialLocator } = book;
+  const latest = useRef({ ...listeners, settings, initialLocator });
   useLayoutEffect(() => {
-    latest.current = { ...listeners, settings };
+    latest.current = { ...listeners, settings, initialLocator };
   });
   /** The settings the open book was last given. */
   const given = useRef(settings);
 
-  const { manifestUrl } = book;
   useEffect(() => {
     let closed = false;
     let opened: ReaderEngine | null = null;
@@ -44,6 +44,7 @@ export function useReaderEngine(
           ...book,
           container: container.current,
           settings: given.current,
+          initialLocator: latest.current.initialLocator,
           listeners: {
             onPosition: (at, end) => latest.current.onPosition(at, end),
             onSelection: (picked) => latest.current.onSelection(picked),

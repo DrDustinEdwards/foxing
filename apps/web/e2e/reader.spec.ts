@@ -73,6 +73,23 @@ test.describe("reader", { tag: "@live" }, () => {
     await waitForRenderedText(page);
   });
 
+  test("without an account, opens again at the page left", async ({ page }) => {
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    await page.getByRole("button", { name: "Contents" }).click();
+    const toc = page.getByRole("navigation", { name: /table of contents/i });
+    await toc.getByRole("button").nth(8).click();
+    await expect.poll(() => readerPosition(page)).toMatch(/@0$/);
+    const top = await readerPosition(page);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect.poll(() => readerPosition(page)).not.toBe(top);
+    const left = await readerPosition(page);
+    await page.goto("/");
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    await expect.poll(() => readerPosition(page)).toBe(left);
+  });
+
   test("opens dark on a dark device, and in the theme a reader saved", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`/read/${SLUG}`);
