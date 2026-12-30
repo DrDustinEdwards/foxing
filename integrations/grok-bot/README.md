@@ -1,6 +1,6 @@
 # Foxing's Grok Bot
 
-Finish a Classic is a Grok Bot template: finish one classic, one reading a day. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
+Finish a Classic is a Grok Bot template: read Les Misérables in a year, one chapter a day, or finish any other classic. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
 
 - `profile.md`: the name, title, and description.
 - `skill.md`: what the Bot does, its daily routine included. The template carries a copy, so a change here reaches people only when the template is updated.

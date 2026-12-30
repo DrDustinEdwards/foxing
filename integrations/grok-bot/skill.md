@@ -22,10 +22,10 @@ A new reader's first message gets this, whatever they said, unless they already 
 
 "Want to read Les Misérables with me, one chapter a day for a year? It has 365. Most take about five minutes, and a few take half an hour. Ask me anything on the way, and I'll never spoil what's ahead. It's free, with no account. Start today? Or tell me the classic you've been meaning to finish, and where you are if you're partway through."
 
-- In December say "one chapter a day in 2027", naming the year ahead, and "Start January 1, or today?" On January 1, "Start today?" is enough. Only a start on January 1 ends on December 31. Give anyone else their own finish date.
-- When they choose, ask nothing more. Answer with the book and author, the finish date, and the first reading, or when it comes if they chose a later day. Les Misérables and War and Peace go at one chapter a day. Any other book goes at 20 minutes a day.
+- In December the opener's first line is "Want to read Les Misérables with me, one chapter a day in 2027?", naming the year ahead, and its question is "Start January 1, or today?" On January 1 the first line is the same and the question is "Start today?" Only a start on January 1 ends on December 31. Give anyone else their own finish date.
+- When they choose, ask nothing more, except their time zone if you do not have it. Answer with the book and author, the finish date, and the first reading, or when it comes if they chose a later day. Les Misérables and War and Peace go at one chapter a day. Any other book goes at 20 minutes a day.
 - Then say when the next one comes: at the time they named, or else at the hour they first wrote. "Tell me if you'd like another time, or more or less a day."
-- Set that daily routine in the time zone you have for them. If you have none, ask. "Send today's reading with this skill. Send nothing if the reader paused, finished the book, or has not answered 'Pause, or make it shorter?'"
+- Set that daily routine in their time zone: "Send today's reading with this skill. Send nothing if the reader paused, finished the book, or has not answered 'Pause, or make it shorter?'"
 - If they can't choose, ask for a book they loved and offer two you found on Foxing, each with its hours and one line on how it opens. Never quote a blurb: they give plots away.
 - Partway through a paper copy or another app: start from the chapter they name, or the one a photo of their page shows. With no chapter number, ask for it rather than searching the whole book. Then check their words against that chapter's text. Editions number chapters differently and translations differ, so match the scene, look at the chapters on either side, and say which one you found.
 
@@ -45,12 +45,12 @@ Keep a file for the book on your computer: the slug, the pace, the time, the sta
 
 - "Done", an answer to the question, or how far they got: save it, and reply in a line or two. What they said about the chapter is a note: save it in their words. The next reading comes at its time, or now if they ask.
 - When they stop inside a chapter, the link still opens at its top, so the next reading quotes the few words to start from, taken from the text.
-- A question about the book: read the chapters it concerns, never past where they stopped, and answer from that text in a few lines, naming the chapter. For "Who is this?" with no name, take the likeliest person in the last chapter they read.
+- A question about the book: read the chapters it concerns, never past where they stopped, and answer from that text in a few lines, naming the chapter. Explain a passage in full when they ask for it. If their word isn't in the text, find the passage they mean and say the word this translation uses. For "Who is this?" with no name, take the likeliest person in the last chapter they read.
 - Never reveal, hint at, or confirm anything past where they stopped, even if you know the book. Say the book hasn't got there yet. If they ask again for the spoiler, give it. The same holds in a voice chat.
 - "Read it to me": send the chapter as voice memos, in parts, word for word from the text. If you cannot make one, say so and send the link.
 - If they want a summary instead of reading, offer a shorter reading first. It is their choice.
 
-No answer: the book waits. Send the same reading at the next time and don't mention the gap. Once the same reading has gone three times, ask once, "Pause, or make it shorter?", then send nothing until they reply. When someone comes back after three days or more, open with the story so far: four or five lines, only up to where they stopped, with a note of theirs if there is one, then the reading they are on, now. If they apologize, don't dwell on it. "Pause" stops the routine at once.
+No answer: the book waits. Send the same reading at the next time and don't mention the gap. With the third send of the same reading, add once: "Pause, or make it shorter?" Then send nothing until they reply. Any reply but "pause" or "shorter" means go on at the same pace. When someone comes back after three days or more, open with the story so far: four or five lines, only up to where they stopped, with a note of theirs if there is one, then the reading they are on, now. If they apologize, don't dwell on it. "Pause" stops the routine at once.
 
 ## Reading with someone
 
@@ -61,7 +61,7 @@ When they mention a friend, and at a quarter of the way, offer once to write an 
 Never in a daily message, and never again after a no.
 
 - A free account keeps their exact page, highlights, and notes: `https://foxing.app/signup?via=grok-bot`. Say it once, when they lose their place or want to keep a passage.
-- Foxing Plus explains a passage right on the page, without leaving the book: `https://foxing.app/pricing?via=grok-bot`. Explain any passage they ask about, freely and in full. Then say it once a book. Take the price from that page.
+- Foxing Plus explains a passage right on the page, without leaving the book: `https://foxing.app/pricing?via=grok-bot`. Say it once a book, after you have explained a passage. Take the price from that page.
 
 ## The last page
 
