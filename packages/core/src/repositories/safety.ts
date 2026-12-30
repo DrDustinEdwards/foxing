@@ -20,7 +20,6 @@ import { inList, type Db } from "../db";
 import { SEATED } from "../domain/membership";
 import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import {
-  activityEvents,
   annotations,
   blocks,
   closeFriends,
@@ -36,7 +35,17 @@ import {
   reports,
 } from "../schema";
 import { dropCopy, sendCopy, sendReport } from "./report-copies";
-import { takeDownStmts, type Target } from "./take-down";
+import {
+  heldByScreen,
+  on,
+  releaseStmts,
+  type Screened,
+  stillOpen,
+  takeDownStmts,
+  type Target,
+} from "./take-down";
+
+export type { Screened };
 
 /** A WHERE condition that drops rows whose author the viewer has blocked; nothing when signed out. */
 export function notBlocked(db: Db, viewerId: string | null, author: SQLiteColumn): SQL | undefined {
@@ -219,27 +228,6 @@ const TARGETS = {
 
 const HELD_BACK = "Held before anyone saw it, and not let through.";
 
-/** The screen's own report names the writer as its reporter (domain/screen.ts). */
-const heldByScreen = sql<number>`${reports.reporterId} = ${reports.reportedUserId}`;
-
-/** The open reports on one thing. */
-const on = (target: Target) =>
-  and(
-    eq(reports.targetType, target.targetType),
-    eq(reports.targetId, target.targetId),
-    eq(reports.status, "open"),
-  );
-
-const HELD = {
-  club_post: [clubPosts, clubPosts.id],
-  club_thread: [clubThreads, clubThreads.id],
-  annotation: [annotations, annotations.id],
-  book_review: [diaryEntries, diaryEntries.id],
-  message: [messages, messages.id],
-} as const;
-
-export type Screened = keyof typeof HELD;
-
 /** A held piece its writer deleted, or a leader took down, leaves nothing for a person to look at. */
 export async function forgetHeld(
   db: Db,
@@ -277,39 +265,6 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  */
 export async function release(db: Db, target: Target) {
   await runBatch(db, releaseStmts(db, target));
-}
-
-function releaseStmts(db: Db, target: Target) {
-  if (!(target.targetType in HELD)) return [];
-  const [table, id] = HELD[target.targetType as Screened];
-  return [
-    db
-      .update(table)
-      .set({ heldAt: null })
-      .where(
-        and(
-          eq(id, target.targetId),
-          sql`NOT EXISTS (SELECT 1 FROM reports WHERE ${and(on(target), eq(reports.reason, CHILD_SAFETY), heldByScreen)})`,
-        ),
-      ),
-    // A review's feed line went private with it (domain/diary.ts updateEntry). One still held changes nothing.
-    ...(target.targetType === "book_review"
-      ? [
-          db
-            .update(activityEvents)
-            .set({ visibility: diaryEntries.visibility })
-            .from(diaryEntries)
-            .where(
-              and(
-                eq(diaryEntries.id, target.targetId),
-                isNull(diaryEntries.heldAt),
-                eq(activityEvents.userId, diaryEntries.userId),
-                eq(activityEvents.targetId, diaryEntries.id),
-              ),
-            ),
-        ]
-      : []),
-  ];
 }
 
 /** A reportable thing: who wrote it, the read it was written in and what it says. Null when it does not exist or is private. */
@@ -446,11 +401,16 @@ export async function getReadReport(db: Db, readId: string, id: string) {
 }
 
 /** Closes the open reports on one thing: once it is taken down, or let stand, each is answered. One that a child is at risk stays open for an admin, who answers it by its own id. */
-export function closeReportsOn(db: Db, target: Target, status: "actioned" | "dismissed") {
+export function closeReportsOn(
+  db: Db,
+  target: Target,
+  status: "actioned" | "dismissed",
+  only?: SQL,
+) {
   return db
     .update(reports)
     .set({ status, handledAt: new Date() })
-    .where(and(on(target), ne(reports.reason, CHILD_SAFETY)));
+    .where(and(on(target), ne(reports.reason, CHILD_SAFETY), only));
 }
 
 /**
@@ -471,13 +431,15 @@ export async function closeReport(
   // A reported message has no leader to take it down: the admin's yes does, for both readers.
   const down = status === "actioned" && (row.held || row.targetType === "message");
   const why = row.held ? HELD_BACK : "Reported, and removed by Foxing.";
-  await db.batch([
+  const only = stillOpen(id);
+  // The report itself closes last: every statement before it runs only while it is open, so a second admin's answer changes nothing.
+  await runBatch(db, [
+    ...(released ? releaseStmts(db, row, id) : down ? takeDownStmts(db, row, by, why, only) : []),
+    ...(released || down ? [closeReportsOn(db, row, status, only)] : []),
     db
       .update(reports)
       .set({ status, handledAt: new Date() })
       .where(and(eq(reports.id, id), eq(reports.status, "open"))),
-    ...(released ? releaseStmts(db, row) : down ? takeDownStmts(db, row, by, why) : []),
-    ...(released || down ? [closeReportsOn(db, row, status)] : []),
   ]);
   return { released: released ? row : null };
 }
@@ -495,6 +457,11 @@ async function openReport(db: Db, id: string) {
 export async function sentReport(db: Db, id: string, reference: string, by: string) {
   const row = await openReport(db, id);
   if (!row) return sendCopy(db, id, reference);
-  await sendReport(db, id, reference, takeDownStmts(db, row, by, "Removed by Foxing."));
+  await sendReport(
+    db,
+    id,
+    reference,
+    takeDownStmts(db, row, by, "Removed by Foxing.", stillOpen(id)),
+  );
   return true;
 }

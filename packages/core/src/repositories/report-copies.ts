@@ -70,11 +70,12 @@ export async function sendReport(
       and(eq(reports.id, id), eq(reports.status, "open")),
       sentFields(sent),
     ).onConflictDoUpdate({ target: reportCopies.id, set: sentFields(sent) }),
+    // Taken down before the report closes: each statement runs only while it is open (safety.ts stillOpen).
+    ...down,
     db
       .update(reports)
       .set({ status: "actioned", handledAt: sent.at })
       .where(and(eq(reports.id, id), eq(reports.status, "open"))),
-    ...down,
   ]);
 }
 
