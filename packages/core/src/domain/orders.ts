@@ -9,6 +9,7 @@ import {
   type BillingPriceConfig,
   PLUS_PRICING,
   SEAT_HOLD_MS,
+  StripeError,
   priceIdForPlan,
   recurs,
   beforeTax,
@@ -395,20 +396,41 @@ export async function endLeftBilling(m: Money): Promise<void> {
   );
 }
 
-/**
- * The reader has saved a new card in Stripe's portal: it becomes the card of each subscription of theirs whose payment failed, and
- * what they owe is paid with it now. Stripe's events write the result down. Returns how many invoices were paid, and how many are
- * still owed.
- */
-export async function payWithNewCard(m: Money, userId: string) {
-  const profile = await profilesRepo.getProfileById(m.db, userId);
-  if (!profile?.stripeCustomerId) return { paid: 0, owed: 0 };
-  const due = (await ordersRepo.listChargeableOrders(m.db, userId)).flatMap((order) =>
+/** The open invoices of the reader's subscriptions whose payment failed, and their total. */
+async function whatIsDue(m: Money, userId: string) {
+  const customerId = (await profilesRepo.getProfileById(m.db, userId))?.stripeCustomerId ?? null;
+  const failed = (await ordersRepo.listChargeableOrders(m.db, userId)).flatMap((order) =>
     order.status === "past_due" && order.stripeSubscriptionId ? [order.stripeSubscriptionId] : [],
   );
-  return due.length > 0
-    ? m.client.payWhatIsDue(profile.stripeCustomerId, due)
-    : { paid: 0, owed: 0 };
+  const invoices = customerId && failed.length > 0 ? await m.client.listDue(failed) : [];
+  return {
+    customerId,
+    invoices,
+    amountCents: invoices.reduce((sum, invoice) => sum + invoice.amountCents, 0),
+  };
+}
+
+/** GET /billing/due: what the reader is told they owe before they pay it, tax included. */
+export async function amountDue(m: Money, userId: string) {
+  return { amountCents: (await whatIsDue(m, userId)).amountCents };
+}
+
+/**
+ * The reader has saved a new card in Stripe's portal: it becomes the card of each subscription of theirs whose payment failed, and
+ * what they owe is paid with it now. `amountCents` is the total they were shown: nothing is charged when it is no longer what they
+ * owe. Stripe's events write the result down. Returns how many invoices were paid, and how many are still owed.
+ */
+export async function payWithNewCard(m: Money, userId: string, amountCents: number) {
+  const due = await whatIsDue(m, userId);
+  if (due.amountCents !== amountCents)
+    throw domainErrors.conflict("What you owe has changed. Check the new total.");
+  if (!due.customerId || due.invoices.length === 0) return { paid: 0, owed: 0 };
+  return m.client.payWhatIsDue(due.customerId, due.invoices).catch((err) => {
+    // Stripe answers 409 while the first request with this key is still running.
+    if (err instanceof StripeError && err.httpStatus === 409)
+      throw domainErrors.conflict("This payment is already being made. Check again in a minute.");
+    throw err;
+  });
 }
 
 /** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */

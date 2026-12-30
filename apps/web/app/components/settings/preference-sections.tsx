@@ -1,12 +1,13 @@
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
+  useAmountDue,
   usePayDue,
   usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
-import { personName } from "@foxing/client/read-words";
+import { money, personName } from "@foxing/client/read-words";
 import {
   AUDIENCE_LABELS,
   type MyProfile,
@@ -45,15 +46,18 @@ export function BillingSection({
   const portal = usePortal();
   const isPlus = tier === "plus";
   const failed = status === "past_due" || status === "unpaid";
-  // Back from saving a new card at Stripe. What is owed is charged only on the reader's press: anyone can write this address.
+  // Back from saving a new card at Stripe. What is owed is shown, and charged only on the reader's press: anyone can write this address.
   const [params] = useSearchParams();
   const backWithCard = params.get("billing") === "card";
+  const due = useAmountDue(backWithCard);
+  const total = money(due.data ?? 0, "usd");
   const payDue = usePayDue();
   const { revalidate } = useRevalidator();
   const [owed, setOwed] = useState<number | null>(null);
-  async function pay() {
-    const result = await payDue.run();
-    if (!result) return;
+  async function pay(amountCents: number) {
+    const result = await payDue.run({ amountCents });
+    // Refused, the total may be another by now.
+    if (!result) return void due.refetch();
     setOwed(result.owed);
     void revalidate();
   }
@@ -109,23 +113,34 @@ export function BillingSection({
             ) : null}
           </>
         )}
-        {backWithCard && owed === null ? (
-          <button
-            type="button"
-            onClick={() => void pay()}
-            disabled={payDue.pending}
-            className="cap-btn self-start"
-            data-variant="primary"
-          >
-            {payDue.pending ? "Paying..." : "Pay what is owed"}
-          </button>
+        {due.data && owed === null ? (
+          <>
+            <p className="cap-text" data-size="small">
+              You owe {total}. It will be charged to your new card.
+            </p>
+            <button
+              type="button"
+              onClick={() => void pay(due.data)}
+              disabled={payDue.pending}
+              className="cap-btn self-start"
+              data-variant="primary"
+            >
+              {payDue.pending ? "Paying..." : `Pay ${total}`}
+            </button>
+          </>
         ) : null}
-        {owed === null ? null : (
+        {owed === null && due.data !== 0 ? null : (
           <p className="cap-text" data-size="small" role="status">
-            {owed === 0 ? "Nothing more is owed." : "Your card was not charged. Try another card."}
+            {owed ? "Your card was not charged. Try another card." : "Nothing more is owed."}
           </p>
         )}
-        <FormError error={portal.error ?? payDue.error} />
+        <FormError
+          error={
+            portal.error ??
+            payDue.error ??
+            (due.isError ? "What you owe could not be read. Reload the page." : null)
+          }
+        />
       </div>
     </Card>
   );

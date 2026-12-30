@@ -5,6 +5,7 @@ export const keys = {
   me: ["me"] as const,
   usernameAvailable: (name: string) => ["me", "username", name] as const,
   accountClubs: ["me", "clubs"] as const,
+  amountDue: ["me", "due"] as const,
   onboarding: ["me", "onboarding"] as const,
   orders: ["orders"] as const,
   order: (id: string) => ["orders", id] as const,

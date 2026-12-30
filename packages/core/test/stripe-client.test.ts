@@ -461,21 +461,36 @@ describe("the Stripe client", () => {
         "&flow_data[after_completion][redirect][return_url]=https://foxing.app/settings?billing=card",
     );
 
+    const listed = stripe({
+      body: {
+        data: [
+          { id: "in_1", amount_remaining: 799 },
+          { id: "in_2", amount_remaining: 1000 },
+        ],
+      },
+    });
+    const owes = (id: string, amountCents = 799, subscriptionId = "sub_1") => ({
+      id,
+      subscriptionId,
+      amountCents,
+    });
+    const both = [owes("in_1"), owes("in_2", 1000)];
+    expect(await client.listDue(["sub_1"])).toEqual(both);
+    expect(paths(listed)).toEqual(["GET invoices?subscription=sub_1&status=open&limit=100"]);
+
     const sent = stripe(
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { body: {} },
-      { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
       { body: {} },
       { body: {} },
       { body: {} },
       { status: 402, body: { error: { code: "card_declined" } } }, // the second stays open
       { body: { status: "open" } },
     );
-    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
+    expect(await client.payWhatIsDue("cus_1", both)).toEqual({ paid: 1, owed: 1 });
     expect(paths(sent)).toEqual([
       "GET customers/cus_1",
       "POST subscriptions/sub_1",
-      "GET invoices?subscription=sub_1&status=open&limit=100",
       "POST invoices/in_1",
       "POST invoices/in_1/pay",
       "POST invoices/in_2",
@@ -483,37 +498,36 @@ describe("the Stripe client", () => {
       "GET invoices/in_2",
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
-    expect(sent[3].body).toBe("metadata[recovered]=1");
+    expect(sent[2].body).toBe("metadata[recovered]=1");
+    // Each invoice's payment has its own key, by the card and the minute.
+    expect(sent[3].headers["idempotency-key"]).toMatch(/^pay:in_1:pm_new:\d+$/);
+    expect(sent[5].headers["idempotency-key"]).toMatch(/^pay:in_2:pm_new:\d+$/);
     // Refused because Stripe's own retry has just paid it: paid, not owed.
     stripe(
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { body: {} },
-      { body: { data: [{ id: "in_1" }] } },
       { body: {} },
       { status: 400, body: { error: { type: "invalid_request_error" } } },
       { body: { status: "paid" } },
     );
-    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 0 });
+    expect(await client.payWhatIsDue("cus_1", [owes("in_1")])).toEqual({ paid: 1, owed: 0 });
     // No card was saved: nothing is tried, and it is all still owed.
     const none = stripe(
       { body: { invoice_settings: { default_payment_method: null } } },
-      { body: { data: [{ id: "in_1" }] } },
+      { body: { status: "open" } },
     );
-    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 0, owed: 1 });
-    expect(paths(none)).toEqual([
-      "GET customers/cus_1",
-      "GET invoices?subscription=sub_1&status=open&limit=100",
-    ]);
+    expect(await client.payWhatIsDue("cus_1", [owes("in_1")])).toEqual({ paid: 0, owed: 1 });
+    expect(paths(none)).toEqual(["GET customers/cus_1", "GET invoices/in_1"]);
     // A subscription that has just ended does not keep the next from being paid.
     const two = stripe(
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { status: 404, body: { error: { code: "resource_missing" } } },
-      { body: { data: [] } },
+      { body: { status: "void" } },
       { body: {} },
-      { body: { data: [{ id: "in_9" }] } },
       { body: {} },
     );
-    expect(await client.payWhatIsDue("cus_1", ["sub_gone", "sub_2"])).toEqual({ paid: 1, owed: 0 });
+    const split = [owes("in_8", 799, "sub_gone"), owes("in_9", 799, "sub_2")];
+    expect(await client.payWhatIsDue("cus_1", split)).toEqual({ paid: 2, owed: 0 });
     expect(paths(two).at(-1)).toBe("POST invoices/in_9/pay");
   });
   it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {

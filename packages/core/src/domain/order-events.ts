@@ -63,6 +63,13 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
 
 const seconds = (unix: number | null) => (unix ? new Date(unix * 1000) : null);
 
+/** How much of the time an invoice was for had passed when its subscription ended. */
+function servedOf(period: { start: number; end: number } | null, endedAt: number | null) {
+  if (!period || !endedAt) return "unknown";
+  if (period.start >= endedAt) return "none";
+  return period.end <= endedAt ? "all" : "part";
+}
+
 /** Plus: the customer's current Plus subscription decides, whichever subscription the event was about. */
 async function plusStmts(
   m: Money,
@@ -277,18 +284,16 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       const paymentIntentId = await m.client.getInvoicePayment(intent.invoiceId);
       // Nothing was charged at Stripe.
       if (!paymentIntentId || intent.amountCents === 0) return [];
-      // A month's invoice paid after its subscription had ended, and the seat or Plus with it, buys nothing: it goes straight back.
-      // Stripe's word on the subscription decides, so one paid in the moment it was being ended goes back too.
+      // An invoice of a subscription Stripe says has ended is settled by the time it was for: one wholly past the end, or for an
+      // order that never opened, bought nothing and goes straight back. One for time that was used, all or part of it or with no
+      // telling, is written down, and what of it is owed back, if any, is a person's to decide.
       const sub = await m.client.getSubscription(intent.subscriptionId);
       const ended = ordersRepo.statusOf(sub.status) === ordersRepo.CANCELED;
-      // Paid a day or more before the end and only heard of now, it bought time that was used: the payment is written down, and
-      // what of it is owed back, if any, is a person's to decide.
-      const used =
-        ended &&
-        order.status !== "pending" &&
-        order.status !== "expired" &&
-        (sub.endedAt ?? 0) - (intent.paidAt ?? Infinity) >= DAY_MS / 1000;
-      if (used) logEvent("billing_late_event_kept", { orderId: order.id }, { level: "error" });
+      const opened = order.status !== "pending" && order.status !== "expired";
+      const served = servedOf(intent.period, sub.endedAt);
+      const kept = ended && opened && served !== "none";
+      if (kept)
+        logEvent("billing_late_event_kept", { orderId: order.id, served }, { level: "error" });
       else if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
         const late = {
@@ -324,7 +329,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
         recovered: order.status === "past_due" || intent.retried,
       });
-      if (used) return [payment];
+      if (kept) return [payment];
       if (plus) return [payment, ...(await plus())];
       return [
         payment,

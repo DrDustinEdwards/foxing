@@ -15,6 +15,7 @@ import {
   adult,
   buySeat,
   fakeStripe,
+  covers,
   invoice,
   orderOf,
   paid,
@@ -328,15 +329,16 @@ describe("a monthly seat whose card keeps failing", () => {
     const again = await startSeat(f, "r1", "reader");
     await paid(f, again, { subscription: "sub_again", payment_intent: null });
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    f.set.subs.set("sub_seat", { status: "canceled" });
+    const endedAt = Math.floor(Date.now() / 1000);
+    f.set.subs.set("sub_seat", { status: "canceled", endedAt });
     await changed();
     expect(await orderOf(again)).toMatchObject({ status: "paid" });
     expect((await seatOf("r1", "reader")).status).toBe("active");
 
-    // The old subscription's last invoice, paid after all, buys nothing: it goes straight back and no share is sent for it.
+    // An invoice of the old subscription for the month after its end, paid after all, buys nothing: it goes straight back and no share is sent for it.
     const transfers = f.asked.transfers.length;
     const payments = (await paymentsOf(old)).length;
-    await invoice(f, "in_late");
+    await invoice(f, "in_late", covers(endedAt, endedAt + 30 * 86400));
     await sweep(f);
     expect(f.asked.refunds.at(-1)).toMatchObject({
       paymentIntentId: "pi_in_late",

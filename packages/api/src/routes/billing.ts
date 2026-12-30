@@ -11,6 +11,7 @@ import {
   giveInput,
   meetingMoneyInput,
   ordersDomain,
+  payDueInput,
   seatBilling,
   seatCheckoutInput,
   seesMoneyInput,
@@ -59,9 +60,15 @@ billingRoutes.post("/billing/portal", rateLimit("write"), async (c) => {
   );
 });
 
-billingRoutes.post("/billing/pay-due", rateLimit("write"), async (c) =>
-  c.json(await ordersDomain.payWithNewCard(money(c), requireSession(c).id)),
+billingRoutes.get("/billing/due", async (c) =>
+  c.json(await ordersDomain.amountDue(money(c), requireSession(c).id)),
 );
+
+billingRoutes.post("/billing/pay-due", rateLimit("write"), async (c) => {
+  const userId = requireSession(c).id;
+  const { amountCents } = await parseJson(c, payDueInput);
+  return c.json(await ordersDomain.payWithNewCard(money(c), userId, amountCents));
+});
 
 billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {
   const adultConfirmedAt = await ageDomain.confirmAdult(c.get("db"), requireSession(c).id);
