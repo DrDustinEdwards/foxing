@@ -3,7 +3,6 @@
     "**/*.ts",
     "**/*.tsx",
     ".react-router/types/**/*",
-    "worker-configuration.d.ts",
     ".cloudflare/types/index.d.ts",
     "cloudflare.config.ts"
   ],
