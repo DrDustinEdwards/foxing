@@ -1,6 +1,6 @@
 # Profile
 
-Name: Reading Buddy
+Name: Page Fox
 
 Title: Finish any book, no spoilers
 
