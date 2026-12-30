@@ -118,6 +118,21 @@ describe("a key", () => {
     expect((await withKey(key, "PUT", "/library/classic/progress", { page: 3 })).status).toBe(409);
   });
 
+  it("never loses the reader's place to an older one, unless they went back", async () => {
+    const key = await connect("ann");
+    await withKey(key, "PUT", "/library/paper", { status: "reading" });
+    const go = (body: object) => withKey(key, "PUT", "/library/paper/progress", body);
+    await callApi(api, "/library/paper/progress", {
+      user: "ann",
+      method: "PUT",
+      body: { page: 120 },
+    });
+    expect((await go({ page: 80 })).status).toBe(409);
+    expect((await go({ page: 120 })).status).toBe(200);
+    expect(await json(withKey(key, "GET", "/library/paper"))).toMatchObject({ progressPct: 60 });
+    expect(await json(go({ page: 80, back: true }))).toMatchObject({ progressPct: 40 });
+  });
+
   it("writes for its reader alone, whatever it asks", async () => {
     const key = await connect("ann");
     const note = { id: "n1", type: "comment", bookId: "paper", body: "Mine", visibility: "public" };

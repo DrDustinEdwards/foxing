@@ -62,7 +62,8 @@ libraryRoutes.put("/library/:bookId/progress", rateLimit("write"), async (c) => 
   const session = requireSession(c);
   const input = await parseJson(c, logProgressInput);
   const actor = { userId: session.id, timezone: c.get("profile")?.timezone };
-  await logProgress(c.get("db"), actor, c.req.param("bookId"), input, c.env.MEDIA);
+  const fromApp = c.get("connectionId") !== undefined;
+  await logProgress(c.get("db"), actor, c.req.param("bookId"), input, c.env.MEDIA, fromApp);
   return c.json(await views.myBook(c.get("db"), session.id, c.req.param("bookId")));
 });
 

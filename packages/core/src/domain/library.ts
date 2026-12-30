@@ -72,8 +72,10 @@ export async function logProgress(
   db: Db,
   actor: EventActor,
   bookId: string,
-  { page, percent, minutes, chapterId, ...copy }: LogProgressInput,
+  { page, percent, minutes, chapterId, back, ...copy }: LogProgressInput,
   bucket?: R2Bucket,
+  /** A connected app may hold an older place than the reader's own: it goes back only when they said so. */
+  fromApp = false,
 ): Promise<void> {
   const { userId } = actor;
   const [book, shelved] = await Promise.all([
@@ -111,6 +113,10 @@ export async function logProgress(
   // whatever the shelf last said.
   const trip = shelved.status === "reading" ? await openTripPct(db, userId, bookId) : null;
   const before = trip ?? shelved.progressPct;
+  if (fromApp && !back && pct < before)
+    throw domainErrors.conflict(
+      `The reader is further on: ${Math.round(before)}% of this book. Send "back": true only if they said they went back.`,
+    );
   const place = { bookId, locator: reached?.locator ?? null, progressPct: pct };
   const row = await libraryRepo.upsertProgress(db, userId, place);
   if (reached) await recordPlace(db, userId, book, reached.locator, new Date(), bucket);
