@@ -9,7 +9,7 @@ import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
 import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
-import { bookAccess, maySeeBook, readGate } from "./read-gate";
+import { bookAccess, maySeeBook, mayOpenChapter, readGate } from "./read-gate";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -191,23 +191,26 @@ export async function recordPlace(
   return mark(db, { tripId, userId, bookId }, marks, "position");
 }
 
-/** Where a chapter starts, as a saved position, and how much of the book is before it, in percent. For a book the reader may open. */
+/** Where a chapter starts, as a saved position, and how much of the book is before it, in percent. For a chapter the reader may open. */
 export async function chapterStart(
   db: Db,
   userId: string,
   book: typeof books.$inferSelect,
   chapterId: string,
   bucket?: R2Bucket,
-): Promise<{ locator: Locator; pct: number }> {
-  if (!(await bookAccess(db, userId, book))) throw domainErrors.notFound("Book not found.");
+): Promise<{ chapter: BookChapterRow; locator: Locator; pct: number }> {
+  const access = await bookAccess(db, userId, book);
+  if (!access) throw domainErrors.notFound("Book not found.");
   const chapters = await ensureChapters(db, bucket, book);
   const at = chapters.findIndex((c) => c.id === chapterId);
   const chapter = chapters[at];
-  if (!chapter?.href) throw domainErrors.notFound("That chapter is not in this book.");
+  if (!chapter?.href || !mayOpenChapter(access, chapterId))
+    throw domainErrors.notFound("That chapter is not in this book.");
   const weigh = (some: typeof chapters) =>
     some.flatMap((c) => c.spans ?? []).reduce((sum, s) => sum + s.weight, 0);
   const pct = (weigh(chapters.slice(0, at)) / (weigh(chapters) || 1)) * 100;
   return {
+    chapter,
     pct,
     locator: {
       href: chapter.href,
@@ -216,6 +219,19 @@ export async function chapterStart(
       locations: { progression: chapter.startProgression, totalProgression: pct / 100 },
     },
   };
+}
+
+/** Whether a chapter's start is behind the reader's saved position, by chapter: the reader's own percents count the text differently. Null when that position is in no chapter. */
+export async function isBehindPlace(
+  db: Db,
+  userId: string,
+  bookId: string,
+  { position, href, startProgression }: BookChapterRow,
+): Promise<boolean | null> {
+  const place = await savedPlace(db, userId, bookId);
+  if (!place) return null;
+  if (position !== place.chapter.position) return position < place.chapter.position;
+  return hrefKey(href!) !== place.href || startProgression < place.progression;
 }
 
 /** "Done with this chapter", and with `includeEarlier` every chapter before it. */

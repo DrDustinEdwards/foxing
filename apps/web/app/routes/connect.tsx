@@ -5,15 +5,20 @@ import { CONNECTION_LABELS, type ConnectionApp } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
+import { redirect } from "react-router";
 import { CopyButton } from "~/components/copy-button";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
+import { isFreshSession } from "~/lib/auth.server";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { signInFrom } from "~/lib/sign-in-path";
 import type { Route } from "./+types/connect";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await requireProfile(context, request);
+  const { env } = await requireProfile(context, request);
+  // A key outlives this sign-in, so making one needs a sign-in from the last 10 minutes.
+  if (!(await isFreshSession(request, env))) throw redirect(signInFrom(request));
   return null;
 }
 

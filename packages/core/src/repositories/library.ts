@@ -65,13 +65,15 @@ export async function setCopy(
 
 /**
  * First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade
- * status. A place said by hand, in a book with no text, has no locator.
+ * status. A place said by hand, in a book with no text, has no locator. With `from`, the shelf row moves only from that percent, and
+ * null says another write moved it first.
  */
 export async function upsertProgress(
   db: Db,
   userId: string,
   input: Omit<SaveProgressInput, "locator"> & { locator: SaveProgressInput["locator"] | null },
-): Promise<UserBook> {
+  from?: number,
+): Promise<UserBook | null> {
   const now = new Date();
   const place = { progress: input.locator, progressPct: input.progressPct };
   const wanted = sql`${userBooks.status} = 'want'`;
@@ -86,12 +88,13 @@ export async function upsertProgress(
         startedAt: sql`CASE WHEN ${wanted} THEN coalesce(${userBooks.startedAt}, ${now.getTime()}) ELSE ${userBooks.startedAt} END`,
         updatedAt: now,
       },
+      setWhere: from === undefined ? undefined : eq(userBooks.progressPct, from),
     })
     .returning();
-  if (row.status === "reading") {
+  if (row?.status === "reading") {
     await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
   }
-  return row;
+  return row ?? null;
 }
 
 /** The dates a status sets. One that moves on takes the last one's date with it: a book being read again is not a finished one. */

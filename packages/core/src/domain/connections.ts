@@ -4,6 +4,7 @@
 import { sha256Hex, base64url } from "@dustinedwards/site-runtime/encoding";
 import type { Connection, ConnectionApp } from "@foxing/types";
 import { and, desc, eq, gt, not, sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import { connections } from "../schema";
 import { DAY_MS } from "../time";
@@ -20,6 +21,8 @@ const KEY = /^fxc_[\w-]{43}$/;
 const live = (now: Date) =>
   gt(sql`coalesce(${connections.lastUsedAt}, ${connections.createdAt})`, now.getTime() - IDLE_MS);
 
+const mine = (userId: string, now: Date) => and(eq(connections.userId, userId), live(now));
+
 /** A new key, answered here and never again. */
 export async function startConnection(
   db: Db,
@@ -27,12 +30,14 @@ export async function startConnection(
   app: ConnectionApp,
   now = new Date(),
 ): Promise<{ key: string }> {
-  if ((await listConnections(db, userId, now)).length >= MOST)
-    throw domainErrors.conflict("Turn off a connected app in Settings first.");
   const key = `fxc_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-  await db
-    .insert(connections)
-    .values({ userId, app, keyHash: await sha256Hex(key), createdAt: now });
+  // Counted as it is written, so two requests at once cannot both be the tenth.
+  const made = await db.all(sql`
+    INSERT INTO connections (id, user_id, app, key_hash, created_at)
+    SELECT ${nanoid()}, ${userId}, ${app}, ${await sha256Hex(key)}, ${now.getTime()}
+    WHERE (SELECT count(*) FROM connections WHERE ${mine(userId, now)}) < ${MOST}
+    RETURNING id`);
+  if (made.length === 0) throw domainErrors.conflict("Turn off a connected app in Settings first.");
   return { key };
 }
 
@@ -65,7 +70,7 @@ export async function listConnections(
   const rows = await db
     .select()
     .from(connections)
-    .where(and(eq(connections.userId, userId), live(now)))
+    .where(mine(userId, now))
     .orderBy(desc(connections.createdAt));
   return rows.map((r) => ({
     id: r.id,
