@@ -18,7 +18,8 @@ const sentFields = ({ reference, at }: Sent) => ({
 const person = (
   id: SQL,
 ) => sql`json((SELECT json_object('id', u.id, 'username', p.username, 'name', p.display_name,
-    'email', u.email, 'ip', (SELECT ip_address FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1))
+    'email', u.email, 'ip', (SELECT ip_address FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1),
+    'ipAt', (SELECT updated_at FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1))
   FROM user u LEFT JOIN profiles p ON p.id = u.id WHERE u.id = ${id}))`;
 
 type Fields = Partial<ReturnType<typeof sentFields>>;

@@ -105,6 +105,8 @@ type ReportedPerson = {
   name: string | null;
   email: string;
   ip: string | null;
+  /** When that address was last seen (the session's updated_at); absent on copies made before it was kept. */
+  ipAt?: number | null;
 };
 export type ReportRecord = {
   targetType: string;
