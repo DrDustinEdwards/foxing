@@ -18,5 +18,6 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
    Save the first as a skill named "Read a classic with Foxing", with exactly that text, frontmatter included. From the second, set your name, your title, and your description. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
    ```
 
-2. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**.
-3. Add the published template as a new reader would, and check that its first link opens the chapter.
+2. Try it, then have it delete the routine, the book's file, and anything it remembers of the trial, because the template copies routines.
+3. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**.
+4. Add the published template as a new reader would, and check that its first link opens the chapter.
