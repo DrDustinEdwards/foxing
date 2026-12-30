@@ -145,15 +145,30 @@ describe("a seat", () => {
     await pricedRead("full", { maxMembers: 1 });
     await adult("a");
     await adult("b");
-    await startSeat(f, "full", "a");
+    const first = await startSeat(f, "full", "a");
     expect((await post(f, "/reads/full/checkout", "b")).status).toBe(409);
     // The sweep has not yet taken the lapsed hold back; it takes no seat all the same.
     await db()
       .update(schema.clubMembers)
       .set({ payBy: new Date(Date.now() - 1000) })
       .where(eq(schema.clubMembers.userId, "a"));
-    await startSeat(f, "full", "b");
+    const second = await startSeat(f, "full", "b");
     expect(await seatOf("full", "b")).toMatchObject({ status: "pending_payment" });
+    // Stripe's word of the first payment comes after the place went: it seats nobody past the limit.
+    await paid(f, second);
+    await paid(f, first);
+    expect((await seatOf("full", "b"))?.status).toBe("active");
+    expect((await seatOf("full", "a"))?.status).toBe("pending_payment");
+  });
+
+  it("is not asked for, and no place is held, while Stripe is not set up", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await adult("ann");
+    f.m.client.notConfigured = true;
+    expect((await post(f, "/reads/r1/checkout", "ann")).status).toBe(503);
+    expect(await seatOf("r1", "ann")).toBeUndefined();
+    expect(await db().select().from(schema.orders)).toHaveLength(0);
   });
 
   it("is not sold when the read is full, unapproved, private or not selling", async () => {
