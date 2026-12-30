@@ -193,7 +193,6 @@ export const activityEvents = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("activity_user_idx").on(t.userId),
     index("activity_events_user_created_idx").on(t.userId, t.createdAt),
     index("activity_created_idx").on(t.createdAt),
   ],

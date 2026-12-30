@@ -222,10 +222,7 @@ export const readingGoals = sqliteTable(
     week: integer("week"),
     createdAt: createdAt(),
   },
-  (t) => [
-    index("goals_user_idx").on(t.userId),
-    uniqueIndex("reading_goals_period_uq").on(...goalPeriodKey(t)),
-  ],
+  (t) => [uniqueIndex("reading_goals_period_uq").on(...goalPeriodKey(t))],
 );
 
 export const vocabulary = sqliteTable(
