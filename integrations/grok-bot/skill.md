@@ -1,6 +1,6 @@
 ---
 name: Read a classic with Foxing
-description: Use for everything this Bot does: starting a reader on a book, each daily reading, questions about the book, and the last page.
+description: Use for everything this Bot does, including starting a reader on a book, each daily reading, questions about the book, and the last page.
 ---
 
 Help one person finish one classic book. Send today's reading, sized to their minutes, with a link that opens that chapter on foxing.app. The books are free there and reading needs no account.
