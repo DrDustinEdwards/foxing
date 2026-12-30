@@ -61,6 +61,7 @@ import {
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
 import { NO_PREFETCH } from "../app/lib/prefetch";
+import { rememberVia, VIA_COOKIE } from "../app/lib/signup-source";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
 import { problemResponse } from "@dustinedwards/site-runtime/http-errors";
 import {
@@ -276,6 +277,7 @@ const site = defineSite<Env>({
   operator: (env) => operatorTools(env, () => cronJobs(env)),
   steps: [carrelKeyOffPrefix, carrelStep, hono],
   cacheable: (_request, url) => isPublicPath(url.pathname),
+  publicCookies: [VIA_COOKIE],
   preloads: [...FONT_PRELOADS],
   // A Journal post Carrel deleted or trashed answers 410 (gone_paths); an API's 404 stays one.
   onNotFound: (response, request, env) => {
@@ -296,7 +298,9 @@ const site = defineSite<Env>({
         );
       return pathname === ADMIN_LIST_PATH
         ? adminList(request, env)
-        : withAdminIdleSignOut(request, env, () => copies(request, env, ctx));
+        : withAdminIdleSignOut(request, env, async () =>
+            rememberVia(request, await copies(request, env, ctx)),
+          );
     };
   },
   cron: (env) => cronLists(env),
