@@ -1,4 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { type ApiDeps, createApi } from "@foxing/api";
 import {
@@ -64,11 +65,11 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
 
 export type Req = { method?: string; user?: string; body?: unknown };
 
-/** One request to the API, answered once the work it left for after its answer is done. No rate limit unless a suite brings a `limiter` (rate-limit.integration.test.ts): a suite is one busy minute. */
+/** One request to the API, answered once the work it left for after its answer is done. Never over the rate limit unless a suite brings a `limiter` (rate-limit.integration.test.ts): a suite is one busy minute. */
 export async function fetchApi(
   api: ReturnType<typeof testApi>,
   request: Request,
-  limiter?: unknown,
+  limiter: unknown = memoryLimiter(),
 ) {
   const ctx = createExecutionContext();
   const res = await api.fetch(request, { ...env, RATE_LIMITER: limiter } as never, ctx);

@@ -3,7 +3,7 @@ import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fetchApi, json, seedUser, testApi, wipe } from "./test-api";
 
-// The other suites run with no limiter (test-api.ts fetchApi). Here the API counts on the real RateLimiter Durable Object.
+// The other suites run with a limiter that never says stop (test-api.ts fetchApi). Here the API counts on the real RateLimiter Durable Object.
 const api = testApi();
 const send = (
   [method, path]: readonly [string, string],
@@ -101,6 +101,13 @@ describe("the API's rate limit", () => {
       (await send(["DELETE", "/library/no-such-book"], { user: "rl-cy" }, broken)).status,
     ).not.toBe(503);
     expect((await send(["POST", "/sync"], { user: "rl-cy" }, broken)).status).not.toBe(503);
+  });
+
+  it("refuses every counted call when there is no counter at all, and still answers the rest", async () => {
+    const write = await send(["DELETE", "/library/no-such-book"], { user: "rl-cy" }, null);
+    expect(write.status).toBe(503);
+    expect((await send(["POST", "/sync"], { user: "rl-cy" }, null)).status).toBe(503);
+    expect((await send(["GET", "/me"], { user: "rl-cy" }, null)).status).toBe(200);
   });
 
   // One signed-out call to every route (the limit comes before the route asks who is calling), with a limiter that writes down what it was asked to count.

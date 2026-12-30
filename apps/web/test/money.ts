@@ -63,13 +63,15 @@ export function fakeStripe() {
       arrivesAt: number;
     }[],
   };
+  // Once for the suite's run: read twice, a subscription ends its month at the same second.
+  const periodEnd = Math.floor((Date.now() + 30 * DAY) / 1000);
   const sub = (
     id: string,
     over: Partial<BillingSubscriptionLite> = {},
   ): BillingSubscriptionLite => ({
     id,
     status: "active",
-    currentPeriodEnd: Math.floor((Date.now() + 30 * DAY) / 1000),
+    currentPeriodEnd: periodEnd,
     customerId: "cus_1",
     cancelAtPeriodEnd: false,
     orderId: null,
