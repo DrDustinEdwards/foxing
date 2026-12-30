@@ -1,5 +1,5 @@
 // Plus on the web, through Stripe.
-import { createApiClient, createFoxingQueryClient, FoxingDataProvider } from "@foxing/client";
+import { createApiClient, createFoxingQueryClient, FoxingDataProvider, keys } from "@foxing/client";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -7,11 +7,12 @@ import { BillingSection } from "../app/components/settings/preference-sections";
 import { env } from "cloudflare:test";
 import { billing, ordersDomain, ordersRepo, paymentsRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Call,
   type Fake,
   adult,
+  covers,
   fakeStripe,
   invoice,
   orderOf,
@@ -106,7 +107,7 @@ describe("Plus", () => {
     expect(f.asked.sessions.at(-1)).toMatchObject({ existingCustomerId: null });
   });
 
-  it("offers a reader back with a new card a button to pay what is owed, and only them", () => {
+  it("shows a reader back with a new card what is owed and a button to pay it, and only them", () => {
     const section = createElement(BillingSection, {
       tier: "plus",
       status: "past_due",
@@ -115,10 +116,12 @@ describe("Plus", () => {
       periodEndLabel: null,
       onUpgrade: null,
     });
-    const settings = (search: string) => {
+    const settings = (search: string, cents?: number) => {
+      const queryClient = createFoxingQueryClient();
+      if (cents !== undefined) queryClient.setQueryData(keys.amountDue, cents);
       const data = {
         api: createApiClient({}),
-        queryClient: createFoxingQueryClient(),
+        queryClient,
         children: section,
       };
       const Page = () => createElement(FoxingDataProvider, data);
@@ -127,8 +130,14 @@ describe("Plus", () => {
       });
       return renderToStaticMarkup(createElement(RouterProvider, { router }));
     };
-    expect(settings("?billing=card")).toContain("Pay what is owed");
-    expect(settings("")).not.toContain("Pay what is owed");
+    expect(settings("?billing=card", 799)).toContain("You owe $7.99.");
+    expect(settings("?billing=card", 799)).toContain("Pay $7.99");
+    expect(settings("?billing=card", 0)).toContain("Nothing more is owed.");
+    // No total read yet: nothing to press, and nothing said.
+    for (const page of [settings("?billing=card"), settings("")]) {
+      expect(page).not.toContain("Pay $");
+      expect(page).not.toContain("owed");
+    }
   });
 
   it("stamps a checkout nobody finished when the sweep closes it", async () => {
@@ -272,37 +281,50 @@ describe("Plus", () => {
     expect((await profileOf("reader")).subscriptionTier).toBe("plus");
   });
 
-  it("sends back an invoice paid after Plus had ended", async () => {
+  it("writes down what Stripe charged, not the price Foxing shows, and Plus is on", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    fails(f, { status: "canceled" });
-    await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-    await invoice(f, "in_late", { ...plus, amount_paid: 799 });
-    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_late", amountCents: 799 }]);
-    expect(await paymentsOf(orderId)).toEqual([]);
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    await invoice(f, "in_1", { ...plus, amount_paid: 899 });
+    expect(await paymentsOf(orderId)).toMatchObject([{ amountCents: 899 }]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
   });
 
-  it("keeps a month paid well before Plus ended when its event only comes after", async () => {
+  it("settles an invoice of an ended Plus by the time it was for: sent back only when all of it is past the end", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
     const endedAt = Math.floor(Date.now() / 1000);
+    const at = (days: number) => endedAt + days * 86400;
     fails(f, { status: "canceled", endedAt });
     await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
-    const paidAt = (days: number) => ({
-      ...plus,
-      amount_paid: 799,
-      status_transitions: { paid_at: endedAt - days * 86400 },
-    });
-    await invoice(f, "in_used", paidAt(20));
-    await sweep(f);
-    expect(f.asked.refunds).toEqual([]);
-    expect(await paymentsOf(orderId)).toMatchObject([{ stripePaymentIntentId: "pi_in_used" }]);
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
-    // One paid in the hours before the end bought nothing, and goes back.
-    await invoice(f, "in_moment", paidAt(0.5));
-    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_moment" }]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const kept = () => log.mock.calls.map(String).filter((l) => l.includes("late_event_kept"));
+    const month = { ...plus, amount_paid: 799 };
+    const ids = async () => (await paymentsOf(orderId)).map((p) => p.stripePaymentIntentId).sort();
+
+    // All of it past the end: it bought nothing.
+    await invoice(f, "in_after", { ...month, ...covers(at(0), at(30)) });
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_after", amountCents: 799 }]);
+    expect(await ids()).toEqual([]);
+    expect(kept()).toEqual([]);
+
+    // All used, however close to the end it was paid; part used; and one whose lines do not say: a person decides.
+    const paid_at = endedAt - 60;
+    await invoice(f, "in_all", {
+      ...month,
+      ...covers(at(-30), at(0)),
+      status_transitions: { paid_at },
+    });
+    expect(kept().at(-1)).toContain('"served":"all"');
+    await invoice(f, "in_part", { ...month, ...covers(at(-10), at(20)) });
+    expect(kept().at(-1)).toContain('"served":"part"');
+    await invoice(f, "in_untold", month);
+    expect(kept().at(-1)).toContain('"served":"unknown"');
+    log.mockRestore();
+    await sweep(f);
+    expect(f.asked.refunds).toHaveLength(1);
+    expect(await ids()).toEqual(["pi_in_all", "pi_in_part", "pi_in_untold"]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
   });
 
   it("says once that the card failed, stays through the grace, and ends before a second month is charged", async () => {
@@ -363,8 +385,11 @@ describe("Plus", () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
     await invoice(f, "in_1", { ...plus, amount_paid: 799 });
+    const pay = (amountCents: number) => post(f, "/billing/pay-due", "reader", { amountCents });
+    const due = async () => json(await callApi(f.api, "/billing/due", { user: "reader" }));
     // Nothing is owed: nothing is asked of Stripe.
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 0 });
+    expect(await due()).toEqual({ amountCents: 0 });
+    expect(await json(await pay(0))).toEqual({ paid: 0, owed: 0 });
     fails(f);
     await invoice(f, "in_2", { ...plus, type: "invoice.payment_failed" });
 
@@ -377,11 +402,17 @@ describe("Plus", () => {
         updateCard: true,
       },
     ]);
+    // The total is shown first, and one that is no longer what is owed charges nothing.
+    expect(await due()).toEqual({ amountCents: 799 });
+    f.set.dueCents = 899;
+    expect((await pay(799)).status).toBe(409);
+    expect(f.asked.paidDue).toEqual([]);
+    f.set.dueCents = 799;
     // The new card is declined: it is still owed, and the reader is told so.
     f.set.cardRefused = true;
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 1 });
+    expect(await json(await pay(799))).toEqual({ paid: 0, owed: 1 });
     f.set.cardRefused = false;
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    expect(await json(await pay(799))).toEqual({ paid: 1, owed: 0 });
     expect(f.asked.paidDue).toEqual([["sub_plus"], ["sub_plus"]]);
 
     f.set.subs.set("sub_plus", { status: "active" });

@@ -165,11 +165,21 @@ export function useBillingPortal() {
   });
 }
 
-/** Pays what the reader's failed subscriptions owe with it. */
+/** What the reader's failed subscriptions owe, in cents, read from Stripe. */
+export function useAmountDue(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.amountDue,
+    queryFn: () => api.get<{ amountCents: number }>("/billing/due").then((r) => r.amountCents),
+    enabled,
+  });
+}
+
+/** Pays it with the new card. The total is the one the reader was shown. */
 export function usePayDue() {
   const api = useApi();
-  return useWrite<void, { paid: number; owed: number }>({
-    write: () => api.post("/billing/pay-due"),
+  return useWrite<{ amountCents: number }, { paid: number; owed: number }>({
+    write: (input) => api.post("/billing/pay-due", input),
   });
 }
 

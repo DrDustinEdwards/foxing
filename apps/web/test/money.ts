@@ -47,6 +47,8 @@ export function fakeStripe() {
     refuseRefund: false,
     /** The new card is declined for what is owed. */
     cardRefused: false,
+    /** What each failed subscription owes. */
+    dueCents: 799,
     /** Subscriptions Stripe says have been paid money, whatever Foxing wrote down. */
     paidBefore: new Set<string>(),
     /** Stripe is failing: a refund or stopping a subscription throws, as a timeout or a 500 does. */
@@ -216,11 +218,17 @@ export function fakeStripe() {
     async createLeaderPayout(a) {
       asked.payouts.push(a);
     },
-    async payWhatIsDue(_customerId, subscriptionIds) {
-      asked.paidDue.push(subscriptionIds);
-      return set.cardRefused
-        ? { paid: 0, owed: subscriptionIds.length }
-        : { paid: subscriptionIds.length, owed: 0 };
+    // Each owes one invoice.
+    async listDue(subscriptionIds) {
+      return subscriptionIds.map((id) => ({
+        id: `in_${id}`,
+        subscriptionId: id,
+        amountCents: set.dueCents,
+      }));
+    },
+    async payWhatIsDue(_customerId, due) {
+      asked.paidDue.push(due.map((invoice) => invoice.subscriptionId));
+      return set.cardRefused ? { paid: 0, owed: due.length } : { paid: due.length, owed: 0 };
     },
     async hasPaid(id) {
       return set.paidBefore.has(id);
@@ -368,6 +376,10 @@ export const invoice = (
     },
     ...extra,
   });
+/** The one line of an invoice for the time from `start` to `end`, in seconds. */
+export const covers = (start: number, end: number) => ({
+  lines: { data: [{ amount: 1000, period: { start, end } }] },
+});
 type InvoiceOf = { type?: string; sub?: string; orderId?: string };
 
 let clock = Date.now();

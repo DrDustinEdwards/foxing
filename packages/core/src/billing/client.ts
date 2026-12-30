@@ -61,6 +61,9 @@ export type BillingSubscriptionLite = {
   plusPlan: BillingPlan | null;
 };
 
+/** An open invoice of a subscription, and what is left to pay of it, tax included. */
+export type DueInvoice = { id: string; subscriptionId: string; amountCents: number };
+
 type BillingPayment = {
   chargeId: string;
   amountCents: number;
@@ -88,11 +91,10 @@ export interface BillingClient extends ConnectClient {
   getCurrentSubscription(customerId: string): Promise<BillingSubscriptionLite | null>;
   /** "now" first cancels the subscription's open invoices, so that nothing more can be paid for what has ended. */
   endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
-  /** Makes a newly saved card each subscription's card and pays what each owes; an invoice it is refused for stays open, as `owed`. */
-  payWhatIsDue(
-    customerId: string,
-    subscriptionIds: string[],
-  ): Promise<{ paid: number; owed: number }>;
+  /** The subscriptions' open invoices. */
+  listDue(subscriptionIds: string[]): Promise<DueInvoice[]>;
+  /** Makes a newly saved card the card of each invoice's subscription and pays the invoice; one it is refused for stays open, as `owed`. */
+  payWhatIsDue(customerId: string, due: DueInvoice[]): Promise<{ paid: number; owed: number }>;
   /** Whether the subscription has ever been paid any money: a free first invoice (a store's or an old trial's) is not that. */
   hasPaid(subscriptionId: string): Promise<boolean>;
   /** Accepts a dispute as lost, with no evidence sent. It cannot be undone. One already closed is left as it is. */
@@ -209,11 +211,15 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
   /** A subscription's invoices in one state (https://docs.stripe.com/api/invoices/list); none when Stripe no longer knows it. */
   const invoices = async (subscriptionId: string, status: "open" | "paid") => {
     const list = await unlessMissing(
-      call<{ data?: { id: string; amount_paid: number }[] }>("GET", "invoices", {
-        subscription: subscriptionId,
-        status,
-        limit: 100,
-      }),
+      call<{ data?: { id: string; amount_paid: number; amount_remaining: number }[] }>(
+        "GET",
+        "invoices",
+        {
+          subscription: subscriptionId,
+          status,
+          limit: 100,
+        },
+      ),
     );
     return list?.data ?? [];
   };
@@ -376,30 +382,41 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       }
     },
 
+    async listDue(subscriptionIds) {
+      const due: DueInvoice[] = [];
+      for (const subscriptionId of subscriptionIds)
+        for (const invoice of await invoices(subscriptionId, "open"))
+          due.push({ id: invoice.id, subscriptionId, amountCents: invoice.amount_remaining });
+      return due;
+    },
+
     // The portal saves a new card on the customer; a subscription Checkout made keeps its own card, so it is set there too
     // (https://docs.stripe.com/api/subscriptions/update), and each open invoice is paid with it (https://docs.stripe.com/api/invoices/pay).
-    async payWhatIsDue(customerId, subscriptionIds) {
+    async payWhatIsDue(customerId, due) {
       const customer = await call<{
         invoice_settings?: { default_payment_method?: string | null };
       }>("GET", `customers/${id(customerId)}`);
       const card = customer.invoice_settings?.default_payment_method;
       let paid = 0;
       let owed = 0;
-      for (const subscriptionId of subscriptionIds) {
+      for (const subscriptionId of new Set(due.map((invoice) => invoice.subscriptionId))) {
         // One that has just ended, or is not theirs, does not keep the others from being paid.
         const theirs =
           !!card &&
           (await unlessRefused(
             call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
           ));
-        for (const invoice of await invoices(subscriptionId, "open")) {
+        for (const invoice of due.filter((i) => i.subscriptionId === subscriptionId)) {
           const path = `invoices/${id(invoice.id)}`;
           const pay = async () => {
             await call("POST", path, { metadata: { recovered: "1" } });
-            return call("POST", `${path}/pay`, { payment_method: card });
+            // A second press or tab gets the first one's answer. The key lasts a minute, because Stripe repeats a declined card's
+            // answer for as long as its key is used (https://docs.stripe.com/api/idempotent_requests).
+            const idempotencyKey = `pay:${invoice.id}:${card}:${Math.floor(Date.now() / 60_000)}`;
+            return call("POST", `${path}/pay`, { payment_method: card }, { idempotencyKey });
           };
-          // Refused, it may have been paid a moment before by Stripe's own retry.
-          if (theirs && ((await unlessRefused(pay())) || (await isOver(path)))) paid += 1;
+          // Not paid here, it may have been paid a moment before by Stripe's own retry, or voided with its subscription.
+          if ((theirs && (await unlessRefused(pay()))) || (await isOver(path))) paid += 1;
           else owed += 1;
         }
       }
