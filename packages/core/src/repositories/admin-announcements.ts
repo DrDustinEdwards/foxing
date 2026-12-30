@@ -26,8 +26,13 @@ export const countNoticeReaders = (db: Db) => db.$count(profiles, eq(profiles.is
 
 export type Announcement = typeof announcements.$inferSelect;
 
+/** For the admin: the ones switched on first, so one still showing is never past the end of the list, then the newest. */
 export async function listAnnouncements(db: Db): Promise<Announcement[]> {
-  return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(100);
+  return db
+    .select()
+    .from(announcements)
+    .orderBy(desc(announcements.isActive), desc(announcements.createdAt))
+    .limit(100);
 }
 
 /** What readers are shown now: the newest active announcement of each placement, inside its dates when it has them. */

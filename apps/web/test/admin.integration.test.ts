@@ -1,6 +1,6 @@
 import type * as W from "@foxing/types";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { schema } from "@foxing/core";
+import { adminRepo, schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
@@ -85,6 +85,13 @@ describe("admin write surface gate + audit log", () => {
     expect(await withdrawn()).toBeNull();
     const body = (await preview.json()) as Preview;
     expect(body.preview.summary).toContain("The Salt Road");
+    // A token is for the reason it was previewed with, since the audit log keeps the reason.
+    const other = (await (
+      await post("/admin/releases/rel/withdraw", "admin", { reason: "Another." })
+    ).json()) as Preview;
+    const swapped = { reason, confirm: other.confirm.token };
+    expect((await post("/admin/releases/rel/withdraw", "admin", swapped)).status).toBe(403);
+    expect(await withdrawn()).toBeNull();
     const res = await post("/admin/releases/rel/withdraw", "admin", {
       reason,
       confirm: body.confirm.token,
@@ -139,6 +146,10 @@ describe("admin write surface gate + audit log", () => {
       startsAt: Date.now() - day,
       endsAt: Date.now() + day,
     });
+    // The admin's list has the ones switched on first, so one still showing is never past its end.
+    const listed = (await adminRepo.listAnnouncements(db())).map((a) => a.isActive);
+    expect(listed).toEqual([...listed].sort((a, b) => Number(b) - Number(a)));
+    expect(listed.at(-1)).toBe(false);
     const shown = (await (await callApi(api, "/announcements")).json()) as W.Announcement[];
     expect(shown.map((a) => [a.placement, a.title]).sort()).toEqual([
       ["banner", "New banner"],

@@ -345,6 +345,9 @@ async function aiOverlay(
 
 /** Where a reader's AI picks are kept. */
 export const recsKey = (userId: string) => `recs:${userId}`;
+export const suggestedKey = (userId: string) => `today-suggested:${userId}`;
+/** Every cache key that holds one reader's recommendations: what a deleted account leaves behind in KV. */
+export const recommendationKeys = (userId: string) => [recsKey(userId), suggestedKey(userId)];
 
 /** The stored picks against today's candidates; empty for a stored miss, null when too few are left to show. */
 function resolveCached(cached: string, dataRanked: RankedRec[]): Recommendation[] | null {

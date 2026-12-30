@@ -1,5 +1,5 @@
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { createDb, getRecommendations, profilesRepo, recsKey } from "@foxing/core";
+import { createDb, getRecommendations, profilesRepo, suggestedKey } from "@foxing/core";
 import type { RecommendationSet } from "@foxing/core";
 import type { Recommendation } from "@foxing/types";
 import { anthropicStructured } from "./anthropic.server";
@@ -26,11 +26,6 @@ export async function askRecommendations(
     refresh,
   });
 }
-
-const suggestedKey = (userId: string) => `today-suggested:${userId}`;
-
-/** What is kept in APP_KV under one reader, for the deletion of their account. */
-export const recommendationKeys = (userId: string) => [recsKey(userId), suggestedKey(userId)];
 
 /** How long Today keeps a reader's suggestions: the ranking reads the whole catalog, and a first screen should not on every visit. */
 const SUGGESTED_TTL_S = 6 * 60 * 60;

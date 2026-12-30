@@ -9,6 +9,7 @@ import {
   type ClubSuccessors,
   createDb,
   eraseAccountData,
+  recommendationKeys,
   uploadFilesOf,
   schema,
   type SeatBilling,
@@ -33,7 +34,6 @@ import {
   sendVerificationEmail,
 } from "./email.server";
 import { SITE_ORIGIN } from "./origins";
-import { recommendationKeys } from "./recommendations.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 

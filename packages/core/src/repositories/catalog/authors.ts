@@ -1,6 +1,6 @@
 // Authors are derived from books.author_slug (there is no authors table).
 import type { Db } from "../../db";
-import { type BookCard, listBooksByAuthorSlug } from "./books";
+import { type BookCard, countBooksByAuthorSlug, listBooksByAuthorSlug } from "./books";
 
 export type Author = {
   slug: string;
@@ -11,16 +11,16 @@ export type Author = {
 };
 
 export async function getAuthor(db: Db, slug: string): Promise<Author | null> {
-  const bookList = await listBooksByAuthorSlug(db, slug);
+  const [bookList, { bookCount, first, last }] = await Promise.all([
+    listBooksByAuthorSlug(db, slug),
+    countBooksByAuthorSlug(db, slug),
+  ]);
   if (bookList.length === 0) return null;
-  const years = bookList
-    .map((b) => b.publicationYear)
-    .filter((y): y is number => typeof y === "number");
   return {
     slug,
     name: bookList[0].author,
-    bookCount: bookList.length,
-    yearRange: years.length ? { first: Math.min(...years), last: Math.max(...years) } : null,
+    bookCount,
+    yearRange: first !== null && last !== null ? { first, last } : null,
     books: bookList,
   };
 }

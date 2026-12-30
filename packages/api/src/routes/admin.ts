@@ -2,6 +2,7 @@
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
 // deleting a reader or a club, closing a release or a writer's page, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -9,6 +10,7 @@ import {
   catalogRepo,
   clubsRepo,
   deleteAccount,
+  recommendationKeys,
   diaryDomain,
   diaryRepo,
   releasesDomain,
@@ -235,6 +237,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
       await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();
+      await Promise.all(recommendationKeys(id).map((key) => c.env.APP_KV?.delete(key)));
       return { id };
     },
   });
@@ -437,7 +440,8 @@ async function closeRelease(
   return previewOrPerform(c, confirm, {
     kind: change.kind,
     from: "open",
-    to: "closed",
+    // The token is for this reason too, so the audit log keeps the reason the preview was asked with.
+    to: reason ? `closed:${await sha256Hex(reason)}` : "closed",
     target: { id, name: title },
     summary: change.summary(title),
     auditAction: change.auditAction,
