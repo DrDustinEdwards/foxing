@@ -13,6 +13,7 @@ import { openTripPct } from "../repositories/read-throughs";
 import { DAY_MS } from "../time";
 import { domainErrors } from "./errors";
 import { knownZone } from "./push";
+import { chapterStart, recordPlace } from "./reader-chapters";
 import { isPublicPref } from "./visibility";
 
 /** The events a change of shelf from `before` writes; a reader who keeps their progress private is not announced. The sync path calls
@@ -63,15 +64,16 @@ export async function changeBookStatus(
 }
 
 /**
- * Where a reader says they are in a book Foxing holds no text for: a page of their copy, a percent, or the minutes of an audiobook
- * they have listened to. It moves the shelf row as the reader's own place does (upsertProgress), counts the pages since the last
+ * Where a reader says they are: in a book Foxing holds no text for, a page of their copy, a percent, or the minutes of an audiobook
+ * they have listened to; in one read here, the chapter they have come to. It moves the shelf row as the reader's own place does (upsertProgress), counts the pages since the last
  * time as a reading session, so the streak and the week's pages take it, and shelves the book as finished at its end.
  */
 export async function logProgress(
   db: Db,
   actor: EventActor,
   bookId: string,
-  { page, percent, minutes, ...copy }: LogProgressInput,
+  { page, percent, minutes, chapterId, ...copy }: LogProgressInput,
+  bucket?: R2Bucket,
 ): Promise<void> {
   const { userId } = actor;
   const [book, shelved] = await Promise.all([
@@ -79,9 +81,15 @@ export async function logProgress(
     libraryRepo.getUserBook(db, userId, bookId),
   ]);
   if (!book || !shelved) throw domainErrors.notFound("Book not found.");
-  // A book with its text here is read here, and the reader's page turns keep its place.
-  if (book.sourceType !== "community")
-    throw domainErrors.conflict("Foxing keeps your place in this book as you read it.");
+  // A book with its text here is read here, and the reader's page turns keep its place. One read away from the site comes to a chapter.
+  const here = book.sourceType !== "community";
+  if (here !== (chapterId !== undefined))
+    throw domainErrors.conflict(
+      here
+        ? "Foxing keeps your place in this book as you read it."
+        : "Say your page in this book, or a percent.",
+    );
+  const reached = chapterId ? await chapterStart(db, userId, book, chapterId, bucket) : null;
 
   const own = { ...shelved, ...copy };
   const pages = own.pageCountOverride ?? book.pageCount;
@@ -96,15 +104,16 @@ export async function logProgress(
   if (at !== undefined && at > of!)
     throw domainErrors.validation("That is past the end of the book.");
   if (Object.keys(copy).length) await libraryRepo.setCopy(db, shelved.id, copy);
-  const pct = at === undefined ? percent : (at / of!) * 100;
+  const pct = reached ? reached.pct : at === undefined ? percent : (at / of!) * 100;
   if (pct === undefined) return;
 
   // While a book is being read, its open trip knows how far this reading has come: a book read again starts from nothing,
   // whatever the shelf last said.
   const trip = shelved.status === "reading" ? await openTripPct(db, userId, bookId) : null;
   const before = trip ?? shelved.progressPct;
-  const place = { bookId, locator: null, progressPct: pct };
+  const place = { bookId, locator: reached?.locator ?? null, progressPct: pct };
   const row = await libraryRepo.upsertProgress(db, userId, place);
+  if (reached) await recordPlace(db, userId, book, reached.locator, new Date(), bucket);
   // Going back is a correction, not reading. Forward with no page count is still a day read: the session has no pages.
   if (pct > before) {
     const pageAt = (p: number) => (pages ? Math.round((p / 100) * pages) : 0);

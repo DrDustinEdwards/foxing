@@ -1,7 +1,7 @@
 // Better Auth tables. Property names MUST match Better Auth's field names: the Drizzle adapter maps by property, not SQL column. Better Auth
 // supplies ids and timestamps; the app never writes these tables directly.
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { cascadeFk } from "./_helpers";
+import { cascadeFk, createdAt, idPk, ts } from "./_helpers";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -97,6 +97,20 @@ export const passkey = sqliteTable(
     index("passkey_user_id_idx").on(t.userId),
     index("passkey_credential_id_idx").on(t.credentialID),
   ],
+);
+
+// An assistant outside Foxing a reader connected (domain/connections.ts). Its key is kept as a hash.
+export const connections = sqliteTable(
+  "connections",
+  {
+    id: idPk(),
+    userId: cascadeFk("user_id", () => user.id),
+    app: text("app").notNull(), // enums.ts connectionApp
+    keyHash: text("key_hash").notNull().unique(),
+    lastUsedAt: ts("last_used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("connections_user_idx").on(t.userId)],
 );
 
 // The sign-in event log (site-runtime ./sign-in `eventsDb`), site-runtime's own Drizzle mirror of

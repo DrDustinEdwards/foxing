@@ -109,6 +109,25 @@ export function enrichSelectionLocator(
 
 const CLOSE = 1e-4;
 
+/** A signed-out reader's place in a book, kept in their browser. */
+export const placeKey = (bookId: string) => `foxing.reader.place.${bookId}`;
+
+/** Where the book opens: the place kept in this browser when the page names none, or names only the top of the same chapter. */
+export function openingPlace(kept: string | null, given: Locator | null): Locator | null {
+  if (!kept) return given;
+  let place: Locator | null;
+  try {
+    place = JSON.parse(kept) as Locator | null;
+  } catch {
+    return given;
+  }
+  if (typeof place?.href !== "string") return given;
+  if (!given) return place;
+  const fragments = given.locations?.fragments;
+  const top = progressionOf(given) < CLOSE && !(Array.isArray(fragments) && fragments.length > 0);
+  return top && given.href === place.href ? place : given;
+}
+
 export function samePosition(a: Locator | null, b: Locator | null): boolean {
   if (!a || !b || a.href !== b.href) return false;
   return Math.abs(progressionOf(a) - progressionOf(b)) < CLOSE;

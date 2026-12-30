@@ -23,6 +23,7 @@ import {
 } from "@foxing/core";
 import { errors } from "../error";
 import { parseJson, parseOptionalJson, queryText, requireSession } from "../http";
+import { forReaderAlone } from "../middleware/connection";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { tellRead } from "./read-talk";
@@ -60,7 +61,7 @@ annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
   requireSession(c);
   const profile = c.get("profile");
   if (!profile) throw errors.forbidden("Complete your profile to save notes.");
-  const input = await parseJson(c, saveNoteInput);
+  const input = forReaderAlone(c, await parseJson(c, saveNoteInput));
   const { shared, ...result } = await saveNote(c.get("db"), profile, input, {
     bucket: c.env.MEDIA,
     screen: c.get("structuredCompanion"),

@@ -3,6 +3,7 @@ import {
   enrichSelectionLocator,
   type Locator,
   onPage,
+  openingPlace,
   samePosition,
 } from "../app/lib/reader/locator";
 import {
@@ -100,5 +101,27 @@ describe("toEpubPreferences", () => {
     expect(toEpubPreferences({ ...DEFAULT_SETTINGS, scroll: false, columns: 2 }).columnCount).toBe(
       2,
     );
+  });
+});
+
+describe("openingPlace", () => {
+  const at = (href: string, progression: number, fragments: string[] = []): Locator => ({
+    href,
+    type: "text/html",
+    locations: { progression, fragments },
+  });
+  const kept = JSON.stringify(at("2.xhtml", 0.4));
+
+  it("opens at the place kept in this browser, unless the page asks for somewhere else", () => {
+    expect(openingPlace(kept, null)?.locations?.progression).toBe(0.4);
+    expect(openingPlace(kept, at("2.xhtml", 1e-9))?.locations?.progression).toBe(0.4);
+    for (const asked of [at("3.xhtml", 0), at("2.xhtml", 0.7), at("2.xhtml", 0, ["part-2"])])
+      expect(openingPlace(kept, asked)).toBe(asked);
+  });
+
+  it("ignores what it cannot read", () => {
+    const asked = at("3.xhtml", 0);
+    for (const bad of [null, "", "{", "null", "3", '{"href":1}'])
+      expect(openingPlace(bad, asked)).toBe(asked);
   });
 });

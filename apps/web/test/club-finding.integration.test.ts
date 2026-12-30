@@ -1,3 +1,7 @@
+import { createExecutionContext, env } from "cloudflare:test";
+import { RouterContextProvider } from "react-router";
+import { cloudflareContext } from "../app/context";
+import * as clubNew from "../app/routes/club-new";
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -162,4 +166,18 @@ describe("reading a book together", () => {
     expect((await week("cy")).read).toBeNull();
     expect((await together("cy")).body.id).not.toBe(made.body.id);
   });
+});
+
+it("a visitor can open Start a club, with the first book already chosen", async () => {
+  const open = async (search: string) => {
+    const context = new RouterContextProvider();
+    context.set(cloudflareContext, { env, ctx: createExecutionContext() } as never);
+    const request = new Request(`https://foxing.test/clubs/new${search}`);
+    return (await clubNew.loader({ context, request, params: {} } as never)).data;
+  };
+  expect(await open("?book=book-emma")).toEqual({
+    signedIn: false,
+    book: { id: "emma", slug: "book-emma", title: "Emma", author: "Jane Austen" },
+  });
+  expect(await open("?book=nothing-here")).toEqual({ signedIn: false, book: null });
 });
