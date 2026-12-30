@@ -19,5 +19,5 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
    ```
 
 2. Try it, then have it delete the routine, the book's file, and anything it remembers of the trial, because the template copies routines.
-3. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**.
+3. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**. A template can't carry a custom picture, only Grok's shapes: ask the Bot to use the orange squircle. Each copy sets the Foxing logo on itself after its first reply.
 4. Add the published template as a new reader would, and check that its first link opens the chapter.
