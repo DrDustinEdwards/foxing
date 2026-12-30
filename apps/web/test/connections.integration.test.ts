@@ -146,11 +146,21 @@ describe("a key", () => {
   });
 
   it("moves the place only from the one it read, when the reader turns pages meanwhile", async () => {
-    const at = (progressPct: number) => ({ bookId: "paper", locator: null, progressPct });
-    await libraryRepo.upsertProgress(db(), "ann", at(70));
-    expect(await libraryRepo.upsertProgress(db(), "ann", at(50), 40)).toBeNull();
-    expect((await libraryRepo.getUserBook(db(), "ann", "paper"))?.progressPct).toBe(70);
+    const turn = (progressPct: number, how = {}) =>
+      libraryRepo.upsertProgress(db(), "ann", { bookId: "paper", locator: null, progressPct }, how);
+    const from = (await turn(40))!;
+    await turn(70);
+    expect(await turn(50, { from, copy: { pageCountOverride: 400 } })).toBeNull();
+    const now = (await libraryRepo.getUserBook(db(), "ann", "paper"))!;
+    expect(now).toMatchObject({ progressPct: 70, pageCountOverride: null });
     expect((await db().select().from(schema.readThroughs))[0].progressPct).toBe(70);
+    // Saved, the shelf, the copy, and the trip move as one.
+    await turn(80, { from: now, copy: { pageCountOverride: 400 } });
+    expect(await libraryRepo.getUserBook(db(), "ann", "paper")).toMatchObject({
+      progressPct: 80,
+      pageCountOverride: 400,
+    });
+    expect((await db().select().from(schema.readThroughs))[0].progressPct).toBe(80);
   });
 
   it("goes by the chapter in a classic, where the reader's own percents count differently", async () => {
@@ -173,7 +183,10 @@ describe("a key", () => {
     // Halfway through the second chapter, which the reader's own count puts at 90%: past the third's start by weight, 80%.
     expect((await turnTo(2, 0.5, 90)).status).toBe(200);
     expect((await go("ch2")).status).toBe(409);
+    expect(await db().select().from(schema.readingSessions)).toEqual([]);
     expect((await go("ch3")).status).toBe(200);
+    // Forward by chapter is a day read, though the percent went down.
+    expect(await db().select().from(schema.readingSessions)).toMatchObject([{ pagesRead: 0 }]);
     // Inside the third at a percent under its start by weight.
     await turnTo(3, 0.4, 75);
     expect((await go("ch3")).status).toBe(409);

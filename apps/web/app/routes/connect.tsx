@@ -5,7 +5,7 @@ import { CONNECTION_LABELS, type ConnectionApp } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
-import { redirect } from "react-router";
+import { redirect, useRevalidator } from "react-router";
 import { CopyButton } from "~/components/copy-button";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
@@ -31,6 +31,7 @@ const NAME = CONNECTION_LABELS[APP];
 
 export default function Connect() {
   const start = useStartConnection();
+  const { revalidate } = useRevalidator();
   const hydrated = useHydrated();
   const [key, setKey] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -38,6 +39,8 @@ export default function Connect() {
   async function make() {
     const made = await start.run({ app: APP });
     if (made) setKey(made.key);
+    // Open past the 10 minutes: the loader sends them to sign in and back.
+    else await revalidate();
   }
 
   return (

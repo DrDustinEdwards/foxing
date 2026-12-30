@@ -221,17 +221,20 @@ export async function chapterStart(
   };
 }
 
-/** Whether a chapter's start is behind the reader's saved position, by chapter: the reader's own percents count the text differently. Null when that position is in no chapter. */
-export async function isBehindPlace(
+/**
+ * Where a chapter's start is from the reader's saved position: under 0 behind it, over 0 ahead. By chapter, because the reader's own
+ * percents count the text differently. Null when that position is in no chapter.
+ */
+export async function fromSavedPlace(
   db: Db,
   userId: string,
   bookId: string,
   { position, href, startProgression }: BookChapterRow,
-): Promise<boolean | null> {
+): Promise<number | null> {
   const place = await savedPlace(db, userId, bookId);
   if (!place) return null;
-  if (position !== place.chapter.position) return position < place.chapter.position;
-  return hrefKey(href!) !== place.href || startProgression < place.progression;
+  if (position !== place.chapter.position) return position - place.chapter.position;
+  return hrefKey(href!) === place.href ? startProgression - place.progression : -1;
 }
 
 /** "Done with this chapter", and with `includeEarlier` every chapter before it. */
