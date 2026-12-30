@@ -163,10 +163,12 @@ export async function latestEntryForBook(
   return row ?? null;
 }
 
-/** Latest rating per book id in one query (same "latest" as latestEntryForBook); a book with no entry is absent. */
+/** The latest rating per book id this viewer may see, in one query (same "latest" as latestEntryForBook); a book with no such entry is absent. */
 export async function latestRatingsForBooks(
   db: Db,
   userId: string,
+  viewerId: string | null,
+  allowedVisibilities: string[],
   bookIds: readonly string[],
 ): Promise<Map<string, number | null>> {
   const latest = new Map<string, number | null>();
@@ -174,7 +176,14 @@ export async function latestRatingsForBooks(
   const rows = await db
     .select({ bookId: diaryEntries.bookId, ratingHalf: diaryEntries.ratingHalf })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, userId), inList(diaryEntries.bookId, bookIds)))
+    .where(
+      and(
+        eq(diaryEntries.userId, userId),
+        inArray(diaryEntries.visibility, allowedVisibilities),
+        viewerId === userId ? undefined : isNull(diaryEntries.heldAt),
+        inList(diaryEntries.bookId, bookIds),
+      ),
+    )
     .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.updatedAt));
   for (const r of rows) if (!latest.has(r.bookId)) latest.set(r.bookId, r.ratingHalf ?? null);
   return latest;

@@ -36,6 +36,7 @@ export const logProgressInput = wire<LogProgressInput>()(
       percent: z.number().min(0).max(100).optional(),
       minutes: place.optional(),
       chapterId: z.string().min(1).max(64).optional(),
+      back: z.boolean().optional(),
       pageCountOverride: length.nullable().optional(),
       format: bookFormat.nullable().optional(),
       audioMinutes: length.nullable().optional(),

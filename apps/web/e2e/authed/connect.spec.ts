@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { signInThroughLogin } from "../passkey";
 
 test("a reader connects an assistant with a key, and turning it off stops it at once", async ({
   page,
   playwright,
   baseURL,
 }) => {
+  // The page asks for a sign-in from the last 10 minutes, and the setup's may be older by now.
+  await signInThroughLogin(page, process.env.E2E_EMAIL!, baseURL!);
   await page.goto("/connect", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Get my key" }).click();
   const key = await page.getByRole("textbox", { name: "Your key" }).inputValue();
