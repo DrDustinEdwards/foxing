@@ -41,7 +41,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.2.2",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.2.3",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.6.1",
     "@foxing/types": "*",
     "capsomer": "github:DrDustinEdwards/capsomer#v2.2.2",

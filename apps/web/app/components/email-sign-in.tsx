@@ -39,9 +39,12 @@ function linkRefusal(res: { error?: unknown } | null): string | null {
 export function MagicLinkForm({
   turnstileSiteKey,
   next = "/me",
+  via,
 }: {
   turnstileSiteKey: string | null;
   next?: string;
+  /** The listing that sent this browser (lib/signup-source.ts). */
+  via: string | null;
 }) {
   const [pending, setPending] = useState(false);
   const hydrated = useHydrated();
@@ -68,7 +71,7 @@ export function MagicLinkForm({
         {
           email,
           callbackURL: afterLink(next),
-          newUserCallbackURL: afterLinkNew(next),
+          newUserCallbackURL: afterLinkNew(next, via),
           errorCallbackURL: CONFIRM_PATH,
         },
         turnstileSiteKey ? { headers: { "x-captcha-response": token } } : undefined,

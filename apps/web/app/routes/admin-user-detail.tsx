@@ -10,6 +10,7 @@ import { SuspendButton, useAdminChange } from "~/components/admin/confirm-change
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-user-detail";
 import { noindexPageMeta } from "~/lib/seo";
+import { sourceWords } from "~/lib/signup-source";
 import "~/styles/admin.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -82,6 +83,7 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
           <Field label="Timezone">{user.timezone ?? "Not set"}</Field>
           <Field label="Onboarded">{adminTime(user.onboardedAt) ?? "Not onboarded"}</Field>
           <Field label="Last sign-in">{adminTime(user.lastSignInAt) ?? "None kept"}</Field>
+          <Field label="Came from">{sourceWords(user.signupSource)}</Field>
           <Field label="Joined">{formatDate(user.createdAt, { style: "medium" })}</Field>
         </div>
         <FormError error={suspend.error} />
