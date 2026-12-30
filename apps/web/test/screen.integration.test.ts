@@ -350,6 +350,25 @@ describe("the screen on shared writing", () => {
     expect(await lines()).toHaveLength(2);
   });
 
+  it("lets one admin's answer stand when two answer a held post at once", async () => {
+    const { post: held } = await post("bob", "SELL");
+    const { items } = await json<{ items: { id: string }[] }>(
+      call("/admin/reports", { user: "admin" }),
+    );
+    const say = (status: string) =>
+      call(`/admin/reports/${items[0].id}`, { method: "POST", user: "admin", body: { status } });
+    await Promise.all([say("dismissed"), say("actioned")]);
+    const d = db();
+    const [report] = await d.select().from(schema.reports);
+    const [piece] = await d.select().from(schema.clubPosts).where(eq(schema.clubPosts.id, held.id));
+    // The post ends as the report says: let through, or taken down, never both.
+    expect({ removed: piece.isRemoved, held: piece.heldAt !== null }).toEqual(
+      report.status === "dismissed"
+        ? { removed: false, held: false }
+        : { removed: true, held: true },
+    );
+  });
+
   it("holds a shared review and a shared note, and never reads a private one", async () => {
     const { entry } = await heldReview();
     const d = db();
