@@ -157,7 +157,7 @@ export function useCheckout() {
   });
 }
 
-/** Stripe's billing pages. `card` opens the one step that saves a new card, and comes back to Settings to pay what is owed with it. */
+/** Stripe's billing pages. `card` opens the one step that saves a new card, and comes back to Settings, which offers to pay what is owed with it. */
 export function useBillingPortal() {
   const api = useApi();
   return useWrite<{ card: boolean } | void, { url: string }>({
@@ -165,7 +165,7 @@ export function useBillingPortal() {
   });
 }
 
-/** Back from saving a new card: pays what the reader's failed subscriptions owe with it. */
+/** Pays what the reader's failed subscriptions owe with it. */
 export function usePayDue() {
   const api = useApi();
   return useWrite<void, { paid: number; owed: number }>({

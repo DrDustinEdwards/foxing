@@ -13,7 +13,7 @@ import {
   type PeoplePage,
   type ReadNotificationPrefs,
 } from "@foxing/types";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { UpdateCard, usePortal } from "~/components/update-card";
 import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
@@ -45,23 +45,18 @@ export function BillingSection({
   const portal = usePortal();
   const isPlus = tier === "plus";
   const failed = status === "past_due" || status === "unpaid";
-  // Back from saving a new card at Stripe: what is owed is paid with it, once.
-  const [params, setParams] = useSearchParams();
+  // Back from saving a new card at Stripe. What is owed is charged only on the reader's press: anyone can write this address.
+  const [params] = useSearchParams();
   const backWithCard = params.get("billing") === "card";
   const payDue = usePayDue();
   const { revalidate } = useRevalidator();
   const [owed, setOwed] = useState<number | null>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!backWithCard || asked.current) return;
-    asked.current = true;
-    setParams({}, { replace: true });
-    void payDue.run().then((r) => {
-      if (!r) return;
-      setOwed(r.owed);
-      void revalidate();
-    });
-  }, [backWithCard, payDue, revalidate, setParams]);
+  async function pay() {
+    const result = await payDue.run();
+    if (!result) return;
+    setOwed(result.owed);
+    void revalidate();
+  }
 
   return (
     <Card title="Plan">
@@ -114,11 +109,20 @@ export function BillingSection({
             ) : null}
           </>
         )}
+        {backWithCard && owed === null ? (
+          <button
+            type="button"
+            onClick={() => void pay()}
+            disabled={payDue.pending}
+            className="cap-btn self-start"
+            data-variant="primary"
+          >
+            {payDue.pending ? "Paying..." : "Pay what is owed"}
+          </button>
+        ) : null}
         {owed === null ? null : (
           <p className="cap-text" data-size="small" role="status">
-            {owed === 0
-              ? "Your new card is saved."
-              : "Your card was not charged. Try another card."}
+            {owed === 0 ? "Nothing more is owed." : "Your card was not charged. Try another card."}
           </p>
         )}
         <FormError error={portal.error ?? payDue.error} />

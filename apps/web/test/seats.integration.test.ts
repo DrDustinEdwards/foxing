@@ -68,7 +68,7 @@ describe("a seat", () => {
       stripePaymentIntentId: `pi_${orderId}`,
       transfer: "leader",
     });
-    expect((await profileOf("reader")).stripeCustomerId).toBe(`cus_${orderId}`);
+    expect((await profileOf("reader")).stripeCustomerId).toBe("cus_1");
     expect(await db().select().from(schema.notifications)).toMatchObject([
       { userId: "reader", type: "seat_confirmed" },
     ]);

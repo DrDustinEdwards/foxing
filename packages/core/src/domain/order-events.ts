@@ -279,10 +279,17 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       if (!paymentIntentId || intent.amountCents === 0) return [];
       // A month's invoice paid after its subscription had ended, and the seat or Plus with it, buys nothing: it goes straight back.
       // Stripe's word on the subscription decides, so one paid in the moment it was being ended goes back too.
-      const ended =
-        ordersRepo.statusOf((await m.client.getSubscription(intent.subscriptionId)).status) ===
-        ordersRepo.CANCELED;
-      if (ended) {
+      const sub = await m.client.getSubscription(intent.subscriptionId);
+      const ended = ordersRepo.statusOf(sub.status) === ordersRepo.CANCELED;
+      // Paid a day or more before the end and only heard of now, it bought time that was used: the payment is written down, and
+      // what of it is owed back, if any, is a person's to decide.
+      const used =
+        ended &&
+        order.status !== "pending" &&
+        order.status !== "expired" &&
+        (sub.endedAt ?? 0) - (intent.paidAt ?? Infinity) >= DAY_MS / 1000;
+      if (used) logEvent("billing_late_event_kept", { orderId: order.id }, { level: "error" });
+      else if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
         const late = {
           id: paymentIntentId,
@@ -317,6 +324,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
         recovered: order.status === "past_due" || intent.retried,
       });
+      if (used) return [payment];
       if (plus) return [payment, ...(await plus())];
       return [
         payment,
