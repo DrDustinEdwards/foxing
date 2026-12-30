@@ -1,8 +1,8 @@
 // Rate limiting on site-runtime's RateLimiter Durable Object (exact fixed windows, site-runtime ./hono
 // honoRateLimit), not the Workers ratelimit binding, which foxhound saw letting requests past the limit in
 // production. Each class keys on the user id, or the edge address when signed out. Sign-in is limited by Better Auth
-// itself (site-runtime ./sign-in, in the database). With no binding (local and miniflare runs) nothing is counted. A
-// counter that fails lets a request through, logged, unless it would spend AI money.
+// itself (site-runtime ./sign-in, in the database). A counter that fails lets a request through, logged, unless it would
+// spend AI money. With no binding at all (cloudflare.config.ts declares it for every run) every counted call is refused.
 import { honoRateLimit } from "@dustinedwards/site-runtime/hono";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
@@ -25,6 +25,6 @@ export const rateLimit = (cls: keyof typeof PER_MINUTE) => {
     });
   const [open, shut] = [counted("allow"), counted("refuse")];
   return createMiddleware<Env>(async (c, next) => {
-    await (cls === "companion" && c.env.RATE_LIMITER ? shut : open)(c, next);
+    await (cls === "companion" || !c.env.RATE_LIMITER ? shut : open)(c, next);
   });
 };
