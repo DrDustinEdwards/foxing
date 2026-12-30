@@ -39,6 +39,12 @@ const HUBS = [
     description:
       "A free extension that reads your own ebooks and saves books and quotes to Foxing.",
   },
+  {
+    path: "/foxing-reader",
+    title: "Foxing Reader for Grok",
+    description:
+      "A free Grok bot that helps you finish any book, a little each day, with no spoilers.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",

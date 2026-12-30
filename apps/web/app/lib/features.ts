@@ -41,6 +41,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["extension"],
       },
       {
+        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
+        pages: ["foxing-reader"],
+      },
+      {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
         pages: ["search"],
       },

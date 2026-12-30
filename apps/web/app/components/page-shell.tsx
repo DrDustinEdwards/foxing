@@ -182,6 +182,7 @@ function SiteFooter({ username }: { username: string | undefined }) {
             { to: "/guide", label: "Web guide" },
             { to: "/app-guide", label: "App guide" },
             { to: "/extension", label: "Foxing for Chrome" },
+            { to: "/foxing-reader", label: "Foxing Reader for Grok" },
           ]}
         />
         <FooterCol
