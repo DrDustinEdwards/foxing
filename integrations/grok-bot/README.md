@@ -1,6 +1,6 @@
 # Foxing's Grok Bot
 
-Finish a Classic is a Grok Bot template: read Les Misérables in a year, one chapter a day, or finish any other classic. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
+Reading Buddy is a Grok Bot template: finish any book, a little each day. With a classic on Foxing it has the text, the link, and its voice. With any other book it goes by what the reader tells it. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
 
 - `profile.md`: the name, title, and description.
 - `skill.md`: what the Bot does, its daily routine included. The template carries a copy, so a change here reaches people only when the template is updated.
@@ -9,13 +9,13 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
 
 ## Publishing
 
-1. In Grok Bot, press **+**, name the Bot **Finish a Classic**, and send it:
+1. In Grok Bot, press **+**, name the Bot **Reading Buddy**, and send it:
 
    ```
    Fetch these two files:
    https://raw.githubusercontent.com/DrDustinEdwards/foxing/main/integrations/grok-bot/skill.md
    https://raw.githubusercontent.com/DrDustinEdwards/foxing/main/integrations/grok-bot/profile.md
-   Save the first as a skill named "Read a classic with Foxing", with exactly that text, frontmatter included. From the second, set your name, your title, and your description. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
+   Save the first as a skill named "Read any book with Foxing", with exactly that text, frontmatter included. From the second, set your name, your title, and your description. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
    ```
 
 2. Try it, then have it delete the routine, the book's file, and anything it remembers of the trial, because the template copies routines.
