@@ -108,7 +108,14 @@ export async function listChargeableOrders(db: Db, userId: string): Promise<Orde
 /** A subscription or customer Stripe would not end as its owner left (schema/billing.ts leftBilling). */
 export const leaveToEnd = (db: Db, stripeId: string, now = new Date()) =>
   db.insert(leftBilling).values({ stripeId, leftAt: now }).onConflictDoNothing();
-export const listLeftToEnd = (db: Db) => db.select().from(leftBilling);
+/** The longest untried first; a row tried goes to the back, so 50 that Stripe keeps refusing never hold up the rest. */
+export async function listLeftToEnd(db: Db, now = new Date()) {
+  const rows = await db.select().from(leftBilling).orderBy(leftBilling.leftAt).limit(50);
+  const ids = rows.map((row) => row.stripeId);
+  if (ids.length > 0)
+    await db.update(leftBilling).set({ leftAt: now }).where(inArray(leftBilling.stripeId, ids));
+  return rows;
+}
 export const endedAtStripe = (db: Db, stripeId: string) =>
   db.delete(leftBilling).where(eq(leftBilling.stripeId, stripeId));
 

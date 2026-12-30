@@ -128,11 +128,11 @@ export function linkStripeCustomerStmt(db: Db, userId: string, stripeCustomerId:
 }
 
 /** The reader's customer was deleted at Stripe: the next thing they buy makes a new one. */
-export async function unlinkStripeCustomer(db: Db, userId: string, stripeCustomerId: string) {
+export async function unlinkStripeCustomer(db: Db, stripeCustomerId: string) {
   await db
     .update(profiles)
     .set({ stripeCustomerId: null, updatedAt: new Date() })
-    .where(and(eq(profiles.id, userId), eq(profiles.stripeCustomerId, stripeCustomerId)));
+    .where(eq(profiles.stripeCustomerId, stripeCustomerId));
 }
 
 /** "I am 18 or older", said once and kept. Never while the reader's app store says they are under 18. */

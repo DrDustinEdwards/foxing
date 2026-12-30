@@ -251,17 +251,22 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
   const subscriptionId = order.stripeSubscriptionId;
   if (subscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
-    // The money is back already, so Stripe failing here must not leave the next month to be charged: the five-minute job
-    // goes on trying.
-    await m.client.endSubscription(subscriptionId, "now").catch(async (err) => {
-      logEvent(
-        "billing_end_failed",
-        { orderId: order.id, stripeId: subscriptionId, error: String(err) },
-        { level: "error" },
-      );
-      await ordersRepo.leaveToEnd(m.db, subscriptionId);
-    });
+    await endOrLeave(m, subscriptionId, { orderId: order.id });
   return payment?.stripePaymentIntentId ? cents : 0;
+}
+
+/**
+ * Ends a subscription whose money is back or whose owner is leaving. Written down to be ended before Stripe is asked, so neither
+ * Stripe failing nor this run dying leaves the next month to be charged: the five-minute job goes on trying.
+ */
+async function endOrLeave(m: Money, stripeId: string, about: Record<string, string>) {
+  await ordersRepo.leaveToEnd(m.db, stripeId);
+  try {
+    await m.client.endSubscription(stripeId, "now");
+    await ordersRepo.endedAtStripe(m.db, stripeId);
+  } catch (err) {
+    logEvent("billing_end_failed", { ...about, stripeId, error: String(err) }, { level: "error" });
+  }
 }
 
 /** POST /orders/:id/refund: the buyer by the rule, or the read's leader for any order in it. */
@@ -342,23 +347,15 @@ export async function closeReadBilling(
 
 /** Before an account is deleted: nothing may go on charging a card whose owner is gone. */
 export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
-  // A subscription Stripe will not stop must not keep someone from deleting their account: the five-minute job goes on trying.
-  const later = async (stripeId: string, err: unknown) => {
-    logEvent("billing_end_failed", { userId, stripeId, error: String(err) }, { level: "error" });
-    await ordersRepo.leaveToEnd(m.db, stripeId);
-  };
-  const end = (id: string) => m.client.endSubscription(id, "now").catch((err) => later(id, err));
+  // A subscription Stripe will not stop must not keep someone from deleting their account. The log names no reader: they are leaving.
+  const end = (id: string) => endOrLeave(m, id, {});
   // Plus by the customer, which also finds a subscription from before orders existed.
   const profile = await profilesRepo.getProfileById(m.db, userId);
   const customerId = profile?.stripeCustomerId;
   const plus = customerId
     ? // Deleting the customer below ends whatever they subscribe to, and is what is tried again if that fails too.
       await m.client.getCurrentSubscription(customerId).catch((err) => {
-        logEvent(
-          "billing_end_failed",
-          { userId, customerId, error: String(err) },
-          { level: "error" },
-        );
+        logEvent("billing_end_failed", { customerId, error: String(err) }, { level: "error" });
         return null;
       })
     : null;
@@ -373,8 +370,11 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
   if (customerId)
     await m.client
       .deleteCustomer(customerId)
-      .then(() => profilesRepo.unlinkStripeCustomer(m.db, userId, customerId))
-      .catch((err) => later(customerId, err));
+      .then(() => profilesRepo.unlinkStripeCustomer(m.db, customerId))
+      .catch(async (err) => {
+        logEvent("billing_end_failed", { customerId, error: String(err) }, { level: "error" });
+        await ordersRepo.leaveToEnd(m.db, customerId);
+      });
 }
 
 /** The five-minute job's part: what Stripe would not end when its owner left is ended once Stripe will. */
@@ -385,8 +385,11 @@ export async function endLeftBilling(m: Money): Promise<void> {
     (row) => row.stripeId,
     async ({ stripeId }) => {
       // Deleting a customer cancels their subscriptions (https://docs.stripe.com/api/customers/delete).
-      if (stripeId.startsWith("cus_")) await m.client.deleteCustomer(stripeId);
-      else await m.client.endSubscription(stripeId, "now");
+      // Should the account's deletion have failed after all, it must not go on naming a customer Stripe no longer has.
+      if (stripeId.startsWith("cus_")) {
+        await m.client.deleteCustomer(stripeId);
+        await profilesRepo.unlinkStripeCustomer(m.db, stripeId);
+      } else await m.client.endSubscription(stripeId, "now");
       await ordersRepo.endedAtStripe(m.db, stripeId);
     },
   );
