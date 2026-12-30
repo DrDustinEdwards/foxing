@@ -22,6 +22,8 @@ export function fakeStripe() {
     portals: [] as Parameters<BillingClient["createPortalSession"]>[0][],
     paidDue: [] as string[][],
     disputesClosed: [] as string[],
+    /** The keys customers were asked for with. */
+    customers: new Set<string>(),
     customersDeleted: [] as string[],
     ended: [] as { id: string; when: string }[],
     refunds: [] as Call[],
@@ -51,6 +53,8 @@ export function fakeStripe() {
     down: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
     checkoutError: null as Error | null,
+    /** What making a customer throws. */
+    customerError: null as Error | null,
     leaderReady: true,
     balanceCents: 0,
     /** A leader's money still on its way from charges that have not settled. */
@@ -74,6 +78,7 @@ export function fakeStripe() {
     currentPeriodEnd: periodEnd,
     customerId: "cus_1",
     cancelAtPeriodEnd: false,
+    endedAt: null,
     orderId: null,
     plusPlan: null,
     ...over,
@@ -87,6 +92,12 @@ export function fakeStripe() {
     return row ? row.amountCents + row.taxCents : 0;
   };
   const client: BillingClient = {
+    // As Stripe does, the same key gets the same customer.
+    async createCustomer(a) {
+      if (set.customerError) throw set.customerError;
+      asked.customers.add(a.idempotencyKey);
+      return "cus_1";
+    },
     async createCheckoutSession(a) {
       if (set.checkoutError) throw set.checkoutError;
       asked.sessions.push(a);

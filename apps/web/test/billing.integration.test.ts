@@ -1,4 +1,9 @@
 // Plus on the web, through Stripe.
+import { createApiClient, createFoxingQueryClient, FoxingDataProvider } from "@foxing/client";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { BillingSection } from "../app/components/settings/preference-sections";
 import { env } from "cloudflare:test";
 import { billing, ordersDomain, ordersRepo, paymentsRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
@@ -38,7 +43,7 @@ describe("Plus", () => {
       new Set([`checkout:${first.orderId}`]),
     );
     expect(f.asked.sessions[0]).toMatchObject({
-      line: { priceId: "price_monthly" },
+      line: { priceId: "price_monthly", amountCents: 799 },
       orderId: first.orderId,
     });
     expect(f.asked.sessions[0].expiresAt).toBeGreaterThan(Date.now() / 1000);
@@ -78,6 +83,52 @@ describe("Plus", () => {
     const open = (await db().select().from(schema.orders)).filter((o) => o.status === "pending");
     expect(open).toHaveLength(1);
     expect(f.asked.sessions).toMatchObject([{ idempotencyKey: `checkout:${open[0].id}` }]);
+  });
+
+  it("makes one Stripe customer for a reader's first two checkouts, and still sells when Stripe makes none", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    const buy = (plan: string) => post(f, "/billing/checkout", "reader", { plan });
+    // Being made for another checkout at this moment: this one waits its turn, or there would be two.
+    f.set.customerError = new billing.StripeError(409, "idempotency_key_in_use", "POST customers");
+    expect((await buy("monthly")).status).toBe(409);
+    expect(f.asked.sessions).toEqual([]);
+    f.set.customerError = null;
+    const both = await Promise.all([buy("monthly"), buy("monthly")]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(f.asked.customers.size).toBe(1);
+    expect(f.asked.sessions.map((s) => s.existingCustomerId)).toEqual(["cus_1", "cus_1"]);
+    expect((await profileOf("reader")).stripeCustomerId).toBe("cus_1");
+
+    await seedUser("other");
+    f.set.customerError = new billing.StripeError(403, null, "POST customers");
+    expect((await post(f, "/billing/checkout", "other", { plan: "monthly" })).status).toBe(200);
+    expect(f.asked.sessions.at(-1)).toMatchObject({ existingCustomerId: null });
+  });
+
+  it("offers a reader back with a new card a button to pay what is owed, and only them", () => {
+    const section = createElement(BillingSection, {
+      tier: "plus",
+      status: "past_due",
+      from: "web",
+      ends: false,
+      periodEndLabel: null,
+      onUpgrade: null,
+    });
+    const settings = (search: string) => {
+      const data = {
+        api: createApiClient({}),
+        queryClient: createFoxingQueryClient(),
+        children: section,
+      };
+      const Page = () => createElement(FoxingDataProvider, data);
+      const router = createMemoryRouter([{ path: "/settings", Component: Page }], {
+        initialEntries: [`/settings${search}`],
+      });
+      return renderToStaticMarkup(createElement(RouterProvider, { router }));
+    };
+    expect(settings("?billing=card")).toContain("Pay what is owed");
+    expect(settings("")).not.toContain("Pay what is owed");
   });
 
   it("stamps a checkout nobody finished when the sweep closes it", async () => {
@@ -143,7 +194,7 @@ describe("Plus", () => {
         id: `cs_${orderId}`,
         payment_status: "paid",
         metadata: { order_id: orderId },
-        customer: "cus_reader",
+        customer: "cus_1",
         subscription: "sub_reader",
       },
     };
@@ -160,7 +211,7 @@ describe("Plus", () => {
     expect(await profileOf("reader")).toMatchObject({
       subscriptionTier: "plus",
       subscriptionStatus: "active",
-      stripeCustomerId: "cus_reader",
+      stripeCustomerId: "cus_1",
     });
     expect(await orderOf(orderId)).toMatchObject({
       status: "paid",
@@ -194,6 +245,7 @@ describe("Plus", () => {
     const { orderId } = await json<{ orderId: string }>(
       await post(f, "/billing/checkout", "reader", { plan: "monthly" }),
     );
+    f.set.current = null; // nothing is subscribed to until the checkout is paid
     await callApi(f.api, "/account", { method: "DELETE", user: "reader", body: {} });
     // Paid in another tab all the same, and the invoice is heard of before the checkout.
     await db().update(schema.orders).set({ status: "pending" });
@@ -230,6 +282,27 @@ describe("Plus", () => {
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_late", amountCents: 799 }]);
     expect(await paymentsOf(orderId)).toEqual([]);
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("keeps a month paid well before Plus ended when its event only comes after", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    const endedAt = Math.floor(Date.now() / 1000);
+    fails(f, { status: "canceled", endedAt });
+    await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
+    const paidAt = (days: number) => ({
+      ...plus,
+      amount_paid: 799,
+      status_transitions: { paid_at: endedAt - days * 86400 },
+    });
+    await invoice(f, "in_used", paidAt(20));
+    await sweep(f);
+    expect(f.asked.refunds).toEqual([]);
+    expect(await paymentsOf(orderId)).toMatchObject([{ stripePaymentIntentId: "pi_in_used" }]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    // One paid in the hours before the end bought nothing, and goes back.
+    await invoice(f, "in_moment", paidAt(0.5));
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_moment" }]);
   });
 
   it("says once that the card failed, stays through the grace, and ends before a second month is charged", async () => {

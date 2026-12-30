@@ -40,7 +40,7 @@ export function usePortal() {
   return { ...portal, open: (card = false) => portal.run({ card }) };
 }
 
-/** Where a payment failed: says so, and sends the reader to Stripe to save a new card. Settings pays what is owed on the way back. */
+/** Where a payment failed: says so, and sends the reader to Stripe to save a new card. Settings offers to pay what is owed on the way back. */
 export function UpdateCard({ what }: { what: string }) {
   const portal = usePortal();
   return (
