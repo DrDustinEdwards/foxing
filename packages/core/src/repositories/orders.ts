@@ -276,7 +276,10 @@ export async function getPaymentByIntent(db: Db, paymentIntentId: string) {
   return row ?? null;
 }
 
-/** A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing. */
+/**
+ * A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing: both are
+ * read as the row is written, so a hand-over between reading `order` and here cannot pair the new leader with the old terms.
+ */
 export function insertPaymentStmt(
   db: Db,
   order: Order,
@@ -289,7 +292,7 @@ export function insertPaymentStmt(
       orderId: order.id,
       leaderId:
         order.transfer === "leader" && order.clubId
-          ? sql`(SELECT creator_id FROM clubs WHERE id = ${order.clubId})`
+          ? sql`(SELECT c.creator_id FROM clubs c JOIN orders o ON o.club_id = c.id WHERE o.id = ${order.id} AND o.transfer = 'leader')`
           : null,
     })
     .onConflictDoNothing({ target: orderPayments.stripePaymentIntentId });
