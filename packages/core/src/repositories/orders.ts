@@ -297,6 +297,13 @@ export function insertPaymentStmt(
 
 // Seats
 
+/** A club has room for this person: no limit, or fewer other people seated or holding a place than it allows. */
+const roomFor = (clubId: string, userId: string, now: Date) => sql`(
+  (SELECT max_members FROM clubs WHERE id = ${clubId}) IS NULL
+  OR (SELECT count(*) FROM club_members
+       WHERE club_id = ${clubId} AND user_id != ${userId} AND ${takesSeat(clubMembers, now)})
+     < (SELECT max_members FROM clubs WHERE id = ${clubId}))`;
+
 /**
  * Holds a seat for someone on their way to pay: one statement, so the last seat cannot go to two people. False when the read is full
  * or the person's seat is in a state that may not pay (banned, waiting for approval, already seated).
@@ -316,10 +323,7 @@ export async function holdSeat(
   const rows = await db.all<{ status: string }>(sql`
     INSERT INTO club_members (club_id, user_id, status, role, pay_by, own_copy, share_email, share_email_at)
     SELECT ${seat.clubId}, ${seat.userId}, 'pending_payment', 'member', ${payBy}, ${seat.ownCopy}, ${seat.shareEmail}, ${sharedAt}
-    WHERE (SELECT max_members FROM clubs WHERE id = ${seat.clubId}) IS NULL
-       OR (SELECT count(*) FROM club_members
-            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND ${takesSeat(clubMembers, new Date())})
-          < (SELECT max_members FROM clubs WHERE id = ${seat.clubId})
+    WHERE ${roomFor(seat.clubId, seat.userId, new Date())}
     ON CONFLICT (club_id, user_id) DO UPDATE SET
       status = 'pending_payment',
       pay_by = max(coalesce(club_members.pay_by, 0), excluded.pay_by),
@@ -331,7 +335,11 @@ export async function holdSeat(
   return rows.length > 0;
 }
 
-/** Gives the buyer of a still-pending order their seat. A removed person stays removed. */
+/**
+ * Gives the buyer of a still-pending order their seat. A removed person stays removed, and so does one whose held place lapsed and
+ * was taken before the payment was heard of: the row holdSeat left is never seated past the limit, and the money goes back
+ * (unseated refund).
+ */
 function seatPaidStmt(db: Db, order: Order & { clubId: string; userId: string }, now: Date): Stmt {
   return db
     .insert(clubMembers)
@@ -344,7 +352,8 @@ function seatPaidStmt(db: Db, order: Order & { clubId: string; userId: string },
         joinedAt: sql`coalesce(${clubMembers.joinedAt}, excluded.joined_at)`,
       },
       setWhere: sql`${clubMembers.status} NOT IN ('banned', 'active')
-        AND EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')`,
+        AND EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')
+        AND ${roomFor(order.clubId, order.userId, now)}`,
     });
 }
 

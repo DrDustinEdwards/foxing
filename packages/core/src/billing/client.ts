@@ -4,7 +4,7 @@ import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { type BillingPlan, type BillingPriceConfig, TERMS_LINE } from "./config";
 import { type ConnectClient, connectCalls } from "./connect";
-import { DomainError, domainErrors } from "../domain/errors";
+import { domainErrors, paymentsUnavailable } from "../domain/errors";
 import { StripeError, id, stripeCaller } from "./stripe-call";
 import { pickCurrentSubscription } from "./webhook";
 
@@ -71,6 +71,8 @@ type BillingPayment = {
 };
 
 export interface BillingClient extends ConnectClient {
+  /** True only on the stand-in for a Stripe that is not set up, so a checkout can refuse before it holds anything. */
+  notConfigured?: true;
   createCheckoutSession(args: BillingCheckoutArgs): Promise<{ id: string; url: string }>;
   /** Closes a session nobody should pay any more. One already paid or expired is left as it is. */
   expireCheckoutSession(sessionId: string): Promise<void>;
@@ -114,9 +116,11 @@ export type StripeBillingConfig = {
 /** Stand-in used when Stripe secrets are absent: every method throws, and the API answers 503. */
 export function notConfiguredBilling(): BillingClient {
   const fail = async (): Promise<never> => {
-    throw new DomainError("unavailable", "Payments are not available right now.", 503);
+    throw paymentsUnavailable();
   };
-  return new Proxy({} as BillingClient, { get: () => fail });
+  return new Proxy({} as BillingClient, {
+    get: (_, key) => (key === "notConfigured" ? true : fail),
+  });
 }
 
 type StripeSubscription = {

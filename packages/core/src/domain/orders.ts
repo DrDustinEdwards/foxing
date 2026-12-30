@@ -28,7 +28,7 @@ import {
 import { askStoreNotice } from "../repositories/money-notices";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
-import { domainErrors } from "./errors";
+import { domainErrors, paymentsUnavailable } from "./errors";
 import { owesAsks, requireRoom } from "./seats";
 import {
   type Buyer,
@@ -159,6 +159,8 @@ export async function startSeatCheckout(
   if (!again && owesAsks(club, seat))
     throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
   if (!again) await requireRoom(m.db, club, seat, now);
+  // Refused before the order and the seat are held: with no Stripe to open a page, the hold would keep a place for half an hour.
+  if (order.provider === "stripe" && m.client.notConfigured) throw paymentsUnavailable();
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!again) {
     const held = await ordersRepo.holdSeat(m.db, {
