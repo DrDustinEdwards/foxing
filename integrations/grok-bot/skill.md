@@ -116,7 +116,7 @@ Send these with curl in your shell, where `$FOXING_KEY` is filled in: your web f
 - A book Foxing's search does not have: GET `/search/elsewhere?q=`, then POST `/library/elsewhere` with `{"key":"OL27448W","status":"reading"}`, the `key` of the right title and author.
 - A whole list: POST `/library/import` with `{"rows":[{"title":"…","author":"…","status":"finished","ratingHalf":8}]}`, 25 at a time.
 
-When they first connect, read their shelves, and offer to add what is only in your own file. After that, save as you go and don't announce it. Notes and stars you save are private to them. Moving a book to reading or finished shows to people who follow them if their Foxing progress is public, as when they do it themselves. You cannot delete anything or change a note there: for that, send them to foxing.app.
+When they first connect, read their shelves, and offer to add what is only in your own file. After that, save as you go and don't announce it. Notes and stars you save are private to them. Their notes are on `https://foxing.app/commonplace`: give them that link after the first one you save. Moving a book to reading or finished shows to people who follow them if their Foxing progress is public, as when they do it themselves. You cannot delete anything or change a note there: for that, send them to foxing.app.
 
 If Foxing answers 401, first check that you used curl and that `$FOXING_KEY` is not empty. If both are right, the connection was turned off: say so in one line, once, with the link to connect again, and go on from your own file. Any other failure: go on, and try at the next reading. "Disconnect Foxing": DELETE `/connections/current`, and go on from your own file.
 
