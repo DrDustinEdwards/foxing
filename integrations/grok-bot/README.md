@@ -1,6 +1,6 @@
 # Foxing's Grok Bot
 
-Foxing Reader is a Grok Bot template: finish any book, a little each day. With a classic on Foxing it has the text, the link, and its voice. With any other book it goes by what the reader tells it. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
+Foxing Reader is a Grok Bot template: finish any book, a little each day. With a classic on Foxing it has the text, the link, and its voice. With any other book it goes by what the reader tells it. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader. A reader who wants to can connect their account on foxing.app/connect; what their key may do is `packages/api/src/middleware/connection.ts`.
 
 - `profile.md`: the name, title, and description.
 - `skill.md`: what the Bot does, its daily routine included. The template carries a copy, so a change here reaches people only when the template is updated.
@@ -21,3 +21,5 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
 2. Try it, then have it delete the routine, the book's file, and anything it remembers of the trial, because the template copies routines.
 3. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**. A template can't carry a custom picture, only Grok's shapes: ask the Bot to use the orange squircle. Each copy sets the Foxing logo on itself after its first reply.
 4. Add the published template as a new reader would, and check that its first link opens the chapter.
+
+Never publish from a Bot that holds a `FOXING_KEY`.

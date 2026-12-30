@@ -1,6 +1,13 @@
 import { z } from "zod";
 import type { LogProgressInput } from "@foxing/types";
-import { bookFormat, goalPeriod, goalType, librarySort, userBookStatus } from "../enums";
+import {
+  bookFormat,
+  connectionApp,
+  goalPeriod,
+  goalType,
+  librarySort,
+  userBookStatus,
+} from "../enums";
 import { wire } from "./wire";
 
 export const setStatusInput = z.object({
@@ -28,12 +35,15 @@ export const logProgressInput = wire<LogProgressInput>()(
       page: place.optional(),
       percent: z.number().min(0).max(100).optional(),
       minutes: place.optional(),
+      chapterId: z.string().min(1).max(64).optional(),
       pageCountOverride: length.nullable().optional(),
       format: bookFormat.nullable().optional(),
       audioMinutes: length.nullable().optional(),
     })
     // A place is said one way.
-    .refine((v) => [v.page, v.percent, v.minutes].filter((n) => n !== undefined).length <= 1),
+    .refine(
+      (v) => [v.page, v.percent, v.minutes, v.chapterId].filter((n) => n !== undefined).length <= 1,
+    ),
 );
 
 export const libraryQuery = z.object({
@@ -107,3 +117,5 @@ export const importShelfInput = z.object({
   /** A book club the reader is in: the books they want to read go on its want list too. */
   clubId: z.string().min(1).optional(),
 });
+
+export const startConnectionInput = z.object({ app: connectionApp });

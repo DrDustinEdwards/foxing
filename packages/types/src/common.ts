@@ -88,3 +88,16 @@ export const HIGHLIGHT_COLORS = [
   "purple",
 ] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+
+/** The assistants a reader can connect to their account on /connect. */
+export const CONNECTION_APPS = ["grok"] as const;
+export type ConnectionApp = (typeof CONNECTION_APPS)[number];
+export const CONNECTION_LABELS: Record<ConnectionApp, string> = { grok: "Grok" };
+
+/** An assistant the reader connected, as Settings lists it. */
+export interface Connection {
+  id: string;
+  app: ConnectionApp;
+  createdAt: number;
+  lastUsedAt: number | null;
+}

@@ -3,7 +3,7 @@ import type * as W from "@foxing/types";
 import { useQuery } from "@tanstack/react-query";
 import { useDebounced } from "capsomer/react/form-hooks";
 import { useEffect, useRef } from "react";
-import { qs } from "./http";
+import { path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
@@ -96,6 +96,21 @@ export function useChangeUsername() {
     write: (input) => api.patch("/me/username", input),
     optimistic: ({ username }) => [patchMe((p) => ({ ...p, username }))],
     invalidates: () => [keys.me, keys.profiles],
+  });
+}
+
+/** Makes the key the reader gives an assistant. */
+export function useStartConnection() {
+  const api = useApi();
+  return useWrite<{ app: W.ConnectionApp }, { key: string }>({
+    write: (input) => api.post("/connections", input),
+  });
+}
+
+export function useEndConnection() {
+  const api = useApi();
+  return useWrite<{ id: string }>({
+    write: ({ id }) => api.delete(path`/connections/${id}`),
   });
 }
 

@@ -83,6 +83,7 @@ export default [
     route("passkey", "routes/passkey-offer.tsx"),
     route("me", "routes/me.tsx"),
     route("settings", "routes/settings.tsx"),
+    route("connect", "routes/connect.tsx"),
     route("library", "routes/library.tsx"),
     route("import", "routes/import.tsx"),
     route("shelves/:id", "routes/shelf-detail.tsx"),

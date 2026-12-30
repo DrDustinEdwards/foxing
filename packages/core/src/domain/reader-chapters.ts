@@ -3,13 +3,13 @@
 // reader said so. Jumping ahead finishes nothing, and times only ever move earlier.
 import { nanoid } from "nanoid";
 import { and, desc, eq, isNotNull, lt, sql } from "drizzle-orm";
-import type { ReaderChapter } from "@foxing/types";
+import type { Locator, ReaderChapter } from "@foxing/types";
 import { inList, insertChunks, type Db } from "../db";
 import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
 import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
-import { maySeeBook, readGate } from "./read-gate";
+import { bookAccess, maySeeBook, readGate } from "./read-gate";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -189,6 +189,33 @@ export async function recordPlace(
   ];
   for (const p of passed) marks.push({ chapterId: p.chapterId, finishedAt: now });
   return mark(db, { tripId, userId, bookId }, marks, "position");
+}
+
+/** Where a chapter starts, as a saved position, and how much of the book is before it, in percent. For a book the reader may open. */
+export async function chapterStart(
+  db: Db,
+  userId: string,
+  book: typeof books.$inferSelect,
+  chapterId: string,
+  bucket?: R2Bucket,
+): Promise<{ locator: Locator; pct: number }> {
+  if (!(await bookAccess(db, userId, book))) throw domainErrors.notFound("Book not found.");
+  const chapters = await ensureChapters(db, bucket, book);
+  const at = chapters.findIndex((c) => c.id === chapterId);
+  const chapter = chapters[at];
+  if (!chapter?.href) throw domainErrors.notFound("That chapter is not in this book.");
+  const weigh = (some: typeof chapters) =>
+    some.flatMap((c) => c.spans ?? []).reduce((sum, s) => sum + s.weight, 0);
+  const pct = (weigh(chapters.slice(0, at)) / (weigh(chapters) || 1)) * 100;
+  return {
+    pct,
+    locator: {
+      href: chapter.href,
+      type: "application/xhtml+xml",
+      title: chapter.title,
+      locations: { progression: chapter.startProgression, totalProgression: pct / 100 },
+    },
+  };
 }
 
 /** "Done with this chapter", and with `includeEarlier` every chapter before it. */
