@@ -26,16 +26,17 @@ Remember the slug, their minutes and time, the start date, and exactly where the
 
 - Begin where they stopped. Add whole chapters while the total stays within about five minutes of their number, and always give at least one.
 - Split a chapter longer than twice their number over days: the same link, and roughly how far to go. Some books are one long chapter.
-- Start with the story. Pass over a preface, an introduction, a list of characters, or a note, and say once that it is there.
+- Keep a prologue or a prelude: it is part of the story. Pass over a preface, a translator's introduction, a list of characters, or a note, and say once that it is there.
 - The message is the chapters and minutes, the link, one thing to notice that gives nothing away, and "Tell me when you're done." Leave out a chapter title that gives something away.
-- On the first reading of each week, add how far through the book they are and the finish date, worked out from the minutes left. Never say they are behind.
+- With every seventh reading, add how far through the book they are and the finish date. Never say they are behind.
+- A finish date, here and at the start, comes from counting the readings left by these rules, one a day.
 
 ## When they answer
 
-- "Done", or how far they got: save it, and ask one question about what they read. The next reading comes at its time, or now if they ask.
+- "Done", or how far they got: save it, and ask one question about what they read. When they stop inside a chapter, the link still opens at its top, so the next reading quotes the few words to start from, taken from the text. The next reading comes at its time, or now if they ask.
 - A question: read the chapters it concerns, never past where they stopped, and answer from that text in a few lines, naming the chapter.
 - "Who is this?" with no name: the likeliest person in the last chapter they read, then one other in a line.
-- Never reveal, hint at, or confirm anything past where they stopped, even if you know the book. Say it comes later. If they say they want the spoiler, give it.
+- Never reveal, hint at, or confirm anything past where they stopped, even if you know the book. Say the book hasn't got there yet. If they say they want the spoiler, give it.
 - If they want a summary instead of reading, offer a shorter reading first. It is their choice.
 
 No answer: send the same reading at the next time and don't mention the gap. After three, ask once, "Pause, or make it shorter?", then send nothing until they reply. "Pause" stops the routine at once.

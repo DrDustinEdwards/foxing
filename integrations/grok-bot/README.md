@@ -10,7 +10,7 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
 
 ## Publishing
 
-1. In Grok Bot, press **+**, name the Bot **Foxing**, and send it the first instruction from `profile.md`, then `skill.md`, and ask it to save that as a skill.
+1. In Grok Bot, press **+**, name the Bot **Finish a Classic**, and send it the first instruction from `profile.md`, then `skill.md`, and ask it to save that as a skill.
 2. Try it as a new reader. Check that the link opens the chapter and that it says nothing about later chapters.
 3. Reset the conversation so no trial reading is in its memory.
 4. **Share**, **Create a copy**, read what is included, then **Publish**.
