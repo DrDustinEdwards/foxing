@@ -132,3 +132,22 @@ test(
     await closeClub(page);
   },
 );
+
+// A link such as the Grok bot's names the first book. The club has the same name as the one above, so both are cleaned up.
+test(
+  "a club started from a book's link is already reading it",
+  { tag: "@live" },
+  async ({ page }) => {
+    const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
+    await page.goto(`/books/${slug}`);
+    const title = await page.getByRole("heading", { level: 1 }).innerText();
+    await page.goto(`/clubs/new?book=${slug}`, { waitUntil: "networkidle" });
+    await expect(page.getByText(`starting with ${title}`)).toBeVisible();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Who can find it").selectOption("private");
+    await page.getByRole("button", { name: "Start the club", exact: true }).click();
+    await expect(page).toHaveURL(/\/clubs\/(?!new)[a-z0-9-]+$/);
+    await expect(page.getByRole("heading", { name: "Reading now" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: title }).first()).toBeVisible();
+  },
+);

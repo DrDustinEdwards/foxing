@@ -48,6 +48,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Your page, percent, or time listened in those books, updated by hand and counted in your streak",
         pages: ["books/:slug"],
       },
+      { text: "Your page in a book, kept even without an account", pages: [] },
       { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },

@@ -17,7 +17,13 @@ import {
 } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
-import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
+import {
+  enrichSelectionLocator,
+  type Locator,
+  onPage,
+  openingPlace,
+  placeKey,
+} from "~/lib/reader/locator";
 import {
   LAYERS_KEY,
   layerCounts,
@@ -159,6 +165,8 @@ export function ReaderView(props: ReaderViewProps) {
   useCanvas(settings.theme, siteTheme);
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
+  // Signed out, the place is kept here too; the first visit after signing in opens at it and saves it to the account.
+  const [keptPlace, keepPlace] = useRemembered(placeKey(bookId));
   const marks = useReaderLayers(bookId, readId, props.layers);
   const { annotations, others, replies, talk, popular } = marks;
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
@@ -183,7 +191,7 @@ export function ReaderView(props: ReaderViewProps) {
 
   const { engine, failed, retry } = useReaderEngine(
     containerRef,
-    { manifestUrl, drawTitles, files, initialLocator },
+    { manifestUrl, drawTitles, files, initialLocator: openingPlace(keptPlace, initialLocator) },
     marks,
     layers,
     settings,
@@ -200,7 +208,10 @@ export function ReaderView(props: ReaderViewProps) {
         // The page moved from under what was open on it. A note being written stays, with its own passage, and so does a mark opened
         // from the Contents, whose page has yet to land.
         setOpen((o) => (o?.kind === "draft" || (o?.kind === "mark" && !o.anchor) ? o : null));
-        if (signedIn) onPlace(at);
+        if (signedIn) {
+          onPlace(at);
+          if (keptPlace) keepPlace(null);
+        } else keepPlace(JSON.stringify(at));
       },
       onSelection: ({ text, locator, context }) =>
         setOpen((o) =>

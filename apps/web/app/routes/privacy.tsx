@@ -117,6 +117,10 @@ const policy = privacyPolicy({
       ["foxing:recent-searches", "your last few searches"],
       ["foxing.reader.settings", "your text size, colors, and page layout in the reader"],
       ["foxing.reader.layers", "which notes you choose to see in the reader"],
+      [
+        "foxing.reader.place. and the book's id",
+        "your place in a book you read without an account",
+      ],
       ["foxing:welcome: and the read's id", "that you closed a read's welcome card"],
     ].map(([name, does]) => ({
       name,
