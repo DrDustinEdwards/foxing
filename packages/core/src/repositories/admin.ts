@@ -169,6 +169,7 @@ export async function getUserDetail(db: Db, id: string, admins: AdminSettings) {
       username: profiles.username,
       displayName: profiles.displayName,
       email: user.email,
+      signupSource: user.signupSource,
       bio: profiles.bio,
       favoriteGenres: profiles.favoriteGenres,
       subscriptionTier: profiles.subscriptionTier,

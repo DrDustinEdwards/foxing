@@ -34,6 +34,7 @@ import {
   sendVerificationEmail,
 } from "./email.server";
 import { SITE_ORIGIN } from "./origins";
+import { sourceAtSignup } from "./signup-source";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 
@@ -88,7 +89,21 @@ async function buildAuth(env: Env) {
         await sendVerificationEmail(env, user.email, emailConfirmURL(url));
       },
     },
+    databaseHooks: {
+      ...signIn.databaseHooks,
+      user: {
+        create: {
+          before: async (_user, context) =>
+            context?.request
+              ? { data: { signupSource: sourceAtSignup(context.request) } }
+              : undefined,
+        },
+      },
+    },
     user: {
+      additionalFields: {
+        signupSource: { type: "string", required: false, input: false, returned: false },
+      },
       // Changing the email takes two links (current address approves, then the new one confirms), so a stolen session alone cannot move the account.
       changeEmail: {
         enabled: true,

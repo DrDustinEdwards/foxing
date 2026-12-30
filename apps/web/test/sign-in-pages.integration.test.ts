@@ -3,6 +3,8 @@ import { schema } from "@foxing/core";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
+import { afterLinkNew } from "../app/lib/auth-client";
+import { rememberVia, VIA_COOKIE, viaOf } from "../app/lib/signup-source";
 import * as emailConfirm from "../app/routes/email-confirm";
 import * as settings from "../app/routes/settings";
 import * as signInConfirm from "../app/routes/sign-in-confirm";
@@ -56,6 +58,23 @@ const sessionsOf = async (h: Harness, cookie: string) =>
 beforeEach(wipe);
 afterEach(() => vi.unstubAllGlobals());
 
+it("a ?via= link is remembered once, for a source we list, on a page no cache keeps", () => {
+  const visit = (path: string, cookie = "") =>
+    rememberVia(
+      new Request(`https://foxing.app${path}`, { headers: { cookie } }),
+      new Response("page", { headers: { "Cache-Control": "public", "Cache-Tag": "books" } }),
+    ).headers;
+  const tagged = visit("/read/emma-austen?chapter=x&via=grok-bot");
+  expect(tagged.get("Set-Cookie")).toContain(`${VIA_COOKIE}=grok-bot`);
+  expect(tagged.get("Cache-Control")).toContain("no-store");
+  expect(tagged.get("Cache-Tag")).toBeNull();
+  for (const path of ["/", "/?via=nobody", "/?via=constructor"])
+    expect(visit(path).get("Set-Cookie")).toBeNull();
+  expect(visit("/?via=grok-bot", `${VIA_COOKIE}=grok-bot`).get("Set-Cookie")).toBeNull();
+  // The bot links to /signup itself, whose form is drawn before the browser holds the cookie.
+  expect(viaOf(new Request("https://foxing.app/signup?via=grok-bot"))).toBe("grok-bot");
+});
+
 describe("the emailed sign-in link", () => {
   /** Auth with the bot check on, as it is live, and Turnstile's answer set by the test. */
   async function withBotCheck(secret: string) {
@@ -68,10 +87,10 @@ describe("the emailed sign-in link", () => {
       const { response } = JSON.parse(String(init.body)) as { response: string };
       return Response.json({ success: response === "human", hostname: "foxing.app" });
     });
-    const ask = (email: string, captcha?: string) =>
+    const ask = (email: string, captcha?: string, newUserCallbackURL?: string) =>
       h.post(
         "/sign-in/magic-link",
-        { email, callbackURL: "/me" },
+        { email, callbackURL: "/me", newUserCallbackURL },
         "",
         captcha ? { "x-captcha-response": captcha } : {},
       );
@@ -119,6 +138,24 @@ describe("the emailed sign-in link", () => {
     expect(await db().select().from(schema.session)).toHaveLength(1);
     expect(await opened(h, signInConfirm, back.href)).toEqual({ problem: "used" });
     expect(await opened(h, signInConfirm, back.href, cookie)).toEqual({ problem: "signed-in" });
+  });
+
+  it("writes on the new account which listing sent it, from the link or from the browser's cookie", async () => {
+    const h = await withBotCheck("test-secret-value-for-link-sources");
+    /** Asks from a browser that `via` sent, and presses the button in one holding `cookie`. */
+    const join = async (email: string, via: string | null, cookie = "") => {
+      expect((await h.ask(email, "human", afterLinkNew("/today", via))).status).toBe(200);
+      const url = linkIn(h.sent.at(-1), "/sign-in/confirm");
+      const form = Object.fromEntries(new URL(url).searchParams);
+      const done = await pressed(h, signInConfirm, url.split("?")[0], form, cookie);
+      const to = new URL(done.headers.get("Location") ?? "", "https://foxing.app");
+      expect(to.searchParams.get("next")).toBe("/onboarding?next=%2Ftoday");
+      return (await userByEmail(email))?.signupSource;
+    };
+    expect(await join("elsewhere@example.com", "grok-bot")).toBe("grok-bot");
+    expect(await join("same@example.com", null, `${VIA_COOKIE}=grok-bot`)).toBe("grok-bot");
+    expect(await join("nobody@example.com", null)).toBeNull();
+    expect(await join("odd@example.com", "constructor")).toBeNull();
   });
 
   it("refuses a made-up token and a press with none", async () => {

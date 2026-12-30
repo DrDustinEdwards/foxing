@@ -9,6 +9,7 @@ import { staticPageHeaders } from "~/lib/loader.server";
 import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
+import { VIA_COOKIE } from "~/lib/signup-source";
 import type { Route } from "./+types/privacy";
 
 const UPDATED = "2026-12-26";
@@ -99,6 +100,12 @@ const policy = privacyPolicy({
       kind: "cookie",
       does: "your sign-in, and the device it was made on; set only when you sign in",
       lasts: "30 days for the session and up to 400 days for the device",
+    },
+    {
+      name: VIA_COOKIE,
+      kind: "cookie",
+      does: "which listing brought you here, saved with your account if you sign up; set only when a link from one of our listings says so",
+      lasts: "30 days",
     },
     {
       name: THEME_PREF_KEY,
