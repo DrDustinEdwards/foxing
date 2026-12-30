@@ -74,8 +74,9 @@ export default function Connect() {
         ) : (
           <>
             <p className="cap-text">
-              Foxing Reader on {NAME} can keep your page, your shelves, your stars, and your notes
-              in your Foxing account, so they are the same wherever you read.
+              <Link to="/foxing-reader">Foxing Reader</Link> on {NAME} can keep your page, your
+              shelves, your stars, and your notes in your Foxing account, so they are the same
+              wherever you read.
             </p>
             <ul className="cap-stack" data-gap="2">
               <li>
