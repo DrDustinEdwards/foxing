@@ -65,7 +65,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#1a1208"
+        "backgroundColor": "#B04A1C"
       },
       "package": "com.foxing.app",
       "blockedPermissions": [
