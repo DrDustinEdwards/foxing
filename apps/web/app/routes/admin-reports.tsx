@@ -164,7 +164,16 @@ function CopyRow({
   const { pending, error, run } = useAdminAction({ onDone });
   const waits = !sentAt && !keepUntil;
   const who = (p: typeof record.reported) =>
-    p ? [p.username && `@${p.username}`, p.email, p.ip].filter(Boolean).join(", ") : "nobody";
+    p
+      ? [
+          p.username && `@${p.username}`,
+          p.email,
+          p.ip &&
+            (p.ipAt ? `${p.ip} on ${formatDate(new Date(p.ipAt), { style: "medium" })}` : p.ip),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "nobody";
 
   return (
     <AdminRow

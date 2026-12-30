@@ -9,7 +9,7 @@ const dialect = new SQLiteSyncDialect();
 
 // The migrations are written by hand, so this is what finds a schema change with no migration. A column only the database
 // has is fine: a retired one stays until a contract migration drops it.
-it("finds every column, key, and index of the schema in what the migrations create", () => {
+it("finds every column, key, index, and foreign key of the schema in what the migrations create", () => {
   const db = new DatabaseSync(":memory:");
   const files = globSync(`${import.meta.dirname}/../migrations/*.sql`).sort();
   for (const file of files) db.exec(readFileSync(file, "utf8"));
@@ -18,7 +18,7 @@ it("finds every column, key, and index of the schema in what the migrations crea
   const tables = Object.values(schema).filter((t) => is(t, SQLiteTable));
   expect(tables.length).toBeGreaterThan(50);
   for (const table of tables) {
-    const { name, columns, indexes, primaryKeys } = getTableConfig(table);
+    const { name, columns, indexes, primaryKeys, foreignKeys } = getTableConfig(table);
     const composite = primaryKeys[0]?.columns.map((c) => c.name) ?? [];
     const declared = [
       ...columns.map((c) => {
@@ -31,7 +31,11 @@ it("finds every column, key, and index of the schema in what the migrations crea
         const on = config.columns.map((c) =>
           "name" in c ? c.name : dialect.sqlToQuery(c).sql.match(/^(\w+) COLLATE/)?.[1],
         );
-        return `${config.unique ? "unique" : "index"} ${config.name} (${on})`;
+        return `${config.unique ? "unique" : "index"} ${config.name} (${on})${config.where ? " partial" : ""}`;
+      }),
+      ...foreignKeys.map((fk) => {
+        const { columns: from, foreignTable, foreignColumns } = fk.reference();
+        return `fk ${from.map((c) => c.name)} -> ${getTableConfig(foreignTable).name} (${foreignColumns.map((c) => c.name)}) ${fk.onDelete ?? "no action"}`;
       }),
     ];
     const created = new Set([
@@ -43,8 +47,11 @@ it("finds every column, key, and index of the schema in what the migrations crea
         .filter((i) => i.origin === "c")
         .map((i) => {
           const on = rows(`PRAGMA index_info(${i.name})`).map((c) => c.name);
-          return `${i.unique ? "unique" : "index"} ${i.name} (${on})`;
+          return `${i.unique ? "unique" : "index"} ${i.name} (${on})${i.partial ? " partial" : ""}`;
         }),
+      ...rows(`PRAGMA foreign_key_list(${name})`).map(
+        (f) => `fk ${f.from} -> ${f.table} (${f.to}) ${String(f.on_delete).toLowerCase()}`,
+      ),
     ]);
     expect
       .soft(
