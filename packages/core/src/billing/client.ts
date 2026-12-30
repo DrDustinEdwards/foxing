@@ -2,7 +2,11 @@
 // SubtleCrypto (the SDK was 238 KB of the Worker for a handful of calls). Routes depend on the BillingClient interface; tests inject a stub.
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
-import { type BillingPlan, type BillingPriceConfig, TERMS_LINE } from "./config";
+import {
+  type BillingPlan,
+  type BillingPriceConfig,
+  TERMS_LINE,
+} from "./config";
 import { type ConnectClient, connectCalls } from "./connect";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { domainErrors, paymentsUnavailable } from "../domain/errors";
@@ -38,7 +42,11 @@ type BillingCheckoutArgs = {
 };
 
 /** `updateCard` opens the portal on its one "add a payment method" step, and comes back to `returnUrl` once the card is saved. */
-type BillingPortalArgs = { customerId: string; returnUrl: string; updateCard?: boolean };
+type BillingPortalArgs = {
+  customerId: string;
+  returnUrl: string;
+  updateCard?: boolean;
+};
 
 /** `account` is set on an event about a leader's connected account. */
 export type BillingEventLite = {
@@ -77,17 +85,28 @@ export interface BillingClient extends ConnectClient {
   /** True only on the stand-in for a Stripe that is not set up, so a checkout can refuse before it holds anything. */
   notConfigured?: true;
   /** A new customer for a reader who has none; asked for again with this key, the same one. */
-  createCustomer(args: { userId: string; email: string; idempotencyKey: string }): Promise<string>;
-  createCheckoutSession(args: BillingCheckoutArgs): Promise<{ id: string; url: string }>;
+  createCustomer(args: {
+    userId: string;
+    email: string;
+    idempotencyKey: string;
+  }): Promise<string>;
+  createCheckoutSession(
+    args: BillingCheckoutArgs,
+  ): Promise<{ id: string; url: string }>;
   /** Closes a session nobody should pay any more. One already paid or expired is left as it is. */
   expireCheckoutSession(sessionId: string): Promise<void>;
   createPortalSession(args: BillingPortalArgs): Promise<{ url: string }>;
   verifyWebhook(payload: string, signature: string): Promise<BillingEventLite>;
   getSubscription(subscriptionId: string): Promise<BillingSubscriptionLite>;
   /** The customer's current Plus subscription: one whose price is a Plus price. A seat's subscription never counts. */
-  getCurrentSubscription(customerId: string): Promise<BillingSubscriptionLite | null>;
+  getCurrentSubscription(
+    customerId: string,
+  ): Promise<BillingSubscriptionLite | null>;
   /** "now" first cancels the subscription's open invoices, so that nothing more can be paid for what has ended. */
-  endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
+  endSubscription(
+    subscriptionId: string,
+    when: "period_end" | "now",
+  ): Promise<void>;
   /** Makes a newly saved card each subscription's card and pays what each owes; an invoice it is refused for stays open, as `owed`. */
   payWhatIsDue(
     customerId: string,
@@ -139,14 +158,18 @@ type StripeSubscription = {
   items?: { data?: { current_period_end?: number; price?: { id: string } }[] };
 };
 
-function lite(sub: StripeSubscription, prices: BillingPriceConfig): BillingSubscriptionLite {
+function lite(
+  sub: StripeSubscription,
+  prices: BillingPriceConfig,
+): BillingSubscriptionLite {
   const items = sub.items?.data ?? [];
   const end = sub.current_period_end ?? items[0]?.current_period_end;
   return {
     id: sub.id,
     status: sub.status,
     currentPeriodEnd: typeof end === "number" ? end : null,
-    customerId: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    customerId:
+      typeof sub.customer === "string" ? sub.customer : sub.customer.id,
     cancelAtPeriodEnd: sub.cancel_at_period_end === true,
     endedAt: sub.ended_at ?? null,
     orderId: sub.metadata?.order_id ?? null,
@@ -162,12 +185,14 @@ const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 /** The statuses Stripe gives a subscription, a checkout, an invoice or a dispute that nothing more can come of. */
 const OVER = new Set(
-  "canceled incomplete_expired complete expired paid void won lost prevented under_review warning_closed warning_under_review".split(
+  "canceled incomplete_expired complete expired paid void won lost prevented warning_closed".split(
     " ",
   ),
 );
 
-export function createStripeBilling(config: StripeBillingConfig): BillingClient {
+export function createStripeBilling(
+  config: StripeBillingConfig,
+): BillingClient {
   const call = stripeCaller(config.secretKey);
   const automaticTax = config.tax ? { automatic_tax: { enabled: true } } : {};
   /**
@@ -179,7 +204,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       await request;
       return true;
     } catch (err) {
-      if (!(err instanceof StripeError && err.refused) || err.stripeCode?.startsWith("parameter"))
+      if (
+        !(err instanceof StripeError && err.refused) ||
+        err.stripeCode?.startsWith("parameter")
+      )
         throw err;
       return false;
     }
@@ -187,7 +215,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
   /** Null when Stripe does not know the thing; any other refusal throws. */
   const unlessMissing = <T>(request: Promise<T>): Promise<T | null> =>
     request.catch((err) => {
-      if (!(err instanceof StripeError && err.stripeCode === "resource_missing")) throw err;
+      if (!(
+        err instanceof StripeError && err.stripeCode === "resource_missing"
+      ))
+        throw err;
       return null;
     });
   const isOver = async (path: string) => {
@@ -199,21 +230,29 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
    * (https://docs.stripe.com/error-codes), so a refusal is settled by reading it: one that is over, or that Stripe does not know,
    * needs nothing more, and for one that is not the refusal throws.
    */
-  const unlessOver = async (path: string, request: Promise<unknown>): Promise<void> => {
+  const unlessOver = async (
+    path: string,
+    request: Promise<unknown>,
+  ): Promise<void> => {
     try {
       await unlessMissing(request);
     } catch (err) {
-      if (!(err instanceof StripeError && err.refused) || !(await isOver(path))) throw err;
+      if (!(err instanceof StripeError && err.refused) || !(await isOver(path)))
+        throw err;
     }
   };
   /** A subscription's invoices in one state (https://docs.stripe.com/api/invoices/list); none when Stripe no longer knows it. */
   const invoices = async (subscriptionId: string, status: "open" | "paid") => {
     const list = await unlessMissing(
-      call<{ data?: { id: string; amount_paid: number }[] }>("GET", "invoices", {
-        subscription: subscriptionId,
-        status,
-        limit: 100,
-      }),
+      call<{ data?: { id: string; amount_paid: number }[] }>(
+        "GET",
+        "invoices",
+        {
+          subscription: subscriptionId,
+          status,
+          limit: 100,
+        },
+      ),
     );
     return list?.data ?? [];
   };
@@ -232,7 +271,11 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
     async createCheckoutSession(a) {
       const recurring = "priceId" in a.line || a.line.interval !== null;
       const metadata = { order_id: a.orderId };
-      const session = await call<{ id: string; url?: string; amount_subtotal?: number }>(
+      const session = await call<{
+        id: string;
+        url?: string;
+        amount_subtotal?: number;
+      }>(
         "POST",
         "checkout/sessions",
         {
@@ -248,8 +291,13 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                     currency: a.line.currency,
                     unit_amount: a.line.amountCents,
                     tax_behavior: "exclusive",
-                    product_data: { name: a.line.name, tax_code: a.line.taxCode },
-                    ...(a.line.interval ? { recurring: { interval: a.line.interval } } : {}),
+                    product_data: {
+                      name: a.line.name,
+                      tax_code: a.line.taxCode,
+                    },
+                    ...(a.line.interval
+                      ? { recurring: { interval: a.line.interval } }
+                      : {}),
                   },
                   quantity: 1,
                 },
@@ -265,7 +313,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           client_reference_id: a.clientReferenceId,
           ...automaticTax,
           // The address typed at this checkout is the one taxed, and the one their renewals are taxed by.
-          customer_update: config.tax && a.existingCustomerId ? { address: "auto" } : undefined,
+          customer_update:
+            config.tax && a.existingCustomerId
+              ? { address: "auto" }
+              : undefined,
           ...(a.existingCustomerId
             ? { customer: a.existingCustomerId }
             : { customer_email: a.customerEmail }),
@@ -276,7 +327,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         },
         { idempotencyKey: a.idempotencyKey },
       );
-      if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+      if (!session.url)
+        throw new Error("Stripe did not return a checkout URL.");
       // Plus's price is kept at Stripe and shown by Foxing: the two must say the same. Stripe's page shows the buyer its own.
       if (
         "priceId" in a.line &&
@@ -299,31 +351,43 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       // https://docs.stripe.com/customer-management/portal-deep-links: the flow saves the card as the customer's default.
       const flow = {
         type: "payment_method_update",
-        after_completion: { type: "redirect", redirect: { return_url: a.returnUrl } },
+        after_completion: {
+          type: "redirect",
+          redirect: { return_url: a.returnUrl },
+        },
       };
-      const session = await call<{ url: string }>("POST", "billing_portal/sessions", {
-        customer: a.customerId,
-        // Leaving without saving a card comes back to the plain page: only a saved card comes back to be charged.
-        return_url: a.updateCard ? a.returnUrl.split("?")[0] : a.returnUrl,
-        ...(a.updateCard ? { flow_data: flow } : {}),
-      });
+      const session = await call<{ url: string }>(
+        "POST",
+        "billing_portal/sessions",
+        {
+          customer: a.customerId,
+          // Leaving without saving a card comes back to the plain page: only a saved card comes back to be charged.
+          return_url: a.updateCard ? a.returnUrl.split("?")[0] : a.returnUrl,
+          ...(a.updateCard ? { flow_data: flow } : {}),
+        },
+      );
       return { url: session.url };
     },
 
     // Stripe-Signature: t=<seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">, one v1 per secret in rotation.
     async verifyWebhook(payload, signature) {
-      const parts = signature.split(",").map((p) => p.split("=") as [string, string]);
+      const parts = signature
+        .split(",")
+        .map((p) => p.split("=") as [string, string]);
       const t = parts.find(([k]) => k === "t")?.[1] ?? "";
       const signedBy = await Promise.all(
         config.webhookSecrets.map(async (secret) => {
           const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
-          const matches = parts.map(async ([k, v]) => k === "v1" && safeEqual(v, expected));
+          const matches = parts.map(
+            async ([k, v]) => k === "v1" && safeEqual(v, expected),
+          );
           return (await Promise.all(matches)).includes(true);
         }),
       );
       const invalid = () => domainErrors.forbidden("Invalid signature.");
       if (!signedBy.includes(true)) throw invalid();
-      if (Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS) throw invalid();
+      if (Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS)
+        throw invalid();
       const event = JSON.parse(payload) as {
         id: string;
         type: string;
@@ -343,7 +407,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
     async getSubscription(subscriptionId) {
       return lite(
-        await call<StripeSubscription>("GET", `subscriptions/${id(subscriptionId)}`),
+        await call<StripeSubscription>(
+          "GET",
+          `subscriptions/${id(subscriptionId)}`,
+        ),
         config.prices,
       );
     },
@@ -351,13 +418,19 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
     async getCurrentSubscription(customerId) {
       // Newest first. Resolving by customer, not by the event's subscription, keeps a late
       // event for an old subscription from downgrading someone who has since resubscribed.
-      const { data } = await call<{ data: StripeSubscription[] }>("GET", "subscriptions", {
-        customer: customerId,
-        status: "all",
-        limit: 100,
-      });
+      const { data } = await call<{ data: StripeSubscription[] }>(
+        "GET",
+        "subscriptions",
+        {
+          customer: customerId,
+          status: "all",
+          limit: 100,
+        },
+      );
       return pickCurrentSubscription(
-        data.map((sub) => lite(sub, config.prices)).filter((sub) => sub.plusPlan),
+        data
+          .map((sub) => lite(sub, config.prices))
+          .filter((sub) => sub.plusPlan),
       );
     },
 
@@ -365,7 +438,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
     async endSubscription(subscriptionId, when) {
       const path = `subscriptions/${id(subscriptionId)}`;
       if (when === "period_end")
-        return unlessOver(path, call("POST", path, { cancel_at_period_end: true }));
+        return unlessOver(
+          path,
+          call("POST", path, { cancel_at_period_end: true }),
+        );
       await unlessOver(path, call("DELETE", path));
       // Canceling stops Stripe collecting an open invoice, but its link could still be paid
       // (https://docs.stripe.com/billing/subscriptions/cancel), so it is voided (https://docs.stripe.com/api/invoices/void); one
@@ -390,7 +466,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         const theirs =
           !!card &&
           (await unlessRefused(
-            call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
+            call("POST", `subscriptions/${id(subscriptionId)}`, {
+              default_payment_method: card,
+            }),
           ));
         for (const invoice of await invoices(subscriptionId, "open")) {
           const path = `invoices/${id(invoice.id)}`;
@@ -399,7 +477,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
             return call("POST", `${path}/pay`, { payment_method: card });
           };
           // Refused, it may have been paid a moment before by Stripe's own retry.
-          if (theirs && ((await unlessRefused(pay())) || (await isOver(path)))) paid += 1;
+          if (theirs && ((await unlessRefused(pay())) || (await isOver(path))))
+            paid += 1;
           else owed += 1;
         }
       }
@@ -407,7 +486,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
     },
 
     async hasPaid(subscriptionId) {
-      return (await invoices(subscriptionId, "paid")).some((invoice) => invoice.amount_paid > 0);
+      return (await invoices(subscriptionId, "paid")).some(
+        (invoice) => invoice.amount_paid > 0,
+      );
     },
 
     // https://docs.stripe.com/api/disputes/close
@@ -427,7 +508,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       const { data } = await call<{
         data: { status: string; payment: { payment_intent?: string } }[];
       }>("GET", "invoice_payments", { invoice: invoiceId, limit: 10 });
-      return data.find((p) => p.status === "paid")?.payment.payment_intent ?? null;
+      return (
+        data.find((p) => p.status === "paid")?.payment.payment_intent ?? null
+      );
     },
 
     async getPayment(paymentIntentId) {
@@ -444,7 +527,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         expand: ["latest_charge.balance_transaction"],
       });
       const charge = intent.latest_charge;
-      if (!charge) throw new Error(`Stripe payment ${paymentIntentId} has no charge.`);
+      if (!charge)
+        throw new Error(`Stripe payment ${paymentIntentId} has no charge.`);
       return {
         chargeId: charge.id,
         amountCents: charge.amount,
@@ -459,7 +543,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       await call(
         "POST",
         "refunds",
-        { payment_intent: a.paymentIntentId, amount: a.amountCents ?? undefined },
+        {
+          payment_intent: a.paymentIntentId,
+          amount: a.amountCents ?? undefined,
+        },
         { idempotencyKey: a.idempotencyKey },
       );
     },
