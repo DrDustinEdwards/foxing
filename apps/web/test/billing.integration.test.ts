@@ -478,12 +478,32 @@ describe("Plus", () => {
     expect(await left()).toEqual(["cus_3", "sub_plus"]);
     await sweep(f);
     expect(await left()).toEqual(["cus_3", "sub_plus"]);
+    // An account whose deletion failed after its customer was left to delete is still here, and stops naming that customer.
+    await seedUser("stayed", "free", { stripeCustomerId: "cus_4" });
+    await db()
+      .insert(schema.leftBilling)
+      .values({ stripeId: "cus_4", leftAt: new Date(0) });
     const ended: string[] = [];
+    const deleted: string[] = [];
     f.client.endSubscription = async (id) => void ended.push(id);
-    f.client.deleteCustomer = async (id) => void ended.push(id);
+    f.client.deleteCustomer = async (id) => void deleted.push(id);
     await sweep(f);
-    expect(ended.sort()).toEqual(["cus_3", "sub_plus"]);
+    expect(ended).toEqual(["sub_plus"]);
+    expect(deleted.sort()).toEqual(["cus_3", "cus_4"]);
     expect(await left()).toEqual([]);
+    expect((await profileOf("stayed")).stripeCustomerId).toBeNull();
+
+    // A long backlog is taken 50 at a time, the longest untried first.
+    const backlog = Array.from({ length: 51 }, (_, i) => ({
+      stripeId: `sub_old_${String(i).padStart(2, "0")}`,
+      leftAt: new Date(i * 1000),
+    }));
+    await db().insert(schema.leftBilling).values(backlog.slice(0, 40));
+    await db().insert(schema.leftBilling).values(backlog.slice(40));
+    ended.length = 0;
+    await sweep(f);
+    expect(ended).toEqual(backlog.slice(0, 50).map((row) => row.stripeId));
+    expect(await left()).toEqual(["sub_old_50"]);
   });
 });
 

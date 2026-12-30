@@ -36,7 +36,6 @@ import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep 
  */
 export async function sweepPayments(m: Money, clock = () => new Date()) {
   const swept = await sweep(m, clock);
-  await endLeftBilling(m);
   const now = clock();
   await each(
     "overdue",
@@ -57,6 +56,8 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
       await runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
     },
   );
+  // Last: a backlog Stripe keeps refusing must not use up the run before the overdue are ended.
+  await endLeftBilling(m);
   return swept;
 }
 

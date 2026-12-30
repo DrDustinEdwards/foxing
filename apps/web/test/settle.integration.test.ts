@@ -260,11 +260,15 @@ describe("a refund asked for twice", () => {
     const orderId = await subscribe(f);
     await invoice(f, "in_1", { orderId });
     const end = f.client.endSubscription;
+    let leftWhenAsked: unknown[] = [];
     f.client.endSubscription = async () => {
+      leftWhenAsked = await db().select().from(schema.leftBilling);
       throw new Error("Stripe is down");
     };
     expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
-    // The money went back first, and the subscription that could not be stopped is written down to be stopped.
+    // The money went back first, and the subscription is written down to be stopped before Stripe is asked: a run that dies
+    // there leaves it for the five-minute job.
+    expect(leftWhenAsked).toMatchObject([{ stripeId: "sub_seat" }]);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
     expect(await db().select().from(schema.leftBilling)).toMatchObject([{ stripeId: "sub_seat" }]);
     f.client.endSubscription = end;
