@@ -496,11 +496,13 @@ describe("a read's money", () => {
     const read = await ordersRepo.getOrder(db(), orderId);
     if (!read) throw new Error("no order");
     await db().update(schema.orders).set({ transfer: "none" }).where(eq(schema.orders.id, orderId));
-    await ordersRepo.insertPaymentStmt(db(), read, {
-      stripePaymentIntentId: "pi_late",
-      amountCents: 1000,
-      paidAt: new Date(),
-    });
+    await db().batch([
+      ordersRepo.insertPaymentStmt(db(), read, {
+        stripePaymentIntentId: "pi_late",
+        amountCents: 1000,
+        paidAt: new Date(),
+      }),
+    ]);
     const late = (await paymentsOf(orderId)).find((p) => p.stripePaymentIntentId === "pi_late");
     expect(late).toMatchObject({ leaderId: null });
   });
