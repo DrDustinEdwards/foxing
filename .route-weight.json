@@ -8,6 +8,7 @@
     "routes/club-",
     "routes/clubs",
     "routes/commonplace",
+    "routes/connect",
     "routes/diary",
     "routes/feed",
     "routes/find-next-book",
