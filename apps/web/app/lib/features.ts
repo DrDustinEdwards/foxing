@@ -107,6 +107,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Goals, streaks, stats, and your year in books",
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
       },
+      {
+        text: "Connect Foxing to Grok, so your page, your shelves, and your notes are the same in both",
+        pages: ["connect"],
+      },
       { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
     ],

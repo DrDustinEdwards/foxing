@@ -1,6 +1,7 @@
 // The values of every text-enum column, as zod enums. A list a screen needs too is declared in @foxing/types.
 import {
   BOOK_FORMATS,
+  CONNECTION_APPS,
   GROUP_BELLS,
   HIGHLIGHT_COLORS,
   REACTION_TARGETS,
@@ -142,3 +143,6 @@ export const translateLanguageValues = tuple([
   "Mandarin",
 ] as const);
 export const translateLanguage = z.enum(translateLanguageValues);
+
+/** The assistants a reader can connect. */
+export const connectionApp = z.enum(CONNECTION_APPS);

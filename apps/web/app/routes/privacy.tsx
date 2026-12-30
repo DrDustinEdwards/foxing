@@ -12,7 +12,7 @@ import { THEME_PREF_KEY } from "~/lib/theme";
 import { VIA_COOKIE } from "~/lib/signup-source";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-26";
+const UPDATED = "2026-12-30";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -77,6 +77,14 @@ const policy = privacyPolicy({
           "If you lead a read, you can ask for draft discussion questions. That sends Anthropic the chapters they cover, summaries of the chapters before, and your chapter introductions.",
           "With Plus, Find your next book sends Anthropic your favorite genres and the titles and authors of the books you recently read or rated highly, with your ratings, and the authors you return to.",
         ],
+      ],
+    },
+    {
+      id: "connected",
+      title: "Apps you connect",
+      blocks: [
+        "You can connect an assistant, such as Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record, and it can add to them, move a book to another shelf, and move your place. Notes and ratings it adds are private to you, and your shelves follow your own privacy settings, as when you change them yourself. It cannot delete anything, or see your email address, messages, clubs, or payments.",
+        "What the assistant does with what it sees is up to the company that runs it, under its own privacy policy. Foxing sends it nothing until you connect it. Turn it off in Settings at any time and it stops at once. A connection nobody has used for 180 days ends by itself.",
       ],
     },
     {
