@@ -479,7 +479,8 @@ describe("a monthly seat", () => {
       .update(schema.profiles)
       .set({ stripeCustomerId: "cus_1" })
       .where(eq(schema.profiles.id, "reader"));
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    const pay = await post(f, "/billing/pay-due", "reader", { amountCents: 799 });
+    expect(await json(pay)).toEqual({ paid: 1, owed: 0 });
     expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
     await invoice(f, "in_2", { orderId });
