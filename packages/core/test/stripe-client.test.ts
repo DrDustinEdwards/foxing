@@ -140,7 +140,10 @@ describe("the Stripe client", () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
     const monthly = { ...line, interval: "month" as const };
     await client.createCheckoutSession({ ...session, line: monthly, existingCustomerId: "cus_1" });
-    await client.createCheckoutSession({ ...session, line: { priceId: "price_m" } });
+    await client.createCheckoutSession({
+      ...session,
+      line: { priceId: "price_m", amountCents: 799 },
+    });
     const [seat, plus] = sent.map((s) => Object.fromEntries(new URLSearchParams(s.body)));
     expect(seat).toMatchObject({
       mode: "subscription",
@@ -338,6 +341,7 @@ describe("the Stripe client", () => {
       currentPeriodEnd: 1_900_000_000,
       customerId: "cus_1",
       cancelAtPeriodEnd: false,
+      endedAt: null,
       orderId: "o_1",
       plusPlan: "annual",
     });
@@ -368,8 +372,9 @@ describe("the Stripe client", () => {
     const sent = stripe(
       { body: {} },
       { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
-      // Already paid or void: left as it is.
+      // Refused and read again: already paid, so it is left as it is.
       { status: 400, body: { error: { code: "invoice_not_editable" } } },
+      { body: { status: "paid" } },
       { body: {} },
     );
     await client.endSubscription("sub_1", "now");
@@ -377,8 +382,51 @@ describe("the Stripe client", () => {
       "DELETE subscriptions/sub_1",
       "GET invoices?subscription=sub_1&status=open&limit=100",
       "POST invoices/in_1/void",
+      "GET invoices/in_1",
       "POST invoices/in_2/void",
     ]);
+  });
+
+  it("takes a refusal for done only when Stripe says the thing is over", async () => {
+    const no = { status: 400, body: { error: { type: "invalid_request_error" } } };
+    const asks = [
+      [
+        "subscriptions/x_1",
+        "active",
+        "canceled",
+        () => client.endSubscription("x_1", "period_end"),
+      ],
+      ["checkout/sessions/x_1", "open", "complete", () => client.expireCheckoutSession("x_1")],
+      ["disputes/x_1", "needs_response", "lost", () => client.closeDispute("x_1")],
+    ] as const;
+    for (const [path, live, over, ask] of asks) {
+      const sent = stripe(no, { body: { status: over } });
+      await ask();
+      expect(paths(sent)[1]).toBe(`GET ${path}`);
+      stripe(no, { body: { status: live } });
+      await expect(ask(), path).rejects.toThrow("answered 400");
+    }
+  });
+
+  it("makes a customer with the caller's key", async () => {
+    const sent = stripe({ body: { id: "cus_9" } });
+    const args = { userId: "u_1", email: "a@b.test", idempotencyKey: "customer:u_1:5" };
+    expect(await client.createCustomer(args)).toBe("cus_9");
+    expect(paths(sent)).toEqual(["POST customers"]);
+    expect(sent[0].body).toBe("email=a@b.test&metadata[user_id]=u_1");
+    expect(sent[0].headers["idempotency-key"]).toBe("customer:u_1:5");
+  });
+
+  it("logs a Plus checkout whose price at Stripe is not the one Foxing shows", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const line = { priceId: "price_m", amountCents: 799 };
+    stripe({ body: { id: "cs_1", url: "u", amount_subtotal: 799 } });
+    await client.createCheckoutSession({ ...session, line });
+    expect(log).not.toHaveBeenCalled();
+    stripe({ body: { id: "cs_1", url: "u", amount_subtotal: 899 } });
+    await client.createCheckoutSession({ ...session, line });
+    expect(String(log.mock.calls)).toContain("billing_price_mismatch");
+    log.mockRestore();
   });
 
   it("says a subscription has been paid only when money came in, not for a trial's free invoice", async () => {
@@ -421,6 +469,7 @@ describe("the Stripe client", () => {
       { body: {} },
       { body: {} },
       { status: 402, body: { error: { code: "card_declined" } } }, // the second stays open
+      { body: { status: "open" } },
     );
     expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
     expect(paths(sent)).toEqual([
@@ -431,9 +480,20 @@ describe("the Stripe client", () => {
       "POST invoices/in_1/pay",
       "POST invoices/in_2",
       "POST invoices/in_2/pay",
+      "GET invoices/in_2",
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
     expect(sent[3].body).toBe("metadata[recovered]=1");
+    // Refused because Stripe's own retry has just paid it: paid, not owed.
+    stripe(
+      { body: { invoice_settings: { default_payment_method: "pm_new" } } },
+      { body: {} },
+      { body: { data: [{ id: "in_1" }] } },
+      { body: {} },
+      { status: 400, body: { error: { type: "invalid_request_error" } } },
+      { body: { status: "paid" } },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 0 });
     // No card was saved: nothing is tried, and it is all still owed.
     const none = stripe(
       { body: { invoice_settings: { default_payment_method: null } } },

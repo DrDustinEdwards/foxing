@@ -92,7 +92,7 @@ export async function startPlusCheckout(
     new Date(),
   );
   return openCheckout(m, order, buyer, {
-    line: { priceId: priceIdForPlan(plan, prices) },
+    line: { priceId: priceIdForPlan(plan, prices), amountCents: order.amountCents },
     successUrl: `${origin}/settings?billing=success`,
     cancelUrl: `${origin}/settings?billing=canceled`,
     refunds: refundTerms(order),
