@@ -1,5 +1,5 @@
 // What an assistant a reader connected may do with its key (core domain/connections.ts): their shelves, their place, their stars, and
-// their notes, and nothing else. It never deletes, never shares, and never reaches messages, clubs, payments, or settings. A route not
+// their notes, and nothing else. It never deletes, and never reaches messages, clubs, payments, or settings. A route not
 // listed here answers 403 to a key, so a new route is closed to it until someone adds it.
 import { connectionsDomain } from "@foxing/core";
 import type { Context } from "hono";
@@ -37,7 +37,7 @@ export async function openConnection(c: Context<Env>, key: string): Promise<void
   c.set("connectionId", found.id);
 }
 
-/** What a connected app writes is the reader's alone, whatever it asked for. */
+/** A note or a rating a connected app writes is the reader's alone, whatever it asked for. */
 export const forReaderAlone = <T extends object>(c: Context<Env>, input: T): T =>
   c.get("connectionId")
     ? { ...input, visibility: "private", readId: undefined, parentId: undefined, clubId: undefined }

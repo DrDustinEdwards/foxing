@@ -83,7 +83,7 @@ const policy = privacyPolicy({
       id: "connected",
       title: "Apps you connect",
       blocks: [
-        "You can connect an assistant, such as Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record, and it can add to them. What it adds is private to you. It cannot delete anything, share anything, or see your email address, messages, clubs, or payments.",
+        "You can connect an assistant, such as Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record, and it can add to them, move a book to another shelf, and move your place. Notes and ratings it adds are private to you, and your shelves follow your own privacy settings, as when you change them yourself. It cannot delete anything, or see your email address, messages, clubs, or payments.",
         "What the assistant does with what it sees is up to the company that runs it, under its own privacy policy. Foxing sends it nothing until you connect it. Turn it off in Settings at any time and it stops at once. A connection nobody has used for 180 days ends by itself.",
       ],
     },

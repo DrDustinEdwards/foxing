@@ -73,7 +73,10 @@ export default function Connect() {
               <li>
                 It can see your books, ratings, notes, goals, and reading record, and add to them.
               </li>
-              <li>What it adds is private to you. It cannot delete or share anything.</li>
+              <li>
+                Its notes and ratings are private to you. Your shelves follow your own privacy
+                settings. It cannot delete anything.
+              </li>
               <li>It never sees your email address, messages, clubs, or payments.</li>
             </ul>
             <div>
