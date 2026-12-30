@@ -1,16 +1,22 @@
 # Foxing's Grok Bot
 
-A Grok Bot template: finish one classic, one reading a day. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
+Finish a Classic is a Grok Bot template: finish one classic, one reading a day. It needs no connector, key, or account, because it reads Foxing's public API and links to the reader.
 
-- `profile.md`: the name, label, description, and first instruction.
-- `skill.md`: what the Bot does. The template carries a copy, so a change here reaches people only when the template is updated.
-- `routine.md`: the daily reading.
+- `profile.md`: the name, title, and description.
+- `skill.md`: what the Bot does, its daily routine included. The template carries a copy, so a change here reaches people only when the template is updated.
 
-Its links carry `?via=grok-bot`, which is written on the accounts they make (`apps/web/app/lib/signup-source.ts`). `/admin/users` shows it for each reader.
+Its links carry `?via=grok-bot`, which is written on the accounts they make (`apps/web/app/lib/signup-source.ts`). A reader's page in the admin shows it.
 
 ## Publishing
 
-1. In Grok Bot, press **+**, name the Bot **Finish a Classic**, and send it the first instruction from `profile.md`, then `skill.md`, and ask it to save that as a skill.
-2. Try it as a new reader. Check that the link opens the chapter and that it says nothing about later chapters.
-3. Reset the conversation so no trial reading is in its memory.
-4. **Share**, **Create a copy**, read what is included, then **Publish**.
+1. In Grok Bot, press **+**, name the Bot **Finish a Classic**, and send it:
+
+   ```
+   Fetch these two files:
+   https://raw.githubusercontent.com/DrDustinEdwards/foxing/main/integrations/grok-bot/skill.md
+   https://raw.githubusercontent.com/DrDustinEdwards/foxing/main/integrations/grok-bot/profile.md
+   Save the first as a skill named "Read a classic with Foxing", with exactly that text, frontmatter included. From the second, set your name, your title, and your description. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
+   ```
+
+2. **Share**, **Create a copy**, and check that the skill is in the template's details before **Publish**.
+3. Add the published template as a new reader would, and check that its first link opens the chapter.
