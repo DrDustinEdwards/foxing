@@ -59,6 +59,35 @@ test.describe("library writes (signed in)", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
+  test("taking a book that was opened off the shelves asks first", async ({ page }) => {
+    await page.goto(`/books/${slug}`, { waitUntil: "networkidle" });
+    const shelf = page.getByRole("group", { name: "Shelf" });
+    const finished = shelf.getByRole("radio", { name: "Finished" });
+    await shelf.getByText("Finished").click();
+    await expect(finished).toBeChecked();
+    await expect(page.getByText("Saving...")).toHaveCount(0);
+
+    const more = page.getByRole("combobox", { name: "Reading status" });
+    const asked = page.getByRole("alertdialog", { name: /from your library/i });
+    await more.selectOption({ label: "Remove from library" });
+    await asked.getByRole("button", { name: "Keep it" }).click();
+    await expect(asked).toBeHidden();
+    await expect(finished).toBeChecked();
+
+    await more.selectOption({ label: "Remove from library" });
+    const gone = page.waitForResponse(
+      (r) => r.request().method() === "DELETE" && /\/api\/v1\/library\//.test(r.url()),
+    );
+    await asked.getByRole("button", { name: "Remove" }).click();
+    expect((await gone).ok(), "the server did not remove it").toBe(true);
+    await expect(finished).not.toBeChecked();
+
+    // The other specs find it on Reading.
+    await shelf.getByText("Reading").click();
+    await expect(shelf.getByRole("radio", { name: "Reading" })).toBeChecked();
+    await expect(page.getByText("Saving...")).toHaveCount(0);
+  });
+
   test("the arrow keys choose a shelf without losing their place, and the last choice is the one saved", async ({
     page,
   }) => {

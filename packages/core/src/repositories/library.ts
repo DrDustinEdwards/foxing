@@ -1,9 +1,16 @@
 // Shelf state and custom shelves, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
-import { books, customShelfBooks, customShelves, readThroughs, userBooks } from "../schema";
+import {
+  activityEvents,
+  books,
+  customShelfBooks,
+  customShelves,
+  readThroughs,
+  userBooks,
+} from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
@@ -140,11 +147,20 @@ export async function upsertStatus(
 
 /** An upload stays: off the shelf its file would be out of reach, so only removing the upload takes it away. */
 export async function removeFromLibrary(db: Db, userId: string, bookId: string): Promise<boolean> {
-  const notUpload = visibleTo(userBooks.bookId, null);
-  const rows = await db
-    .delete(userBooks)
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId), notUpload))
-    .returning({ id: userBooks.id });
+  const theirs = (t: typeof userBooks | typeof readThroughs | typeof activityEvents) =>
+    and(eq(t.userId, userId), eq(t.bookId, bookId), visibleTo(t.bookId, null));
+  const [rows] = await db.batch([
+    db.delete(userBooks).where(theirs(userBooks)).returning({ id: userBooks.id }),
+    db.delete(readThroughs).where(theirs(readThroughs)),
+    db
+      .delete(activityEvents)
+      .where(
+        and(
+          theirs(activityEvents),
+          inArray(activityEvents.type, ["started_book", "finished_book"]),
+        ),
+      ),
+  ]);
   return rows.length > 0;
 }
 

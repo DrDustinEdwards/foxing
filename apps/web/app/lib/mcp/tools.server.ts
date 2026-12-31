@@ -1,5 +1,5 @@
-// The connector's tools (foxing.app/mcp). They look at and keep one reader's own reading, and nothing else: nothing is deleted, nothing
-// another person sees is written, and no other person's words are given. The plan and its reasons: Grok and Claude, 2026-12-31.
+// The connector's tools (foxing.app/mcp). They look at and keep one reader's own reading, and nothing else: nothing is deleted, what is
+// written is private (a shelf follows the reader's own settings), and no other person's words are given. The plan and its reasons: Grok and Claude, 2026-12-31.
 import {
   catalogRepo,
   chapterText,
@@ -40,7 +40,7 @@ const getMyReading = tool({
   name: "get_my_reading",
   title: "Where I am in my books",
   description:
-    "Where the reader is in the books they are reading, the next chapter with its link, and their reading streak. Use it for: where am I, what should I read today, what is my streak. Give a book for that one alone. Call it before you talk about what happens in any book, so you know how far they have read.",
+    "Where the reader is in the books they are reading, the next chapter with its link, and their reading streak. Use it for: where am I, what should I read today, what is my streak. Give a book for that one alone. For a question about a book's story, use talk_about_book.",
   scope: "read",
   input: z.object({ book: book.optional(), author }),
   run: async (ctx, input) => {
@@ -96,11 +96,11 @@ const searchBooks = tool({
   },
 });
 
-const getBook = tool({
-  name: "get_book",
-  title: "Look at one book",
+const talkAboutBook = tool({
+  name: "talk_about_book",
+  title: "Talk about a book",
   description:
-    "One book on Foxing: how far the reader is in it, their stars, its length, and its chapters up to the next one. Titles of later chapters are held back because they can give the story away.",
+    "Call this first for any question about a book's story, even one you know well: what happens to someone, who someone is, how it ends. It says how far the reader has read, so you do not give away what comes later. It also gives their stars, the book's length, and its chapters up to the next one. Titles of later chapters are held back because they can give the story away.",
   scope: "read",
   input: z.object({ book, author }),
   run: async (ctx, input) => {
@@ -438,7 +438,7 @@ const getClubs = tool({
 export const TOOLS: Tool[] = [
   getMyReading,
   searchBooks,
-  getBook,
+  talkAboutBook,
   getChapterText,
   searchNotes,
   listBooks,
