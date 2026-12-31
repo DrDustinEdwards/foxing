@@ -34,7 +34,7 @@ import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
-import { errors } from "../error";
+import { AppError, errors } from "../error";
 import {
   actorOf,
   parseJson,
@@ -426,7 +426,9 @@ async function emailsOf(c: Context<Env>, action: "read.emails.read" | "read.emai
   const readId = c.req.param("id") ?? "";
   await requireLeader(c.get("db"), readId, session.id);
   const { emails } = await views.readEmails(c.get("db"), readId, session.id);
-  await audit(c, action, { readId, count: emails.length });
+  // Addresses leave only with a record that they did.
+  if ("audited" in (await audit(c, action, { readId, count: emails.length })))
+    throw new AppError(503, "audit_unavailable", "That could not be recorded. Try again.");
   return emails;
 }
 

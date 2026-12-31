@@ -28,8 +28,7 @@ adminNoticeRoutes.post("/admin/users/:id/notify", rateLimit("write"), async (c) 
   const id = c.req.param("id");
   const input = await parseJson(c, noticeInput);
   found((await adminRepo.sendNotice(c.get("db"), { type: "system", ...input }, id)) > 0);
-  await audit(c, "user.notify", { id, title: input.title });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "user.notify", { id, title: input.title })) });
 });
 
 adminNoticeRoutes.post("/admin/notifications/broadcast", rateLimit("write"), async (c) => {
@@ -75,8 +74,10 @@ adminNoticeRoutes.post("/admin/announcements", rateLimit("write"), async (c) => 
   const admin = requireAdmin(c);
   const input = inOrder(await parseJson(c, announcementInput));
   const id = await adminRepo.createAnnouncement(c.get("db"), input, admin.id);
-  await audit(c, "announcement.create", { id, title: input.title });
-  return c.json({ id }, 201);
+  return c.json(
+    { id, ...(await audit(c, "announcement.create", { id, title: input.title })) },
+    201,
+  );
 });
 
 adminNoticeRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
@@ -87,14 +88,12 @@ adminNoticeRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c
   if ("startsAt" in input || "endsAt" in input)
     inOrder({ ...(await adminRepo.announcementDates(c.get("db"), id)), ...input });
   found(await adminRepo.updateAnnouncement(c.get("db"), id, input));
-  await audit(c, "announcement.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "announcement.update", { id })) });
 });
 
 adminNoticeRoutes.delete("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
   found(await adminRepo.deleteAnnouncement(c.get("db"), id));
-  await audit(c, "announcement.delete", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "announcement.delete", { id })) });
 });

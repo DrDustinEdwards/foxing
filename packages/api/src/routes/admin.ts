@@ -258,8 +258,10 @@ adminRoutes.patch("/admin/books/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const patch = await parseJson(c, somethingIn(bookMetaInput));
   found(await adminRepo.updateBookAdmin(c.get("db"), id, patch));
-  await audit(c, "book.update", { id, fields: Object.keys(patch) });
-  return c.json({ ok: true });
+  return c.json({
+    ok: true,
+    ...(await audit(c, "book.update", { id, fields: Object.keys(patch) })),
+  });
 });
 
 adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) => {
@@ -270,8 +272,7 @@ adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) =>
     z.object({ on: z.boolean(), note: z.string().max(500).nullable().optional() }),
   );
   found(await adminRepo.setBookStaffPick(c.get("db"), id, on, note));
-  await audit(c, on ? "book.feature" : "book.unfeature", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "book.feature" : "book.unfeature", { id })) });
 });
 
 /** A retailer link goes to that retailer and nowhere else. */
@@ -309,8 +310,10 @@ adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
   await realBook(c, input.bookId);
   const id = await adminRepo.createBotm(c.get("db"), input);
   if (!id) throw monthTaken();
-  await audit(c, "botm.create", { id, year: input.year, month: input.month });
-  return c.json({ id }, 201);
+  return c.json(
+    { id, ...(await audit(c, "botm.create", { id, year: input.year, month: input.month })) },
+    201,
+  );
 });
 
 adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
@@ -323,8 +326,7 @@ adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
   const taken = await adminRepo.botmIn(c.get("db"), { ...row, ...input });
   if (taken && taken !== id) throw monthTaken();
   found(await adminRepo.updateBotm(c.get("db"), id, input));
-  await audit(c, "botm.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "botm.update", { id })) });
 });
 
 adminRoutes.post("/admin/botm/:id/publish", rateLimit("write"), async (c) => {
@@ -332,16 +334,14 @@ adminRoutes.post("/admin/botm/:id/publish", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setBotmPublished(c.get("db"), id, on));
-  await audit(c, on ? "botm.publish" : "botm.unpublish", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "botm.publish" : "botm.unpublish", { id })) });
 });
 
 adminRoutes.delete("/admin/botm/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
   found(await adminRepo.deleteBotm(c.get("db"), id));
-  await audit(c, "botm.delete", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "botm.delete", { id })) });
 });
 
 adminRoutes.post("/admin/picks/:id/publish", rateLimit("write"), async (c) => {
@@ -349,8 +349,7 @@ adminRoutes.post("/admin/picks/:id/publish", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setPickPublished(c.get("db"), id, on));
-  await audit(c, on ? "pick.publish" : "pick.unpublish", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "pick.publish" : "pick.unpublish", { id })) });
 });
 
 adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
@@ -367,8 +366,7 @@ adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
     ),
   );
   found(await adminRepo.updatePick(c.get("db"), id, patch));
-  await audit(c, "pick.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "pick.update", { id })) });
 });
 
 adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
@@ -376,8 +374,7 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setClubVerified(c.get("db"), id, on));
-  await audit(c, on ? "club.verify" : "club.unverify", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "club.verify" : "club.unverify", { id })) });
 });
 
 // `sent` is a report the admin has made to NCMEC's CyberTipline, with the number it gave.
@@ -406,8 +403,7 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
-  await audit(c, `report.${status}`, { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, `report.${status}`, { id })) });
 });
 
 // What the nightly clean-up leaves alone while police, a court or an audit needs it (core repositories/kept-records.ts).
@@ -416,8 +412,7 @@ adminRoutes.put("/admin/kept/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await (on ? keptRecordsRepo.keep : keptRecordsRepo.letGo)(c.get("db"), id));
-  await audit(c, on ? "record.keep" : "record.let_go", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "record.keep" : "record.let_go", { id })) });
 });
 
 const releaseChange = z.object({ reason: z.string().max(500).optional(), confirm: confirmToken });

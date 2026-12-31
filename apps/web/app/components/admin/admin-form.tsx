@@ -18,7 +18,12 @@ export async function adminFetch(
     headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
-  const body = await res.json().catch(() => null);
+  const body = await res.json().catch(() => undefined);
+  // A success nobody can read is not one to count: the change may or may not have been made.
+  if (res.ok && body === undefined) {
+    const detail = "The answer could not be read. Reload to see whether it was done.";
+    return { ok: false, status: res.status, body: { detail } };
+  }
   return { ok: res.ok, status: res.status, body };
 }
 

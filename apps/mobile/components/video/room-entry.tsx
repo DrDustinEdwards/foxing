@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 /** A meeting held in a Foxing video room: where the room is for this reader, and the way in. */
 export function RoomEntry({ meetingId }: { meetingId: string }) {
   const router = useRouter();
-  const status = useRoomStatus(meetingId).data;
-  if (!status) return null;
+  const { data: status, isError } = useRoomStatus(meetingId);
+  if (!status)
+    return isError ? (
+      <Line>The video room did not load. Check your connection and open this page again.</Line>
+    ) : null;
   return (
     <View style={{ gap: 6, marginTop: 8 }}>
       <Line>

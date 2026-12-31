@@ -1,3 +1,4 @@
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { adminRepo } from "@foxing/core";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -29,14 +30,27 @@ export async function requireNotAdmin(c: Context<Env>, admin: SessionUser, id: s
   return target;
 }
 
-// Record every admin write, after the mutation commits, so the log shows applied changes only.
-export async function audit(c: Context<Env>, action: string, params: Record<string, unknown>) {
-  await adminRepo.writeAuditLog(c.get("db"), {
-    action,
-    params: c.get("viaOperator") ? { ...params, via: "operator" } : params,
-    actor: c.get("session")?.id ?? null,
-    sourceIp: c.req.header("CF-Connecting-IP") ?? null,
-  });
+/**
+ * Record every admin write, after the mutation commits, so the log shows applied changes only. Answers what to add to the response:
+ * nothing, or `audited: false` when the row could not be written. A change already made is never reported as failed, or it is sent again.
+ */
+export async function audit(
+  c: Context<Env>,
+  action: string,
+  params: Record<string, unknown>,
+): Promise<{ audited?: false }> {
+  try {
+    await adminRepo.writeAuditLog(c.get("db"), {
+      action,
+      params: c.get("viaOperator") ? { ...params, via: "operator" } : params,
+      actor: c.get("session")?.id ?? null,
+      sourceIp: c.req.header("CF-Connecting-IP") ?? null,
+    });
+    return {};
+  } catch (err) {
+    logEvent("admin_audit_unwritten", { action, error: err }, { level: "error" });
+    return { audited: false };
+  }
 }
 
 export const confirmToken = z.string().regex(CONFIRM_TOKEN_PATTERN).optional();
@@ -77,8 +91,7 @@ export async function previewOrPerform(
   });
   const done = await apply(from);
   if (!done) throw errors.conflict("This changed after the preview. Preview it again.");
-  await audit(c, auditAction, done);
-  return c.json({ ok: true, ...done });
+  return c.json({ ok: true, ...done, ...(await audit(c, auditAction, done)) });
 }
 
 /** An edit that names no field changes nothing, so it is refused, not reported as saved. */

@@ -129,6 +129,17 @@ describe("admin write surface gate + audit log", () => {
     expect(audit.actor).toBe("admin");
   });
 
+  it("reports a change that was made when only the audit row could not be written", async () => {
+    await env.DB.exec(
+      "CREATE TRIGGER no_audit BEFORE INSERT ON admin_audit_log BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    const res = await post("/admin/announcements", "admin", { title: "Kept", body: "Once." });
+    await env.DB.exec("DROP TRIGGER no_audit");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ audited: false });
+    expect(await db().select().from(schema.announcements)).toHaveLength(1);
+  });
+
   it("shows readers the newest active announcement of each placement, inside its dates", async () => {
     const day = 86_400_000;
     const make = (title: string, extra: object) =>

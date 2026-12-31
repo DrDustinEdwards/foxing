@@ -17,6 +17,8 @@ import { FormError, Status } from "~/components/ui";
 export function NewMessage({ to }: { to: string | null }) {
   const people = useMessagePeople(!to);
   const [picked, setPicked] = useState(to ?? "");
+  // Kept here: the box is gone while a newly picked reader is looked up.
+  const [draft, setDraft] = useState("");
   const asked = useMessageWith(picked, picked.length > 0);
   const start = useStartMessage();
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ export function NewMessage({ to }: { to: string | null }) {
                 required
                 options={[
                   { value: "", label: "Choose a reader" },
-                  ...list.map((p) => ({ value: p.id, label: personName(p) })),
+                  ...list.map((p) => ({ value: p.id, label: `${personName(p)} (@${p.username})` })),
                 ]}
               />
             </Field>
@@ -84,6 +86,8 @@ export function NewMessage({ to }: { to: string | null }) {
             <textarea
               id="message-body"
               name="body"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
               rows={3}
               required
               maxLength={2000}

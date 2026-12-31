@@ -238,6 +238,7 @@ export function AttributionPopover({
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Reply to this passage"
             aria-label="Reply to this passage"
+            maxLength={20_000}
             className="cap-input fx-full"
           />
           <div className="justify-end fx-reader-popovers-row-3">
@@ -357,6 +358,7 @@ export function NoteComposer({
         onChange={(e) => onChange({ text: e.target.value })}
         placeholder="Add a note"
         aria-label="Add a note"
+        maxLength={20_000}
         className="cap-input fx-reader-note"
       />
       <div className="cap-spread" data-gap="3" data-align="center">
@@ -436,6 +438,7 @@ export function EditPopover({
         onChange={(e) => setBody(e.target.value)}
         placeholder="Add a note"
         aria-label="Add a note"
+        maxLength={20_000}
         className="cap-input fx-full"
       />
       <div className="fx-between">
