@@ -320,6 +320,10 @@
   padding-block: var(--space-5) var(--space-6);
   font-size: 0.875rem;
   color: var(--muted);
+  & > nav {
+    display: flex;
+    gap: var(--space-6);
+  }
   & .fx-footer-link {
     font-size: inherit;
   }
