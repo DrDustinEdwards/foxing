@@ -56,16 +56,13 @@ a:hover > .fx-book > :is(h2, h3) {
   background-color: var(--sunken);
   /* A book or a club with no picture wears the fox field, its title in white. */
   &:has(> .cover-img-fallback) {
+    --text: #ffffff;
     background-color: var(--fx-fox);
-    & span {
-      color: #ffffff;
-    }
   }
 }
 /* A dark cover keeps its edge on a dark page. */
 :root[data-theme="dark"] .cover-img {
-  outline: 1px solid rgb(255 255 255 / 0.14);
-  outline-offset: -1px;
+  outline: 1px solid #fff2;
 }
 .cover-img-photo {
   inline-size: 100%;
