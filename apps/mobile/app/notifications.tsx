@@ -72,7 +72,7 @@ const ICONS: Record<string, Icon> = {
 function sections(rows: W.NotificationItem[]) {
   const today = new Date().setHours(0, 0, 0, 0);
   const week = new Date(today);
-  week.setDate(week.getDate() - 6);
+  week.setDate(week.getDate() - 7);
   return [
     { title: "Today", data: rows.filter((n) => n.createdAt >= today) },
     {
@@ -110,7 +110,7 @@ export default function NotificationsScreen() {
         ) : null}
       </BackHeader>
       <View className="px-4 pb-3" style={{ gap: 12 }}>
-        <Title size={56}>For you.</Title>
+        <Title size={40}>For you</Title>
         <SegmentTabs
           tabs={[
             { key: "notifications", label: "Notifications" },

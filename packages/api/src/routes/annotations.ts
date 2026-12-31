@@ -106,7 +106,7 @@ annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) =>
   const db = c.get("db");
   const book = await catalogRepo.getBookById(db, c.req.param("bookId"), session.id);
   if (!book || !(await maySeeBook(db, session.id, book))) throw errors.notFound("Book not found.");
-  const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
+  await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
   const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);
-  return c.json({ progressPct: userBook.progressPct, chapters });
+  return c.json({ progressPct: body.progressPct, chapters });
 });

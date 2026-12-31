@@ -43,6 +43,7 @@ export function FloatingPill({
   onAsk,
   onTranslate,
   readId,
+  readName,
   onComment,
   onHighlight,
   locked,
@@ -57,6 +58,7 @@ export function FloatingPill({
   onTranslate: () => void;
   /** The read the reader holds a seat in for this book, to comment in and share a highlight with. */
   readId: string | null;
+  readName?: string;
   onComment: () => void;
   onHighlight: (color: HighlightColor, privacy: PrivacyTier) => void;
   locked: boolean;
@@ -78,7 +80,13 @@ export function FloatingPill({
           <Swatch color={color} size={18} />
           <Line>Who can see this?</Line>
         </View>
-        <PrivacySelector value={privacy} onChange={setChosen} readId={readId} dense />
+        <PrivacySelector
+          value={privacy}
+          onChange={setChosen}
+          readId={readId}
+          readName={readName}
+          dense
+        />
         <View className="flex-row items-center justify-end" style={{ marginTop: 10, gap: 10 }}>
           <Button quiet label="Back" onPress={() => setColor(null)} />
           <Button label="Save" onPress={() => onHighlight(color, privacy)} />

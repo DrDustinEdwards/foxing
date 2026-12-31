@@ -10,9 +10,6 @@
 }
 
 /* Discover's rows. */
-.fx-discover-top {
-  max-inline-size: 40rem;
-}
 .fx-discover-reads {
   display: grid;
   gap: var(--space-3);

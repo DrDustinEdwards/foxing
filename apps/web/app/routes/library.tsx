@@ -77,8 +77,8 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <h1 className="fx-head" data-size="poster">
-          Your shelf.
+        <h1 className="fx-head" data-size="page">
+          Library
         </h1>
         <UploadBook />
 
@@ -196,7 +196,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
 
             <section className="fx-block cap-stack" data-gap="4">
               <h2 className="fx-head" data-size="block">
-                Bring your list with you.
+                Bring your list with you
               </h2>
               <p>Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.</p>
               <ButtonLink to="/import">Import a list</ButtonLink>
@@ -206,7 +206,10 @@ export default function Library({ loaderData }: Route.ComponentProps) {
           {/* Sidebar: streak, goals, shelves */}
           <aside className="cap-stack" data-gap="6">
             <BoughtBooks />
-            <StreakCard streak={streak} />
+            {/* A row of zeros says nothing: the card comes with the first day read or book finished. */}
+            {streak.longestStreak > 0 || streak.totalBooksFinished > 0 ? (
+              <StreakCard streak={streak} />
+            ) : null}
             <Goals goals={goals} />
             <ShelvesCard shelves={shelves} />
           </aside>

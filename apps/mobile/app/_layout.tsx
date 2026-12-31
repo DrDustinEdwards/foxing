@@ -12,14 +12,16 @@ import { useFonts } from "expo-font";
 import * as Updates from "expo-updates";
 import { IconContext } from "phosphor-react-native";
 import {
-  Archivo_400Regular,
-  Archivo_400Regular_Italic,
-  Archivo_600SemiBold,
-  Archivo_700Bold,
-  Archivo_800ExtraBold,
-  Archivo_900Black,
-} from "@expo-google-fonts/archivo";
-import { Literata_400Regular, Literata_400Regular_Italic } from "@expo-google-fonts/literata";
+  BricolageGrotesque_400Regular,
+  BricolageGrotesque_600SemiBold,
+  BricolageGrotesque_700Bold,
+  BricolageGrotesque_800ExtraBold,
+} from "@expo-google-fonts/bricolage-grotesque";
+import {
+  SourceSerif4_400Regular,
+  SourceSerif4_400Regular_Italic,
+  SourceSerif4_600SemiBold,
+} from "@expo-google-fonts/source-serif-4";
 import { FoxingDataProvider, useMe, useSavedTimezone, useStreak } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { CLOSED_SCREENS } from "@/lib/closed-screens";
@@ -67,15 +69,13 @@ function RootLayout() {
   useSavedTimezone(me.data?.profile?.timezone);
 
   const [fontsLoaded, fontsError] = useFonts({
-    ArchivoCondensed_800ExtraBold: require("../assets/fonts/ArchivoCondensed-ExtraBold.ttf"),
-    Archivo_400Regular,
-    Archivo_400Regular_Italic,
-    Archivo_600SemiBold,
-    Archivo_700Bold,
-    Archivo_800ExtraBold,
-    Archivo_900Black,
-    Literata_400Regular,
-    Literata_400Regular_Italic,
+    BricolageGrotesque_400Regular,
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+    SourceSerif4_400Regular,
+    SourceSerif4_400Regular_Italic,
+    SourceSerif4_600SemiBold,
   });
 
   useEffect(() => {

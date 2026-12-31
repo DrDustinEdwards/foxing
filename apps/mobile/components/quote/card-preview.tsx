@@ -16,6 +16,15 @@ interface CardPreviewProps {
   highlightCount: number | null;
   progress: number | null;
   deepLink: string;
+  /** The cover is on the card, or will not come: the card can be pictured. */
+  onCoverLoaded: () => void;
+}
+
+/** A long passage is set smaller, so all of it is on the picture. */
+function passageType(passage: string) {
+  if (passage.length > 320) return { fontSize: 13, lineHeight: 19, numberOfLines: 16 };
+  if (passage.length > 200) return { fontSize: 15, lineHeight: 22, numberOfLines: 13 };
+  return { fontSize: 18, lineHeight: 26, numberOfLines: 10 };
 }
 
 /** The writing's own color, thin: seen on a light card and on a dark one. */
@@ -36,17 +45,17 @@ export function CardPreview(props: CardPreviewProps) {
   if (cardType === "finished") return <FinishedCard {...props} baseStyle={baseStyle} />;
   if (cardType === "reading") return <ReadingCard {...props} baseStyle={baseStyle} />;
 
+  const { numberOfLines, ...type } = passageType(props.passage);
   return (
     <View style={baseStyle}>
       <View style={{ flex: 1, justifyContent: "center" }}>
         <Text
           style={{
             fontFamily: Fonts.bookItalic,
-            fontSize: 18,
-            lineHeight: 26,
+            ...type,
             color: template.bodyColor,
           }}
-          numberOfLines={10}
+          numberOfLines={numberOfLines}
         >
           {props.passage ? `“${props.passage}”` : "Your passage will appear here."}
         </Text>
@@ -65,6 +74,7 @@ function FinishedCard({
   daysToRead,
   highlightCount,
   deepLink,
+  onCoverLoaded,
   baseStyle,
 }: CardPreviewProps & { baseStyle: object }) {
   return (
@@ -80,7 +90,13 @@ function FinishedCard({
         >
           I just finished
         </Text>
-        <CardCover template={template} coverUrl={coverUrl} width={140} height={210} />
+        <CardCover
+          template={template}
+          coverUrl={coverUrl}
+          width={140}
+          height={210}
+          onLoaded={onCoverLoaded}
+        />
         <CardBookTitle template={template} bookTitle={bookTitle} author={author} />
         {ratingHalf > 0 ? (
           <View style={{ marginTop: 10 }}>
@@ -117,6 +133,7 @@ function ReadingCard({
   coverUrl,
   progress,
   deepLink,
+  onCoverLoaded,
   baseStyle,
 }: CardPreviewProps & { baseStyle: object }) {
   const pct = typeof progress === "number" ? Math.round(progress * 100) : null;
@@ -133,7 +150,13 @@ function ReadingCard({
         >
           I'm reading
         </Text>
-        <CardCover template={template} coverUrl={coverUrl} width={130} height={195} />
+        <CardCover
+          template={template}
+          coverUrl={coverUrl}
+          width={130}
+          height={195}
+          onLoaded={onCoverLoaded}
+        />
         <CardBookTitle template={template} bookTitle={bookTitle} author={author} />
         {pct !== null ? (
           <View style={{ marginTop: 18, width: "70%" }}>
@@ -243,16 +266,19 @@ function CardCover({
   coverUrl,
   width,
   height,
+  onLoaded,
 }: {
   template: CardPreviewProps["template"];
   coverUrl?: string | null;
   width: number;
   height: number;
+  onLoaded: () => void;
 }) {
   if (coverUrl)
     return (
       <Image
         source={{ uri: coverUrl }}
+        onLoadEnd={onLoaded}
         style={{ width, height, borderRadius: 6, marginBottom: 16 }}
       />
     );

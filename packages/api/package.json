@@ -12,10 +12,10 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.6.1",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.6.2",
     "@foxing/core": "*",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.2",
+    "capsomer": "github:DrDustinEdwards/capsomer#v3.0.0",
     "hono": "5.0.6",
     "zod": "4.6.7"
   },

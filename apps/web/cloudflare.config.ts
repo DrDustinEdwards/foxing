@@ -119,7 +119,7 @@ export default defineConfig({
       STRIPE_TAX: bindings.text<string>("on"),
       // Affiliate tags applied to buy links at render (public, not secret). Blank = no tag.
       AMAZON_ASSOC_TAG: bindings.text<string>(""),
-      BOOKSHOP_AFFILIATE_ID: bindings.text<string>(""),
+      BOOKSHOP_AFFILIATE_ID: bindings.text<string>("134671"),
       // The most catalog books one cron run enqueues for cache generation. It is a ceiling, not a quota: only books
       // missing a cached action are enqueued, so once the catalog is cached the cost is just the new books. Measured
       // 2026-11-07: about $0.02 a book (4 Sonnet calls), so a full 200-book run is about $4.

@@ -136,7 +136,7 @@ export default function ReadsScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ marginHorizontal: -12 }}>
-            <TabHead headline="Read it together.">
+            <TabHead headline="Clubs">
               <Pressable
                 accessibilityRole="button"
                 onPress={() =>
@@ -209,7 +209,7 @@ export default function ReadsScreen() {
         renderItem={({ item }) => <ListCard row={item} />}
         renderSectionHeader={({ section }) => (
           <View style={{ marginTop: 8, marginBottom: 10, gap: 10 }}>
-            <Title size={32}>{section.title}</Title>
+            <Title size={24}>{section.title}</Title>
             {section.key === "join" ? (
               <Finder key={tab} label={words.search} found={found} onFind={setFound} />
             ) : null}
@@ -239,7 +239,7 @@ export default function ReadsScreen() {
         ListFooterComponent={
           closed.length > 0 ? (
             <View style={{ gap: 10, marginTop: 8 }}>
-              <Title size={32}>Closed by you</Title>
+              <Title size={24}>Closed by you</Title>
               {closed.map((club) => (
                 <View key={club.id} style={{ gap: 6 }}>
                   <Line size={14}>

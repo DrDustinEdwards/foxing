@@ -27,7 +27,10 @@ const MEMBERSHIP = [
   { value: "monthly", label: "Monthly" },
 ] as const;
 
-function Settings({ page }: Pick<MyWriterPage, "page">) {
+function Settings({
+  page,
+  reread,
+}: Pick<MyWriterPage, "page"> & { reread: () => Promise<MyWriterPage | undefined> }) {
   const router = useRouter();
   const save = useSaveWriterPage();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
@@ -38,20 +41,28 @@ function Settings({ page }: Pick<MyWriterPage, "page">) {
   const [dollars, setDollars] = useState(String((page?.price?.cents ?? 500) / 100));
   const [adultsOnly, setAdultsOnly] = useState(page?.adultsOnly ?? false);
   const [isOpen, setIsOpen] = useState(page?.isOpen ?? true);
-  const [said, setSaid] = useState<"saved" | "price" | null>(null);
+  // The price the form was filled with, then the one it last saved.
+  const [seeded, setSeeded] = useState(page?.price?.cents ?? null);
+  const [said, setSaid] = useState<"saved" | "price" | "changed" | "unread" | null>(null);
   const paid = membership === "monthly";
 
   async function submit() {
     setSaid(null);
     const price = cents(dollars);
     if (paid && !(price >= 100 && price <= 5000)) return setSaid("price");
+    // A form left open would end or restart memberships that were changed elsewhere since.
+    const now = await reread();
+    if (!now) return setSaid("unread");
+    if ((now.page?.price?.cents ?? null) !== seeded) return setSaid("changed");
     const done = await save.run({
       about: about.trim() || null,
       adultsOnly,
       isOpen,
       price: paid ? { cents: price } : null,
     });
-    if (done) setSaid("saved");
+    if (!done) return;
+    setSeeded(paid ? price : null);
+    setSaid("saved");
   }
 
   return (
@@ -95,7 +106,13 @@ function Settings({ page }: Pick<MyWriterPage, "page">) {
       {said === "saved" ? <Line>Saved.</Line> : null}
       <Problem
         error={
-          said === "price" ? "A membership is from $1 to $50 a month, like 5 or 5.50." : save.error
+          said === "price"
+            ? "A membership is from $1 to $50 a month, like 5 or 5.50."
+            : said === "changed"
+              ? "Your membership price was changed somewhere else. Go back, open this page again, and make your change."
+              : said === "unread"
+                ? "Your page could not be checked. Try again."
+                : save.error
         }
       />
     </View>
@@ -189,7 +206,13 @@ export default function MyWriterPageScreen() {
               />
             </View>
           </View>
-          <Settings page={page} />
+          <Settings
+            page={page}
+            reread={async () => {
+              const fresh = await mine.refetch();
+              return fresh.isError ? undefined : fresh.data;
+            }}
+          />
           {page ? (
             <>
               <View style={{ gap: 10 }}>

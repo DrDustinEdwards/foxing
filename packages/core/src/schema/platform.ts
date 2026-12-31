@@ -1,5 +1,12 @@
 // admin_audit_log records every admin/operator write.
-import { sqliteTable, text, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  integer,
+  sqliteTable,
+  text,
+  index,
+  primaryKey,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 
@@ -81,4 +88,15 @@ export const pushTickets = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("push_tickets_created_idx").on(t.createdAt)],
+);
+
+// How many times a shop's button was pressed each day (UTC). Nothing about who pressed it.
+export const buyClicks = sqliteTable(
+  "buy_clicks",
+  {
+    day: text("day").notNull(),
+    retailer: text("retailer").notNull(), // bookshop | amazon
+    clicks: integer("clicks").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.retailer] })],
 );

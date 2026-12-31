@@ -1,25 +1,17 @@
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { Hono } from "hono";
 import { accountReads, checkSuccessors, deleteAccountInput, exportAccount } from "@foxing/core";
-import { AppError } from "../error";
-import { parseOptionalJson, requireSession } from "../http";
+import { errors } from "../error";
+import { parseOptionalJson, requireFresh, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { readBilling } from "./reads";
 
 export const accountRoutes = new Hono<Env>();
 
-// Exporting and deleting need a sign-in from the last 10 minutes; the settings page offers one.
-const notFresh = (what: string) =>
-  new AppError(
-    403,
-    "SESSION_NOT_FRESH",
-    `To ${what}, sign in again first: it needs a sign-in from the last 10 minutes.`,
-  );
-
 accountRoutes.get("/account/export", rateLimit("read"), async (c) => {
   const session = requireSession(c);
-  if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("download your data");
+  await requireFresh(c, "download your data");
   const data = await exportAccount(c.get("db"), session.id);
   const body = JSON.stringify(
     { exportedAt: new Date().toISOString(), user: session, data },
@@ -63,12 +55,12 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
     readBilling(c),
     adminEmails(c.env),
   );
-  if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("delete your account");
+  await requireFresh(c, "delete your account");
   const done = await c.get("deleteUser")(c.req.raw, c.env, {
     userId: session.id,
     successors: input.successors,
     billing: readBilling(c),
   });
-  if (done === "not_fresh") throw notFresh("delete your account");
+  if (done === "not_fresh") throw errors.notFresh("delete your account");
   return c.body(null, 204);
 });

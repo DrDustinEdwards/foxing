@@ -95,12 +95,16 @@ export function answeredLines(m: ReadMeeting): string[] {
   ).flatMap(([label, people]) => (people.length ? [`${label}: ${names(people)}`] : []));
 }
 
+/** A meeting is over at its end, or two hours in when it has none. */
+export const meetingOver = (m: Pick<ReadMeeting, "meetingDate" | "endDate">, now: number) =>
+  (m.endDate ?? m.meetingDate + 7_200_000) < now;
+
 /**
- * The meetings ahead, then the past ones, newest first. A meeting is over at its end, or two hours in when it has none; one called
- * off stays in view until its time has passed, so nobody turns up.
+ * The meetings ahead, then the past ones, newest first. One called off stays in view until its time has passed, so nobody turns
+ * up.
  */
 export function splitMeetings(meetings: ReadMeeting[], now: number) {
-  const over = (m: ReadMeeting) => (m.endDate ?? m.meetingDate + 7_200_000) < now;
+  const over = (m: ReadMeeting) => meetingOver(m, now);
   return {
     upcoming: meetings.filter((m) => !over(m)),
     past: meetings.filter((m) => over(m) && !m.isCancelled).reverse(),

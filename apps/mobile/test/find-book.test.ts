@@ -2,9 +2,9 @@ import { expect, test, vi } from "vitest";
 
 let books: { title: string; author: string }[] = [];
 vi.mock("@/lib/api", () => ({ api: { get: async () => ({ books }) } }));
-const { findCatalogBook } = await import("../lib/find-book");
+const { findCatalogBooks } = await import("../lib/find-book");
 const find = async (title: string, author: string | null = null) =>
-  (await findCatalogBook(title, author))?.title ?? null;
+  (await findCatalogBooks(title, author))[0]?.title ?? null;
 
 test("a title finds its own book, never one that only begins the same way", async () => {
   books = [
@@ -28,4 +28,12 @@ test("accents and other scripts are read as letters", async () => {
   expect(await find("\u0432\u043e\u0439\u043d\u0430 \u0438 \u043c\u0438\u0440")).toBe(
     books[1]!.title,
   );
+});
+
+test("a title several books share is answered with all of them", async () => {
+  books = [
+    { title: "Poems", author: "Emily Dickinson" },
+    { title: "Poems", author: "John Keats" },
+  ];
+  expect(await findCatalogBooks("Poems", null)).toEqual(books);
 });

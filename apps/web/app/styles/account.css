@@ -167,3 +167,7 @@
   /* The band is dark in both themes, so the radios draw dark rather than white. */
   color-scheme: dark;
 }
+
+.fx-auth-shell-mark {
+  align-self: center;
+}

@@ -72,6 +72,22 @@ describe("social API (web -> api -> core -> D1)", () => {
     },
   );
 
+  it("lists a day's diary entries with the one last changed first", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const logDate = new Date("2026-05-01");
+    await db()
+      .insert(schema.diaryEntries)
+      .values([
+        { id: "d2", userId: "alice", bookId: "b1", logDate, updatedAt: new Date("2026-05-02") },
+        { id: "d1", userId: "alice", bookId: "b1", logDate, updatedAt: new Date("2026-05-03") },
+      ]);
+    const { entries } = (await (await call("/diary", { user: "alice" })).json()) as {
+      entries: { id: string }[];
+    };
+    expect(entries.map((e) => e.id)).toEqual(["d1", "d2"]);
+  });
+
   it("diary create recomputes the book rating aggregate", async () => {
     await seedUser("alice");
     await seedBook("b1");

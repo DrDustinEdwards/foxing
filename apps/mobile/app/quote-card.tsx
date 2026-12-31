@@ -49,6 +49,9 @@ export default function QuoteCardScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const shot = useRef<ViewShotRef | null>(null);
+  const [coverLoaded, setCoverLoaded] = useState(false);
+  // A picture taken before the cover is in would be shared without it.
+  const waiting = busy || (cardType !== "quote" && !!params.coverUrl && !coverLoaded);
 
   const bookTitle = params.bookTitle || "Unknown title";
   const author = params.author ?? "";
@@ -137,6 +140,7 @@ export default function QuoteCardScreen() {
               highlightCount={count(params.highlightCount)}
               progress={count(params.progress)}
               deepLink={link.replace("https://", "")}
+              onCoverLoaded={() => setCoverLoaded(true)}
             />
           </View>
         </ViewShot>
@@ -165,8 +169,8 @@ export default function QuoteCardScreen() {
       </KeyboardAwareScrollView>
 
       <View className="flex-row items-center gap-2 px-4 py-3">
-        <Button quiet grow label="Save" disabled={busy} onPress={() => void save()} />
-        <Button grow label="Share" disabled={busy} onPress={() => void share()} />
+        <Button quiet grow label="Save" disabled={waiting} onPress={() => void save()} />
+        <Button grow label="Share" disabled={waiting} onPress={() => void share()} />
       </View>
     </Screen>
   );

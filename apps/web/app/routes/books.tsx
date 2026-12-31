@@ -172,8 +172,8 @@ export default function Books({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <div className="cap-stack" data-gap="8">
-          <h1 className="fx-head" data-size="poster">
-            Find the next one.
+          <h1 className="fx-head" data-size="page">
+            Books
           </h1>
           {discover ? <Discover {...discover} /> : null}
 

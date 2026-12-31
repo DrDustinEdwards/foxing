@@ -50,6 +50,9 @@ export function meta({ location }: Route.MetaArgs) {
       });
 }
 
+/** A short list needs no search: the box and the genres show once there are more clubs than this. */
+const FIND_FROM = 6;
+
 /** The first rows of the first list, which are above the fold. */
 const EAGER_ROWS = 6;
 
@@ -65,7 +68,7 @@ function ClubRow({ club, position }: { club: BookClubCard; position?: number }) 
           fallbackLabel={now?.book?.title ?? club.name}
           use="coverThumb"
           eager={position !== undefined && position < EAGER_ROWS}
-          sizes="64px"
+          sizes="(min-width: 40rem) 112px, 88px"
         />
         <div className="cap-stack" data-gap="2">
           <h3 className="cap-title" data-size="5">
@@ -101,9 +104,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           </h1>
           <div className="cap-cluster" data-gap="3">
             <ButtonLink to="/reads">Find a read</ButtonLink>
-            <ButtonLink to="/clubs/new" variant="primary">
-              Start a club
-            </ButtonLink>
+            <ButtonLink to="/clubs/new">Start a club</ButtonLink>
           </div>
         </div>
 
@@ -126,24 +127,44 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
 
         <ForYouLists forYou={forYou} what="Clubs" row={(club) => <ClubRow club={club} />} />
 
-        <section className="cap-stack" data-gap="5">
+        {/* With no club listed there is nothing to search or to head: the page's own button starts the first one. */}
+        {listed.length > 0 || narrowed ? (
+          <section className="cap-stack" data-gap="5">
+            {signedIn ? (
+              <h2 className="fx-head" data-size="block">
+                Open to join
+              </h2>
+            ) : null}
+            {listed.length > FIND_FROM || narrowed ? (
+              <Finder path="/clubs" label="Search book clubs" found={found} />
+            ) : null}
+            {listed.length === 0 ? (
+              <p
+                className="cap-text"
+                data-size="small"
+                data-tone="dim"
+                data-face="ui"
+                role="status"
+              >
+                No club matches. Try other words or another genre.
+              </p>
+            ) : (
+              <div className="fx-clubs-grid">
+                {listed.map((club, i) => (
+                  <ClubRow key={club.id} club={club} position={signedIn ? undefined : i} />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        <section className="fx-block fx-fox fx-club-start">
           <h2 className="fx-head" data-size="block">
-            Open to join
+            Start a club with your friends
           </h2>
-          <Finder path="/clubs" label="Search book clubs" found={found} />
-          {listed.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {narrowed
-                ? "No club matches. Try other words or another genre."
-                : "No clubs are listed yet."}
-            </p>
-          ) : (
-            <div className="fx-clubs-grid">
-              {listed.map((club, i) => (
-                <ClubRow key={club.id} club={club} position={signedIn ? undefined : i} />
-              ))}
-            </div>
-          )}
+          <ButtonLink to="/clubs/new" variant="primary">
+            Start a club
+          </ButtonLink>
         </section>
 
         {closed.length > 0 ? (

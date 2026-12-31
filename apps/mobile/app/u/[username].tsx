@@ -28,7 +28,8 @@ export default function ProfileScreen() {
   const leave = useLeave();
   const { username } = useLocalSearchParams<{ username: string }>();
   const query = useProfilePage(username ?? "");
-  const page = query.data;
+  // A profile that is gone or has blocked the reader answers not found, whatever copy is still held.
+  const page = isNotFound(query.error) ? undefined : query.data;
 
   return (
     <Screen>
@@ -122,9 +123,10 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                 <Pill
                   label={page.viewerHasAsCloseFriend ? "Close friend" : "Add to close friends"}
                   active={page.viewerHasAsCloseFriend}
-                  onPress={() =>
-                    closeFriend.fire({ userId: profile.id, on: !page.viewerHasAsCloseFriend })
-                  }
+                  onPress={() => {
+                    if (!closeFriend.pending)
+                      closeFriend.fire({ userId: profile.id, on: !page.viewerHasAsCloseFriend });
+                  }}
                 />
               ) : null}
             </View>

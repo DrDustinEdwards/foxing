@@ -1,5 +1,6 @@
 import { clubChanges, clubDraft, clubInputFrom, newClubFrom } from "@foxing/client/club-form";
 import {
+  meetingChanges,
   meetingDraft,
   meetingFieldsFrom,
   type PollDraft,
@@ -65,6 +66,14 @@ describe("meetings", () => {
 
   it("refuses a meeting without a date in words, not with a throw", () => {
     expect(meetingFieldsFrom({ ...meetingDraft(), title: "Tea" })).toBe("Give the date and time.");
+  });
+
+  it("leaves what a meeting discusses alone in an edit saved before the reads arrived", () => {
+    const fields = meetingFieldsFrom({ ...meetingDraft(), title: "Tea", startsAt: HOUR });
+    if (typeof fields === "string") throw new Error(fields);
+    expect(meetingChanges(fields, true)).toBe(fields);
+    for (const key of ["discussesReadId", "fromChapterId", "toChapterId"])
+      expect(meetingChanges(fields, false)).not.toHaveProperty(key);
   });
 });
 

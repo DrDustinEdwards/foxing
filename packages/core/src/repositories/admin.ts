@@ -1,7 +1,7 @@
 // Admin data access for the operator surfaces: dashboard, audit, users. Catalog, journal and announcement surfaces live in their own
 // modules, re-exported below so adminRepo stays one namespace. Reads run in-process from loaders; writes are called by the
 // /api/v1/admin routes, each audit-logged at the route layer.
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { type Db, likeContains } from "../db";
 import { type AdminSettings, isAdminEmail } from "@dustinedwards/site-runtime/access";
@@ -10,6 +10,7 @@ import {
   annotations,
   bookOfTheMonth,
   books,
+  buyClicks,
   clubMembers,
   clubs,
   diaryEntries,
@@ -30,6 +31,19 @@ async function countWhere(db: Db, table: SQLiteTable, where?: SQL): Promise<numb
   return row?.n ?? 0;
 }
 
+const utcDay = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+/** One more press of a shop's button today. */
+export async function countBuyClick(db: Db, retailer: "bookshop" | "amazon"): Promise<void> {
+  await db
+    .insert(buyClicks)
+    .values({ day: utcDay(Date.now()), retailer, clicks: 1 })
+    .onConflictDoUpdate({
+      target: [buyClicks.day, buyClicks.retailer],
+      set: { clicks: sql`${buyClicks.clicks} + 1` },
+    });
+}
+
 export type AdminStats = {
   totalUsers: number;
   plusUsers: number;
@@ -39,6 +53,8 @@ export type AdminStats = {
   totalClubs: number;
   publishedJournal: number;
   publishedBotm: number;
+  /** Presses of the shop buttons over the last 30 days. */
+  shopClicks: { bookshop: number; amazon: number };
   recentSignups: Array<{ id: string; username: string; createdAt: Date; tier: string }>;
 };
 
@@ -53,9 +69,14 @@ export async function getAdminStats(db: Db): Promise<AdminStats> {
       countWhere(db, clubs, and(isBookClub, isNull(clubs.deletedAt))),
     ]);
 
-  const [publishedJournal, publishedBotm, recentSignups] = await Promise.all([
+  const [publishedJournal, publishedBotm, clicks, recentSignups] = await Promise.all([
     countWhere(db, journalPosts, eq(journalPosts.isPublished, true)),
     countWhere(db, bookOfTheMonth, eq(bookOfTheMonth.isPublished, true)),
+    db
+      .select({ retailer: buyClicks.retailer, n: sql<number>`sum(${buyClicks.clicks})` })
+      .from(buyClicks)
+      .where(gt(buyClicks.day, utcDay(Date.now() - 30 * 86_400_000)))
+      .groupBy(buyClicks.retailer),
     db
       .select({
         id: profiles.id,
@@ -77,6 +98,11 @@ export async function getAdminStats(db: Db): Promise<AdminStats> {
     totalClubs,
     publishedJournal,
     publishedBotm,
+    shopClicks: {
+      bookshop: 0,
+      amazon: 0,
+      ...Object.fromEntries(clicks.map((c) => [c.retailer, c.n])),
+    },
     recentSignups,
   };
 }

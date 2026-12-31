@@ -5,15 +5,20 @@ import { CONNECTION_LABELS, type ConnectionApp } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
+import { redirect, useRevalidator } from "react-router";
 import { CopyButton } from "~/components/copy-button";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
+import { isFreshSession } from "~/lib/auth.server";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
+import { signInFrom } from "~/lib/sign-in-path";
 import type { Route } from "./+types/connect";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await requireProfile(context, request);
+  const { env } = await requireProfile(context, request);
+  // A key outlives this sign-in, so making one needs a sign-in from the last 10 minutes.
+  if (!(await isFreshSession(request, env))) throw redirect(signInFrom(request));
   return null;
 }
 
@@ -26,6 +31,7 @@ const NAME = CONNECTION_LABELS[APP];
 
 export default function Connect() {
   const start = useStartConnection();
+  const { revalidate } = useRevalidator();
   const hydrated = useHydrated();
   const [key, setKey] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -33,6 +39,8 @@ export default function Connect() {
   async function make() {
     const made = await start.run({ app: APP });
     if (made) setKey(made.key);
+    // Open past the 10 minutes: the loader sends them to sign in and back.
+    else await revalidate();
   }
 
   return (
@@ -66,8 +74,9 @@ export default function Connect() {
         ) : (
           <>
             <p className="cap-text">
-              Foxing Reader on {NAME} can keep your page, your shelves, your stars, and your notes
-              in your Foxing account, so they are the same wherever you read.
+              <Link to="/foxing-reader">Foxing Reader</Link> on {NAME} can keep your page, your
+              shelves, your stars, and your notes in your Foxing account, so they are the same
+              wherever you read.
             </p>
             <ul className="cap-stack" data-gap="2">
               <li>

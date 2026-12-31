@@ -10,6 +10,11 @@ export function requireSession(c: Context<Env>): SessionUser {
   return session;
 }
 
+/** Taking an account's data out, handing out a key to it, and deleting it need a sign-in from the last 10 minutes. */
+export async function requireFresh(c: Context<Env>, what: string): Promise<void> {
+  if (!(await c.get("isFresh")(c.req.raw, c.env))) throw errors.notFresh(what);
+}
+
 const NOT_YET = {
   money: "Payments between readers are not open on Foxing yet.",
   writers: "Writers' pages are not open on Foxing yet.",

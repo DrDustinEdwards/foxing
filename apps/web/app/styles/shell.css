@@ -21,8 +21,8 @@
   display: none;
 }
 .cap-site-header-cta {
-  --header-cta: var(--on);
-  --header-cta-fg: var(--surface);
+  --header-cta: var(--primary);
+  --header-cta-fg: var(--primary-fg);
   font-weight: var(--weight-bold);
 }
 /* Seven centered links meet the tools on a narrow tablet: draw them closer there. */
@@ -65,11 +65,33 @@
   }
 }
 
+/* The wordmark is the design system's drawing, never typed: ink letters on a light ground, light ones
+   on a dark ground, all white on the fox field. Its box is 680 by 242, the baseline 47 above the foot. */
 .fx-wordmark {
-  font-family: var(--display);
-  font-size: var(--title-3);
-  font-weight: 900;
-  line-height: var(--leading-tight);
+  display: inline-block;
+
+  & > img {
+    display: block;
+    inline-size: auto;
+    block-size: var(--fx-wordmark-h, 2.5rem);
+  }
+  & > img[data-theme-only="dark"] {
+    display: none;
+  }
+}
+:root[data-theme="dark"] .fx-wordmark > img[data-theme-only] {
+  display: none;
+  &[data-theme-only="dark"] {
+    display: block;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fx-wordmark > img[data-theme-only] {
+    display: none;
+    &[data-theme-only="dark"] {
+      display: block;
+    }
+  }
 }
 
 .fx-panel {
@@ -205,7 +227,7 @@
 
 .fx-footer {
   margin-block-start: var(--space-10);
-  background: var(--surface);
+  background: var(--sunken);
 }
 .fx-footer-cols {
   display: grid;
@@ -225,7 +247,9 @@
   }
 }
 .fx-footer-motto {
+  font-size: var(--fs-h3);
   font-weight: var(--weight-heavy);
+  letter-spacing: -0.02em;
   color: var(--text);
 }
 .fx-footer-link {
@@ -244,12 +268,9 @@
   flex-direction: column;
   gap: var(--space-4);
   padding-block-end: var(--space-6);
-  font-size: var(--fs-small);
-  color: var(--dim);
-}
-.fx-footer-giant {
-  font-size: clamp(5rem, 1rem + 22vw, 20rem);
-  line-height: 0.85;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-wrap: balance;
 }
 
 .cap-cmd {

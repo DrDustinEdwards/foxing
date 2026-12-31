@@ -1,5 +1,5 @@
 // The share-card frame, font, and route answer the OG image routes share (site-runtime's shareCardResponse); each route builds its own card HTML.
-import archivo from "capsomer/fonts/archivo-latin-wdth-normal.woff2?inline";
+import bricolage from "capsomer/fonts/bricolage-grotesque-latin-wght-normal.woff2?inline";
 import { fromBase64 } from "@dustinedwards/site-runtime/encoding";
 import { shareCardResponse } from "@dustinedwards/site-runtime/share-card";
 import { drawShareCard } from "@dustinedwards/site-runtime/share-card-draw";
@@ -9,15 +9,15 @@ import { FOX, FOX_MARK, GROUND } from "~/lib/brand";
 import { OG_CACHE_ORIGIN } from "~/lib/origins";
 
 /** Raise it when a card's look changes, so none drawn before is served. */
-const VERSION = 8;
+const VERSION = 9;
 
 /** The site's light colors (Capsomer's Foxing layer): the card renderer reads no CSS variables. */
 const INK = "#1b1b1d";
 export const CARD_MUTED = "#4a4a4f";
 
-/** A headline in the site's face: heavy, narrow capitals. */
+/** A headline in the site's face: ExtraBold, sentence case, set tight. */
 export const headline = (text: string, size: number): string =>
-  `<div style="display:flex;font-size:${size}px;font-weight:800;font-stretch:62%;text-transform:uppercase;color:${INK};line-height:1;">${text}</div>`;
+  `<div style="display:flex;font-size:${size}px;font-weight:800;letter-spacing:-0.028em;color:${INK};line-height:1.04;">${text}</div>`;
 
 /** The Foxing mark (the site's icon.svg) beside a label: the head of every card. Takumi draws inline SVG. */
 function header(label: string): string {
@@ -38,15 +38,17 @@ export const cardFrame = (
   body: string,
   { label = "Foxing", foot = "foxing.app", side = "" } = {},
 ): string =>
-  `<div style="display:flex;width:100%;height:100%;background:${GROUND};font-family:'Archivo';padding:72px;box-sizing:border-box;">` +
+  `<div style="display:flex;width:100%;height:100%;background:${GROUND};font-family:'Bricolage Grotesque';padding:72px;box-sizing:border-box;">` +
   `<div style="display:flex;flex-direction:column;justify-content:space-between;flex:1;${side && "padding-right:56px;"}">` +
   header(label) +
   `<div style="display:flex;flex-direction:column;">${body}</div>` +
   `<div style="display:flex;font-size:26px;font-weight:600;color:${FOX};">${foot}</div>` +
   `</div>${side}</div>`;
 
-/** Archivo with its width axis, so one file draws both the headlines and the words under them. */
-const FONTS = [{ name: "Archivo", data: fromBase64(archivo.slice(archivo.indexOf(",") + 1)) }];
+/** Bricolage Grotesque with its weight axis, so one file draws both the headlines and the words under them. */
+const FONTS = [
+  { name: "Bricolage Grotesque", data: fromBase64(bricolage.slice(bricolage.indexOf(",") + 1)) },
+];
 
 /** The card at `path`, as `drawnFrom` has it, from the edge cache, else drawn from `build`'s HTML; a card that cannot be drawn is a 503 with Retry-After. */
 export async function ogCard(

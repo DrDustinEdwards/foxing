@@ -109,7 +109,7 @@ export default function ChapterScreen() {
                   <View style={{ marginTop: 16 }}>
                     <Button
                       label="Read the chapter"
-                      onPress={() => router.push(readerPath(read.book.id, chapter, later))}
+                      onPress={() => router.push(readerPath(read.book.id, read.id, chapter, later))}
                     />
                   </View>
                 )}

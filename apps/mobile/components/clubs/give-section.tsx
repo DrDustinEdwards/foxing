@@ -55,13 +55,14 @@ export function GiveSection({
   /** The leader approves each member, so a seat is not given but asked for. */
   memberApproval: boolean;
 }) {
-  const bought = useGifts(readId, !!price);
+  // Asked for with or without a price now: a gift bought while there was one still has its link.
+  const bought = useGifts(readId);
   const gifts = bought.data ?? [];
   const cents = memberApproval ? null : appCents(price);
   if (!storeSells && gifts.length === 0 && !bought.error) return null;
   return (
     <View style={{ gap: 10, marginTop: 24 }}>
-      <Title size={32}>Give</Title>
+      <Title size={24}>Give</Title>
       {cents !== null && price ? (
         <Pay
           path={`/reads/${readId}/gift`}

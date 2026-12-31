@@ -33,6 +33,20 @@ export async function createPost(
 ): Promise<{ post: W.ReadPostItem } & Told> {
   const { thread, write, gate } = await openThread(db, actor.userId, threadId);
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
+  const told = {
+    readId: thread.clubId,
+    live: { t: "post" as const, threadId: thread.id, chapterId: thread.chapterId },
+  };
+  // Sent again because the answer was lost: the post already made is the answer, and nobody is told twice.
+  const sentBefore = async () => {
+    const made = input.id ? await clubsRepo.getPostById(db, input.id) : null;
+    if (!made) return null;
+    if (made.authorId !== actor.userId || made.threadId !== thread.id)
+      throw domainErrors.validation("That post could not be sent.");
+    return { post: (await postItems(db, actor.userId, [made]))[0], ...told };
+  };
+  const earlier = await sentBefore();
+  if (earlier) return earlier;
   const imageAlt = (input.imageKey && input.imageAlt) || null;
   assertAllowed(input.content, imageAlt);
   const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
@@ -47,10 +61,14 @@ export async function createPost(
   const hold = await screen(db, actor, input.content, imageAlt);
   const post = await clubsRepo
     .createPost(db, thread.id, actor.userId, { ...input, imageAlt, heldAt: hold?.at })
-    .catch((err) => {
+    .catch(async (err) => {
+      if (!isUniqueViolation(err)) throw err;
+      // Sent again while the first was still on its way.
+      if (await sentBefore()) return null;
       // Two posts sent at once with one picture: the first has it.
-      throw isUniqueViolation(err) ? photoRefused() : err;
+      throw input.imageKey ? photoRefused() : err;
     });
+  if (!post) return (await sentBefore())!;
   await queueHeld(db, actor.userId, hold, {
     type: "club_post",
     id: post.id,
@@ -72,8 +90,7 @@ export async function createPost(
   if (!hold && !thread.heldAt) await tellOf(db, actor, thread, gate, input.content, notify);
   return {
     post: (await postItems(db, actor.userId, [post]))[0],
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
+    ...told,
   };
 }
 

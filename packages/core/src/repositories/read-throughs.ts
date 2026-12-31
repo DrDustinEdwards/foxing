@@ -22,6 +22,28 @@ export async function openTripPct(db: Db, userId: string, bookId: string): Promi
   return open?.pct ?? null;
 }
 
+/** For the batch that has just saved a place on the shelf at `now`: the open trip comes to it too, unless that save was refused. */
+export const moveOpenTrip = (
+  db: Db,
+  userId: string,
+  bookId: string,
+  now: Date,
+  progressPct: number,
+) =>
+  db
+    .update(readThroughs)
+    .set({ progressPct })
+    .where(
+      and(
+        eq(readThroughs.userId, userId),
+        eq(readThroughs.bookId, bookId),
+        isNull(readThroughs.finishedAt),
+        sql`EXISTS (SELECT 1 FROM user_books b WHERE b.user_id = ${userId} AND b.book_id = ${bookId}
+          AND b.status = 'reading' AND b.updated_at = ${now.getTime()} AND b.progress_pct = ${progressPct})`,
+      ),
+    )
+    .returning({ id: readThroughs.id });
+
 /** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none; the rest only take back a slip. */
 export async function recordReadThrough(
   db: Db,

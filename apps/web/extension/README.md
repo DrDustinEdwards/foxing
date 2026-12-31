@@ -1,6 +1,6 @@
-# Foxing for Chrome
+# Foxing for Chrome and Firefox
 
-The Chrome extension: a reader's own EPUB and Kindle books in Foxing's reader, kept on their computer; tags on store pages; and books, quotes, and Kindle highlights sent to their Foxing shelf, book club, and commonplace book. `CHROMEWEBSTORE.md` is the store listing.
+The browser extension: a reader's own EPUB and Kindle books in Foxing's reader, kept on their computer; tags on store pages; and books, quotes, and Kindle highlights sent to their Foxing shelf, book club, and commonplace book. `CHROMEWEBSTORE.md` is the store listing, with what differs for Firefox.
 
 It is part of the web app, not a workspace of its own: it mounts the site's reader (`app/components/reader`) and uses `@foxing/client`, `@foxing/core`, and Capsomer as the site does.
 
@@ -8,6 +8,7 @@ It is part of the web app, not a workspace of its own: it mounts the site's read
 
 - `npm run build:extension -w web` builds the store package into `extension/dist`.
 - `npm run build:extension -w web -- --site http://localhost:5173` builds one that takes a local Foxing for foxing.app, with a fixed development id.
+- `npm run build:extension -w web -- --firefox` builds Firefox's into `extension/dist-firefox`, with the manifest changed in `scripts/build-extension.mjs`. Load it at `about:debugging#/runtime/this-firefox`. With `--site`, give an address with no port: Firefox allows no page by its port, and the requests then go without the reader's sign-in.
 - In Chrome, open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and pick `extension/dist`.
 
 ## The parts

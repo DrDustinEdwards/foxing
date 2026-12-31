@@ -1,7 +1,7 @@
 import { connectionsDomain, startConnectionInput } from "@foxing/core";
 import { Hono } from "hono";
 import { errors } from "../error";
-import { parseJson, requireSession } from "../http";
+import { parseJson, requireFresh, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -10,6 +10,7 @@ export const connectionRoutes = new Hono<Env>();
 connectionRoutes.post("/connections", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.get("profile")) throw errors.forbidden("Complete your profile to connect an app.");
+  await requireFresh(c, "connect an app");
   const { app } = await parseJson(c, startConnectionInput);
   return c.json(await connectionsDomain.startConnection(c.get("db"), session.id, app), 201);
 });

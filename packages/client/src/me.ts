@@ -116,9 +116,11 @@ export function useEndConnection() {
 
 export function useSetVisibility() {
   const api = useApi();
-  return useWrite<Required<W.MyProfile["visibility"]>>({
-    write: (prefs) => api.patch("/me/visibility", prefs),
-    optimistic: (visibility) => [patchMe((p) => ({ ...p, visibility }))],
+  return useWrite<Partial<W.MyProfile["visibility"]>>({
+    write: (change) => api.patch("/me/visibility", change),
+    optimistic: (change) => [
+      patchMe((p) => ({ ...p, visibility: { ...p.visibility, ...change } })),
+    ],
     invalidates: () => [keys.me, keys.profiles],
   });
 }
@@ -202,6 +204,8 @@ export function useAccountClubs() {
   const api = useApi();
   return useQuery({
     queryKey: keys.accountClubs,
+    // Asked afresh each time: who can take a club over is chosen from this list.
+    refetchOnMount: "always",
     queryFn: () => api.get<{ clubs: W.ClubHandover[] }>("/account/clubs").then((r) => r.clubs),
   });
 }

@@ -9,10 +9,12 @@ import {
 } from "@readium/navigator";
 import type { HighlightColor } from "@foxing/core";
 import { chapterTitleCss } from "@foxing/core/chapter-title-style";
-import literataItalic from "capsomer/fonts/literata-latin-wght-italic.woff2?url";
-import literataNormal from "capsomer/fonts/literata-latin-wght-normal.woff2?url";
+import serifCoreItalic from "capsomer/fonts/source-serif-4-latin-core-italic.woff2?url";
+import serifCoreNormal from "capsomer/fonts/source-serif-4-latin-core-normal.woff2?url";
+import serifRestItalic from "capsomer/fonts/source-serif-4-latin-rest-italic.woff2?url";
+import serifRestNormal from "capsomer/fonts/source-serif-4-latin-rest-normal.woff2?url";
 import { allowDocumentParsing } from "@dustinedwards/site-runtime/trusted-types";
-import { drawingRule, literataRule } from "./book-font";
+import { bookFaceRule, drawingRule } from "./book-font";
 import {
   nonceReadiumInjectables,
   dropReadiumScripts,
@@ -329,9 +331,10 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   // the reader twice in development, and a book change overlaps the old teardown), so each gets an element of its own inside it.
   const host = container.appendChild(document.createElement("div"));
   host.style.cssText = "width:100%;height:100%";
-  const literata = {
-    normal: new URL(literataNormal, location.origin).href,
-    italic: new URL(literataItalic, location.origin).href,
+  const here = (file: string) => new URL(file, location.origin).href;
+  const bookFace = {
+    core: { normal: here(serifCoreNormal), italic: here(serifCoreItalic) },
+    rest: { normal: here(serifRestNormal), italic: here(serifRestItalic) },
   };
   const nav = new EpubNavigator(host, pub, navListeners, positions, initial, {
     preferences: initialEpubPreferences(settings),
@@ -339,12 +342,12 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     injectables: {
       rules: [
         ...(files ? [] : [readerFramePolicy(pageNonce())]),
-        literataRule(literata, manifest.metadata.languages?.[0] ?? ""),
+        bookFaceRule(bookFace, manifest.metadata.languages?.[0] ?? ""),
         drawingRule(READING_CANVAS.dark.bg),
         ...(opts.drawTitles ? chapterTitleRules(manifest.toc?.items ?? []) : []),
       ],
-      // The policy Readium writes into each page allows the book's own folder and what is listed here: these two files, no more.
-      allowedDomains: Object.values(literata),
+      // The policy Readium writes into each page allows the book's own folder and what is listed here: these four files, no more.
+      allowedDomains: [...Object.values(bookFace.core), ...Object.values(bookFace.rest)],
     },
   });
   if (files) await dropReadiumScripts(nav);

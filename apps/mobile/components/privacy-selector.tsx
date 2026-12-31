@@ -11,6 +11,8 @@ interface PrivacySelectorProps {
   onChange: (next: PrivacyTier) => void;
   /** The read the reader holds a seat in for this book; without one a note cannot be shared with a read. */
   readId?: string | null;
+  /** That read's name, shown in place of "My read" where it is known: a reader can be in several. */
+  readName?: string;
   dense?: boolean;
 }
 
@@ -25,7 +27,13 @@ const OPTIONS: Array<{
   { id: "private", label: "Private", Icon: Lock },
 ];
 
-export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelectorProps) {
+export function PrivacySelector({
+  value,
+  onChange,
+  readId,
+  readName,
+  dense,
+}: PrivacySelectorProps) {
   const colors = useColors();
   const padX = dense ? 10 : 14;
   const fontSize = dense ? 12 : 13;
@@ -56,7 +64,9 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
             }}
           >
             <o.Icon color={color} size={dense ? 13 : 14} />
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize, color }}>{o.label}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: Fonts.uiMedium, fontSize, color }}>
+              {(o.id === "read" && readName) || o.label}
+            </Text>
           </Pressable>
         );
       })}

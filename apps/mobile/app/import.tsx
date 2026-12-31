@@ -10,6 +10,10 @@ import { View } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";
 import { Choice, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
+import { readerId } from "@/lib/api";
+
+/** An export of thousands of books is a few MB; the whole file is read into memory. */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Shelves, finish dates, ratings, and reviews from a Goodreads or StoryGraph file. */
 export default function ImportScreen() {
@@ -27,13 +31,17 @@ export default function ImportScreen() {
     setProblem(null);
     setSaid([]);
     setStopped(false);
+    const reader = readerId();
     let rows: ReturnType<typeof readShelfFile>;
     try {
       // Any file can be picked: phones disagree on what type a .csv is, and what is in it is checked here.
       const pick = await DocumentPicker.getDocumentAsync();
       const uri = pick.canceled ? null : pick.assets[0]?.uri;
       if (!uri) return;
-      rows = readShelfFile(await new File(uri).text());
+      const file = new File(uri);
+      if (file.size > MAX_FILE_BYTES)
+        return setProblem("That file is over 10 MB, too big for a Goodreads or StoryGraph export.");
+      rows = readShelfFile(await file.text());
     } catch {
       return setProblem("That file could not be opened. Choose it again.");
     }
@@ -46,6 +54,7 @@ export default function ImportScreen() {
       rows,
       (done, total) => setProgress({ done, total }),
       clubId || undefined,
+      () => readerId() === reader,
     );
     setProgress(null);
     setProblem(sent.error);

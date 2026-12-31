@@ -8,6 +8,8 @@ const light = {
   brandText: "#9A3F16",
   /** The whole screen of a payoff. In the dark it is deeper than the button, since that much bright fox glares at night. */
   field: "#B04A1C",
+  /** The bookmark ribbon on the fox field. */
+  fieldDeep: "#8A3512",
 
   /** A dark block with textOnDark on it: a club, the next meeting. */
   blockDark: "#1B1B1D",
@@ -16,7 +18,7 @@ const light = {
   whiteFill: "#FFFFFF",
   /** A quiet button on a dark block. */
   fillOnDark: "rgba(243,243,241,0.14)",
-  bgBase: "#E8E8E6",
+  bgBase: "#EEEEEC",
   bgSurface: "#FFFFFF",
   /** Under a second button, a chip, or a note: it shows on the gray ground and on a white block alike. */
   fill: "rgba(27,27,29,0.09)",
@@ -67,6 +69,7 @@ const dark = {
   brandUi: "#E07840",
   brandText: "#EC8A52",
   field: "#9A3F16",
+  fieldDeep: "#7A3010",
 
   blockDark: "#38383B",
   inkFill: "#1B1B1D",

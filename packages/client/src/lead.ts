@@ -392,7 +392,10 @@ export const ENDING_LABELS: Record<ReadEnding, string> = {
 
 /** What goes back to `who`, as the server just counted it; nothing is said where nobody paid. */
 function refundLines(due: RefundsDue | null, who: "They" | "Its readers"): string[] {
-  if (!due) return ["Anyone who paid is refunded what Foxing's terms say they are owed."];
+  if (!due)
+    return [
+      "The refunds could not be counted just now. Anyone who paid is refunded what Foxing's terms say they are owed.",
+    ];
   if (due.cents === null) return [];
   const { cents, inApp } = due;
   return [

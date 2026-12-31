@@ -9,6 +9,7 @@ import { bodyChapters, chapterAt } from "@/lib/chapters";
 export function useReaderChapter(
   id: string,
   bookId: string,
+  readId: string | null,
   place: { href: string },
   spot: string | null,
 ) {
@@ -40,7 +41,10 @@ export function useReaderChapter(
         keys.chapters(bookId),
         (d) => d && { ...d, finished: [...new Set([...(d.finished ?? []), chapterId])] },
       );
-      router.replace(`/finished?id=${id}&chapter=${encodeURIComponent(chapterId)}`);
+      router.replace({
+        pathname: "/finished",
+        params: { id, chapter: chapterId, ...(readId && { read: readId }) },
+      });
     },
   };
 }

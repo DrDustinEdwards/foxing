@@ -13,7 +13,7 @@ import { openTripPct } from "../repositories/read-throughs";
 import { DAY_MS } from "../time";
 import { domainErrors } from "./errors";
 import { knownZone } from "./push";
-import { chapterStart, recordPlace } from "./reader-chapters";
+import { chapterStart, fromSavedPlace, recordPlace } from "./reader-chapters";
 import { isPublicPref } from "./visibility";
 
 /** The events a change of shelf from `before` writes; a reader who keeps their progress private is not announced. The sync path calls
@@ -72,8 +72,10 @@ export async function logProgress(
   db: Db,
   actor: EventActor,
   bookId: string,
-  { page, percent, minutes, chapterId, ...copy }: LogProgressInput,
+  { page, percent, minutes, chapterId, back, ...copy }: LogProgressInput,
   bucket?: R2Bucket,
+  /** A connected app may hold an older place than the reader's own: it goes back only when they said so. */
+  fromApp = false,
 ): Promise<void> {
   const { userId } = actor;
   const [book, shelved] = await Promise.all([
@@ -103,25 +105,39 @@ export async function logProgress(
     );
   if (at !== undefined && at > of!)
     throw domainErrors.validation("That is past the end of the book.");
-  if (Object.keys(copy).length) await libraryRepo.setCopy(db, shelved.id, copy);
   const pct = reached ? reached.pct : at === undefined ? percent : (at / of!) * 100;
-  if (pct === undefined) return;
+  if (pct === undefined) {
+    if (Object.keys(copy).length) await libraryRepo.setCopy(db, shelved.id, copy);
+    return;
+  }
 
   // While a book is being read, its open trip knows how far this reading has come: a book read again starts from nothing,
   // whatever the shelf last said.
   const trip = shelved.status === "reading" ? await openTripPct(db, userId, bookId) : null;
   const before = trip ?? shelved.progressPct;
+  // In a book read again from its start, the saved position is still the last reading's.
+  const byChapter =
+    reached && before === shelved.progressPct
+      ? await fromSavedPlace(db, userId, bookId, reached.chapter)
+      : null;
+  const moved = byChapter ?? pct - before;
+  if (fromApp && !back && moved < 0)
+    throw domainErrors.conflict(
+      `The reader is further on: ${Math.round(before)}% of this book. Send "back": true only if they said they went back.`,
+    );
   const place = { bookId, locator: reached?.locator ?? null, progressPct: pct };
-  const row = await libraryRepo.upsertProgress(db, userId, place);
+  const from = fromApp ? shelved : undefined;
+  const row = await libraryRepo.upsertProgress(db, userId, place, { copy, from });
+  if (!row) throw domainErrors.conflict("Their place just moved. Read the book again first.");
   if (reached) await recordPlace(db, userId, book, reached.locator, new Date(), bucket);
   // Going back is a correction, not reading. Forward with no page count is still a day read: the session has no pages.
-  if (pct > before) {
+  if (moved > 0) {
     const pageAt = (p: number) => (pages ? Math.round((p / 100) * pages) : 0);
     await recordReadingSession(db, {
       userId,
       bookId,
       startedAt: new Date(),
-      pagesRead: pageAt(pct) - pageAt(before),
+      pagesRead: Math.max(0, pageAt(pct) - pageAt(before)),
     });
   }
   if (pct >= 100 && row.status !== "finished")

@@ -36,7 +36,7 @@ test("sentences: every line is read, whatever ends it", () => {
 
 test("the sentence on the page is the one that far into the chapter", () => {
   const sentences = ["aaaaa", "bbbbb", "cccccccccc"];
-  expect([0, 0.3, 0.6, 1].map((p) => sentenceAt(sentences, p))).toEqual([0, 1, 2, 0]);
+  expect([0, 0.3, 0.6, 1].map((p) => sentenceAt(sentences, p))).toEqual([0, 1, 2, 2]);
   expect(sentenceAt([], 0.5)).toBe(0);
 });
 
@@ -73,7 +73,8 @@ test("a line the chapter repeats is another passage; the same words at another t
     });
   expect(samePassage(note(0.1, "No, "), note(0.12, "No, "))).toBe(true);
   expect(samePassage(note(0.1, "No, "), note(0.1, "Yes, "))).toBe(false);
-  expect(samePassage(note(0.1), note(0.4, "No, "))).toBe(true);
+  expect(samePassage(note(0.1), note(0.15, "No, "))).toBe(true);
+  expect(samePassage(note(0.1), note(0.4, "No, "))).toBe(false);
 });
 
 test("a jump lands on the nearest position", () => {

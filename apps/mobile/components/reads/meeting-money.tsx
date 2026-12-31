@@ -106,14 +106,20 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
     const reread = () => void queries.invalidateQueries({ queryKey: keys.reads });
     // Android answers as soon as the browser opens, so there the page is read again when the reader comes back from it;
     // iOS answers when its browser closes, and needs no listener left behind.
-    if (Platform.OS === "android") {
-      const back = AppState.addEventListener("change", (state) => {
-        if (state !== "active") return;
-        back.remove();
-        reread();
-      });
+    const back =
+      Platform.OS === "android"
+        ? AppState.addEventListener("change", (state) => {
+            if (state !== "active") return;
+            back!.remove();
+            reread();
+          })
+        : null;
+    try {
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      back?.remove();
+      return setCardProblem("The payment page did not open. Try again.");
     }
-    await WebBrowser.openBrowserAsync(url);
     if (Platform.OS === "ios") reread();
   }
 

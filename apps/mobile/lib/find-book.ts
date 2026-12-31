@@ -10,11 +10,11 @@ const norm = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** The catalog's book of this title, else one whose title goes on after it, by an author of this surname when one is known; or null. */
-export async function findCatalogBook(
+/** The catalog's books of this title, else those whose title goes on after it, by an author of this surname when one is known. */
+export async function findCatalogBooks(
   rawTitle: string,
   author: string | null,
-): Promise<W.BookCard | null> {
+): Promise<W.BookCard[]> {
   // Goodreads titles carry the series in brackets: "Dune (Dune, #1)".
   const title = norm(rawTitle.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ""));
   const surname =
@@ -22,17 +22,14 @@ export async function findCatalogBook(
       .split(" ")
       .pop() ?? "";
   // A title of punctuation alone would match any book by that surname.
-  if (!title) return null;
+  if (!title) return [];
   const page = await api.get<W.SearchPage>(
     `/search?q=${encodeURIComponent(`${title} ${surname}`.trim())}`,
   );
   const theirs = page.books.filter((b) => !surname || norm(b.author).split(" ").includes(surname));
-  return (
-    theirs.find((b) => norm(b.title) === title) ??
-    // The catalog's title may carry a subtitle.
-    theirs.find((b) => norm(b.title.split(/[:;(]/)[0]!) === title) ??
-    null
-  );
+  const same = theirs.filter((b) => norm(b.title) === title);
+  // The catalog's title may carry a subtitle.
+  return same.length > 0 ? same : theirs.filter((b) => norm(b.title.split(/[:;(]/)[0]!) === title);
 }
 
 /** The title a shop's or a book site's link to one book spells out; null when it names none. */

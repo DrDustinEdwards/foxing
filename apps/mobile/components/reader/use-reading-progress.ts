@@ -30,6 +30,8 @@ export function useReadingProgress({
   // The last page the reader stayed on, which is the place to save; null until they leave the page the book opened at.
   const pageRef = useRef<Page | null>(null);
   const savedAtRef = useRef(0);
+  // The last spot queued. An idle reader's is not queued again: a fresh time on it would beat a newer place from another device.
+  const queuedRef = useRef<string | null>(null);
   const tallyRef = useRef(startTally(0));
   // The timers and the cleanup run long after the render that made them, so they save through the latest one's writes.
   const writesRef = useRef(writes);
@@ -41,7 +43,9 @@ export function useReadingProgress({
   const [saveProgress] = useState(() => (): boolean => {
     const progressLocator = decodeLocator(pageRef.current?.spot);
     if (!progressLocator) return false;
-    const { fraction } = pageRef.current!;
+    const { spot, fraction } = pageRef.current!;
+    if (spot === queuedRef.current) return true;
+    queuedRef.current = spot;
     writesRef.current.saveBook({
       progress: progressLocator,
       ...(fraction === null ? {} : { progressPct: Math.round(fraction * 1000) / 10 }),

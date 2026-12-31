@@ -165,7 +165,7 @@ export default function ProfileScreen() {
                   style={{ gap: 14 }}
                 >
                   <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
-                    <Title size={32} accessibilityRole="text">
+                    <Title size={24} accessibilityRole="text">
                       {`Goal: ${goal.goal.target} books`}
                     </Title>
                     <Text

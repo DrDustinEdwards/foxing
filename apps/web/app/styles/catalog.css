@@ -15,6 +15,7 @@
   }
   & > :is(h2, h3) {
     font-family: var(--display);
+    min-block-size: 2lh;
     line-height: var(--leading-snug);
     color: var(--text);
   }
@@ -54,6 +55,15 @@ a:hover > .fx-book > :is(h2, h3) {
   overflow: hidden;
   border-radius: var(--radius-m);
   background-color: var(--sunken);
+  /* A book or a club with no picture wears the fox field, its title in white. */
+  &:has(> .cover-img-fallback) {
+    --text: #ffffff;
+    background-color: var(--fx-fox);
+  }
+}
+/* A dark cover keeps its edge on a dark page. */
+:root[data-theme="dark"] .cover-img {
+  outline: 1px solid #fff2;
 }
 .cover-img-photo {
   inline-size: 100%;
@@ -138,26 +148,74 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
+/* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
+.fx-book-hero {
+  margin-inline: var(--space-4);
+  margin-block-end: var(--space-8);
+  border-radius: var(--radius-xl);
+  padding-block: var(--space-8);
+  @media (min-width: 64rem) {
+    margin-inline: var(--space-6);
+  }
+
+  & .fx-book-detail-by,
+  & .fx-book-detail-by a {
+    color: var(--text);
+  }
+  & .fx-book-hero-go,
+  & .fx-book-hero-track {
+    min-block-size: 3.5rem;
+    margin-block-start: var(--space-4);
+    padding-inline: var(--space-7);
+    font-size: var(--fs-h3);
+    /* On a phone the two actions are one width, stacked. */
+    @media (max-width: 39.99rem) {
+      flex: 1 1 100%;
+    }
+  }
+  /* The second action on the dark field: an outline, so it reads as a button and not as an empty box. */
+  & .fx-book-hero-track {
+    --cap-btn-bg: transparent;
+    --cap-btn-fg: #ffffff;
+    --cap-btn-line: color-mix(in srgb, #ffffff 55%, transparent);
+    border: 1.5px solid var(--cap-btn-line);
+  }
+}
 .fx-book-detail-grid {
   display: grid;
   gap: var(--space-7-5);
   @media (min-width: 64rem) {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    gap: var(--space-10);
   }
 }
+/* What the reader does with the book: first on a phone, the side column on a wide screen. */
 .fx-book-detail-box {
   @media (min-width: 64rem) {
     position: sticky;
     top: var(--space-10);
+    order: 1;
     align-self: flex-start;
   }
 }
-/* The cover beside what the book is, its words sitting on the cover's foot. */
+/* On a phone the cover stands over the title, so a long title has the whole width. */
 .fx-book-detail-head {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-5);
   align-items: end;
+  & > :first-child {
+    max-inline-size: 11rem;
+  }
+  @media (min-width: 40rem) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    & > :first-child {
+      max-inline-size: none;
+    }
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    gap: var(--space-10);
+  }
 }
 .fx-book-detail-by {
   font-size: var(--fs-h3);
@@ -332,14 +390,21 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-book-detail-genres a:hover {
   text-decoration: underline;
 }
+/* A book's own title is set in the book face, as on its cards. */
 .fx-book-detail-head .fx-book-detail-title {
-  font-size: clamp(2.25rem, 1.5rem + 3vw, 3rem);
+  font-family: var(--prose);
+  font-weight: var(--weight-semibold);
+  font-size: clamp(2.25rem, 1rem + 6vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   overflow-wrap: break-word;
+  text-wrap: balance;
 
   &[data-word="long"] {
-    font-size: 2rem;
+    font-size: clamp(2rem, 1rem + 4.5vw, 5.5rem);
   }
   &[data-word="longest"] {
-    font-size: 1.5rem;
+    font-size: clamp(1.5rem, 0.75rem + 3.5vw, 4rem);
   }
 }

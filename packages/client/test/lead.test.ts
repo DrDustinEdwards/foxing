@@ -45,6 +45,7 @@ describe("what a leader is told before a read ends", () => {
     );
     expect(removeWords(false, { cents: 700, inApp: false })[1]).toBe("They get back $7.00.");
     // The amount did not load.
+    expect(removeWords(false, null)[1]).toContain("could not be counted");
     expect(removeWords(false, null)[1]).toContain("what Foxing's terms say");
   });
 });

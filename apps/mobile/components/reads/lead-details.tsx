@@ -37,6 +37,8 @@ function DetailsForm({ page, isLeader }: Props) {
   const { read } = page;
   const update = useUpdateRead();
   const [fields, setFields] = useState(() => fieldsOfRead(read));
+  // What the form was filled with, then what it last saved.
+  const [seeded, setSeeded] = useState(fields);
   const [moveZone, setMoveZone] = useState(false);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,12 +55,13 @@ function DetailsForm({ page, isLeader }: Props) {
     if (wrong) return;
     const about = fields.about.trim() || null;
     const changed: UpdateReadInput = isLeader
-      ? { ...changedFields(fields, read), ...(moveZone && { timezone: zone }) }
-      : about === read.about
+      ? { ...changedFields(fields, seeded), ...(moveZone && { timezone: zone }) }
+      : about === (seeded.about.trim() || null)
         ? {}
         : { about };
     // Nothing changed is already saved.
     if (Object.keys(changed).length === 0 || (await update.run({ readId: read.id, ...changed }))) {
+      setSeeded(fields);
       setMoveZone(false);
       setSaved(true);
     }

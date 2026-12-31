@@ -4,7 +4,7 @@ import { privateRender } from "@dustinedwards/site-runtime/edge-cache";
 import { hostCookie, readCookie } from "@dustinedwards/site-runtime/headers";
 
 /** A new listing adds its line here before its links go out. */
-const SIGNUP_SOURCES = { "grok-bot": "Grok bot" } as const;
+const SIGNUP_SOURCES = { "grok-bot": "Grok bot", "firefox-store": "Firefox Add-ons" } as const;
 
 type SignupSource = keyof typeof SIGNUP_SOURCES;
 

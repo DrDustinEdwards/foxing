@@ -15,6 +15,11 @@ vi.mock("@foxing/client", () => ({
   },
 }));
 vi.mock("@/components/reader/readium-helpers", () => ({}));
+vi.mock("react", () => ({ useEffect: () => {}, useMemo: <T>(make: () => T) => make() }));
+vi.mock("@tanstack/react-query", async (real) => ({
+  ...(await real()),
+  useQueryClient: () => queryClient,
+}));
 vi.mock("../lib/sync-queue", () => ({ clientId: () => "new" }));
 vi.mock("../lib/api", () => ({
   queryClient,
@@ -24,7 +29,7 @@ vi.mock("../lib/api", () => ({
   },
 }));
 
-const { changeNote, setMastered } = await import("../lib/reader-data");
+const { changeNote, removeWord, setMastered, useReaderWrites } = await import("../lib/reader-data");
 
 const note = (id: string) =>
   ({ id, bookId: "b1", body: null, visibility: "friends" }) as W.ReadNote;
@@ -80,4 +85,19 @@ test("a mastered word is queued whole, as the server reads a word", async () => 
     },
   ]);
   expect(queryClient.getQueryData<W.VocabularyWord[]>(["vocabulary"])![0].mastered).toBe(true);
+});
+
+test("a removed word goes through the queue, after any change to it, and leaves the list", async () => {
+  await removeWord("w1");
+  expect(queued).toEqual([{ id: "w1", resource: "vocabulary", verb: "delete" }]);
+  expect(queryClient.getQueryData(["vocabulary"])).toEqual([]);
+});
+
+test("a highlight the phone could not keep is taken back off the page", async () => {
+  keeps = false;
+  useReaderWrites("b1").addAnnotation({ type: "highlight", locator: null, quote: "A line." });
+  expect(margin()).toHaveLength(3);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(margin().map((n) => n.id)).toEqual(["n1", "n2"]);
 });

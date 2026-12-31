@@ -39,7 +39,7 @@ export function EmptyState({
       >
         {icon}
       </View>
-      <Title size={28} style={{ textAlign: "center", marginBottom: 8 }}>
+      <Title size={22} style={{ textAlign: "center", marginBottom: 8 }}>
         {title}
       </Title>
       {body ? (

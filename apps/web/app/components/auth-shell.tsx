@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "capsomer/react/link";
 import { FormError } from "~/components/ui";
+import { Wordmark } from "~/components/wordmark";
 import "~/styles/account.css";
 
 export function AuthShell({
@@ -20,8 +21,8 @@ export function AuthShell({
   return (
     <main className="fx-auth-shell-grid">
       <div className="cap-stack fx-auth-shell-box" data-gap="7">
-        <Link to="/" className="cap-text fx-wordmark" data-align="center">
-          Foxing
+        <Link to="/" className="fx-auth-shell-mark" aria-label="Foxing">
+          <Wordmark />
         </Link>
         <div className="cap-stack" data-gap="5">
           <div className="cap-card cap-stack fx-auth-shell-card" data-gap="7">
