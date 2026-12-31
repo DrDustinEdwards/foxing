@@ -7,7 +7,7 @@ import { Link } from "capsomer/react/link";
 const FIND_NEXT = {
   href: "/find-next-book",
   label: "Find your next book",
-  note: "Picked from what is on your shelf",
+  note: "Picked from your shelf",
 };
 const BROWSE = [
   { href: "/books", label: "All books", note: "Every classic, free to read" },
