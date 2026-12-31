@@ -365,7 +365,8 @@ export async function updateNote(
   const [row] = await db
     .update(annotations)
     .set({
-      body,
+      // Written only when named, so a change of color cannot put back words edited since the note was read.
+      ...(input.body === undefined ? {} : { body }),
       heldAt: shared ? (hold?.at ?? before.heldAt) : null,
       ...(input.color === undefined ? {} : { color: input.color }),
       ...(input.containsSpoilers === undefined ? {} : { containsSpoilers: input.containsSpoilers }),

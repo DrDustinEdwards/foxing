@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { keys } from "../src/keys";
 import { type LeaderPage, useLeadPeople, useScheduleDraft } from "../src/lead";
 import { MONEY_OPEN } from "../src/not-open";
+import { useSaveNote } from "../src/reader";
 import {
   useCreateRead,
   useDeleteRead,
@@ -190,5 +191,25 @@ describe("the schedule a leader edits", () => {
     expect(draft({ finishedAt: 5 }, chapters).over).toBe(true);
     expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
     expect(draft({}, chapters).over).toBe(false);
+  });
+});
+
+describe("saving a note again", () => {
+  it("sends on what changed since an answer that got lost", async () => {
+    const stored = { note: { body: "first words", color: "amber" } };
+    const patched: unknown[] = [];
+    const { now } = renderHookInApp(useSaveNote, {
+      post: async () => stored,
+      patch: async (_path: string, body: unknown) => (patched.push(body), stored),
+    });
+    const note = { id: "n1", type: "note", bookId: "b", color: "amber" } as const;
+    await act(async () => {
+      await now.run({ ...note, body: "first words" });
+    });
+    expect(patched).toEqual([]);
+    await act(async () => {
+      await now.run({ ...note, body: "second thoughts" });
+    });
+    expect(patched).toEqual([{ body: "second thoughts", color: "amber" }]);
   });
 });

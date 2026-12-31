@@ -147,7 +147,10 @@ export default function CompanionPanel({
               className="cap-btn"
               data-variant="secondary"
               disabled={ai.pending}
-              onClick={() => void run({ action: recap.action, bookId, readId })}
+              onClick={() => {
+                asked.current = "";
+                void run({ action: recap.action, bookId, readId });
+              }}
             >
               {recap.label}
             </button>
@@ -173,7 +176,16 @@ export default function CompanionPanel({
               type="button"
               className="cap-btn"
               disabled={ai.pending}
-              onClick={() => void ai.consent()}
+              onClick={() =>
+                // A question that waited on this and is now answered leaves the box.
+                void ai
+                  .consent()
+                  .then(
+                    (answer) =>
+                      answer !== null &&
+                      setQuestion((now) => (now.trim() === asked.current ? "" : now)),
+                  )
+              }
             >
               Agree and continue
             </button>
