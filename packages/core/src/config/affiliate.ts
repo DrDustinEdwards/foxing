@@ -20,7 +20,6 @@ export type BuyableBook = {
   bookshopUrl?: string | null;
   amazonUrl?: string | null;
   isbn?: string | null;
-  isbn13?: string | null;
 };
 
 function withParam(rawUrl: string, key: string, value: string): string {
@@ -38,19 +37,14 @@ export function buyLinks(book: BuyableBook, cfg: AffiliateConfig = {}): BuyLink[
   const search = q ? encodeURIComponent(q) : null;
   const links: BuyLink[] = [];
 
-  // Bookshop: the /a/{affiliateId}/{isbn13} deep link is the affiliate form; otherwise
-  // tag the stored canonical, otherwise a keyword search (best effort attribution).
-  let bookshop: string | null = null;
-  if (cfg.bookshopId && book.isbn13) {
-    bookshop = `https://bookshop.org/a/${cfg.bookshopId}/${book.isbn13}`;
-  } else if (book.bookshopUrl) {
-    bookshop = cfg.bookshopId
-      ? withParam(book.bookshopUrl, "aid", cfg.bookshopId)
-      : book.bookshopUrl;
-  } else if (search) {
-    const base = `https://bookshop.org/beta-search?keywords=${search}`;
-    bookshop = cfg.bookshopId ? withParam(base, "aid", cfg.bookshopId) : base;
-  }
+  // Bookshop: the stored canonical, or a keyword search; `affiliate` is the parameter its own affiliate links carry. Not its
+  // /a/{id}/{isbn13} link: that is a 404 for an edition it does not sell, as many of our ISBNs are British.
+  const bookshopPage =
+    book.bookshopUrl ?? (search ? `https://bookshop.org/beta-search?keywords=${search}` : null);
+  const bookshop =
+    bookshopPage && cfg.bookshopId
+      ? withParam(bookshopPage, "affiliate", cfg.bookshopId)
+      : bookshopPage;
   if (bookshop)
     links.push({
       retailer: "bookshop",

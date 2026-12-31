@@ -39,6 +39,11 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
     { label: "journal live", value: stats.publishedJournal, sub: null },
     { label: "BOTM live", value: stats.publishedBotm, sub: null },
     { label: "suspended", value: stats.suspendedUsers, sub: null },
+    {
+      label: "shop clicks, 30 days",
+      value: stats.shopClicks.bookshop + stats.shopClicks.amazon,
+      sub: `${stats.shopClicks.bookshop} Bookshop, ${stats.shopClicks.amazon} Amazon`,
+    },
   ];
 
   return (

@@ -1,6 +1,13 @@
 // Catalog endpoints: public, viewer-independent reads (books, authors, search), so
 // each answer is cacheable at the edge, but for a book's reader page and recommendations.
-import { catalogRepo, covers, findElsewhere, getRecommendations, views } from "@foxing/core";
+import {
+  adminRepo,
+  catalogRepo,
+  covers,
+  findElsewhere,
+  getRecommendations,
+  views,
+} from "@foxing/core";
 import type { JournalPost } from "@foxing/types";
 import { parsePage } from "capsomer/behavior/pagination";
 import { Hono } from "hono";
@@ -116,6 +123,15 @@ catalogRoutes.get("/picks/:slug", async (c) => {
 
 catalogRoutes.get("/awards", async (c) => {
   return c.json(await catalogRepo.listAwards(c.get("db")), 200, EDGE_CACHE);
+});
+
+// A shop's button was pressed: the browser posts here by the link's `ping`, so the link itself goes straight to the shop
+// (Amazon pays nothing for one sent on through a redirect).
+catalogRoutes.post("/buy-clicks/:retailer", rateLimit("write"), async (c) => {
+  const retailer = c.req.param("retailer");
+  if (retailer !== "bookshop" && retailer !== "amazon") throw errors.notFound("No such shop.");
+  await adminRepo.countBuyClick(c.get("db"), retailer);
+  return c.body(null, 204);
 });
 
 catalogRoutes.get("/awards/:slug", async (c) => {
