@@ -75,7 +75,9 @@ test.describe("app shell", () => {
         .locator("a[href]")
         .evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))) {
         // Internal paths only; skip anchors, mailto, and external URLs.
-        if (href.startsWith("/") && !href.startsWith("//")) hrefs.add(href);
+        // The panel's one book is the catalog's, which this run's database may not hold; the catalog flows open book pages.
+        if (href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/books/"))
+          hrefs.add(href);
       }
     }
 
@@ -83,9 +85,9 @@ test.describe("app shell", () => {
     await header.getByRole("button", { name: /^books$/i }).click();
     const books = header.getByRole("group", { name: /^books$/i });
     await expect(books.getByRole("link", { name: /all books/i })).toBeVisible();
-    await expect(books.getByRole("link", { name: /before 1800/i })).toBeVisible();
+    await expect(books.getByRole("link", { name: /^romance$/i })).toBeVisible();
     await collect(books);
-    await expect(books.getByRole("link", { name: /celebrity picks/i })).toBeVisible();
+    await expect(books.getByRole("link", { name: /book club picks/i })).toBeVisible();
 
     expect(hrefs.size).toBeGreaterThan(0);
     for (const href of hrefs) {
