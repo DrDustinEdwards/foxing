@@ -122,15 +122,19 @@
     padding: var(--space-9);
   }
 }
-/* Six covers in a row, three across on a phone, each with its title in the book face. */
+/* Six covers in a row, two across on a phone and three on a tablet, each with its title in the book face. */
 .fx-home-covers {
+  --across: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
   gap: var(--space-5);
   align-items: start;
 
+  @media (min-width: 40rem) {
+    --across: 3;
+  }
   @media (min-width: 64rem) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    --across: 6;
   }
 }
 .fx-home-passage {
@@ -331,6 +335,7 @@
   margin-block-start: auto;
 }
 .fx-plan-plus {
+  --primary-fg: #ffffff;
   --primary: var(--fx-fox);
   --primary-hover: var(--fx-fox-deep);
   --primary-line: var(--fx-fox);
