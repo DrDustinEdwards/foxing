@@ -48,13 +48,13 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(page.getByRole("status").filter({ hasText: "Opening book" })).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
 
-    // The book's pages are set in Literata, and the page's policy lets the file in.
+    // The book's pages are set in Source Serif 4, and the page's policy lets the file in.
     const faces = () =>
       inBook(
         page,
         () =>
-          getComputedStyle(document.body).fontFamily.startsWith("Literata") &&
-          document.fonts.check("1em Literata"),
+          getComputedStyle(document.body).fontFamily.includes("Source Serif 4") &&
+          document.fonts.check('1em "Source Serif 4"'),
       );
     await expect.poll(async () => (await faces()).includes(true)).toBe(true);
 

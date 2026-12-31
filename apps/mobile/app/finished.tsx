@@ -45,7 +45,7 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
   return (
     <View className="px-4 mt-6" style={{ gap: 10 }}>
       {notes.length > 0 ? (
-        <Title size={32}>
+        <Title size={24}>
           {notes.length === 1 ? "One note just opened." : "Notes just opened."}
         </Title>
       ) : null}
@@ -126,6 +126,18 @@ export default function Finished() {
       <Screen>
         {failed ? (
           <ErrorState query={failed} />
+        ) : book && list.data ? (
+          <Text
+            className="px-4"
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 16,
+              color: colors.textSecondary,
+              marginTop: 48,
+            }}
+          >
+            We couldn't find that chapter.
+          </Text>
         ) : (
           <ActivityIndicator color={colors.brandUi} style={{ marginTop: 48 }} />
         )}
@@ -165,7 +177,7 @@ export default function Finished() {
                 Close
               </Text>
             </Pressable>
-            <Title size={72} color={colors.textOnField}>
+            <Title size={48} color={colors.textOnField}>
               {`Chapter ${number}, done.`}
             </Title>
             <Text
@@ -191,7 +203,7 @@ export default function Finished() {
         {read ? <FromTheClub readId={read.id} chapterId={chapter.id} /> : null}
 
         <View className="mx-4 mt-4 rounded-lg p-5" style={{ backgroundColor: colors.blockDark }}>
-          <Title size={32} color={colors.textOnDark}>
+          <Title size={24} color={colors.textOnDark}>
             {!next
               ? "That was the last chapter."
               : next.minutes === null

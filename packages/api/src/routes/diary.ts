@@ -3,6 +3,7 @@ import { createDiaryInput, diaryDomain, updateDiaryInput, views } from "@foxing/
 import { Hono } from "hono";
 import { errors } from "../error";
 import { actorOf, parseJson, requireSession } from "../http";
+import { forReaderAlone } from "../middleware/connection";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -15,7 +16,7 @@ diaryRoutes.get("/diary", async (c) => {
 
 diaryRoutes.post("/diary", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const input = await parseJson(c, createDiaryInput);
+  const input = forReaderAlone(c, await parseJson(c, createDiaryInput));
   const entry = await diaryDomain.createEntry(c.get("db"), actor, input);
   return c.json({ entry }, 201);
 });

@@ -10,6 +10,13 @@ export { AppError };
 
 export const errors = {
   ...shared,
+  // The settings page and /connect offer the sign-in.
+  notFresh: (what: string) =>
+    new AppError(
+      403,
+      "SESSION_NOT_FRESH",
+      `To ${what}, sign in again first: it needs a sign-in from the last 10 minutes.`,
+    ),
   planRequired: () => new AppError(403, "plus_required", "This is a Foxing Plus feature."),
   quotaExceeded: (resetsAt: string) =>
     new AppError(429, "ai_quota", "Monthly AI limit reached.", { resets_at: resetsAt }),

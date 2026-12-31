@@ -2,6 +2,7 @@ import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   useAmountDue,
+  useEndConnection,
   usePayDue,
   usePeople,
   useSetNotificationPrefs,
@@ -21,7 +22,7 @@ import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
 import { NativeSelect } from "capsomer/react/select-native";
 import { ThemeSwitch } from "capsomer/react/theme-switch";
 import { THEME_PREF_KEY } from "~/lib/theme";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { Avatar, FormError, ShowMore } from "~/components/ui";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import "~/styles/account.css";
@@ -370,6 +371,62 @@ export function CloseFriendsSection({ first }: { first: PeoplePage }) {
         </ul>
       )}
       <ShowMore list={list} />
+    </Card>
+  );
+}
+
+/** An app the reader connected on /connect. */
+interface ConnectedApp {
+  id: string;
+  name: string;
+  since: string;
+  lastUsed: string | null;
+}
+
+export function ConnectedAppsSection({ connected }: { connected: ConnectedApp[] }) {
+  const end = useEndConnection();
+  const { revalidate } = useRevalidator();
+  return (
+    <Card title="Connected apps">
+      {connected.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Nothing is connected.
+        </p>
+      ) : (
+        <ul className="cap-stack" data-gap="4">
+          {connected.map((app) => (
+            <li key={app.id} className="cap-cluster" data-gap="4">
+              <span
+                className="cap-text cap-grow"
+                data-size="small"
+                data-tone="muted"
+                data-face="ui"
+              >
+                <span className="cap-text" data-tone="ink" data-weight="strong">
+                  {app.name}
+                </span>
+                <span className="cap-text block" data-size="small" data-tone="dim">
+                  Connected {app.since}
+                  {app.lastUsed ? `, last used ${app.lastUsed}` : ""}.
+                </span>
+              </span>
+              <button
+                type="button"
+                className="cap-btn"
+                data-size="sm"
+                disabled={end.pending}
+                onClick={() => void end.run({ id: app.id }).then(() => revalidate())}
+              >
+                Turn off<span className="cap-sr-only"> {app.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormError error={end.error} />
+      <div>
+        <ButtonLink to="/connect">Connect Grok</ButtonLink>
+      </div>
     </Card>
   );
 }

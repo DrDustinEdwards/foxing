@@ -92,7 +92,7 @@ export function TonightCard({
               ) : null}
             </Pressable>
             {chosen && minutes > 0 ? (
-              <Title size={56} color={colors.brandText} accessibilityRole="text">
+              <Title size={40} color={colors.brandText} accessibilityRole="text">
                 {minutes} min
               </Title>
             ) : null}

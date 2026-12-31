@@ -1,7 +1,7 @@
 import { act, createElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import type { ApiClient } from "../src/http";
-import { createFoxingQueryClient, FoxingDataProvider } from "../src/provider";
+import { createFoxingQueryClient, FoxingDataProvider, type StatusWriter } from "../src/provider";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,10 +22,10 @@ export function renderHook<T>(hook: () => T, inside: (hook: ReactNode) => ReactN
 }
 
 /** A hook under the app's own provider, its calls answered by `api`; a write it hands back runs against `queryClient`. */
-export function renderHookInApp<T>(hook: () => T, api: object) {
+export function renderHookInApp<T>(hook: () => T, api: object, statusWriter?: StatusWriter) {
   const queryClient = createFoxingQueryClient();
   const rendered = renderHook(hook, (children) => {
-    const props = { api: api as ApiClient, queryClient, children };
+    const props = { api: api as ApiClient, queryClient, statusWriter, children };
     return createElement(FoxingDataProvider, props);
   });
   return Object.assign(rendered, { queryClient });

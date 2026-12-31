@@ -39,7 +39,7 @@ const head = defineHead({
     width: 1200,
     height: 630,
     type: "image/png",
-    alt: "Foxing. Just Finish the Foxing Book. Public-domain books, a reader, and your shelves.",
+    alt: "Foxing. Just finish the Foxing book. Public-domain books, a reader, and your shelves.",
   },
   suffix: ` | ${SITE_NAME}`,
   description: DEFAULT_DESCRIPTION,

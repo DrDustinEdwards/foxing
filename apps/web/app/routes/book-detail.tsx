@@ -26,6 +26,7 @@ import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
+import { buyPing, commissionNote } from "~/lib/buy-ping";
 import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
@@ -215,108 +216,153 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const shelves = useShelves(loaderData.shelves).data;
   const times = chapters.flatMap((c) => c.minutes ?? []);
   const year = bookDate(book);
+  const note = commissionNote(buys);
 
+  // Where to buy the book and its talk: beside the book for a visitor, whose side column holds nothing else, and
+  // under the description for a reader, whose side column holds the shelf.
+  const links = (
+    <>
+      {buys.length > 0 ? (
+        <div className="fx-block fx-buys" data-no-prefetch>
+          {buys.map((b) => (
+            <ButtonLink
+              key={b.retailer}
+              href={b.url}
+              ping={buyPing(b.retailer)}
+              variant="secondary"
+              away
+              newTab
+              sponsored={b.sponsored}
+            >
+              {b.retailer === "library" ? b.label : `Buy at ${b.label}`}
+            </ButtonLink>
+          ))}
+          {note ? (
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+              {note}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="fx-block fx-aside" data-tone="quiet">
+        <p>Talk about this book</p>
+        <Button to={`/books/${book.slug}/talk`} variant="secondary">
+          Join the talk
+        </Button>
+      </div>
+    </>
+  );
   return (
     <PageShell>
-      <Container className="cap-stack" data-gap="9">
-        <div className="cap-stack" data-gap="5">
-          <Link to="/books" className="fx-back">
-            Discover
-          </Link>
-
-          <div className="fx-book-detail-grid">
-            <div className="cap-stack fx-book-detail-box" data-gap="4">
-              <div className="fx-book-detail-head">
-                {/* The LCP image. */}
-                <CoverImage
-                  src={book.coverUrl}
-                  alt={`Cover of ${book.title} by ${book.author}`}
-                  fallbackLabel={book.title}
-                  priority
-                  sizes="(min-width: 64rem) 180px, 40vw"
-                />
-                <div className="cap-stack" data-gap="3">
-                  <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
-                    {book.title}
-                  </h1>
-                  <p className="fx-book-detail-by">
-                    {book.authorSlug ? (
-                      <Link to={`/authors/${book.authorSlug}`} className="link">
-                        {book.author}
+      <section className="fx-ink fx-book-hero">
+        <div className="fx-wrap">
+          <div className="fx-book-detail-head">
+            {/* The LCP image. */}
+            <CoverImage
+              src={book.coverUrl}
+              alt={`Cover of ${book.title} by ${book.author}`}
+              fallbackLabel={book.title}
+              priority
+              sizes="(min-width: 64rem) 260px, 40vw"
+            />
+            <div className="cap-stack" data-gap="3">
+              <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
+                {book.title}
+              </h1>
+              <p className="fx-book-detail-by">
+                {book.authorSlug ? (
+                  <Link to={`/authors/${book.authorSlug}`} className="link">
+                    {book.author}
+                  </Link>
+                ) : (
+                  book.author
+                )}
+              </p>
+              {book.series ? <p className="fx-book-detail-text">{book.series}</p> : null}
+              <p className="fx-book-detail-text">
+                {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
+                {book.yearLabel
+                  ? // "c. 430 BC" keeps its small c.
+                    `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
+                  : year
+                    ? `First published ${year}. `
+                    : ""}
+                {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount)}
+              </p>
+              {book.subjects.length > 0 ? (
+                <p className="cap-text fx-book-detail-genres" data-tone="muted">
+                  {book.subjects.map((s, i) => (
+                    <Fragment key={s}>
+                      {i ? ", " : null}
+                      <Link to={`/books?subject=${encodeURIComponent(s)}`}>
+                        {catalogRepo.genreLabel(s)}
                       </Link>
-                    ) : (
-                      book.author
-                    )}
-                  </p>
-                  {book.series ? <p className="fx-book-detail-text">{book.series}</p> : null}
-                  <p className="fx-book-detail-text">
-                    {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
-                    {book.yearLabel
-                      ? // "c. 430 BC" keeps its small c.
-                        `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
-                      : year
-                        ? `First published ${year}. `
-                        : ""}
-                    {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount)}
-                  </p>
-                  {book.subjects.length > 0 ? (
-                    <p className="cap-text fx-book-detail-genres" data-tone="muted">
-                      {book.subjects.map((s, i) => (
-                        <Fragment key={s}>
-                          {i ? ", " : null}
-                          <Link to={`/books?subject=${encodeURIComponent(s)}`}>
-                            {catalogRepo.genreLabel(s)}
-                          </Link>
-                        </Fragment>
-                      ))}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="fx-book-detail-stack" data-no-prefetch>
+                    </Fragment>
+                  ))}
+                </p>
+              ) : null}
+              <div className="cap-cluster" data-gap="3" data-no-prefetch>
                 {readable ? (
-                  <Button to={`/read/${book.slug}`} variant="primary" className="fx-wide">
+                  <Button to={`/read/${book.slug}`} variant="primary" className="fx-book-hero-go">
                     {mine?.status === "reading" ? "Continue reading" : "Start reading"}
                   </Button>
                 ) : null}
-                <BookStatusControl
-                  segmented
-                  book={{
-                    id: bookId,
-                    slug: book.slug,
-                    title: book.title,
-                    author: book.author,
-                    coverUrl: book.coverUrl,
-                  }}
-                  currentStatus={mine?.status ?? null}
-                  signedIn={signedIn}
-                  loginHref={loginHref}
-                />
-                {/* Foxing holds no text for this book, so the reader says where they are in their own copy. */}
-                {loaderData.community && mine?.status ? (
-                  <Suspense fallback={null}>
-                    <BookProgress
-                      bookId={bookId}
-                      title={book.title}
-                      mine={mine}
-                      pageCount={book.pageCount}
-                    />
-                  </Suspense>
-                ) : null}
-                {signedIn ? (
-                  <BookShelvesPicker
-                    bookId={bookId}
-                    shelves={shelves}
-                    memberOf={mine?.shelfIds ?? []}
-                  />
-                ) : null}
-                {signedIn ? (
-                  <Suspense fallback={null}>
-                    <ReadTogether bookId={bookId} />
-                  </Suspense>
-                ) : null}
+                {signedIn ? null : (
+                  <ButtonLink to={loginHref} className="fx-book-hero-track">
+                    Sign in to track
+                  </ButtonLink>
+                )}
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <Container className="cap-stack" data-gap="9">
+        <div className="cap-stack" data-gap="5">
+          <div className="fx-book-detail-grid">
+            <div className="cap-stack fx-book-detail-box" data-gap="4">
+              {signedIn ? (
+                <div className="fx-book-detail-stack" data-no-prefetch>
+                  <BookStatusControl
+                    segmented
+                    book={{
+                      id: bookId,
+                      slug: book.slug,
+                      title: book.title,
+                      author: book.author,
+                      coverUrl: book.coverUrl,
+                    }}
+                    currentStatus={mine?.status ?? null}
+                    signedIn={signedIn}
+                    loginHref={loginHref}
+                  />
+                  {/* Foxing holds no text for this book, so the reader says where they are in their own copy. */}
+                  {loaderData.community && mine?.status ? (
+                    <Suspense fallback={null}>
+                      <BookProgress
+                        bookId={bookId}
+                        title={book.title}
+                        mine={mine}
+                        pageCount={book.pageCount}
+                      />
+                    </Suspense>
+                  ) : null}
+                  {signedIn ? (
+                    <BookShelvesPicker
+                      bookId={bookId}
+                      shelves={shelves}
+                      memberOf={mine?.shelfIds ?? []}
+                    />
+                  ) : null}
+                  {signedIn ? (
+                    <Suspense fallback={null}>
+                      <ReadTogether bookId={bookId} />
+                    </Suspense>
+                  ) : null}
+                </div>
+              ) : (
+                links
+              )}
             </div>
 
             <div className="cap-stack" data-gap="7">
@@ -376,29 +422,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 </section>
               ) : null}
 
-              {buys.length > 0 ? (
-                <div className="cap-cluster" data-gap="3" data-no-prefetch>
-                  {buys.map((b) => (
-                    <ButtonLink
-                      key={b.retailer}
-                      href={b.url}
-                      variant="secondary"
-                      away
-                      newTab
-                      sponsored={b.sponsored}
-                    >
-                      {b.retailer === "library" ? b.label : `Buy at ${b.label}`}
-                    </ButtonLink>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="fx-block fx-aside" data-tone="quiet">
-                <p>Talk about this book.</p>
-                <Button to={`/books/${book.slug}/talk`} variant="secondary">
-                  Join the talk
-                </Button>
-              </div>
+              {signedIn ? links : null}
 
               {awards.length > 0 ? (
                 <div className="cap-card">

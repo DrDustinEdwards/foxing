@@ -16,6 +16,7 @@ export const NO_PREFETCH = [
   "/passkey",
   "/me",
   "/settings",
+  "/connect",
   "/library",
   "/import",
   "/shelves",

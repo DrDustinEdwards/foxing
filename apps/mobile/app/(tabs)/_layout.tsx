@@ -34,7 +34,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="browse"
         options={{
-          title: "Discover",
+          title: "Books",
           tabBarAccessibilityLabel: "Discover tab",
           tabBarIcon: ({ color, size }) => <MagnifyingGlass color={color as string} size={size} />,
         }}

@@ -37,8 +37,18 @@
   gap: var(--space-4);
   & > .cover-img {
     flex: none;
-    inline-size: 4rem;
+    inline-size: 5.5rem;
+    @media (min-width: 40rem) {
+      inline-size: 7rem;
+    }
   }
+}
+/* The way to begin one, under the clubs there are. */
+.fx-club-start {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-7);
 }
 .fx-club-go {
   margin-inline-start: auto;

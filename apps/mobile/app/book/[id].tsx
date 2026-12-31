@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { queueWrite } from "@/lib/api";
+import { api, queueWrite } from "@/lib/api";
 import { webUrlOrNull } from "@/lib/web-url";
 import { useDownloads } from "@/lib/use-downloads";
 import { useFinishBook } from "@/components/book/use-finish-book";
@@ -90,31 +90,33 @@ export default function BookDetail() {
         <BookHero book={book} onShare={() => setShareMenuOpen(true)} />
 
         <View style={{ marginTop: 8, paddingHorizontal: 16 }}>
-          {/* Primary CTA */}
+          {/* Primary CTA and shelves: nothing to press until it is known where the book stands. */}
           {myBook.isPending ? null : (
-            <PrimaryCta
-              userBook={userBook}
-              readable={book.readable}
-              onShelve={() => setStatusMenuOpen(true)}
-              onRead={() => {
-                if (userBook?.status !== "reading") setStatus("reading");
-                router.push(`/reader/${book.id}`);
-              }}
-            />
-          )}
+            <>
+              <PrimaryCta
+                userBook={userBook}
+                readable={book.readable}
+                onShelve={() => setStatusMenuOpen(true)}
+                onRead={() => {
+                  if (userBook?.status !== "reading") setStatus("reading");
+                  router.push(`/reader/${book.id}`);
+                }}
+              />
 
-          <View className="mt-2">
-            <SegmentTabs<W.ShelfStatus | "none">
-              track
-              tabs={[
-                { key: "want", label: SHELF_LABELS.want },
-                { key: "reading", label: SHELF_LABELS.reading },
-                { key: "finished", label: SHELF_LABELS.finished },
-              ]}
-              active={userBook?.status ?? "none"}
-              onChange={(key) => key !== "none" && setStatus(key)}
-            />
-          </View>
+              <View className="mt-2">
+                <SegmentTabs<W.ShelfStatus | "none">
+                  track
+                  tabs={[
+                    { key: "want", label: SHELF_LABELS.want },
+                    { key: "reading", label: SHELF_LABELS.reading },
+                    { key: "finished", label: SHELF_LABELS.finished },
+                  ]}
+                  active={userBook?.status ?? "none"}
+                  onChange={(key) => key !== "none" && setStatus(key)}
+                />
+              </View>
+            </>
+          )}
           <Problem error={setBookStatus.error ?? toggleShelfBook.error} />
           {book.community && userBook?.status ? (
             <HandProgress bookId={book.id} mine={userBook} pageCount={book.pageCount} />
@@ -156,15 +158,18 @@ export default function BookDetail() {
           {buys.map(({ retailer, sponsored, url, ...b }) => {
             // The website's words for the same link.
             const label = retailer === "library" ? b.label : `Buy at ${b.label}`;
+            // Said where it is read, not only to a screen reader.
             return (
               <Button
                 key={retailer}
                 quiet
                 wide
-                label={label}
+                label={sponsored ? `${label} (affiliate link)` : label}
                 link
-                accessibilityLabel={sponsored ? `${label} (affiliate link)` : label}
-                onPress={() => void Linking.openURL(url)}
+                onPress={() => {
+                  if (retailer !== "library") api.post(`/buy-clicks/${retailer}`).catch(() => {});
+                  void Linking.openURL(url);
+                }}
               />
             );
           })}

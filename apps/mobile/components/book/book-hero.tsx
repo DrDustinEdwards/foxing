@@ -51,7 +51,7 @@ export function BookHero({ book, onShare }: { book: BookPage["book"]; onShare: (
         />
         <View style={{ flex: 1, gap: 6 }}>
           {/* A long title in the narrow column beside the cover: smaller, and never taller than the screen. */}
-          <Title size={book.title.length > 40 ? 26 : 36} numberOfLines={7}>
+          <Title book size={book.title.length > 40 ? 24 : 32} numberOfLines={7}>
             {book.title}
           </Title>
           <Pressable

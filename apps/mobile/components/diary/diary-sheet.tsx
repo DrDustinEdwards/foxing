@@ -59,7 +59,9 @@ export function DiarySheet({
         <>
           {finished ? null : (
             <View style={{ gap: 4 }}>
-              <Title size={28}>{book.title}</Title>
+              <Title book size={22}>
+                {book.title}
+              </Title>
               {book.author ? <Line size={14}>{book.author}</Line> : null}
             </View>
           )}

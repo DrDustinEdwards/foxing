@@ -52,7 +52,7 @@ export default function ClubScreen() {
         const { club } = page;
         return (
           <>
-            <Title size={48} style={{ marginBottom: 8 }}>
+            <Title size={34} style={{ marginBottom: 8 }}>
               {club.name}
             </Title>
             {club.about ? (

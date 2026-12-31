@@ -2,6 +2,7 @@
 import type { Db } from "../db";
 import * as diaryRepo from "../repositories/diary";
 import * as recapRepo from "../repositories/recap";
+import { visibleVisibilitiesFor } from "./social";
 
 type RecapBook = {
   bookId: string;
@@ -31,10 +32,12 @@ export async function getRecap(
 ): Promise<Recap> {
   const finishedRows = await recapRepo.listFinishedInYear(db, userId, viewerId, year, timezone);
 
-  // Overlay each finish with the user's latest rating for that book, all in one query.
+  // Overlay each finish with the latest rating for that book this viewer may see, all in one query.
   const ratings = await diaryRepo.latestRatingsForBooks(
     db,
     userId,
+    viewerId,
+    await visibleVisibilitiesFor(db, userId, viewerId),
     finishedRows.map((b) => b.bookId),
   );
   const withRatings: RecapBook[] = finishedRows.map((b) => ({

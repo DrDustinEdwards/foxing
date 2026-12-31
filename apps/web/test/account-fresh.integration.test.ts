@@ -5,7 +5,7 @@ import { fakeStripe, orderOf, subscribe } from "./money";
 import { ageSessions, signInHarness, userByEmail } from "./sign-in-harness";
 import { callApi, db, fetchApi, json, testApi, wipe } from "./test-api";
 
-// Downloading your data and deleting your account need a sign-in from the last 10 minutes.
+// Downloading your data, connecting an app, and deleting your account need a sign-in from the last 10 minutes.
 beforeEach(wipe);
 
 const refusal = async (res: Response) => {
@@ -29,6 +29,15 @@ describe("an old sign-in, as the API sees it", () => {
     const res = await callApi(apiOf(f, true), "/account/export", { user: "reader" });
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("foxing-export-reader.json");
+  });
+
+  it("is refused a key", async () => {
+    const f = fakeStripe();
+    await subscribe(f);
+    const ask = { method: "POST", user: "reader", body: { app: "grok" } };
+    await refusal(await callApi(apiOf(f, false), "/connections", ask));
+    expect(await db().select().from(schema.connections)).toEqual([]);
+    expect((await callApi(apiOf(f, true), "/connections", ask)).status).toBe(201);
   });
 
   it("is refused the deletion, and nothing is stopped at Stripe or erased", async () => {

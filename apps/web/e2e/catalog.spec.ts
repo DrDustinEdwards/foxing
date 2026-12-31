@@ -4,7 +4,7 @@ import { expectNoSeriousViolations } from "./helpers";
 test.describe("public catalog flows", () => {
   test("browse -> filter -> open a book page", async ({ page }) => {
     await page.goto("/books");
-    await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();
 
     // Apply a genre filter (first genre facet). URL gains ?subject and grid stays populated.
     await page.getByText("Filter and sort").click();
@@ -57,7 +57,7 @@ test.describe("public catalog flows", () => {
 
   test("browse page has no serious accessibility violations (WCAG AA)", async ({ page }) => {
     await page.goto("/books");
-    await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();
     await expectNoSeriousViolations(page);
   });
 });

@@ -151,7 +151,8 @@ function Conversation({ page }: { page: ConversationPage }) {
                     .run({ conversationId: conversation.id, body: body.trim() })
                     .then((sent) => {
                       if (!sent) return;
-                      setBody("");
+                      // What was typed while this one was on its way stays.
+                      setBody((now) => (now === body ? "" : now));
                       setTimeout(() => toNewest(), 300);
                     })
                 }

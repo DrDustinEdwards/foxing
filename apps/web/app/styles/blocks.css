@@ -138,6 +138,11 @@
   }
 }
 
+/* Where to buy the book: the shops side by side in a block of their own. */
+.fx-block.fx-buys {
+  align-items: flex-start;
+  gap: var(--space-2);
+}
 /* A quiet block that is one row: words, then the one thing to tap. */
 .fx-block.fx-aside {
   flex-direction: row;
@@ -192,5 +197,65 @@
   [data-today] > .fx-week-dot[data-read] {
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+/* A book's title in the book face, wherever a book is named beside its cover. */
+.fx-book-title {
+  font-family: var(--prose);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  color: var(--text);
+}
+/* A book as equal chapters in one line: the read ones in ink, tonight's in fox, the rest quiet. */
+.fx-strip {
+  display: flex;
+  gap: 2px;
+  inline-size: 100%;
+
+  & i {
+    flex: 1;
+    min-inline-size: 0;
+    block-size: 0.875rem;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  & i[data-state="read"] {
+    background: var(--text);
+  }
+  & i[data-state="now"] {
+    background: var(--primary);
+  }
+}
+
+/* The tail on a fox field. The tip is the brand's shape: never cropped, so it always sits inside the field. With no
+   room it stands alone in the bottom corner; from 64rem it rides a bookmark ribbon that hangs from the top edge. */
+.fx-tail-bookmark {
+  position: absolute;
+  inset-block-end: var(--space-5);
+  inset-inline-end: var(--space-5);
+  inline-size: 11.875rem;
+
+  & > .fx-tail-tip {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  @media (min-width: 64rem) {
+    inset-block: 0 auto;
+    inset-inline-end: 4.5rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    inline-size: 8.25rem;
+    block-size: min(27rem, 70%);
+    padding-block-end: 2.5rem;
+    background: var(--fx-fox-deep);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.5rem), 0 100%);
+
+    & > .fx-tail-tip {
+      inline-size: 88%;
+    }
   }
 }

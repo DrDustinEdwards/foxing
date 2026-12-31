@@ -139,6 +139,10 @@ export interface LogProgressInput {
   page?: number;
   percent?: number;
   minutes?: number;
+  /** In a book read on Foxing: the chapter the reader has come to, by its id. Its start becomes their place. */
+  chapterId?: string;
+  /** From a connected app: the reader went back on purpose. Without it, an app only moves their place forward. */
+  back?: boolean;
   pageCountOverride?: number | null;
   format?: BookFormat | null;
   audioMinutes?: number | null;

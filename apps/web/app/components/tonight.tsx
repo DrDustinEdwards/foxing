@@ -17,8 +17,8 @@ export function TonightHeading({ tonight, when }: { tonight: TonightData; when: 
   return (
     <h1 className="fx-head" data-size="poster">
       {tonight.chapters.length > 0 && !tonight.caughtUp
-        ? `${when}, chapter ${index + 1}.`
-        : `${when}, ${tonight.book.title}.`}
+        ? `${when}, chapter ${index + 1}`
+        : `${when}, ${tonight.book.title}`}
     </h1>
   );
 }

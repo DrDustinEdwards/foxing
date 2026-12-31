@@ -23,6 +23,7 @@ export default [
     route("guide", "routes/guide.tsx"),
     route("own-books", "routes/own-books.tsx"),
     route("extension", "routes/extension.tsx"),
+    route("foxing-reader", "routes/foxing-reader.tsx"),
     route("app-guide", "routes/app-guide.tsx"),
 
     route("books", "routes/books.tsx"),
@@ -74,6 +75,7 @@ export default [
   route("journal/rss.xml", "routes/journal-rss.tsx"),
   route("sitemap.xml", "routes/sitemap.tsx"),
   route("llms.txt", "routes/llms.tsx"),
+  route("foxing-reader/skill.md", "routes/foxing-reader-skill.ts"),
 
   // Private pages: the layout's headers keep Cloudflare's Web Analytics beacon off them.
   layout("routes/private.tsx", [
@@ -83,6 +85,7 @@ export default [
     route("passkey", "routes/passkey-offer.tsx"),
     route("me", "routes/me.tsx"),
     route("settings", "routes/settings.tsx"),
+    route("connect", "routes/connect.tsx"),
     route("library", "routes/library.tsx"),
     route("import", "routes/import.tsx"),
     route("shelves/:id", "routes/shelf-detail.tsx"),

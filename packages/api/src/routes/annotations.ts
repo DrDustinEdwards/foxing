@@ -23,6 +23,7 @@ import {
 } from "@foxing/core";
 import { errors } from "../error";
 import { parseJson, parseOptionalJson, queryText, requireSession } from "../http";
+import { forReaderAlone } from "../middleware/connection";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { tellRead } from "./read-talk";
@@ -60,7 +61,7 @@ annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
   requireSession(c);
   const profile = c.get("profile");
   if (!profile) throw errors.forbidden("Complete your profile to save notes.");
-  const input = await parseJson(c, saveNoteInput);
+  const input = forReaderAlone(c, await parseJson(c, saveNoteInput));
   const { shared, ...result } = await saveNote(c.get("db"), profile, input, {
     bucket: c.env.MEDIA,
     screen: c.get("structuredCompanion"),
@@ -105,7 +106,7 @@ annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) =>
   const db = c.get("db");
   const book = await catalogRepo.getBookById(db, c.req.param("bookId"), session.id);
   if (!book || !(await maySeeBook(db, session.id, book))) throw errors.notFound("Book not found.");
-  const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
+  await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
   const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);
-  return c.json({ progressPct: userBook.progressPct, chapters });
+  return c.json({ progressPct: body.progressPct, chapters });
 });

@@ -239,6 +239,14 @@
   overflow-y: auto;
   padding-block: var(--space-6);
 }
+/* The tail's white tip sits whole in the bottom corner, under the last button and never behind it. */
+.fx-chapter-done > .fx-tail-tip {
+  display: block;
+  inline-size: min(11.875rem, 40%);
+  block-size: auto;
+  margin-block-start: var(--space-6);
+  margin-inline: auto var(--space-5);
+}
 .fx-chapter-done-close {
   justify-self: start;
   align-self: flex-start;

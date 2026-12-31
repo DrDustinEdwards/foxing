@@ -7,7 +7,7 @@ import { books, customShelfBooks, customShelves, readThroughs, userBooks } from 
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
-import { recordReadThrough } from "./read-throughs";
+import { moveOpenTrip, recordReadThrough } from "./read-throughs";
 
 const bookRef = {
   title: books.title,
@@ -54,30 +54,32 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
+type Copy = Partial<Pick<UserBook, "pageCountOverride" | "format" | "audioMinutes">>;
+
 /** What a reader says of their own copy of a book: only the values given change. */
-export async function setCopy(
-  db: Db,
-  id: string,
-  copy: Partial<Pick<UserBook, "pageCountOverride" | "format" | "audioMinutes">>,
-): Promise<void> {
+export async function setCopy(db: Db, id: string, copy: Copy): Promise<void> {
   await db.update(userBooks).set(copy).where(eq(userBooks.id, id));
 }
 
 /**
  * First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade
- * status. A place said by hand, in a book with no text, has no locator.
+ * status. A place said by hand, in a book with no text, has no locator; what they said of their copy is saved with it. The shelf row
+ * and the open trip move together, so whoever reads one after the other never finds the trip behind. With `from`, they move only if
+ * the shelf row is still that one, and null says another write came first.
  */
 export async function upsertProgress(
   db: Db,
   userId: string,
   input: Omit<SaveProgressInput, "locator"> & { locator: SaveProgressInput["locator"] | null },
-): Promise<UserBook> {
+  { copy, from }: { copy?: Copy; from?: UserBook } = {},
+): Promise<UserBook | null> {
   const now = new Date();
-  const place = { progress: input.locator, progressPct: input.progressPct };
+  const { bookId, progressPct } = input;
+  const place = { progress: input.locator, progressPct, ...copy };
   const wanted = sql`${userBooks.status} = 'want'`;
-  const [row] = await db
+  const shelf = db
     .insert(userBooks)
-    .values({ userId, bookId: input.bookId, status: "reading", startedAt: now, ...place })
+    .values({ userId, bookId, status: "reading", startedAt: now, ...place })
     .onConflictDoUpdate({
       target: [userBooks.userId, userBooks.bookId],
       set: {
@@ -86,12 +88,19 @@ export async function upsertProgress(
         startedAt: sql`CASE WHEN ${wanted} THEN coalesce(${userBooks.startedAt}, ${now.getTime()}) ELSE ${userBooks.startedAt} END`,
         updatedAt: now,
       },
+      setWhere:
+        from &&
+        and(eq(userBooks.updatedAt, from.updatedAt), eq(userBooks.progressPct, from.progressPct)),
     })
     .returning();
-  if (row.status === "reading") {
-    await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
+  const [[row], trips] = await db.batch([
+    shelf,
+    moveOpenTrip(db, userId, bookId, now, progressPct),
+  ]);
+  if (row?.status === "reading" && trips.length === 0) {
+    await recordReadThrough(db, userId, bookId, "reading", now, progressPct);
   }
-  return row;
+  return row ?? null;
 }
 
 /** The dates a status sets. One that moves on takes the last one's date with it: a book being read again is not a finished one. */

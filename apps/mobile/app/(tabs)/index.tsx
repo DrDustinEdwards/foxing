@@ -85,15 +85,15 @@ export default function Today() {
   const dueNumber = dueChapters.findIndex((c) => c.id === target?.chapterId) + 1;
   const headline = due
     ? dueNumber > 0
-      ? `${when}, chapter ${dueNumber}.`
-      : `${when}, your club's chapter.`
+      ? `${when}, chapter ${dueNumber}`
+      : `${when}, your club's chapter`
     : reading
-      ? `${when}, your book.`
+      ? `${when}, your book`
       : today.isPending || library.isPending
-        ? `${when}.`
+        ? `${when}`
         : reads.length > 0
-          ? "Your clubs."
-          : "Pick a book.";
+          ? "Your clubs"
+          : "Pick a book";
   // The reader's groups: the invitations and unpaid places, then each read not already on top.
   const groups = (
     <>
