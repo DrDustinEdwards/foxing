@@ -184,11 +184,14 @@ export function placeWords({ book, my, chapters, next, done }: Place): string {
     : `${pct}% of the way through.`;
 }
 
-export const KEEP_TO_PLACE =
+const KEEP_TO_PLACE =
   "The reader has not read past this place. Do not mention events, deaths, reveals, or what becomes of anyone after it, unless they ask for that spoiler. One yes covers what they asked, not the rest of the book. If you are not sure whether something happens before this place, say so instead of guessing.";
 const FREE_TO_TELL = "The reader has finished this book, so all of it may be talked about.";
 const ASK_FIRST =
   "Foxing does not know how much of this book the reader has read. Ask before giving anything away.";
+
+export const spoilerRule = ({ done, my }: Place) =>
+  done ? FREE_TO_TELL : my.status === null ? ASK_FIRST : KEEP_TO_PLACE;
 
 /** What every answer about a book says. */
 export function about(place: Place) {
@@ -200,7 +203,7 @@ export function about(place: Place) {
     author: book.author,
     shelf: my.status,
     place: placeWords(place),
-    spoiler_rule: done ? FREE_TO_TELL : my.status === null ? ASK_FIRST : KEEP_TO_PLACE,
+    spoiler_rule: spoilerRule(place),
     link: bookUrl(book.slug),
     ...(at &&
       !done && {

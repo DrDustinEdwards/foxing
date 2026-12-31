@@ -78,7 +78,9 @@ export const logReading = tool({
     const path = `/library/${encodeURIComponent(found.id)}`;
     const changed: string[] = [];
     // Finishing keeps the place given with it, so the shelf changes first only for a book being read.
-    if (moves && before.my.status !== "reading" && !(before.done && input.finished))
+    // Time spent back in a finished book leaves it finished.
+    const stays = before.done && (input.finished || said === 0);
+    if (moves && before.my.status !== "reading" && !stays)
       await ctx.api("PUT", path, { status: "reading" });
 
     let ended = input.finished;
@@ -168,7 +170,7 @@ function placeSaid(place: Place, input: Said): Record<string, unknown> | null {
         ? input.percent / 100
         : input.page !== undefined
           ? input.page / (pages || NaN)
-          : input.audio_minutes_in! / (input.audio_minutes_total ?? my.audioMinutes ?? NaN);
+          : input.audio_minutes_in! / (input.audio_minutes_total || my.audioMinutes || NaN);
     if (Number.isNaN(share))
       throw new ToolProblem(
         input.page !== undefined

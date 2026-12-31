@@ -399,6 +399,28 @@ describe("the tools", () => {
     expect(sat.place).toContain("50%");
   });
 
+  it("leaves a finished book finished when the reader spends time in it again", async () => {
+    const { access_token: t } = await connect("ann");
+    await ok(t, "log_reading", { book: "A Paper Book", finished: true });
+    expect(await ok(t, "log_reading", { book: "A Paper Book", minutes_read: 30 })).toMatchObject({
+      shelf: "finished",
+    });
+  });
+
+  it("keeps a rating others can see, and writes the new one beside it for the reader alone", async () => {
+    const { access_token: t } = await connect("ann");
+    await ok(t, "log_reading", { book: "A Paper Book", stars: 3 });
+    await db().update(schema.diaryEntries).set({ visibility: "public" });
+    expect((await ok(t, "log_reading", { book: "A Paper Book", stars: 5 })).said).toContain(
+      "They were 3",
+    );
+    const rows = await db().select().from(schema.diaryEntries);
+    expect(rows.map((r) => [r.ratingHalf, r.visibility]).sort()).toEqual([
+      [10, "private"],
+      [6, "public"],
+    ]);
+  });
+
   it("asks which chapter when a book has two of that number, without their titles", async () => {
     await db()
       .insert(schema.bookChapters)

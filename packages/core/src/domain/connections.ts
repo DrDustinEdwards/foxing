@@ -32,7 +32,7 @@ export async function startConnection(
 ): Promise<{ key: string }> {
   const as = typeof app === "string" ? { app, name: null, canWrite: true } : { app: "mcp", ...app };
   const key = `fxc_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-  // An app signed in again: its old connection, unless another device still uses it, is not left in the list.
+  // An app signed in again replaces its own connections (by name) that no device has used in the last 30 days.
   if (as.name)
     await db
       .delete(connections)
