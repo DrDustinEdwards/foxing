@@ -58,7 +58,7 @@ test.describe("app shell", () => {
 
   test("anonymous header shows Sign in and Join free, not the account button", async ({ page }) => {
     await page.goto("/books");
-    // Scope to the header; "Sign in" also appears in the footer account column.
+    // Scope to the header, the one place that offers them.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
     await expect(header.getByRole("link", { name: /^join free$/i })).toBeVisible();

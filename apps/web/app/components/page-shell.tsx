@@ -1,6 +1,5 @@
-import { linkOpen } from "@foxing/client/not-open";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
-import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
+import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
 import {
   type HeaderExtra,
@@ -140,105 +139,91 @@ function SiteNav() {
   );
 }
 
-function SiteFooter({ username }: { username: string | undefined }) {
+/** Foxing's own accounts; each name is its mark's id in /social-marks.svg. */
+const SOCIAL_LINKS = [
+  { to: "https://x.com/foxingapp", label: "X" },
+  { to: "https://bsky.app/profile/foxing.app", label: "Bluesky" },
+];
+
+const FOOTER_COLS: { title: string; links: [to: string, label: string][] }[] = [
+  {
+    title: "Books",
+    links: [
+      ["/books", "All books"],
+      ["/awards", "Award winners"],
+      ["/picks", "Book club picks"],
+      ["/own-books", "Where to get books"],
+      ["/journal", "The Journal"],
+    ],
+  },
+  {
+    title: "Foxing",
+    links: [
+      ["/features", "What Foxing does"],
+      ["/pricing", "Pricing"],
+      ["/clubs", CLUBS.label],
+      ["/integrations", "Integrations"],
+      ["/compare", "Compare reading apps"],
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      ["/guide", "How to use Foxing"],
+      ["/support", "Support"],
+      ["/accessibility", "Accessibility"],
+      ["/delete-account", "Delete your account"],
+      ["/about", "About"],
+    ],
+  },
+];
+
+function SiteFooter() {
   const [year] = useState(() => new Date().getFullYear());
   return (
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
-        <div className="cap-stack fx-footer-brand" data-gap="4" data-align="start">
+        <div className="fx-footer-brand">
           <Wordmark label="Foxing" loading="lazy" decoding="async" />
           <p className="fx-footer-motto">Just finish the Foxing book.</p>
-          <p className="cap-text measure-xs" data-size="small" data-tone="dim">
-            Some text on Foxing, such as book descriptions, may be written with AI help.
-          </p>
-          <Link to="/about" className="fx-footer-link">
-            About
-          </Link>
         </div>
-        <FooterCol
-          title="Browse"
-          links={[
-            { to: "/books", label: "All books" },
-            { to: "/awards", label: "Award winners" },
-            { to: "/search", label: "Search" },
-          ]}
-        />
-        <FooterCol
-          title="Reading"
-          links={[
-            { to: "/picks", label: "Celebrity picks" },
-            { to: "/book-of-the-month", label: "Book of the Month" },
-            { to: "/journal", label: "The Journal" },
-          ]}
-        />
-        <FooterCol
-          title="Using Foxing"
-          links={[
-            { to: "/features", label: "What Foxing does" },
-            { to: "/pricing", label: "Pricing" },
-            { to: "/compare", label: "Compare apps" },
-            { to: "/guide", label: "Web guide" },
-            { to: "/app-guide", label: "App guide" },
-            { to: "/extension", label: "Foxing for Chrome" },
-            { to: "/foxing-reader", label: "Foxing Reader for Grok" },
-            { to: "/connector", label: "Foxing in your AI app" },
-          ]}
-        />
-        <FooterCol
-          title="Account"
-          links={
-            username
-              ? [
-                  { to: `/u/${username}`, label: "Your profile" },
-                  { to: "/settings", label: "Settings" },
-                ]
-              : [
-                  { to: SIGN_IN_PATH, label: "Sign in" },
-                  { to: "/signup", label: "Create account" },
-                ]
-          }
-        />
-        <FooterCol
-          title="Legal"
-          links={[
-            { to: "/privacy", label: "Privacy" },
-            { to: "/terms", label: "Terms" },
-            { to: "/accessibility", label: "Accessibility" },
-            { to: "/support", label: "Support" },
-          ]}
-        />
+        {FOOTER_COLS.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <p className="fx-footer-head">{col.title}</p>
+            <ul>
+              {col.links.map(([to, label]) => (
+                <li key={to}>
+                  <Link to={to} className="fx-footer-link">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+        <nav aria-label="Follow" className="fx-footer-social">
+          <p className="fx-footer-head">Follow</p>
+          {SOCIAL_LINKS.map((l) => (
+            <a key={l.to} href={l.to} rel="me" className="fx-footer-link">
+              <svg role="img" aria-label={`Foxing on ${l.label}`}>
+                <use href={`/social-marks.svg#${l.label}`} />
+              </svg>
+            </a>
+          ))}
+        </nav>
       </Container>
       <Container className="fx-footer-base">
         <p>
-          &copy; {year} {BUSINESS_NAME}. {BUSINESS_ADDRESS}
+          &copy; {year} {BUSINESS_NAME}
         </p>
+        <Link to="/privacy" className="fx-footer-link">
+          Privacy
+        </Link>
+        <Link to="/terms" className="fx-footer-link">
+          Terms
+        </Link>
       </Container>
     </footer>
-  );
-}
-
-function FooterCol({
-  title,
-  links,
-}: {
-  title: string;
-  links: Array<{ to: string; label: string }>;
-}) {
-  return (
-    <div className="cap-stack" data-gap="4">
-      <p className="group-label">{title}</p>
-      <ul className="cap-stack" data-gap="3">
-        {links
-          .filter((l) => linkOpen(l.to))
-          .map((l) => (
-            <li key={l.to}>
-              <Link to={l.to} className="fx-footer-link">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-      </ul>
-    </div>
   );
 }
 
@@ -276,7 +261,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
         <Announcements />
         {children}
       </main>
-      <SiteFooter username={username} />
+      <SiteFooter />
       {username ? (
         <SiteTabs
           label="Your Foxing"

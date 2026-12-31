@@ -46,7 +46,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       {
         text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
-        pages: ["connector"],
+        pages: ["connector", "integrations"],
       },
       {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",

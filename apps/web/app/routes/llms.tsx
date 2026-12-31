@@ -51,6 +51,11 @@ const HUBS = [
     description:
       "Foxing as a connector (MCP server) at https://foxing.app/mcp: a reader's place, shelves, and notes in the AI app they use.",
   },
+  {
+    path: "/integrations",
+    title: "Integrations",
+    description: "Every place Foxing works outside its own pages: Chrome and AI apps.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",
