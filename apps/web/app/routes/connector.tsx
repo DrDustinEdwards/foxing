@@ -47,14 +47,14 @@ export default function Connector() {
           <a className="link" href="https://claude.ai/customize/connectors">
             Connectors
           </a>
-          . Choose Add custom connector. Paste the address.
+          . Choose Add and then Add custom connector. Paste the address.
         </Prose>
         <Prose>
           In Grok, open{" "}
           <a className="link" href="https://grok.com/connectors">
             Connectors
           </a>
-          . Choose New Connector and then Custom. Paste the address.
+          . Choose Custom and then Add a custom connector. Paste the address.
         </Prose>
         <Prose>
           In ChatGPT on the web, open Plugins. Choose the plus button and add a custom MCP server.

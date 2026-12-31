@@ -7,7 +7,7 @@ import type { UserBookStatus } from "../enums";
 import type { EventActor } from "../events";
 import { communityBook, inCatalog } from "../repositories/catalog";
 import { books, userBooks } from "../schema";
-import { norm } from "./book-match";
+import { matchBook, norm } from "./book-match";
 import { getJson, openLibraryCover, storeCover } from "./covers";
 import { DomainError, domainErrors } from "./errors";
 import { type Isbn, readIsbn } from "./isbn";
@@ -106,6 +106,18 @@ export async function findElsewhere(
       return isbn && ours.isbn13 !== isbn.isbn13 ? [{ ...book, slug: ours.slug }] : [];
     })
     .slice(0, SHOWN);
+}
+
+/** How many pages a book has by Open Library, for one Foxing holds without them. Null when it did not say. */
+export async function pagesOf(book: { title: string; author: string }): Promise<number | null> {
+  const [title] = book.title.split(/[:;(]/);
+  const found = await works(`${title} ${book.author}`, ASKED);
+  return (
+    matchBook(
+      book,
+      (found ?? []).filter((work) => work.pageCount),
+    )?.pageCount ?? null
+  );
 }
 
 /**

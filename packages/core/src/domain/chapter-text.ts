@@ -8,7 +8,7 @@ import type { BookChapterRow } from "./chapters";
 export async function chapterText(
   read: ReadBookFile,
   chapter: Pick<BookChapterRow, "spans">,
-  upTo?: { href: string; progression: number },
+  { upTo, paragraphs }: { upTo?: { href: string; progression: number }; paragraphs?: boolean } = {},
 ): Promise<string> {
   const parts: string[] = [];
   for (const span of chapter.spans ?? []) {
@@ -18,5 +18,9 @@ export async function chapterText(
     parts.push(text.slice(Math.round(span.from * text.length), Math.round(to * text.length)));
     if (stop) break;
   }
-  return parts.join(" ").replace(/\s+/g, " ").trim();
+  const text = parts
+    .join(" ")
+    .replace(/[^\S\n]+/g, " ")
+    .trim();
+  return text.replace(/\s*\n\s*/g, paragraphs ? "\n\n" : " ");
 }

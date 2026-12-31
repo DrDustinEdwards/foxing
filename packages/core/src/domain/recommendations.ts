@@ -1,6 +1,5 @@
 // Next-book recommendations. Tiers 1+2 (taste, behavior) are pure data (rankCandidates). Tier 3 (AI, Plus + ANTHROPIC_API_KEY)
 // re-ranks the top candidates as structured output, cached in KV for 7 days; any failure falls back to the data ranking silently.
-// Caller and KV are injected, so tests need no network or binding.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 import { checkProse } from "@dustinedwards/site-runtime/prose";
@@ -112,14 +111,15 @@ export function rankCandidates(
 
     const tasteSub = subs.find((s) => favGen.has(s.toLowerCase()));
     if (tasteSub) {
+      const genre = catalogRepo.genreLabel(tasteSub);
       score += 2;
-      bump(isAward ? 5 : 3, isAward ? `Award winner in ${tasteSub}` : `Popular in ${tasteSub}`);
+      bump(isAward ? 5 : 3, isAward ? `Award winner in ${genre}` : `Popular in ${genre}`);
     }
 
     const behSub = subs.find((s) => behGen.has(s.toLowerCase()));
     if (behSub) {
       score += 3;
-      bump(4, `More ${behSub}, which you read`);
+      bump(4, `More ${catalogRepo.genreLabel(behSub)}, which you read`);
     }
 
     if (favAuth.has(c.author.toLowerCase())) {
@@ -137,7 +137,7 @@ export function rankCandidates(
       b.score - a.score ||
       (b.candidate.weightedRating ?? 0) - (a.candidate.weightedRating ?? 0) ||
       b.candidate.ratingCount - a.candidate.ratingCount ||
-      a.candidate.title.localeCompare(b.candidate.title),
+      a.candidate.id.localeCompare(b.candidate.id), // random, so equals come mixed and not A to Z
   );
   return ranked;
 }
