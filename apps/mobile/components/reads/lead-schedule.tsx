@@ -49,7 +49,8 @@ function IntroEditor({
     const answer = await update.run({ readId, chapterId, intro: intro || null });
     if (!answer) return;
     onSaved(answer.intro ?? "");
-    setTyped(null);
+    // What was typed while this one was on its way stays.
+    setTyped((now) => (now === typed ? null : now));
     setDone(true);
   }
 

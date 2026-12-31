@@ -106,12 +106,12 @@ describe("newReadFrom", () => {
 
 describe("changedFields", () => {
   it("is empty when nothing changed, whatever the read's price", () => {
-    expect(changedFields(fieldsOfRead(read), read)).toEqual({});
+    expect(changedFields(fieldsOfRead(read), fieldsOfRead(read))).toEqual({});
   });
 
   it("sends only what changed, and null for a cleared field", () => {
     const typed = { ...fieldsOfRead(read), about: "", seatLimit: "", weekdays: [5, 1] };
-    expect(changedFields(typed, read)).toEqual({
+    expect(changedFields(typed, fieldsOfRead(read))).toEqual({
       about: null,
       seatLimit: null,
       pace: { chaptersPerOpening: 2, weekdays: [1, 5] },
@@ -120,7 +120,7 @@ describe("changedFields", () => {
 
   it("sends each other kind of change on its own", () => {
     const sent = (change: Partial<typeof NEW_READ>) =>
-      changedFields({ ...fieldsOfRead(read), ...change }, read);
+      changedFields({ ...fieldsOfRead(read), ...change }, fieldsOfRead(read));
     expect(sent({ title: "Emma" })).toEqual({ title: "Emma" });
     expect(sent({ selfPaced: true })).toEqual({ selfPaced: true });
     expect(sent({ adultsOnly: true })).toEqual({ adultsOnly: true });
@@ -161,10 +161,17 @@ describe("the price", () => {
     const fields = fieldsOfRead(read);
     expect(fields.priceKind).toBe("once");
     expect(fields.priceDollars).toBe("5");
-    expect(changedFields(fields, read)).toEqual({});
-    expect(changedFields({ ...fields, priceDollars: "7" }, read)).toEqual({
+    expect(changedFields(fields, fieldsOfRead(read))).toEqual({});
+    expect(changedFields({ ...fields, priceDollars: "7" }, fieldsOfRead(read))).toEqual({
       price: { cents: 700, currency: "usd", kind: "once" },
     });
-    expect(changedFields({ ...fields, priceKind: "free" }, read)).toEqual({ price: null });
+    expect(changedFields({ ...fields, priceKind: "free" }, fieldsOfRead(read))).toEqual({
+      price: null,
+    });
   });
+});
+
+it("leaves alone what someone else changed while the form was open", () => {
+  const seeded = fieldsOfRead(read);
+  expect(changedFields({ ...seeded, about: "New." }, seeded)).toEqual({ about: "New." });
 });

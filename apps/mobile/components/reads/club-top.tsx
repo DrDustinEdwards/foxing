@@ -95,7 +95,9 @@ export function NextMeeting({
       </View>
       {/* Under the block: the words of a problem are not made to be read on the dark. */}
       <Problem error={rsvp.error} />
-      {open ? <MeetingCard readId={readId} m={m} past={false} owner={owner} named /> : null}
+      {open ? (
+        <MeetingCard key={m.id} readId={readId} m={m} past={false} owner={owner} named />
+      ) : null}
     </View>
   );
 }

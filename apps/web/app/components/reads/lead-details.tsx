@@ -38,25 +38,31 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const zone = useBrowserZone(read.timezone);
+  // What the form was filled with, then what it last saved.
+  const [seeded, setSeeded] = useState(() => fieldsOfRead(read));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
     const { elements } = e.currentTarget;
     const form = new FormData(e.currentTarget);
-    const typed = formFields(form, fieldsOfRead(read), (name) => !!elements.namedItem(name));
+    const typed = formFields(form, seeded, (name) => !!elements.namedItem(name));
     // A co-leader's form has the About text alone, so only that is checked and sent.
     const wrong = isLeader ? fieldsProblem(typed) : null;
     setProblem(wrong);
     if (wrong) return;
     const about = typed.about || null;
     const fields: UpdateReadInput = isLeader
-      ? { ...changedFields(typed, read), ...(form.get("moveZone") === "on" && { timezone: zone }) }
-      : about === read.about
+      ? {
+          ...changedFields(typed, seeded),
+          ...(form.get("moveZone") === "on" && { timezone: zone }),
+        }
+      : about === (seeded.about.trim() || null)
         ? {}
         : { about };
     // Nothing changed is already saved.
     if (Object.keys(fields).length === 0 || (await update.run({ readId: read.id, ...fields }))) {
+      setSeeded(typed);
       setSaved(true);
     }
   }

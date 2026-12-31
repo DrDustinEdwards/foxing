@@ -38,9 +38,12 @@ const MAX_RECENT = 10;
 function useRecent() {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
-    void AsyncStorage.getItem(readerKey("searches"))
-      .then((raw) => raw && setRecent(JSON.parse(raw) as string[]))
-      .catch(Sentry.captureException);
+    const load = async () => {
+      // Throws when signed out, and what was kept may not be a list.
+      const kept: unknown = JSON.parse((await AsyncStorage.getItem(readerKey("searches"))) ?? "[]");
+      if (Array.isArray(kept)) setRecent(kept as string[]);
+    };
+    void load().catch(Sentry.captureException);
   }, []);
   const save = (next: string[]) => {
     setRecent(next);

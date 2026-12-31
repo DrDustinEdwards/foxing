@@ -209,9 +209,12 @@ export function readInputFrom(f: ReadFields): Sent {
   };
 }
 
-/** Only the fields the leader changed: an old form left open does not write back what someone else has since changed. */
-export function changedFields(f: ReadFields, read: ReadInfo): UpdateReadInput {
-  const was = readInputFrom(fieldsOfRead(read));
+/**
+ * Only the fields the leader changed from what the form was filled with: an old form left open does not write back what someone else
+ * has since changed.
+ */
+export function changedFields(f: ReadFields, seeded: ReadFields): UpdateReadInput {
+  const was = readInputFrom(seeded);
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   return Object.fromEntries(
     Object.entries(readInputFrom(f)).filter(([key, value]) => !same(value, was[key as keyof Sent])),

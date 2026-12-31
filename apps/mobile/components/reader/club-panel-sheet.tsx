@@ -84,27 +84,36 @@ export function ClubPanelSheet({
       ) : !query.data || isNotFound(query.error) ? (
         <ErrorState query={query} />
       ) : tab === "discussion" ? (
-        comments.length === 0 ? (
+        comments.length === 0 && !layers.data?.nextCursor ? (
           <EmptyState
             icon={<ChatCircleDots color={colors.brandUi} size={28} />}
             title="No discussion yet"
             body="Select a passage and choose Comment to start one."
           />
         ) : (
-          comments.map((c) => (
-            <View key={c.id} className={`${CARD} p-3`}>
-              <Byline
-                name={personName(c.author)}
-                meta={relativeTime(c.createdAt)}
-                action={<ReportButton person={c.author} targetType="annotation" targetId={c.id} />}
-              />
-              <Pressable accessibilityRole="button" onPress={() => onOpenComment(c)} hitSlop={4}>
-                <Line tone="strong" size={14} numberOfLines={2}>
-                  {c.containsSpoilers ? SPOILER_PROMPT : c.body}
-                </Line>
-              </Pressable>
-            </View>
-          ))
+          [
+            layers.data?.nextCursor ? (
+              <Line key="more" tone="dim" size={12}>
+                Not every note is shown here. Each chapter's page in the read has them all.
+              </Line>
+            ) : null,
+            ...comments.map((c) => (
+              <View key={c.id} className={`${CARD} p-3`}>
+                <Byline
+                  name={personName(c.author)}
+                  meta={relativeTime(c.createdAt)}
+                  action={
+                    <ReportButton person={c.author} targetType="annotation" targetId={c.id} />
+                  }
+                />
+                <Pressable accessibilityRole="button" onPress={() => onOpenComment(c)} hitSlop={4}>
+                  <Line tone="strong" size={14} numberOfLines={2}>
+                    {c.containsSpoilers ? SPOILER_PROMPT : c.body}
+                  </Line>
+                </Pressable>
+              </View>
+            )),
+          ]
         )
       ) : members.length === 0 ? (
         <EmptyState icon={<UsersThree color={colors.brandUi} size={28} />} title="No members yet" />
