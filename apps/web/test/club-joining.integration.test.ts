@@ -56,6 +56,23 @@ describe("joining a book club", () => {
     expect((await seatOf(id, "ann"))?.joinAnswers).toEqual(["Plays", "Still a friend"]);
   });
 
+  it("refuses answers and an agreement given to words that have since changed", async () => {
+    const join = (shown: object) =>
+      post<{ detail: string }>(`/reads/${id}/join`, "ann", {
+        agreeRules: true,
+        answers: ["Novels", "A friend"],
+        rules: "Be kind.",
+        questions: ["What do you read?", "How did you find us?"],
+        ...shown,
+      });
+    await patch(id, "lead", { joinQuestions: ["Who sent you?", "How did you find us?"] });
+    expect((await join({})).body.detail).toBe("The questions changed. Read them again.");
+    await patch(id, "lead", { rules: "Be quiet." });
+    expect((await join({})).body.detail).toBe("The rules changed. Read them again.");
+    const now = { rules: "Be quiet.", questions: ["Who sent you?", "How did you find us?"] };
+    expect((await join(now)).status).toBe(201);
+  });
+
   it("shows what it asks only to a person who could join it", async () => {
     await patch(id, "lead", { visibility: "private" });
     expect((await asks(id, "bob")).status).toBe(404);

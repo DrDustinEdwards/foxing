@@ -156,6 +156,8 @@ export const joinReadInput = wire<W.JoinReadInput>()(
       shareEmail: z.boolean(),
       answers: z.array(z.string().trim().max(1000)).max(READ_QUESTION_LIMIT),
       agreeRules: z.boolean(),
+      questions: z.array(z.string()).max(READ_QUESTION_LIMIT),
+      rules: z.string().max(READ_TEXT_MAX),
       notify: groupBell,
     })
     .partial(),

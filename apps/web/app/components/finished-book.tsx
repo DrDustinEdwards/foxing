@@ -89,13 +89,15 @@ function Bought(held: ReturnType<typeof boughtBooks>[number]) {
 
 /** In the library: the ebooks this reader bought, which stay here when a writer takes the book or their page away. */
 export function BoughtBooks() {
-  const held = boughtBooks(useOrders().data ?? []);
-  if (held.length === 0) return null;
+  const orders = useOrders();
+  const held = boughtBooks(orders.data ?? []);
+  if (held.length === 0 && !orders.isError) return null;
   return (
     <section className="cap-card cap-stack" data-gap="4">
       <h2 className="cap-title" data-size="3">
         Books you bought
       </h2>
+      <FormError error={orders.isError ? "Your books did not load. Reload the page." : null} />
       <ul className="cap-stack" data-gap="4">
         {held.map((b) => (
           <Bought key={b.order.id} {...b} />

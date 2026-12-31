@@ -65,7 +65,8 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
           hideLegend
           legend="Choose a Foxing Plus plan"
           value={plan}
-          onChange={(v) => setPlan(v as Plan)}
+          // Checkout was started for the plan shown, so it stays shown.
+          onChange={(v) => !pending && setPlan(v as Plan)}
           options={(Object.keys(PLANS) as Plan[]).map((key) => ({
             value: key,
             name: PLANS[key].label,
