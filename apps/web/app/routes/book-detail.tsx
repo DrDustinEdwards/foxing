@@ -26,7 +26,7 @@ import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
-import { buyPing } from "~/lib/buy-ping";
+import { buyPing, commissionNote } from "~/lib/buy-ping";
 import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
@@ -216,6 +216,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const shelves = useShelves(loaderData.shelves).data;
   const times = chapters.flatMap((c) => c.minutes ?? []);
   const year = bookDate(book);
+  const note = commissionNote(buys);
 
   // Where to buy the book and its talk: beside the book for a visitor, whose side column holds nothing else, and
   // under the description for a reader, whose side column holds the shelf.
@@ -236,6 +237,11 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               {b.retailer === "library" ? b.label : `Buy at ${b.label}`}
             </ButtonLink>
           ))}
+          {note ? (
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+              {note}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className="fx-block fx-aside" data-tone="quiet">

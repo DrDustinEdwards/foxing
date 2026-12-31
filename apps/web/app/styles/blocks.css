@@ -142,6 +142,10 @@
 .fx-block.fx-buys {
   flex-flow: row wrap;
   gap: var(--space-3);
+
+  & p {
+    flex-basis: 100%;
+  }
 }
 /* A quiet block that is one row: words, then the one thing to tap. */
 .fx-block.fx-aside {
