@@ -12,7 +12,7 @@ import { THEME_PREF_KEY } from "~/lib/theme";
 import { VIA_COOKIE } from "~/lib/signup-source";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-30";
+const UPDATED = "2026-12-31";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -122,7 +122,11 @@ const policy = privacyPolicy({
       lasts: "until you clear your browser's data",
     },
     ...[
-      ["foxing:recent-searches", "your last few searches"],
+      [
+        "foxing:recent-searches",
+        "your last few searches",
+        "until you sign out or clear your browser's data",
+      ],
       ["foxing.reader.settings", "your text size, colors, and page layout in the reader"],
       ["foxing.reader.layers", "which notes you choose to see in the reader"],
       [
@@ -130,11 +134,11 @@ const policy = privacyPolicy({
         "your place in a book you read without an account",
       ],
       ["foxing:welcome: and the read's id", "that you closed a read's welcome card"],
-    ].map(([name, does]) => ({
+    ].map(([name, does, lasts = "until you clear your browser's data"]) => ({
       name,
       kind: "local storage" as const,
       does,
-      lasts: "until you clear your browser's data",
+      lasts,
     })),
   ],
   recipients: [

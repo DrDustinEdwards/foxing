@@ -88,7 +88,15 @@ export function MagicLinkForm({
   return (
     <Swap step={sentTo}>
       {sentTo ? (
-        <SignInCodeForm email={sentTo} next={next} onRestart={() => setSentTo(null)} />
+        <SignInCodeForm
+          email={sentTo}
+          next={next}
+          // The form comes back with an empty check box, which only a new attempt fills.
+          onRestart={() => {
+            setSentTo(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : (
         <form className="cap-stack" data-gap="4" onSubmit={(event) => void sendLink(event)}>
           <Field
@@ -188,7 +196,13 @@ function SignInCodeForm({
       <button type="submit" disabled={pending} className="cap-btn cap-full" data-size="lg">
         {pending ? "Signing in..." : "Sign in with the code"}
       </button>
-      <button type="button" onClick={onRestart} className="cap-btn cap-full" data-variant="ghost">
+      <button
+        type="button"
+        onClick={onRestart}
+        disabled={pending}
+        className="cap-btn cap-full"
+        data-variant="ghost"
+      >
         Use a different email or send again
       </button>
     </form>
