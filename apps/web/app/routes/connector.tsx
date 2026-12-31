@@ -22,6 +22,7 @@ export function meta({ location }: Route.MetaArgs) {
 
 const NAV_ANCHORS = [
   { href: "#connect", label: "Connect" },
+  { href: "#tell", label: "Tell it to check" },
   { href: "#say", label: "What to say" },
   { href: "#spoilers", label: "Spoilers" },
   { href: "#yours", label: "Your account" },
@@ -66,6 +67,26 @@ export default function Connector() {
         <Prose>Sign in to Foxing. Choose what the app may do. A Foxing account is free.</Prose>
       </Section>
 
+      <Section id="tell" heading="Tell it to check Foxing first">
+        <Prose>
+          Your AI app may already know how a famous book ends. In a new chat it can answer from
+          memory without checking Foxing. Add this line to the app’s own instructions.
+        </Prose>
+        <p>
+          <code className="cap-input fx-select-all">{ASK_LINE}</code>
+        </p>
+        <Prose>
+          In Claude, open Settings and then Your Claude. Paste the line under Instructions.
+        </Prose>
+        <Prose>
+          In Grok, open Settings and then Customize. Choose Custom, paste the line, and save.
+        </Prose>
+        <Prose>
+          In ChatGPT, open Settings and then Personalization. Paste the line under Custom
+          instructions and save.
+        </Prose>
+      </Section>
+
       <Section id="say" heading="What to say">
         <FeatureList
           items={[
@@ -95,14 +116,9 @@ export default function Connector() {
           Foxing holds back a classic’s text past your place until you ask for more.
         </Prose>
         <Prose>
-          Your AI app may already know a famous book. In a new chat it can answer from memory
-          without checking Foxing. Add this line to the app’s custom instructions so it checks
-          first.
+          The app keeps to this best once you have told it to check Foxing first. It can still make
+          mistakes.
         </Prose>
-        <p>
-          <code className="cap-input fx-select-all">{ASK_LINE}</code>
-        </p>
-        <Prose>It can still make mistakes.</Prose>
       </Section>
 
       <Section id="yours" heading="You stay in charge">

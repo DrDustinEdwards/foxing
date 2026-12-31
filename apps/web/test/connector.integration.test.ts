@@ -559,7 +559,11 @@ describe("the tools", () => {
     expect(await ok(t, "get_reading_year")).toMatchObject({ finished: 1 });
     expect((await ok(t, "suggest_books", { like: "Dracula" })).books).toEqual(expect.any(Array));
     expect((await ok(t, "suggest_books", { like: "Rebecca" })).no_match).toContain("Rebecca");
-    expect(await ok(t, "get_clubs")).toMatchObject({ clubs: [], reads: [] });
+    expect(await ok(t, "get_clubs")).toMatchObject({
+      only_on_foxing: expect.stringContaining("Do not try a browser"),
+      clubs: [],
+      reads: [],
+    });
   });
 
   it("tells a club's due chapter and meeting, and no title past the reader's place", async () => {
