@@ -26,6 +26,8 @@ import {
 // D1 refuses a statement over 100,000 bytes (developers.cloudflare.com/d1/platform/limits); a request carries a batch of them.
 const STATEMENT_BYTES = 90_000;
 const STATEMENTS_PER_REQUEST = 8;
+/** The file holds about 1.4 million words; far fewer is a cut-off or changed file. */
+const FEWEST_WORDS = 1_000_000;
 /** One word in this many is read back from the live database after the load. */
 const SAMPLE_EVERY = 20_000;
 const INSERT = "INSERT OR REPLACE INTO dictionary_words (language, word, senses) VALUES ";
@@ -177,6 +179,10 @@ async function main() {
   }
   if (word !== null) await writeWord(word, lines);
   await flushStatement(true);
+  if (mode === "--dry-run" && count.words < FEWEST_WORDS)
+    throw new Error(
+      `Only ${count.words} words in the file, under ${FEWEST_WORDS}: not loading it.`,
+    );
 
   console.log(
     `${count.lines} lines read. ${count.words} words and ${count.senses} senses ${mode === "--dry-run" ? "would be written" : "written"} ` +
