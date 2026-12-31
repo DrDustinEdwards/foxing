@@ -1,36 +1,30 @@
+import type { ComponentProps } from "react";
+
 /**
  * Foxing's wordmark: the design system's own drawing (public/brand), never typed. On the page's ground it follows the
- * theme; `white` is the one for the fox field. With no `label` it is decoration beside a link that already names it.
- * `load` says where it stands: `first` for the largest drawing above the fold, `later` for one below it.
+ * theme; `white` is the one for the fox field. With no `label` it is decoration beside a link that already names it;
+ * only the drawing the theme shows is read. Any other attribute goes to the drawing, for how it loads where it stands.
  */
 export function Wordmark({
   tone = "ground",
-  label,
-  load,
+  label = "",
+  ...loading
 }: {
   tone?: "ground" | "white";
   label?: string;
-  load?: "first" | "later";
-}) {
+} & Pick<ComponentProps<"img">, "fetchPriority" | "loading" | "decoding">) {
   const img = (file: string, only?: "light" | "dark") => (
     <img
       src={`/brand/wordmark-${file}.svg`}
-      alt=""
+      alt={label}
       width={680}
       height={242}
       data-theme-only={only}
-      fetchPriority={load === "first" ? "high" : undefined}
-      loading={load === "later" ? "lazy" : undefined}
-      decoding={load === "later" ? "async" : undefined}
+      {...loading}
     />
   );
   return (
-    <span
-      className="fx-wordmark"
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-    >
+    <span className="fx-wordmark">
       {tone === "white" ? (
         img("white")
       ) : (

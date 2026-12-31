@@ -55,7 +55,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fx-fox fx-home-hero">
         <div className="fx-home-lead">
           <h1 className="fx-head" data-size="poster">
-            Just finish the <Wordmark tone="white" label="Foxing" load="first" /> book.
+            Just finish the <Wordmark tone="white" label="Foxing" fetchPriority="high" /> book.
           </h1>
           <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
           <div className="cap-cluster" data-gap="3">
