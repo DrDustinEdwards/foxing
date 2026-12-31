@@ -92,6 +92,7 @@ jobs:
       health-url: https://admin-mcp.foxing.app/health
       working-directory: mcp
       pre-deploy: >-
+        bash ../scripts/refuse-older-deploy.sh https://admin-mcp.foxing.app/health &&
         id=$(npx wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s.slice(s.indexOf("["))).find(k=>k.title==="foxing-admin-mcp-oauth");if(!n){console.error("::error::no KV namespace titled foxing-admin-mcp-oauth");process.exit(1)}process.stdout.write(n.id)})') &&
         sed -e "s|YOUR_OAUTH_KV_ID|$id|" wrangler.jsonc.example > wrangler.jsonc
       # The live door: the protected-resource metadata names /mcp, a foreign Origin is refused 403 before
