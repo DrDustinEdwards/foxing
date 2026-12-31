@@ -24,7 +24,7 @@ vi.mock("../lib/api", () => ({
   },
 }));
 
-const { changeNote, setMastered } = await import("../lib/reader-data");
+const { changeNote, removeWord, setMastered } = await import("../lib/reader-data");
 
 const note = (id: string) =>
   ({ id, bookId: "b1", body: null, visibility: "friends" }) as W.ReadNote;
@@ -80,4 +80,10 @@ test("a mastered word is queued whole, as the server reads a word", async () => 
     },
   ]);
   expect(queryClient.getQueryData<W.VocabularyWord[]>(["vocabulary"])![0].mastered).toBe(true);
+});
+
+test("a removed word goes through the queue, after any change to it, and leaves the list", async () => {
+  await removeWord("w1");
+  expect(queued).toEqual([{ id: "w1", resource: "vocabulary", verb: "delete" }]);
+  expect(queryClient.getQueryData(["vocabulary"])).toEqual([]);
 });

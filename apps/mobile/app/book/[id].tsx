@@ -62,7 +62,7 @@ export default function BookDetail() {
 
   function setStatus(status: W.ShelfStatus) {
     if (!book) return;
-    if (status === "finished" && userBook?.status !== "finished") finish();
+    if (status === "finished" && userBook?.status !== "finished") void finish();
     else setBookStatus.fire({ bookId: book.id, status, book });
   }
 
@@ -333,12 +333,12 @@ export default function BookDetail() {
           onPause={(note) => {
             setPauseOpen(false);
             setStatus("paused");
-            if (note)
-              void queueWrite({
-                resource: "user_book",
-                verb: "update",
-                payload: { bookId: book.id, pausedNote: note },
-              });
+            // Sent empty too, or an earlier pause's note would stand.
+            void queueWrite({
+              resource: "user_book",
+              verb: "update",
+              payload: { bookId: book.id, pausedNote: note || null },
+            });
           }}
         />
       ) : null}

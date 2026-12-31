@@ -43,7 +43,8 @@ export function NewMessage({ to }: { to: string | null }) {
   async function send() {
     const sent = await start.run({ toUserId: picked, body: body.trim() });
     if (!sent) return;
-    setBody("");
+    // What was typed while this one was on its way stays.
+    setBody((now) => (now === body ? "" : now));
     router.push(`/messages/${sent.conversationId}`);
   }
 

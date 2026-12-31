@@ -182,15 +182,18 @@ export async function setNotificationPrefs(
     .where(eq(profiles.id, userId));
 }
 
-/** A plain replace like setNotificationPrefs: the client sends the full object. */
+/** Merged into what is stored, so a switch turned on one device does not put back another turned elsewhere. */
 export async function setVisibilityPrefs(
   db: Db,
   userId: string,
-  prefs: Profile["visibility"],
+  prefs: NonNullable<Profile["visibility"]>,
 ): Promise<void> {
   await db
     .update(profiles)
-    .set({ visibility: prefs, updatedAt: new Date() })
+    .set({
+      visibility: sql`json_patch(coalesce(${profiles.visibility}, '{}'), ${JSON.stringify(prefs)})`,
+      updatedAt: new Date(),
+    })
     .where(eq(profiles.id, userId));
 }
 

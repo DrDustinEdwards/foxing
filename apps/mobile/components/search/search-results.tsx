@@ -19,7 +19,8 @@ export function BookResult({
   /** The reader's shelf it is on already, so adding it again would move it. */
   shelf: string | undefined;
   onPress: () => void;
-  onAdd: () => void;
+  /** Absent while the shelves are still loading. */
+  onAdd?: () => void;
 }) {
   const colors = useColors();
   const Mark = shelf ? Check : Plus;
@@ -57,7 +58,7 @@ export function BookResult({
       </Pressable>
       <Pressable
         onPress={onAdd}
-        disabled={shelf !== undefined}
+        disabled={shelf !== undefined || !onAdd}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel={

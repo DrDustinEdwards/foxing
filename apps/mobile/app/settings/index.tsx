@@ -206,8 +206,7 @@ function AccountSettings({ email, profile }: { email: string; profile: W.MyProfi
     defaultAnnotation: "private",
     ...profile.visibility,
   } as const;
-  const show = (change: Partial<W.MyProfile["visibility"]>) =>
-    setVisibility.fire({ ...visibility, ...change });
+  const show = (change: Partial<W.MyProfile["visibility"]>) => setVisibility.fire(change);
   const { categories, quietHours } = profile.notificationPrefs;
 
   const exportData = async () => {
