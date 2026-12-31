@@ -261,7 +261,9 @@ export function useAnswers(loaded: Asked) {
   const questions = asks?.questions ?? [];
   const rules = asks?.rules ?? null;
   const agree = rules !== null && agreed === rules;
-  const answers = questions.map((question) => typed[question] ?? "");
+  // By place as well as words: two questions may be worded alike.
+  const keyOf = (question: string, at: number) => `${at} ${question}`;
+  const answers = questions.map((question, i) => typed[keyOf(question, i)] ?? "");
   const input: W.JoinReadInput = {
     ...(questions.length > 0 && { answers, questions }),
     ...(rules && { agreeRules: agree, rules }),
@@ -272,7 +274,7 @@ export function useAnswers(loaded: Asked) {
     setAgree: (on: boolean) => setAgreed(on ? rules : null),
     questions,
     answers,
-    answer: (at: number, text: string) => setTyped({ ...typed, [questions[at]]: text }),
+    answer: (at: number, text: string) => setTyped({ ...typed, [keyOf(questions[at], at)]: text }),
     input,
     error: loaded.isError ? "What joining asks did not load. Try again in a moment." : null,
     ready: !!asks && (!rules || agree) && answers.every((a) => a.trim() !== ""),

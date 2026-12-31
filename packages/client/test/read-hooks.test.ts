@@ -1,6 +1,7 @@
 import type { ReadPerson } from "@foxing/types";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
+import { useAnswers } from "../src/book-clubs";
 import { keys } from "../src/keys";
 import { type LeaderPage, useLeadPeople, useScheduleDraft } from "../src/lead";
 import { MONEY_OPEN } from "../src/not-open";
@@ -12,7 +13,7 @@ import {
   usePublishRead,
   useSetSchedule,
 } from "../src/reads";
-import { renderHookInApp } from "./render-hook";
+import { renderHook, renderHookInApp } from "./render-hook";
 
 const due = { cents: 500, inApp: false };
 const moved = { chapters: [{ chapterId: "moved" }] };
@@ -211,5 +212,19 @@ describe("saving a note again", () => {
       await now.run({ ...note, body: "second thoughts" });
     });
     expect(patched).toEqual([{ body: "second thoughts", color: "amber" }]);
+  });
+});
+
+describe("what was entered for the joining asks", () => {
+  it("stays with its own question, and goes when the words it was given to change", () => {
+    let data = { rules: "Be kind.", questions: ["Why?", "Why?"] };
+    const hook = renderHook(() => useAnswers({ data }));
+    act(() => hook.now.setAgree(true));
+    act(() => hook.now.answer(0, "one"));
+    act(() => hook.now.answer(1, "two"));
+    expect(hook.now.answers).toEqual(["one", "two"]);
+    data = { rules: "Be quiet.", questions: ["Why?", "Who?"] };
+    hook.rerender();
+    expect(hook.now.input).toMatchObject({ answers: ["one", ""], agreeRules: false });
   });
 });
