@@ -182,3 +182,14 @@ test("a shelf change the phone queues answers something, so it is not taken for 
   });
   expect(answered).toBeDefined();
 });
+
+test("a shelf change the phone could not keep answers nothing, so it is taken for a failed one", async () => {
+  const hook = renderHookInApp(useSetBookStatus, {}, async () => {
+    throw new Error("The storage is full.");
+  });
+  let answered: unknown = "unset";
+  await act(async () => {
+    answered = await hook.now.run({ bookId: "b1", status: "want" });
+  });
+  expect(answered).toBeUndefined();
+});
