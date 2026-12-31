@@ -72,7 +72,7 @@ export default function Connector() {
             "“I’m three hours into Dune.”",
             "“What should I read tonight?”",
             "“Who is Renfield again?”",
-            "“Read me the next chapter of Frankenstein.”",
+            "“Open my next chapter of Frankenstein.”",
             "“What did I write about grief?”",
             "“Add Middlemarch to my list.”",
             "“I finished it. Four and a half stars.”",
@@ -82,8 +82,8 @@ export default function Connector() {
           ]}
         />
         <Prose>
-          Foxing has the full text of more than {CLASSICS} free classics. It gives your AI app your
-          place in other books but not their text.
+          Foxing has more than {CLASSICS} free classics. Your AI app gives you the link and you read
+          on Foxing. Foxing gives your AI app your place in other books but not their text.
         </Prose>
       </Section>
 
