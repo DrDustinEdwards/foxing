@@ -59,7 +59,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "Your page in a book, kept even without an account", pages: [] },
       { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
-      { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },
+      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
     ],
   },
   {
