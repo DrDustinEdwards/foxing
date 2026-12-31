@@ -10,7 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Byline } from "@/components/ui/byline";
 import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/error-state";
+import { ErrorState, isNotFound } from "@/components/ui/error-state";
 import { Heading, Line, ShowMore } from "@/components/ui/form-parts";
 import { SPOILER_PROMPT } from "@/components/ui/spoiler-gate";
 import { SegmentTabs } from "@/components/ui/segment-tabs";
@@ -81,7 +81,7 @@ export function ClubPanelSheet({
     >
       {query.isPending ? (
         <ActivityIndicator color={colors.brandUi} style={{ marginTop: 32 }} />
-      ) : !query.data ? (
+      ) : !query.data || isNotFound(query.error) ? (
         <ErrorState query={query} />
       ) : tab === "discussion" ? (
         comments.length === 0 ? (

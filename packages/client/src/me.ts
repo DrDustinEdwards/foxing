@@ -116,9 +116,11 @@ export function useEndConnection() {
 
 export function useSetVisibility() {
   const api = useApi();
-  return useWrite<Required<W.MyProfile["visibility"]>>({
-    write: (prefs) => api.patch("/me/visibility", prefs),
-    optimistic: (visibility) => [patchMe((p) => ({ ...p, visibility }))],
+  return useWrite<Partial<W.MyProfile["visibility"]>>({
+    write: (change) => api.patch("/me/visibility", change),
+    optimistic: (change) => [
+      patchMe((p) => ({ ...p, visibility: { ...p.visibility, ...change } })),
+    ],
     invalidates: () => [keys.me, keys.profiles],
   });
 }

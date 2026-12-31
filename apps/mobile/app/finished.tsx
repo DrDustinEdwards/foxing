@@ -217,7 +217,9 @@ export default function Finished() {
                 : `Chapter ${number + 1} is ${readingTime(next.minutes)}.`}
           </Title>
           <View style={{ gap: 10, marginTop: 16 }}>
-            {next ? null : <Button wide label="I finished the book" onPress={finish} />}
+            {next ? null : (
+              <Button wide label="I finished the book" onPress={() => void finish()} />
+            )}
             {next ? (
               <Button
                 wide

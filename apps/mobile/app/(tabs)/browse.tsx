@@ -216,6 +216,10 @@ export default function Discover() {
         <AddBookSheet
           onClose={() => setAdding(false)}
           onBrowse={() => setAdding(false)}
+          onSearch={(title) => {
+            setAdding(false);
+            router.push({ pathname: "/search", params: { q: title } });
+          }}
           onUploaded={() => {
             setAdding(false);
             router.push("/(tabs)/library?shelf=reading");
