@@ -66,6 +66,12 @@
   line-height: 1;
   letter-spacing: -0.035em;
 }
+/* Beside the tall demo, the club's headline is the larger of the page's. */
+.fx-home-club h2.fx-head {
+  @media (min-width: 64rem) {
+    font-size: clamp(4.5rem, 1rem + 4.4vw, 5.5rem);
+  }
+}
 .fx-home-say {
   max-inline-size: 30rem;
   font-size: var(--fs-h3);
@@ -175,6 +181,11 @@
 }
 .fx-home-demo {
   margin: 0;
+  /* On the dark field the demo stands on the field itself, not in a second rounded panel inside it. */
+  .fx-home-club > & {
+    background: transparent;
+    padding: 0;
+  }
 
   & .fx-rows {
     list-style: none;
