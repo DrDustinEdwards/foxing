@@ -195,7 +195,8 @@ export function GiveSection({
   const sells = takesMoney && !!price;
   const gift = useCheckoutLeave(useGiftCheckout(readId));
   const gifts = useGifts(readId);
-  if (!takesMoney && !gifts.isError && !gifts.data?.length) return null;
+  // Where nothing can be paid, only links already paid for bring the section up: a failed load there says nothing to anyone.
+  if (!takesMoney && !gifts.data?.length) return null;
 
   return (
     <section className="cap-stack" data-gap="4">
