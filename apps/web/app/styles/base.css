@@ -413,6 +413,8 @@ a:hover > :is(.fx-book-title, strong) {
 :is(.cap-card, .fx-block, .fx-row, .fx-tonight, .fx-empty, dialog, [popover]) {
   & .cap-btn:not([data-variant]) {
     --cap-btn-bg: var(--ground);
+    /* The plain hover is the ground's own gray, so on a block the button darkens from the ground instead. */
+    --cap-btn-hover: color-mix(in srgb, var(--ground), var(--text) 9%);
   }
   & :is(.cap-input, .cap-select, .cap-input-group) {
     background: var(--ground);
