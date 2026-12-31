@@ -530,10 +530,11 @@ describe("the tools", () => {
     const { access_token: t } = await connect("ann");
     await ok(t, "save_note", { book: "Dracula", words: "The storm is the Count." });
     await ok(t, "save_note", { book: "Dracula", passage: "Listen to them." });
+    // Both kinds are on the Commonplace page, where the reader removes them.
     const rows = await db().select().from(schema.annotations);
-    expect(rows.map((r) => [r.visibility, r.userId])).toEqual([
-      ["private", "ann"],
-      ["private", "ann"],
+    expect(rows.map((r) => [r.type, r.visibility, r.userId])).toEqual([
+      ["note", "private", "ann"],
+      ["commonplace", "private", "ann"],
     ]);
     expect((await ok(t, "search_notes", { words: "storm count" })).notes).toHaveLength(1);
     expect((await ok(t, "search_notes", { book: "Dracula" })).notes).toHaveLength(2);

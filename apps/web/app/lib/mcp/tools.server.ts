@@ -237,7 +237,7 @@ const searchNotes = tool({
       })),
       more: page.nextCursor,
       notes_are: OUTSIDE,
-      link: `${SITE_ORIGIN}/highlights`,
+      link: `${SITE_ORIGIN}/${page.notes.every((n) => n.type === "highlight") ? "highlights" : "commonplace"}`,
     };
   },
 });

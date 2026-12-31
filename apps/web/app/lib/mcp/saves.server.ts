@@ -278,7 +278,7 @@ export const saveNote = tool({
           : undefined;
     await ctx.api("POST", "/annotations", {
       id: crypto.randomUUID(),
-      type: passage ? "commonplace" : "comment",
+      type: passage ? "commonplace" : "note",
       bookId: found?.id ?? null,
       quote: passage,
       body: words,
@@ -291,7 +291,8 @@ export const saveNote = tool({
           : ""
       }`,
       saved: { passage, words, book: found?.title ?? null },
-      link: `${SITE_ORIGIN}/${passage ? "commonplace" : "highlights"}`,
+      link: `${SITE_ORIGIN}/commonplace`,
+      undo: "The reader can remove it at the link.",
     };
   },
 });
