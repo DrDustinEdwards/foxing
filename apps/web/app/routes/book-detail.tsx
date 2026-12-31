@@ -31,6 +31,7 @@ import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import "~/styles/prose.css";
+import "~/styles/book.css";
 
 // For signed-in readers only, and its own file, so the page a search engine and a signed-out visitor get does not carry it.
 const ReadTogether = lazy(() => import("~/components/reads/read-together"));
