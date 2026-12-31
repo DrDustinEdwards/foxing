@@ -97,7 +97,9 @@ export const CONNECTION_LABELS: Record<ConnectionApp, string> = { grok: "Grok" }
 /** An assistant the reader connected, as Settings lists it. */
 export interface Connection {
   id: string;
-  app: ConnectionApp;
+  name: string;
+  /** It may add and change, not only look. */
+  canWrite: boolean;
   createdAt: number;
   lastUsedAt: number | null;
 }

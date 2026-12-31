@@ -250,6 +250,8 @@ const REGISTRY: Entry[] = [
       db
         .select({
           app: connections.app,
+          name: connections.name,
+          canWrite: connections.canWrite,
           createdAt: connections.createdAt,
           lastUsedAt: connections.lastUsedAt,
         })

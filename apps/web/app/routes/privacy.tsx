@@ -83,8 +83,9 @@ const policy = privacyPolicy({
       id: "connected",
       title: "Apps you connect",
       blocks: [
-        "You can connect an assistant, such as Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record, and it can add to them, move a book to another shelf, and move your place. Notes and ratings it adds are private to you, and your shelves follow your own privacy settings, as when you change them yourself. It cannot delete anything, or see your email address, messages, clubs, or payments.",
-        "What the assistant does with what it sees is up to the company that runs it, under its own privacy policy. Foxing sends it nothing until you connect it. Turn it off in Settings at any time and it stops at once. A connection nobody has used for 180 days ends by itself.",
+        "You can connect an AI app, such as Claude, ChatGPT, or Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record. It can also add to them, move a book to another shelf, and move your place, unless you allow it only to look when you connect it. Notes and ratings it adds are private to you, and your shelves follow your own privacy settings, as when you change them yourself. It cannot delete anything, or see your email address, messages, payments, or the text of a book you uploaded.",
+        "An app you connect by signing in to Foxing can also see the names of your clubs and reads, the book and the chapter that is due, and when the next meeting is. It never sees the other members or what they write. An app you connect with a key you copy cannot see your clubs.",
+        "What the app does with what it sees is up to the company that runs it, under its own privacy policy. Foxing sends it nothing until you connect it. Turn it off in Settings at any time and it stops at once. A connection nobody has used for 180 days ends by itself.",
       ],
     },
     {

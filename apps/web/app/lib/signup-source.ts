@@ -5,6 +5,11 @@
 export const SIGNUP_SOURCES = {
   "grok-bot": "Grok bot",
   "firefox-store": "Firefox Add-ons",
+  claude: "Claude connector",
+  chatgpt: "ChatGPT connector",
+  grok: "Grok connector",
+  cursor: "Cursor connector",
+  "ai-app": "Another AI app",
 } as const;
 
 export const VIA = "via";

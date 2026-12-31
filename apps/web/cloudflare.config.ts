@@ -76,6 +76,9 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "foxing", id: process.env.FOXING_D1_DATABASE_ID || ZERO_D1 }),
       APP_KV: bindings.kv({ id: process.env.FOXING_KV_NAMESPACE_ID || ZERO_KV }),
+      // The connector's sign-ins (app/lib/mcp/oauth.server.ts): the OAuth library asks for this name. The same namespace, under its own
+      // key prefixes (client:, grant:, token:).
+      OAUTH_KV: bindings.kv({ id: process.env.FOXING_KV_NAMESPACE_ID || ZERO_KV }),
       // Reader assets (exploded RWPM, under reader/) and the Journal's media library (under journal/, served at
       // /media/journal/..., app/lib/carrel/journal-media-adapter.server.ts) live in foxing-epubs. Nightly D1 dumps
       // (app/lib/backup.server.ts, under backups/json/) go to their own private bucket, never to a bucket served on a

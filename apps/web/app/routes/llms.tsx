@@ -45,6 +45,12 @@ const HUBS = [
     description:
       "A free Grok bot that helps you finish any book a little each day without spoilers.",
   },
+  {
+    path: "/connector",
+    title: "Foxing for Claude, ChatGPT, and Grok",
+    description:
+      "Foxing as a connector (MCP server) at https://foxing.app/mcp: a reader's place, shelves, and notes in the AI app they use.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",

@@ -402,6 +402,10 @@ a:hover > :is(.fx-book-title, strong) {
     translate: 0 -3px;
   }
 }
+/* The tick on a filled box, which is light in the dark theme. */
+.cap-check input:not(:disabled) {
+  color: var(--surface);
+}
 .fx-wide {
   inline-size: 100%;
   min-block-size: 3.25rem;

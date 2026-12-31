@@ -1,4 +1,5 @@
-// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then Foxing's Hono app
+// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then the connector
+// (mcp-step.ts) and Foxing's Hono app
 // (/api/auth, /api/v1, reader assets, pictures); anything it has no route for passes to the page (React Router).
 // aislop-ignore-next-line ai-slop/hallucinated-import -- a Workers built-in, not an npm package
 import { exports as workerExports, WorkerEntrypoint } from "cloudflare:workers";
@@ -74,6 +75,7 @@ import {
 } from "./companion-jobs";
 import { runPushSweep, runSteps } from "./sweeps";
 import { hono, under } from "./hono-step";
+import { mcp } from "./mcp-step";
 import { withSecurityHeaders } from "./security-headers";
 
 // Public surfaces: an anonymous GET goes to the Renderer, whose shared responses the Workers cache stores. Writers' cards follow
@@ -278,7 +280,7 @@ const site = defineSite<Env>({
   }),
   speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),
-  steps: [carrelKeyOffPrefix, carrelStep, hono],
+  steps: [carrelKeyOffPrefix, carrelStep, mcp, hono],
   cacheable: (_request, url) => isPublicPath(url.pathname),
   publicCookies: [VIA_COOKIE],
   preloads: [...FONT_PRELOADS],

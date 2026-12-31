@@ -13,6 +13,7 @@ import {
   buyClicks,
   clubMembers,
   clubs,
+  connections,
   diaryEntries,
   journalPosts,
   profiles,
@@ -55,6 +56,8 @@ export type AdminStats = {
   publishedBotm: number;
   /** Presses of the shop buttons over the last 30 days. */
   shopClicks: { bookshop: number; amazon: number };
+  /** Apps readers have connected, and those used over the last 30 days. */
+  connectedApps: { all: number; used: number };
   recentSignups: Array<{ id: string; username: string; createdAt: Date; tier: string }>;
 };
 
@@ -69,25 +72,32 @@ export async function getAdminStats(db: Db): Promise<AdminStats> {
       countWhere(db, clubs, and(isBookClub, isNull(clubs.deletedAt))),
     ]);
 
-  const [publishedJournal, publishedBotm, clicks, recentSignups] = await Promise.all([
-    countWhere(db, journalPosts, eq(journalPosts.isPublished, true)),
-    countWhere(db, bookOfTheMonth, eq(bookOfTheMonth.isPublished, true)),
-    db
-      .select({ retailer: buyClicks.retailer, n: sql<number>`sum(${buyClicks.clicks})` })
-      .from(buyClicks)
-      .where(gt(buyClicks.day, utcDay(Date.now() - 30 * 86_400_000)))
-      .groupBy(buyClicks.retailer),
-    db
-      .select({
-        id: profiles.id,
-        username: profiles.username,
-        createdAt: profiles.createdAt,
-        tier: profiles.subscriptionTier,
-      })
-      .from(profiles)
-      .orderBy(desc(profiles.createdAt))
-      .limit(10),
-  ]);
+  const [publishedJournal, publishedBotm, clicks, apps, appsUsed, recentSignups] =
+    await Promise.all([
+      countWhere(db, journalPosts, eq(journalPosts.isPublished, true)),
+      countWhere(db, bookOfTheMonth, eq(bookOfTheMonth.isPublished, true)),
+      db
+        .select({ retailer: buyClicks.retailer, n: sql<number>`sum(${buyClicks.clicks})` })
+        .from(buyClicks)
+        .where(gt(buyClicks.day, utcDay(Date.now() - 30 * 86_400_000)))
+        .groupBy(buyClicks.retailer),
+      countWhere(db, connections),
+      countWhere(
+        db,
+        connections,
+        gt(connections.lastUsedAt, new Date(Date.now() - 30 * 86_400_000)),
+      ),
+      db
+        .select({
+          id: profiles.id,
+          username: profiles.username,
+          createdAt: profiles.createdAt,
+          tier: profiles.subscriptionTier,
+        })
+        .from(profiles)
+        .orderBy(desc(profiles.createdAt))
+        .limit(10),
+    ]);
 
   return {
     totalUsers,
@@ -103,6 +113,7 @@ export async function getAdminStats(db: Db): Promise<AdminStats> {
       amazon: 0,
       ...Object.fromEntries(clicks.map((c) => [c.retailer, c.n])),
     },
+    connectedApps: { all: apps, used: appsUsed },
     recentSignups,
   };
 }

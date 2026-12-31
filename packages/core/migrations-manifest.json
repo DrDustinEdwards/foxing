@@ -80,6 +80,7 @@
     "0078_signup_source.sql": "9dff9f744d6ad91b2bf2f445f5eabe884ab7bd42ab2d07047751e23b33ac921c",
     "0079_connections.sql": "2725a2fc5227e51bf6dcb1f066ede6d46b136261a26eaf1cecffd432df624ca9",
     "0080_buy_clicks.sql": "830fb606983da8f441dee67ba78644b800477af1bb838baadfaadd982a9caacd",
-    "0081_drop_covered_indexes.sql": "2c15dc48c5e8118a6429c2eda925cd67adbb6e788180668c9285cd34115dd8af"
+    "0081_drop_covered_indexes.sql": "2c15dc48c5e8118a6429c2eda925cd67adbb6e788180668c9285cd34115dd8af",
+    "0082_connected_apps.sql": "22a471d3a15d365b053eb1955be09c08c8bfc005b741aa9788a3afccb13228a4"
   }
 }
