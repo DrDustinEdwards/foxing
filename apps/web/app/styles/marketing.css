@@ -169,6 +169,10 @@
     background: var(--fx-butter);
     color: #1b1b1d;
   }
+  /* On a phone the question comes first, then the passage it asks about. */
+  @media (max-width: 63.99rem) {
+    order: 1;
+  }
 }
 .fx-home-split {
   display: grid;
@@ -215,6 +219,14 @@
       & .cap-avatar {
         --cap-avatar-box: 1.375rem;
         font-size: 0.5rem;
+      }
+      /* "You" is a word, so its face is a pill wide enough to read. */
+      & [data-reader="You"] > .cap-avatar {
+        inline-size: auto;
+        font-size: 0.6875rem;
+        & > .cap-avatar-fallback {
+          padding-inline: 0.5rem;
+        }
       }
     }
   }
@@ -445,9 +457,10 @@
   min-block-size: 3rem;
   margin-block-start: auto;
   /* The free plan's button is an outline, so the paid one is the plain next step. */
-  &:not([data-variant]) {
+  .fx-plans &:not([data-variant]) {
+    --cap-btn-bg: transparent;
+    --cap-btn-hover: var(--ground);
     border: 1.5px solid currentColor;
-    background: transparent;
   }
 }
 

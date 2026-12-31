@@ -277,6 +277,9 @@ a:hover > .fx-book > :is(h2, h3) {
     background: var(--surface);
     color: var(--text);
     font-weight: var(--weight-semibold);
+    &:hover {
+      background: var(--fx-hover);
+    }
 
     @media (forced-colors: none) {
       &:has(input:checked) {
