@@ -218,7 +218,7 @@ const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100 };
 function numberOf(word: string): number | null {
   if (/^\d+$/.test(word)) return Number(word);
   if (!/^[ivxlc]+$/.test(word)) return null;
-  const n = [...word].map((r) => ROMAN[r]);
+  const n = Array.from(word).map((r) => ROMAN[r]);
   return n.reduce((sum, v, i) => sum + (v < (n[i + 1] ?? 0) ? -v : v), 0);
 }
 /** The number a chapter's title gives it: "Chapter IX", "CHAPTER 9. The Storm", "XII", "3. A Wedding". */
