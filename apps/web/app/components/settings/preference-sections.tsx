@@ -375,10 +375,11 @@ export function CloseFriendsSection({ first }: { first: PeoplePage }) {
   );
 }
 
-/** An app the reader connected on /connect. */
+/** An app the reader connected, on /connect or by signing in from it. */
 interface ConnectedApp {
   id: string;
   name: string;
+  canWrite: boolean;
   since: string;
   lastUsed: string | null;
 }
@@ -408,6 +409,7 @@ export function ConnectedAppsSection({ connected }: { connected: ConnectedApp[] 
                 <span className="cap-text block" data-size="small" data-tone="dim">
                   Connected {app.since}
                   {app.lastUsed ? `, last used ${app.lastUsed}` : ""}.
+                  {app.canWrite ? "" : " It can only read."}
                 </span>
               </span>
               <button
@@ -425,7 +427,7 @@ export function ConnectedAppsSection({ connected }: { connected: ConnectedApp[] 
       )}
       <FormError error={end.error} />
       <div>
-        <ButtonLink to="/connect">Connect Grok</ButtonLink>
+        <ButtonLink to="/connector">Connect an app</ButtonLink>
       </div>
     </Card>
   );

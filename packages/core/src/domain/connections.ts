@@ -1,9 +1,9 @@
-// Connecting an assistant outside Foxing to a reader's account. The reader makes a key on /connect and gives it to the assistant
-// themselves, so nothing is ever approved from a link someone else sent. It is shown once and kept only as a hash. What a key may do is
-// the API's list (packages/api/src/middleware/connection.ts).
+// Connecting an assistant outside Foxing to a reader's account, by a key kept only as a hash. The reader makes one on /connect and carries
+// it over themselves, or allows an app on /oauth/authorize, whose sign-in then holds the key (apps/web/app/lib/mcp/oauth.server.ts). What a
+// key may do is the API's list (packages/api/src/middleware/connection.ts).
 import { sha256Hex, base64url } from "@dustinedwards/site-runtime/encoding";
-import type { Connection, ConnectionApp } from "@foxing/types";
-import { and, desc, eq, gt, not, sql } from "drizzle-orm";
+import { CONNECTION_LABELS, type Connection, type ConnectionApp } from "@foxing/types";
+import { and, desc, eq, gt, lt, not, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import { connections } from "../schema";
@@ -27,14 +27,26 @@ const mine = (userId: string, now: Date) => and(eq(connections.userId, userId), 
 export async function startConnection(
   db: Db,
   userId: string,
-  app: ConnectionApp,
+  app: ConnectionApp | { name: string; canWrite: boolean },
   now = new Date(),
 ): Promise<{ key: string }> {
+  const as = typeof app === "string" ? { app, name: null, canWrite: true } : { app: "mcp", ...app };
   const key = `fxc_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
+  // An app signed in again replaces its own connections (by name) that no device has used in the last 30 days.
+  if (as.name)
+    await db
+      .delete(connections)
+      .where(
+        and(
+          eq(connections.userId, userId),
+          eq(connections.name, as.name),
+          lt(sql`coalesce(${connections.lastUsedAt}, 0)`, now.getTime() - 30 * DAY_MS),
+        ),
+      );
   // Counted as it is written, so two requests at once cannot both be the tenth.
   const made = await db.all(sql`
-    INSERT INTO connections (id, user_id, app, key_hash, created_at)
-    SELECT ${nanoid()}, ${userId}, ${app}, ${await sha256Hex(key)}, ${now.getTime()}
+    INSERT INTO connections (id, user_id, app, name, can_write, key_hash, created_at)
+    SELECT ${nanoid()}, ${userId}, ${as.app}, ${as.name}, ${as.canWrite ? 1 : 0}, ${await sha256Hex(key)}, ${now.getTime()}
     WHERE (SELECT count(*) FROM connections WHERE ${mine(userId, now)}) < ${MOST}
     RETURNING id`);
   if (made.length === 0) throw domainErrors.conflict("Turn off a connected app in Settings first.");
@@ -46,12 +58,13 @@ export async function connectionOf(
   db: Db,
   key: string,
   now = new Date(),
-): Promise<{ id: string; userId: string } | null> {
+): Promise<{ id: string; userId: string; canWrite: boolean } | null> {
   if (!KEY.test(key)) return null;
   const [row] = await db
     .select({
       id: connections.id,
       userId: connections.userId,
+      canWrite: connections.canWrite,
       lastUsedAt: connections.lastUsedAt,
     })
     .from(connections)
@@ -59,7 +72,7 @@ export async function connectionOf(
   if (!row) return null;
   if (now.getTime() - (row.lastUsedAt?.getTime() ?? 0) > SEEN_MS)
     await db.update(connections).set({ lastUsedAt: now }).where(eq(connections.id, row.id));
-  return { id: row.id, userId: row.userId };
+  return { id: row.id, userId: row.userId, canWrite: row.canWrite };
 }
 
 export async function listConnections(
@@ -74,7 +87,8 @@ export async function listConnections(
     .orderBy(desc(connections.createdAt));
   return rows.map((r) => ({
     id: r.id,
-    app: r.app as ConnectionApp,
+    name: r.name ?? CONNECTION_LABELS[r.app as ConnectionApp],
+    canWrite: r.canWrite,
     createdAt: r.createdAt.getTime(),
     lastUsedAt: r.lastUsedAt?.getTime() ?? null,
   }));

@@ -5,8 +5,16 @@ export * from "./account";
 export { accountReads, type ClubSuccessors } from "./read-handover";
 export * from "./onboarding";
 export * from "./text";
+export { titleNames } from "./book-match";
 export * from "./word-filter";
-export { changeBookStatus, localDate, localDay, localYear, logProgress } from "./library";
+export {
+  changeBookStatus,
+  localDate,
+  localDay,
+  localYear,
+  logProgress,
+  recordReadingSession,
+} from "./library";
 
 export * from "./errors";
 export { addUpload, removeUpload, sweepUploads, unpackUpload, uploadFilesOf } from "./uploads";
@@ -55,7 +63,7 @@ export type { Recommendation, RecommendationSet } from "./recommendations";
 export * as syncDomain from "./sync";
 
 export * as dailyMessage from "./daily-message";
-export { planDelivery } from "./push";
+export { knownZone, planDelivery } from "./push";
 export * as membership from "./membership";
 export * as ageDomain from "./age";
 export * as ordersDomain from "./orders";

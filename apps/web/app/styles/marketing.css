@@ -450,3 +450,10 @@
     background: transparent;
   }
 }
+
+/* An address to copy whole: one tap selects all of it. */
+.fx-select-all {
+  display: inline-flex;
+  align-items: center;
+  user-select: all;
+}

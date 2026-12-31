@@ -373,6 +373,10 @@ textarea.cap-input {
   --cap-btn-fg: var(--surface);
   --cap-btn-hover: var(--on-hover);
 }
+/* The tick on a filled box, which is light in the dark theme. */
+.cap-check input:not(:disabled) {
+  color: var(--surface);
+}
 .fx-wide {
   inline-size: 100%;
   min-block-size: 3.25rem;

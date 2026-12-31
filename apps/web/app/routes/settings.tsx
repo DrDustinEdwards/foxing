@@ -10,7 +10,6 @@ import {
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
 import { billing, connectionsDomain, plusRepo, views } from "@foxing/core";
-import { CONNECTION_LABELS } from "@foxing/types";
 import { formatDate, knownZone, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
@@ -86,7 +85,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     closeFriends,
     connected: connected.map((one) => ({
       id: one.id,
-      name: CONNECTION_LABELS[one.app],
+      name: one.name,
+      canWrite: one.canWrite,
       since: formatDate(one.createdAt, { zone }) ?? UNREADABLE,
       lastUsed: formatDate(one.lastUsedAt, { zone }),
     })),

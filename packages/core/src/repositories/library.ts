@@ -181,6 +181,16 @@ export async function listLibrary(
     .offset(offset);
 }
 
+/** Every book on the reader's shelves by its title, to find the one they name. */
+export function shelfTitles(db: Db, userId: string) {
+  return db
+    .select({ id: books.id, title: books.title, author: books.author, status: userBooks.status })
+    .from(userBooks)
+    .innerJoin(books, eq(userBooks.bookId, books.id))
+    .where(shelved(userId, userId))
+    .orderBy(desc(userBooks.updatedAt));
+}
+
 /** The status of every book in the reader's library, by book. */
 export async function libraryStatuses(db: Db, userId: string): Promise<Record<string, string>> {
   const rows = await db
