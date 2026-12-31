@@ -25,6 +25,7 @@ export default [
     route("extension", "routes/extension.tsx"),
     route("foxing-reader", "routes/foxing-reader.tsx"),
     route("connector", "routes/connector.tsx"),
+    route("integrations", "routes/integrations.tsx"),
     route("app-guide", "routes/app-guide.tsx"),
 
     route("books", "routes/books.tsx"),
