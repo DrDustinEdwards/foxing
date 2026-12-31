@@ -4,7 +4,7 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { afterLinkNew } from "../app/lib/auth-client";
-import { rememberVia, VIA_COOKIE, viaOf } from "../app/lib/signup-source";
+import { listingVia, VIA_COOKIE, viaOf } from "../app/lib/signup-source";
 import * as emailConfirm from "../app/routes/email-confirm";
 import * as settings from "../app/routes/settings";
 import * as signInConfirm from "../app/routes/sign-in-confirm";
@@ -60,7 +60,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("a ?via= link is remembered once, for a source we list, on a page no cache keeps", () => {
   const visit = (path: string, cookie = "") =>
-    rememberVia(
+    listingVia.remember(
       new Request(`https://foxing.app${path}`, { headers: { cookie } }),
       new Response("page", { headers: { "Cache-Control": "public", "Cache-Tag": "books" } }),
     ).headers;
