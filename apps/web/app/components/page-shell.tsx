@@ -112,7 +112,7 @@ function SiteNav() {
         logo={{
           href: user ? "/today" : "/",
           label: "Foxing",
-          wordmark: <Wordmark />,
+          wordmark: <Wordmark live />,
         }}
         links="center"
         sections={sections}
@@ -215,12 +215,15 @@ function SiteFooter() {
         <p>
           &copy; {year} {BUSINESS_NAME}
         </p>
-        <Link to="/privacy" className="fx-footer-link">
-          Privacy
-        </Link>
-        <Link to="/terms" className="fx-footer-link">
-          Terms
-        </Link>
+        {/* A nav, like the lists above: outside one, a link takes the body text's tinted hover. */}
+        <nav aria-label="Legal">
+          <Link to="/privacy" className="fx-footer-link">
+            Privacy
+          </Link>
+          <Link to="/terms" className="fx-footer-link">
+            Terms
+          </Link>
+        </nav>
       </Container>
     </footer>
   );

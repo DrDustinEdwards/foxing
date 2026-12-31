@@ -388,9 +388,6 @@ label:has([type="checkbox"], [type="radio"]):hover,
 :is(.cap-input, .cap-select, .cap-input-group):hover {
   box-shadow: inset 0 0 0 1px var(--dim);
 }
-.cap-site-header-logo:hover {
-  opacity: 0.75;
-}
 a:hover > :is(.fx-book-title, strong) {
   color: var(--accent-text);
 }
