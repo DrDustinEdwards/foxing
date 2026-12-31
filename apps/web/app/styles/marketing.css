@@ -208,6 +208,10 @@
     list-style: none;
     padding: 0;
   }
+  /* Who wrote the note and where: a label a step under the note, not the browser's small. */
+  & .fx-row-main > small {
+    font-size: 0.875rem;
+  }
   /* The first and last chapters' faces are wider than their bars. */
   & .fx-bars {
     overflow: visible;
