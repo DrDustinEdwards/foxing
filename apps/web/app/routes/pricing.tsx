@@ -49,13 +49,20 @@ export default function Pricing() {
             </Button>
           </section>
 
-          <section className="fx-block fx-ink fx-plan-plus cap-stack" data-gap="5" id="plus">
+          <section
+            className="fx-block fx-ink fx-plan-plus cap-stack"
+            data-gap="5"
+            id="plus"
+          >
             <h2 className="fx-head" data-size="block">
               Foxing Plus
             </h2>
             <p className="fx-plan-price">
               {money(PLUS_PRICING.monthlyCents, "usd")}
-              <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
+              <span>
+                {" "}
+                a month, or {money(PLUS_PRICING.annualCents, "usd")} a year
+              </span>
             </p>
             <FeatureList
               items={[
@@ -66,8 +73,8 @@ export default function Pricing() {
             />
             <p>It never writes for you.</p>
             <p className="cap-text" data-size="small">
-              Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
-              the{" "}
+              Plus renews until you cancel, and sales tax is added where it
+              applies. Refunds are in the{" "}
               <Link to="/terms#paid-plans" className="link">
                 terms
               </Link>
@@ -82,11 +89,47 @@ export default function Pricing() {
           </section>
         </div>
 
+        <section
+          className="fx-block fx-plus-example"
+          aria-labelledby="plus-example"
+        >
+          <h2 className="fx-head" data-size="block" id="plus-example">
+            Plus in Pride and Prejudice
+          </h2>
+          <p className="cap-text" data-size="small">
+            An example of what Plus answers while you read.
+          </p>
+          <div>
+            <figure>
+              <blockquote>
+                The power of doing anything with quickness is always much prized
+                by the possessor, and often without any attention to the
+                imperfection of the performance.
+              </blockquote>
+              <figcaption>
+                <strong>In plain English</strong>
+                People who do things fast are proud of the speed, and they often
+                miss how sloppy the result is.
+              </figcaption>
+            </figure>
+            <figure>
+              <blockquote>Who is Charlotte Lucas?</blockquote>
+              <figcaption>
+                <strong>As of chapter 10</strong>
+                Elizabeth's close friend, the sensible eldest daughter of the
+                Lucas family, who live a short walk away. Nothing past the
+                chapter you are on.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
         {MONEY_OPEN ? (
           <Section id="clubs" heading="Clubs: $0 to start">
             <Prose>
-              A host can set a price for a club or for a seat in a read. You see it before you join,
-              and the host keeps {LEADER_SHARE_PERCENT}% of what is left after the card fee.
+              A host can set a price for a club or for a seat in a read. You see
+              it before you join, and the host keeps {LEADER_SHARE_PERCENT}% of
+              what is left after the card fee.
             </Prose>
           </Section>
         ) : null}
@@ -94,9 +137,10 @@ export default function Pricing() {
         {WRITERS_OPEN ? (
           <Section id="writers" heading="Writers: $0 to publish">
             <Prose>
-              A writer can offer a membership or sell a finished ebook, at a price the writer sets.
-              Writers keep {BOOK_SHARE_PERCENT}% of an ebook sale and {LEADER_SHARE_PERCENT}% of a
-              membership, after the card fee.
+              A writer can offer a membership or sell a finished ebook, at a
+              price the writer sets. Writers keep {BOOK_SHARE_PERCENT}% of an
+              ebook sale and {LEADER_SHARE_PERCENT}% of a membership, after the
+              card fee.
             </Prose>
           </Section>
         ) : null}
