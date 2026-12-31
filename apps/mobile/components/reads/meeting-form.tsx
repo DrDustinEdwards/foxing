@@ -9,6 +9,7 @@ import {
   MEETING_REPEATS,
   type MeetingDraft,
   meetingDraft,
+  meetingChanges,
   meetingFieldsFrom,
   REPEAT_HELP,
 } from "@foxing/client/talk-forms";
@@ -43,7 +44,8 @@ export function MeetingForm({
   const [scope, setScope] = useState<MeetingScope>("one");
   const [problem, setProblem] = useState<string | null>(null);
   const edit = (change: Partial<MeetingDraft>) => setDraft((d) => ({ ...d, ...change }));
-  const reads = useMeetingReads(readId, true).data?.reads ?? [];
+  const readList = useMeetingReads(readId, true).data;
+  const reads = readList?.reads ?? [];
   const read = discussedRead(reads, draft.readId);
   const list = useReadPeople(readId);
   const people = (list.data?.pages.flatMap((page) => page.people) ?? []).map((p) => ({
@@ -65,7 +67,7 @@ export function MeetingForm({
       return setProblem("The video link must start with https:// or http://");
     setProblem(null);
     const done = meeting
-      ? await update.run({ meetingId: meeting.id, ...fields, scope })
+      ? await update.run({ meetingId: meeting.id, ...meetingChanges(fields, !!readList), scope })
       : await create.run({ readId, ...fields, ...(repeat && { repeat }) });
     if (done) onDone();
   }

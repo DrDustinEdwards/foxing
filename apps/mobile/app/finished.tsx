@@ -27,6 +27,7 @@ import { Title } from "@/components/ui/title";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
+import { readerHref, readFor } from "@/lib/chapter-start";
 import { bodyChapters, readingTime } from "@/lib/chapters";
 import { useLeave } from "@/lib/use-leave";
 
@@ -91,13 +92,18 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
 export default function Finished() {
   const colors = useColors();
   const router = useRouter();
-  const { id, chapter: chapterId } = useLocalSearchParams<{
+  const {
+    id,
+    chapter: chapterId,
+    read: askedRead,
+  } = useLocalSearchParams<{
     id: string;
     chapter: string;
+    read?: string;
   }>();
   const readerPage = useReaderPage(id ?? "");
   const book = readerPage.data?.book;
-  const read = readerPage.data?.shareableClubs[0];
+  const read = readFor(readerPage.data?.shareableClubs, askedRead);
   const list = useBookChapters(book?.id ?? "");
   // The cover comes from the shelf, which the phone keeps, or with the book's page.
   const page = useBookPage(book?.slug ?? "").data;
@@ -217,7 +223,7 @@ export default function Finished() {
                 wide
                 label="Keep going"
                 onPress={() =>
-                  router.replace(`/reader/${id}?chapter=${encodeURIComponent(next.id)}`)
+                  router.replace(readerHref(id!, { chapter: next.id, read: read?.id }))
                 }
               />
             ) : null}

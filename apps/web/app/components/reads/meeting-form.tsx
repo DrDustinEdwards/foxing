@@ -8,6 +8,7 @@ import {
   MEETING_KINDS,
   MEETING_REPEATS,
   meetingDraft,
+  meetingChanges,
   meetingFieldsFrom,
   REPEAT_HELP,
 } from "@foxing/client/talk-forms";
@@ -42,7 +43,8 @@ export default function MeetingForm({
   const [kind, setKind] = useState(was.kind);
   const [readOf, setReadOf] = useState(was.readId);
   const [problem, setProblem] = useState<string | null>(null);
-  const reads = useMeetingReads(readId, true).data?.reads ?? [];
+  const readList = useMeetingReads(readId, true).data;
+  const reads = readList?.reads ?? [];
   const [host, setHost] = useState(was.hostId);
   const list = useReadPeople(readId);
   const people = list.data?.pages.flatMap((page) => page.people) ?? [];
@@ -89,7 +91,7 @@ export default function MeetingForm({
     const done = meeting
       ? await update.run({
           meetingId: meeting.id,
-          ...fields,
+          ...meetingChanges(fields, !!readList),
           scope: form.get("scope") === "following" ? "following" : "one",
         })
       : await create.run({

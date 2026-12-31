@@ -93,6 +93,15 @@ export function meetingFieldsFrom(d: MeetingDraft, read?: MeetingRead): MeetingF
   };
 }
 
+/** An edit saved before the club's reads arrived offered no chapters, so what the meeting discusses is left as it was. */
+export function meetingChanges(
+  fields: MeetingFields,
+  readsLoaded: boolean,
+): Partial<MeetingFields> {
+  const { discussesReadId: _read, fromChapterId: _from, toChapterId: _to, ...rest } = fields;
+  return readsLoaded ? fields : rest;
+}
+
 export type PollKind = "text" | "books" | "dates" | "yesno";
 export type PollVoting = "single" | "irv" | "several";
 export const POLL_KINDS: Options<PollKind> = [
