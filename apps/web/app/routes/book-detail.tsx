@@ -221,7 +221,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const links = (
     <>
       {buys.length > 0 ? (
-        <div className="cap-cluster" data-gap="3" data-no-prefetch>
+        <div className="fx-block fx-buys" data-no-prefetch>
           {buys.map((b) => (
             <ButtonLink
               key={b.retailer}
