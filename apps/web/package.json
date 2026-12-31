@@ -7,7 +7,6 @@
     "dev": "vite dev",
     "build": "site-runtime-headers --site foxing --out public/_headers --header \"tdm-reservation: 1\" && react-router build",
     "preview": "npm run build && vite preview",
-    "deploy": "npm run build && cf deploy --prebuilt --mode production",
     "build:extension": "node scripts/build-extension.mjs",
     "typegen": "cf workers types",
     "type-check": "cf workers types && react-router typegen && tsc --noEmit",
