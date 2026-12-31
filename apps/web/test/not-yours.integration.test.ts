@@ -29,6 +29,20 @@ describe("what is only its owner's to remove", () => {
     expect(await shelved()).toEqual(["ann"]);
   });
 
+  it("a book taken off the shelves takes its reads and what the profile says of them, and nobody else's", async () => {
+    for (const user of ["ann", "bob"])
+      for (const status of ["reading", "finished"])
+        expect((await send("PUT", "/library/b1", user, { status })).status).toBe(200);
+    const whose = async (table: typeof schema.readThroughs | typeof schema.activityEvents) =>
+      [...new Set((await db().select().from(table)).map((row) => row.userId))].sort();
+    expect(await whose(schema.readThroughs)).toEqual(["ann", "bob"]);
+    expect(await whose(schema.activityEvents)).toEqual(["ann", "bob"]);
+
+    expect((await send("DELETE", "/library/b1", "bob")).body).toEqual({ ok: true });
+    expect(await whose(schema.readThroughs)).toEqual(["ann"]);
+    expect(await whose(schema.activityEvents)).toEqual(["ann"]);
+  });
+
   it("a book on a shelf the reader made: DELETE /shelves/:id/books/:bookId", async () => {
     const made = await send("POST", "/shelves", "ann", { name: "Winter" });
     const { id } = made.body.shelf as { id: string };

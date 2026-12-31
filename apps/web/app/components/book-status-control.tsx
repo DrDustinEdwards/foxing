@@ -1,6 +1,8 @@
 import { useSetBookStatus } from "@foxing/client";
 import { type BookRef, SHELF_LABELS, type ShelfStatus } from "@foxing/types";
 import { useRef, useState } from "react";
+import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
+import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Segmented } from "capsomer/react/segmented";
 import { NativeSelect } from "capsomer/react/select-native";
 import "capsomer/segmented.css";
@@ -36,6 +38,7 @@ export function BookStatusControl({
   const [followed, setFollowed] = useState(currentStatus);
   const chosen = useRef<{ status: ShelfStatus | null } | null>(null);
   const writing = useRef(false);
+  const removing = useConfirmAction<true>();
   if (currentStatus !== followed) {
     setFollowed(currentStatus);
     setLocal(currentStatus);
@@ -86,9 +89,12 @@ export function BookStatusControl({
         <span className="cap-sr-only">Reading status</span>
         <NativeSelect
           value={shown.some((o) => o.value === status) ? (status as string) : ""}
-          onChange={(e) =>
-            void apply(e.target.value === "remove" ? null : (e.target.value as ShelfStatus))
-          }
+          onChange={(e) => {
+            if (e.target.value !== "remove") void apply(e.target.value as ShelfStatus);
+            // Only a book they have opened has anything to lose.
+            else if (status === "want") void apply(null);
+            else removing.ask(true, e.currentTarget);
+          }}
           options={[
             ...(segmented
               ? [{ value: "", label: "More shelves", disabled: true }]
@@ -102,6 +108,16 @@ export function BookStatusControl({
       </label>
       <Status>{setStatus.pending ? "Saving..." : null}</Status>
       <FormError error={setStatus.error} />
+      <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
+      <ConfirmDialog
+        open={removing.subject !== null}
+        title={`Remove ${book.title} from your library?`}
+        body={["Foxing forgets when you read it.", "Your notes, stars, and diary stay."]}
+        action="Remove"
+        cancelLabel="Keep it"
+        perform={() => apply(null)}
+        {...removing.props}
+      />
     </div>
   );
 }
