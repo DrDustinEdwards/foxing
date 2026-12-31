@@ -41,8 +41,9 @@ export default function Login() {
 
   // The keyboard's own key sends the form as its button does.
   async function sendCode() {
-    if (busy || !emailReady) return;
-    const address = email.trim();
+    // "Send the code again" goes where the code on screen says it went.
+    const address = sentTo ?? email.trim();
+    if (busy || !address.includes("@")) return;
     const ok = await attempt(
       "send",
       () => authClient.emailOtp.sendVerificationOtp({ email: address, type: "sign-in" }),

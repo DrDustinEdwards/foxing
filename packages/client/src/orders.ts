@@ -54,7 +54,8 @@ export function useOrder(orderId: string | null) {
     queryFn: () => api.get<{ order: W.Order }>(path`/orders/${orderId ?? ""}`).then((r) => r.order),
     refetchInterval: (query) => {
       const order = query.state.data;
-      if (order?.status === "pending") return 2000;
+      // Stripe's event is usually here within seconds; after a minute of asking, ask less often.
+      if (order?.status === "pending") return query.state.dataUpdateCount < 30 ? 2000 : 30_000;
       return order?.status === "expired" && order.provider !== "stripe" && !order.storeOwesRefund
         ? 30_000
         : false;

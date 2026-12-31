@@ -40,7 +40,7 @@ export function useOwnBook() {
 
   return {
     add: () => send(pick),
-    addOpened: () => send(takeOpened),
+    addOpened: (address: string) => send(() => takeOpened(address)),
     pending: upload.pending,
     error: problem ?? upload.error,
   };
@@ -53,19 +53,16 @@ async function pick() {
 }
 
 /** A copy under a name of ours: the other app's name for the file is not trusted, and the server reads what kind of book it is. */
-async function takeOpened() {
-  const address = openedBook();
-  if (!address) return null;
+async function takeOpened(address: string) {
   const copy = new File(Paths.cache, "opened.epub");
   await new File(address).copy(copy, { overwrite: true });
   return { name: copy.name, copy };
 }
 
-/** Forgets the book another app handed over, and the iPhone's copy of it in the app's inbox. */
-export function forgetOpened(): void {
-  const address = openedBook();
-  setOpenedBook(null);
-  if (address?.startsWith("file:")) discard(new File(address));
+/** Forgets a book another app handed over, and the iPhone's copy of it in the app's inbox. One handed over since stays. */
+export function forgetOpened(address: string): void {
+  if (openedBook() === address) setOpenedBook(null);
+  if (address.startsWith("file:")) discard(new File(address));
 }
 
 /** The book's copy among the caches, or in the inbox. */
