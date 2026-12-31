@@ -213,6 +213,8 @@ export interface EditPostInput {
 }
 
 export interface CreatePostInput {
+  /** Made by the app, so a post sent again after a lost answer is one post. */
+  id?: string;
   content: string;
   parentPostId?: string;
   hasSpoiler?: boolean;

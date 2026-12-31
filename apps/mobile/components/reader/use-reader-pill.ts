@@ -55,13 +55,17 @@ export function useReaderPill({
     onAnalyze: on(setPassageSheet),
     onComment: on(setCommentSheet),
     onTranslate: on(({ text }) => setTranslateText(text)),
-    onAsk: on(({ text }) =>
+    onAsk: on(({ text: selected }) => {
+      // The question box takes 4,000 characters, with the words around the selection.
+      // A cut never leaves half of a two-unit character behind.
+      const cut = (s: string) => s.slice(0, 1900).replace(/[\uD800-\uDBFF]$/, "");
+      const text = word ? cut(selected) : selected.slice(0, 3900).replace(/[\uD800-\uDBFF]$/, "");
       setChatSeed(
         word
-          ? `In "${word.surroundingText}", what does "${text}" mean? `
+          ? `In "${cut(word.surroundingText)}", what does "${text}" mean? `
           : `About this passage: "${text}" `,
-      ),
-    ),
+      );
+    }),
     onHighlight: (color: HighlightColor, privacy: PrivacyTier) =>
       on(({ text, spot }) => {
         writes.addAnnotation({

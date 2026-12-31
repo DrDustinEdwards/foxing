@@ -78,6 +78,8 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
         label="Notify me about"
         value={chosen ?? notify}
         options={BELL}
+        // One change at a time: two on the way could land in either order.
+        disabled={seat.pending}
         onChange={(next) => {
           setChosen(next);
           void seat.run({ readId, notify: next }).finally(() => setChosen(null));

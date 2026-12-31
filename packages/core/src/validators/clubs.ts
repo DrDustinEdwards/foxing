@@ -36,6 +36,7 @@ export const createThreadInput = z.object({
 
 export const createPostInput = wire<W.CreatePostInput>()(
   z.object({
+    id: z.string().min(1).max(64).optional(),
     content: z.string().trim().min(1).max(20000),
     parentPostId: z.string().min(1).optional(),
     hasSpoiler: z.boolean().optional(),
@@ -51,6 +52,7 @@ export const shareRatingInput = z.object({
 });
 
 export const editPostInput = createPostInput.omit({
+  id: true,
   parentPostId: true,
   imageKey: true,
   imageAlt: true,

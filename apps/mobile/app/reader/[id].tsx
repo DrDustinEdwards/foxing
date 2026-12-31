@@ -299,9 +299,9 @@ export default function Reader() {
           start={listening}
           language={book.language}
           onSentence={(sentence) => readerRef.current?.highlightSentence(sentence)}
-          onChapterEnd={async () => {
+          onChapterEnd={async (wanted) => {
             if (sleepTimer?.kind !== "end_of_chapter")
-              return (await readerRef.current?.nextChapterText()) ?? null;
+              return (await readerRef.current?.nextChapterText(wanted)) ?? null;
             expireSleepTimer();
             return null;
           }}
@@ -421,7 +421,9 @@ export default function Reader() {
           loadHistory={() => positionHistoryRef.current}
           onClearHistory={() => {
             positionHistoryRef.current = [];
-            void clearHistory(book.id);
+            void clearHistory(book.id).then((cleared) => {
+              if (!cleared) setToast("Your reading history could not be cleared.");
+            });
           }}
           onNavigate={goTo}
           onNavigateFraction={(p) => readerRef.current?.jumpToProgress(p)}

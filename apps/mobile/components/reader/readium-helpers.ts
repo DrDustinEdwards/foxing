@@ -42,7 +42,8 @@ export function sentenceAt(sentences: string[], progression: number): number {
   const target = progression * sentences.reduce((sum, s) => sum + s.length, 0);
   let read = 0;
   const at = sentences.findIndex((s) => (read += s.length) > target);
-  return Math.max(0, at);
+  // The very end of a chapter is its last sentence, not its first.
+  return at < 0 ? Math.max(0, sentences.length - 1) : at;
 }
 
 export function settingsToReadiumPreferences(s: ReaderSettings): Preferences {
@@ -76,7 +77,7 @@ export const sameFile = (a: string, b: string) => normalizeHref(a) === normalize
 
 /**
  * Whether two notes are on the same words of the same chapter. The words before tell a line the chapter repeats from its other places;
- * how far in the page was does not, since it changes with the size of the text.
+ * how far in the page was counts only without them, and roughly, since it moves with the size of the text.
  */
 export function samePassage(a: string, b: string): boolean {
   const [one, other] = [decodeLocator(a), decodeLocator(b)];
@@ -84,7 +85,10 @@ export function samePassage(a: string, b: string): boolean {
   if (one.text?.highlight !== other.text?.highlight) return false;
   const [before, prior] = [one, other].map((l) => (l.text?.before ?? "").replace(/\s+/g, " "));
   const shared = Math.min(before!.length, prior!.length, 40);
-  return shared === 0 || before!.slice(-shared) === prior!.slice(-shared);
+  if (shared > 0) return before!.slice(-shared) === prior!.slice(-shared);
+  // With no words before to tell them apart, places far from each other in the chapter are not one line.
+  const [here, there] = [one, other].map((l) => l.locations?.progression);
+  return here === undefined || there === undefined || Math.abs(here - there) < 0.1;
 }
 
 /** The contents as one list, each entry after the one it sits under. */
