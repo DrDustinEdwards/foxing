@@ -6,7 +6,7 @@ import { useColors } from "@/constants/colors";
 const TIP =
   "M163 82C206 62 233 25 279 25Q304 25 329 35C277 48 288 137 159 137Q202 119 214 75Q191 82 163 82Z";
 
-export function TailTip({ width }: { width: number }) {
+function TailTip({ width }: { width: number }) {
   const colors = useColors();
   return (
     <Svg
