@@ -78,15 +78,17 @@ export default function CommonplaceScreen() {
   const pull = usePull([keys.allMyAnnotations]);
   const [filter, setFilter] = useState<Filter>("all");
   const [adding, setAdding] = useState(false);
+  const listed = entries.filter(FILTERS[filter].has);
 
   return (
     <Screen>
       <BackHeader title="Commonplace book">
-        {entries.length > 0 ? (
+        {/* What is shared is what the list shows, once every page of it is here. */}
+        {listed.length > 0 && !query.hasNextPage ? (
           <Pressable
             onPress={() =>
               shareText(
-                entries
+                listed
                   .map((e) =>
                     [passageOf(e), `- ${sourceOf(e)}`, noteOf(e) && `Note: ${noteOf(e)}`]
                       .filter(Boolean)
@@ -98,7 +100,7 @@ export default function CommonplaceScreen() {
             hitSlop={10}
             className="p-2"
             accessibilityRole="button"
-            accessibilityLabel="Share all"
+            accessibilityLabel={filter === "all" ? "Share all" : "Share these entries"}
           >
             <ShareNetwork color={colors.textSecondary} size={20} />
           </Pressable>
@@ -131,7 +133,7 @@ export default function CommonplaceScreen() {
         <ErrorState query={query} />
       ) : (
         <FlatList
-          data={entries.filter(FILTERS[filter].has)}
+          data={listed}
           keyExtractor={(e) => e.id}
           renderItem={({ item }) => <EntryCard e={item} />}
           contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 48, gap: 12 }}

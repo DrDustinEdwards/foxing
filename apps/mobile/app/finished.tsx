@@ -126,6 +126,18 @@ export default function Finished() {
       <Screen>
         {failed ? (
           <ErrorState query={failed} />
+        ) : book && list.data ? (
+          <Text
+            className="px-4"
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 16,
+              color: colors.textSecondary,
+              marginTop: 48,
+            }}
+          >
+            We couldn't find that chapter.
+          </Text>
         ) : (
           <ActivityIndicator color={colors.brandUi} style={{ marginTop: 48 }} />
         )}

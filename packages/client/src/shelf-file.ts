@@ -134,19 +134,22 @@ export function shelfImportWords(r: ImportShelfResult): string[] {
 /**
  * Sends a file's books a few at a time and keeps count. A file can be sent again: a book already on the shelf is left as it is, so a
  * run that stopped part way (`error` says why) is finished by choosing the file once more. With `clubId`, the books the reader wants
- * to read also go on that club's want list.
+ * to read also go on that club's want list. `stillTheirs` is asked before each send, and stops the run once it says no: the rest
+ * of one reader's file is never sent into the next reader's account.
  */
 export async function sendShelf(
   api: Pick<ApiClient, "post">,
   rows: ImportShelfRow[],
   onProgress?: (done: number, total: number) => void,
   clubId?: string,
+  stillTheirs: () => boolean = () => true,
 ): Promise<{ result: ImportShelfResult; error: string | null }> {
   const result = { ...NO_SHELF_RESULT };
   onProgress?.(0, rows.length);
   try {
     // The server takes the rows in order and says how many: it stops early at a book it has no lookup left for.
     for (let at = 0; at < rows.length;) {
+      if (!stillTheirs()) return { result, error: "You signed out, so the import stopped." };
       const part = await api.post<ImportShelfResult>("/library/import", {
         rows: rows.slice(at, at + BATCH),
         clubId,
