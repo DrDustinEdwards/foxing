@@ -35,7 +35,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     year: stats.year,
     finished: stats.finishedThisYear,
     target: stats.booksYearGoalTarget,
-    streak: stats.streak.currentStreak,
     highlights: stats.streak.totalHighlights,
     plus: profile.subscriptionTier === "plus",
   };
@@ -63,14 +62,8 @@ const ROWS = [
 ];
 
 export default function Me({ loaderData }: Route.ComponentProps) {
-  const { profile, joined, year, finished, target, streak, highlights, plus } = loaderData;
+  const { profile, joined, year, finished, target, highlights, plus } = loaderData;
   const name = personName(profile);
-  const tiles = [
-    { label: "books this year", value: finished },
-    { label: "day streak", value: streak },
-    { label: "highlights", value: highlights },
-  ];
-
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
@@ -95,14 +88,12 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           <ButtonLink to="/diary/new">Log a book</ButtonLink>
         </div>
 
-        <dl className="fx-me-tiles">
-          {tiles.map((tile) => (
-            <div key={tile.label} className="fx-block cap-stack fx-flip" data-gap="1">
-              <dt className="fx-small-dim">{tile.label}</dt>
-              <dd className="fx-head">{tile.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {finished > 0 || highlights > 0 ? (
+          <p className="fx-me-year">
+            {plural(finished, "book")} finished in {year}, and {plural(highlights, "highlight")}{" "}
+            kept.
+          </p>
+        ) : null}
 
         {target ? (
           <section className="fx-block cap-stack" data-gap="3">
@@ -121,22 +112,20 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           </section>
         ) : null}
 
-        {ROWS.map((group) => (
-          <section key={group.title} className="cap-stack" data-gap="4">
-            <h2 className="fx-head" data-size="block">
-              {group.title}
-            </h2>
-            <nav className="fx-rows fx-me-rows" aria-label={group.title}>
+        <div className="fx-block fx-me-rows">
+          {ROWS.map((group) => (
+            <nav key={group.title} aria-label={group.title}>
+              <h2 className="fx-head" data-size="block">
+                {group.title}
+              </h2>
               {group.links.map((l) => (
-                <Link key={l.to} to={l.to} className="fx-row">
-                  <span className="fx-row-main">
-                    <strong>{l.label}</strong>
-                  </span>
+                <Link key={l.to} to={l.to}>
+                  {l.label}
                 </Link>
               ))}
             </nav>
-          </section>
-        ))}
+          ))}
+        </div>
 
         {profile.favoriteGenres.length > 0 ? (
           <section className="cap-stack" data-gap="4">
