@@ -114,3 +114,13 @@
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
 }
+
+/* On a phone the two links at the top share the row evenly. */
+@media (max-width: 39.99rem) {
+  .fx-clubs-top {
+    inline-size: 100%;
+    & > * {
+      flex: 1;
+    }
+  }
+}

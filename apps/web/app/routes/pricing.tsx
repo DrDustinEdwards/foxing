@@ -38,7 +38,7 @@ export default function Pricing() {
             <p className="fx-plan-price">$0</p>
             <FeatureList
               items={[
-                "Every classic, and your own DRM-free ebooks, EPUB or Kindle",
+                "Every classic, and your own DRM\u2011free ebooks, EPUB or Kindle",
                 "Tracking, shelves, and your reading week",
                 "Notes, friends, and book clubs",
                 "Your Goodreads or StoryGraph list, imported",
@@ -64,7 +64,7 @@ export default function Pricing() {
                 "AI reminds you who a character is",
               ]}
             />
-            <p>It never writes for you.</p>
+            <p className="fx-plan-note">It never writes for you.</p>
             <p className="cap-text" data-size="small">
               Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
               the{" "}
@@ -73,14 +73,44 @@ export default function Pricing() {
               </Link>
               .
             </p>
-            <Link to="/features#plus" className="link">
-              What Plus does
-            </Link>
             <Button to="/settings" variant="primary" className="fx-plan-go">
               Get Plus
             </Button>
+            <Link to="/features#plus" className="link">
+              What Plus does
+            </Link>
           </section>
         </div>
+
+        <section className="fx-block fx-plus-example" aria-labelledby="plus-example">
+          <h2 className="fx-head" data-size="block" id="plus-example">
+            Plus in Pride and Prejudice
+          </h2>
+          <p className="cap-text" data-size="small">
+            An example of what Plus answers while you read.
+          </p>
+          <div>
+            <figure>
+              <blockquote>
+                The power of doing anything with quickness is always much prized by the possessor,
+                and often without any attention to the imperfection of the performance.
+              </blockquote>
+              <figcaption>
+                <strong>In plain English</strong>
+                People who do things fast are proud of the speed, and they often miss how sloppy the
+                result is.
+              </figcaption>
+            </figure>
+            <figure>
+              <blockquote>Who is Charlotte Lucas?</blockquote>
+              <figcaption>
+                <strong>As of chapter 10</strong>
+                Elizabeth's close friend, the sensible eldest daughter of the Lucas family, who live
+                a short walk away. Nothing past the chapter you are on.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
 
         {MONEY_OPEN ? (
           <Section id="clubs" heading="Clubs: $0 to start">
