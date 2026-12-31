@@ -1,4 +1,5 @@
 import { Link } from "capsomer/react/link";
+import { CopyLine } from "~/components/copy-line";
 import { FeatureList, GuidePage, Prose, Section } from "~/components/guide-page";
 import { CLASSICS } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
@@ -42,9 +43,7 @@ export default function Connector() {
     >
       <Section id="connect" heading="Connect it once">
         <Prose>Give your AI app this address.</Prose>
-        <p>
-          <code className="cap-input fx-select-all">{ADDRESS}</code>
-        </p>
+        <CopyLine text={ADDRESS} label="Copy the address" />
         <Prose>
           In Claude, open{" "}
           <a className="link" href="https://claude.ai/customize/connectors">
@@ -72,9 +71,7 @@ export default function Connector() {
           Your AI app may already know how a famous book ends. In a new chat it can answer from
           memory without checking Foxing. Add this line to the app’s own instructions.
         </Prose>
-        <p>
-          <code className="cap-input fx-select-all">{ASK_LINE}</code>
-        </p>
+        <CopyLine text={ASK_LINE} label="Copy the line" />
         <Prose>
           In Claude, open Settings and then Your Claude. Paste the line under Instructions.
         </Prose>
@@ -116,8 +113,7 @@ export default function Connector() {
           Foxing holds back a classic’s text past your place until you ask for more.
         </Prose>
         <Prose>
-          The app keeps to this best once you have told it to check Foxing first. It can still make
-          mistakes.
+          The app holds back best after you add the line above. It can still make mistakes.
         </Prose>
       </Section>
 
