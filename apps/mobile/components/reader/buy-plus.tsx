@@ -3,7 +3,7 @@
 import { webPage } from "@/lib/web-url";
 import { keys, useMe } from "@foxing/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import type { PurchasesStoreProduct } from "react-native-purchases";
 import { AdultStep } from "@/components/reads/pay";
@@ -26,7 +26,7 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
   const colors = useColors();
   const me = useMe().data;
   const adult = useAdult();
-  const plans = usePlusProducts();
+  const { plans, asking, failed, retry } = usePlusProducts();
   // Google Play names a subscription and its plans apart ("plus:monthly"); it is asked for by its own name and answers with every plan.
   const ids = plans ? [...new Set(Object.values(plans).map((id) => id.split(":")[0]))] : [];
   const store = useStoreProducts(ids, "SUBSCRIPTION");
@@ -36,13 +36,18 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
   const [paid, setPaid] = useState(false);
   const [slow, setSlow] = useState(false);
   const isPlus = me?.profile?.subscriptionTier === "plus";
+  // The parent makes a new one on every render, which must not start the asking over.
+  const bought = useRef(onBought);
+  useEffect(() => {
+    bought.current = onBought;
+  });
 
   // The store tells Foxing itself, which takes a moment: the account is read again until it has, for two minutes. After that
   // it is read as it always is, whenever the app is opened.
   useEffect(() => {
     if (!paid) return;
     if (isPlus) {
-      onBought();
+      bought.current();
       return;
     }
     let asked = 0;
@@ -53,9 +58,22 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
       } else void queries.invalidateQueries({ queryKey: keys.me });
     }, 3000);
     return () => clearInterval(again);
-  }, [paid, isPlus, queries, onBought]);
+  }, [paid, isPlus, queries]);
 
   if (!me) return null;
+  if (asking)
+    return (
+      <Line tone="dim" style={{ marginBottom: 12 }}>
+        {`Asking ${STORE_NAME}…`}
+      </Line>
+    );
+  if (failed)
+    return (
+      <View style={{ alignItems: "center", gap: 10, marginBottom: 12 }}>
+        <Line tone="crit">{`${STORE_NAME_FIRST} did not answer.`}</Line>
+        <Button quiet label="Try again" onPress={retry} />
+      </View>
+    );
   if (!plans)
     return (
       <Line tone="dim" style={{ marginBottom: 12 }}>
@@ -135,6 +153,9 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
         disabled={buying || restoring}
         onPress={() => void restore()}
       />
+      <Line tone="dim" size={12} style={{ textAlign: "center" }}>
+        A restored Plus moves to this Foxing account.
+      </Line>
       <Problem error={problem} />
     </View>
   );
