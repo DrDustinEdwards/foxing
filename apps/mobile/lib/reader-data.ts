@@ -111,7 +111,12 @@ export function useReaderWrites(bookId: string | null) {
         // The server refuses a highlight without a color.
         const note = { bookId, ...a, ...(a.type === "highlight" && { color: a.color ?? "amber" }) };
         patchMine((mine) => [...mine, queuedNote(id, note)]);
-        void queueWrite({ id, resource: "annotation", verb: "create", payload: note });
+        void queueWrite({ id, resource: "annotation", verb: "create", payload: note }).then(
+          // Not kept by the phone, so not shown as saved.
+          (kept) => {
+            if (!kept) patchMine((mine) => mine.filter((m) => m.id !== id));
+          },
+        );
         return id;
       },
       removeAnnotation(id: string) {

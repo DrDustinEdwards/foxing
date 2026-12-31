@@ -44,7 +44,8 @@ export default function YearInReadingScreen() {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const recap = useRecap(year);
-  const longestStreak = useStreak().data?.longestStreak ?? 0;
+  // Unknown until it loads: never shown or shared as none.
+  const longestStreak = useStreak().data?.longestStreak;
   // The pace this phone has measured, once it has.
   const [pace, setPace] = useState(WORDS_PER_MINUTE);
   useEffect(() => {
@@ -85,7 +86,9 @@ export default function YearInReadingScreen() {
     setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
   const share = () =>
     shareText(
-      `My ${year} on Foxing: ${count(booksFinished, "book")}, about ${count(pages, "page")}, and a longest streak of ${count(longestStreak, "day")} (all time).`,
+      longestStreak === undefined
+        ? `My ${year} on Foxing: ${count(booksFinished, "book")} and about ${count(pages, "page")}.`
+        : `My ${year} on Foxing: ${count(booksFinished, "book")}, about ${count(pages, "page")}, and a longest streak of ${count(longestStreak, "day")} (all time).`,
     );
 
   return (
@@ -173,7 +176,7 @@ export default function YearInReadingScreen() {
         {/* Slide 4, longest streak and the books finished each month */}
         <Slide width={width}>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-            <Text style={styles.heroNumber}>{longestStreak}</Text>
+            <Text style={styles.heroNumber}>{longestStreak ?? "…"}</Text>
             <Flame color={C.brandUi} size={28} weight="fill" />
           </View>
           <Text style={styles.heroLabel}>

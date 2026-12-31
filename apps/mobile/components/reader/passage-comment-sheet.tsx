@@ -69,7 +69,8 @@ export function PassageCommentSheet({
     });
     // Refused, the words stay in the box with the reason beside them.
     if (!sent) return;
-    setBody("");
+    // What was typed while this one was on its way stays.
+    setBody((now) => (now === body ? "" : now));
     setReplyTo(null);
     setHasSpoilers(false);
   }

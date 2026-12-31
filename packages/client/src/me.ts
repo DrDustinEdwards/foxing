@@ -204,6 +204,8 @@ export function useAccountClubs() {
   const api = useApi();
   return useQuery({
     queryKey: keys.accountClubs,
+    // Asked afresh each time: who can take a club over is chosen from this list.
+    refetchOnMount: "always",
     queryFn: () => api.get<{ clubs: W.ClubHandover[] }>("/account/clubs").then((r) => r.clubs),
   });
 }

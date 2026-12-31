@@ -219,7 +219,8 @@ function Composer({
       }))
     )
       return;
-    setBody("");
+    // What was typed while this one was on its way stays.
+    setBody((now) => (now === body ? "" : now));
     setHasSpoiler(false);
     setPhoto(null);
     setPhotoAlt("");

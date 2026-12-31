@@ -157,7 +157,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       action="Delete"
       destructive
       // Without the clubs, nobody has been asked who takes each one over.
-      disabled={confirm.trim().toLowerCase() !== CONFIRM_PHRASE || !clubs.data}
+      disabled={confirm.trim().toLowerCase() !== CONFIRM_PHRASE || !clubs.data || clubs.isFetching}
       busy={del.pending}
       error={del.error}
       onClose={onClose}
