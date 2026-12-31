@@ -17,6 +17,16 @@
 }
 .fx-auth-shell-card {
   --pad-card: var(--space-6-5);
+  /* One height for every button and field on a sign-in page, and a title that matches the rest of the site. */
+  & h1 {
+    font-size: 2rem;
+  }
+  & :is(.cap-input, .cap-btn) {
+    min-block-size: 3rem;
+  }
+  & > .cap-text {
+    text-wrap: balance;
+  }
 }
 .fx-auth-shell-link-2 {
   font-weight: var(--weight-medium);
@@ -170,4 +180,5 @@
 
 .fx-auth-shell-mark {
   align-self: center;
+  --fx-wordmark-h: 3.2rem;
 }

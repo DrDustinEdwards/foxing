@@ -91,7 +91,7 @@ export function Discover({
                     eager={reads.length === 0}
                     alt=""
                     fallbackLabel={b.title}
-                    sizes="(min-width: 64rem) 200px, 30vw"
+                    sizes="(min-width: 64rem) 220px, 150px"
                   />
                   <strong>{b.title}</strong>
                   <span className="fx-small-dim">{plural(b.hours, "hour")}</span>

@@ -140,7 +140,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
       descriptionHtml,
       notes: [
         { id: "author", title: `About ${book.author}`, html: authorBio },
-        { id: "reading-order", title: "Reading order", html: readingOrder },
+        // A book in no series has no order to read it in.
+        {
+          id: "reading-order",
+          title: "Reading order",
+          html: seriesText(book) ? readingOrder : null,
+        },
         { id: "similar", title: "If you like this", html: similarBooks },
       ].filter((n): n is { id: string; title: string; html: string } => n.html !== null),
       book: {
@@ -284,7 +289,8 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
                 {book.yearLabel
                   ? // "c. 430 BC" keeps its small c.
-                    `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
+                    // A bare range of years ("1827–1911") is when the pieces came out.
+                    `${book.yearLabel.startsWith("c.") ? book.yearLabel : /^\d/.test(book.yearLabel) ? `Published ${book.yearLabel}` : capitalize(book.yearLabel)}. `
                   : year
                     ? `First published ${year}. `
                     : ""}
