@@ -255,23 +255,26 @@ export interface Asked {
  */
 export function useAnswers(loaded: Asked) {
   const asks = loaded.data;
-  const [agree, setAgree] = useState(false);
-  const [typed, setTyped] = useState<string[]>([]);
+  // Held against the words they were given to: rules or a question that change are agreed to and answered again.
+  const [agreed, setAgreed] = useState<string | null>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const questions = asks?.questions ?? [];
   const rules = asks?.rules ?? null;
-  const answers = questions.map((_, i) => typed[i] ?? "");
+  const agree = rules !== null && agreed === rules;
+  // By place as well as words: two questions may be worded alike.
+  const keyOf = (question: string, at: number) => `${at} ${question}`;
+  const answers = questions.map((question, i) => typed[keyOf(question, i)] ?? "");
   const input: W.JoinReadInput = {
-    ...(questions.length > 0 && { answers }),
-    ...(rules && { agreeRules: agree }),
+    ...(questions.length > 0 && { answers, questions }),
+    ...(rules && { agreeRules: agree, rules }),
   };
   return {
     rules,
     agree,
-    setAgree,
+    setAgree: (on: boolean) => setAgreed(on ? rules : null),
     questions,
     answers,
-    answer: (at: number, text: string) =>
-      setTyped(answers.map((was, i) => (i === at ? text : was))),
+    answer: (at: number, text: string) => setTyped({ ...typed, [keyOf(questions[at], at)]: text }),
     input,
     error: loaded.isError ? "What joining asks did not load. Try again in a moment." : null,
     ready: !!asks && (!rules || agree) && answers.every((a) => a.trim() !== ""),

@@ -153,9 +153,14 @@ export async function joinRead(
  * agreed before (they left and came back) is not asked to agree again.
  */
 export function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
+  // An app from before these were sent names neither, and is taken as before.
+  if (input.rules !== undefined && input.rules !== read.rules)
+    throw domainErrors.validation("The rules changed. Read them again.");
+  const questions = read.joinQuestions ?? [];
+  if (input.questions && JSON.stringify(input.questions) !== JSON.stringify(questions))
+    throw domainErrors.validation("The questions changed. Read them again.");
   if (read.rules && !input.agreeRules && !existing?.rulesAgreedAt)
     throw domainErrors.validation("Agree to the rules to join.");
-  const questions = read.joinQuestions ?? [];
   const answers = questions.map((_, i) => input.answers?.[i]?.trim() ?? "");
   if (answers.some((answer) => !answer))
     throw domainErrors.validation("Answer the leader's questions to join.");
