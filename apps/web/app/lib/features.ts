@@ -218,6 +218,7 @@ export const NOT_FEATURES = [
   "og/recap/:username/:year",
   "sitemap.xml",
   "llms.txt",
+  "foxing-reader/skill.md",
   "health",
   "*",
   "demos/stats",
