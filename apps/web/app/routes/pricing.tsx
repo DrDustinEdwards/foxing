@@ -38,7 +38,7 @@ export default function Pricing() {
             <p className="fx-plan-price">$0</p>
             <FeatureList
               items={[
-                "Every classic, and your own DRM-free ebooks, EPUB or Kindle",
+                "Every classic, and your own DRM\u2011free ebooks, EPUB or Kindle",
                 "Tracking, shelves, and your reading week",
                 "Notes, friends, and book clubs",
                 "Your Goodreads or StoryGraph list, imported",
@@ -71,7 +71,7 @@ export default function Pricing() {
                 "AI reminds you who a character is",
               ]}
             />
-            <p>It never writes for you.</p>
+            <p className="fx-plan-note">It never writes for you.</p>
             <p className="cap-text" data-size="small">
               Plus renews until you cancel, and sales tax is added where it
               applies. Refunds are in the{" "}
@@ -80,12 +80,12 @@ export default function Pricing() {
               </Link>
               .
             </p>
-            <Link to="/features#plus" className="link">
-              What Plus does
-            </Link>
             <Button to="/settings" variant="primary" className="fx-plan-go">
               Get Plus
             </Button>
+            <Link to="/features#plus" className="link">
+              What Plus does
+            </Link>
           </section>
         </div>
 
