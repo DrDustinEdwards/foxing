@@ -127,8 +127,10 @@ catalogRoutes.get("/awards", async (c) => {
 
 // A shop's button was pressed: the browser posts here by the link's `ping`, so the link itself goes straight to the shop
 // (Amazon pays nothing for one sent on through a redirect).
-catalogRoutes.post("/buy-clicks/:retailer{bookshop|amazon}", rateLimit("write"), async (c) => {
-  await adminRepo.countBuyClick(c.get("db"), c.req.param("retailer") as "bookshop" | "amazon");
+catalogRoutes.post("/buy-clicks/:retailer", rateLimit("write"), async (c) => {
+  const retailer = c.req.param("retailer");
+  if (retailer !== "bookshop" && retailer !== "amazon") throw errors.notFound("No such shop.");
+  await adminRepo.countBuyClick(c.get("db"), retailer);
   return c.body(null, 204);
 });
 
