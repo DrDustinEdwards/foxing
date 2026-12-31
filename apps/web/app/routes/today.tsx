@@ -100,6 +100,9 @@ export default function Today({ loaderData }: Route.ComponentProps) {
     loaderData;
   const { reads, waiting } = useToday(loaderData.today).data;
   useSavedTimezone(timezone);
+  // With nothing open, the first suggestion is the book to start, and the rest follow below.
+  const first = tonight ? undefined : suggestions[0];
+  const more = first ? suggestions.slice(1) : suggestions;
   // Without a saved timezone the server greeting is a UTC guess, so correct it to the visitor's local hour once live.
   const now = useNow(60_000);
   const greeting =
@@ -122,15 +125,41 @@ export default function Today({ loaderData }: Route.ComponentProps) {
             <TonightCard tonight={tonight} live={now !== 0} />
           ) : (
             <section className="fx-block fx-tonight-empty">
-              <h2 className="fx-head">Nothing open yet</h2>
-              <p>Every classic is here to read, and your own ebooks open here too.</p>
-              <div className="cap-cluster" data-gap="4">
-                <Button to="/books">Browse the books</Button>
+              {first ? (
+                <Link to={bookHref(first.slug)} className="fx-tonight-empty-art">
+                  <CoverImage
+                    src={first.coverUrl}
+                    alt={`${first.title} by ${first.author}`}
+                    fallbackLabel={first.title}
+                    sizes="(min-width: 64rem) 220px, 40vw"
+                    priority
+                  />
+                </Link>
+              ) : null}
+              <div className="cap-stack" data-gap="4">
+                {first ? (
+                  <div>
+                    <h2 className="fx-book-title fx-tonight-empty-title">{first.title}</h2>
+                    <p className="fx-label">{first.author}</p>
+                  </div>
+                ) : (
+                  <h2 className="fx-head">Nothing open yet</h2>
+                )}
+                <p>Every classic is here to read, and your own ebooks open here too.</p>
+                <div className="cap-cluster" data-gap="3">
+                  {first ? <Button to={bookHref(first.slug)}>Open this book</Button> : null}
+                  <Button to="/books" variant={first ? "secondary" : "primary"}>
+                    Browse the books
+                  </Button>
+                </div>
               </div>
             </section>
           )}
           <div className="cap-stack" data-gap="4">
-            <Week week={week} streak={streak} goal={goal} />
+            {/* A reader who has not read yet is shown a book, not a week of zeros. */}
+            {tonight || goal || week.some((d) => d.minutes > 0) ? (
+              <Week week={week} streak={streak} goal={goal} />
+            ) : null}
             {wanted.length > 0 ? (
               <section className="fx-block" aria-labelledby="today-shelf">
                 <h2 className="fx-head" data-size="block" id="today-shelf">
@@ -153,7 +182,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
 
-        {suggestions.length > 0 ? (
+        {more.length > 0 ? (
           <section className="cap-stack" data-gap="4" aria-labelledby="today-suggested">
             <div className="cap-spread" data-gap="4" data-align="baseline">
               <h2 className="cap-title" data-size="3" id="today-suggested">
@@ -164,7 +193,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
               </Link>
             </div>
             <div className="fx-grid-2 fx-find-next-book-grid">
-              {suggestions.map((book) => (
+              {more.map((book) => (
                 <BookCard key={book.bookId} book={book} />
               ))}
             </div>

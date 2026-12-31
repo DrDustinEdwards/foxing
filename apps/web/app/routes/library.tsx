@@ -206,7 +206,10 @@ export default function Library({ loaderData }: Route.ComponentProps) {
           {/* Sidebar: streak, goals, shelves */}
           <aside className="cap-stack" data-gap="6">
             <BoughtBooks />
-            <StreakCard streak={streak} />
+            {/* A row of zeros says nothing: the card comes with the first day read or book finished. */}
+            {streak.longestStreak > 0 || streak.totalBooksFinished > 0 ? (
+              <StreakCard streak={streak} />
+            ) : null}
             <Goals goals={goals} />
             <ShelvesCard shelves={shelves} />
           </aside>

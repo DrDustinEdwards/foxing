@@ -60,7 +60,7 @@ const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
-  { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
+  { href: "/books", label: "Books", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
   { ...ME, icon: <Icon d={iconUser} /> },
@@ -77,7 +77,7 @@ function SiteNav() {
   ) => ({ ...section, current: inAny(pathname, paths) });
   const discover: HeaderSection = {
     id: "books",
-    label: user ? "Discover" : "Books",
+    label: "Books",
     current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
     panel: <BooksPanel signedIn={Boolean(user)} />,
