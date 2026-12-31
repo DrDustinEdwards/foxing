@@ -214,29 +214,12 @@ label:has(> .fx-tick) {
   color: var(--text);
   cursor: pointer;
 }
-/* The filters' summary is a control of its own: a white pill with a mark that turns when it opens. */
+/* The filters' summary is a control of its own: a white pill. */
 .fx-filters > summary {
-  display: inline-flex;
-  align-items: center;
+  inline-size: fit-content;
   border-radius: 999px;
   background: var(--surface);
   padding-inline: var(--space-5);
-  list-style: none;
-  &::-webkit-details-marker {
-    display: none;
-  }
-  &::after {
-    content: "";
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    margin-inline-start: var(--space-3);
-    border: solid;
-    border-width: 0 2px 2px 0;
-    rotate: 45deg;
-  }
-}
-.fx-filters[open] > summary::after {
-  rotate: 225deg;
 }
 /* Filters (ui.tsx): the ones that are on are named beside the summary's own words. */
 .fx-filters > summary > span {
