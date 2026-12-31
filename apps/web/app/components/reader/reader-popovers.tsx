@@ -1,9 +1,18 @@
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { personName } from "@foxing/client/read-words";
 import { HIGHLIGHT_COLORS, type HighlightColor } from "@foxing/types";
+import { newId } from "capsomer/behavior/state-hooks";
 import type { ReaderNote } from "~/lib/reader/marks";
 import type { DecorationRect } from "~/lib/reader/engine.client";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type RefObject,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { LikeButton } from "~/components/like-button";
 import { RemoveButton } from "~/components/remove-button";
 import { Swap } from "~/components/swap";
@@ -127,11 +136,13 @@ export function AttributionPopover({
   talk: string[] | null;
   onReveal: () => void;
   onToggleLike: () => void;
-  onReply: (body: string) => Promise<boolean>;
+  onReply: (id: string, body: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [replyText, setReplyText] = useState("");
   const [busy, setBusy] = useState(false);
+  // One id per reply being written: sent again after an answer that got lost, it is saved once.
+  const [replyId, setReplyId] = useState(() => newId());
   const pop = useAnchoredPopover(anchor, onClose);
 
   const gated = other.containsSpoilers;
@@ -142,9 +153,10 @@ export function AttributionPopover({
     // The reply shows at once, so the box empties at once; a failed write puts the text back.
     setBusy(true);
     setReplyText("");
-    const ok = await onReply(body);
+    const ok = await onReply(replyId, body);
     setBusy(false);
-    if (!ok) setReplyText(body);
+    if (ok) setReplyId(newId());
+    else setReplyText(body);
   };
 
   return (
@@ -220,6 +232,8 @@ export function AttributionPopover({
       {!other.readId || !other.chapterId || !talk ? null : talk.includes(other.chapterId) ? (
         <div className="cap-stack" data-gap="3">
           <textarea
+            // Words typed while it sends would be written over by a reply that failed.
+            readOnly={busy}
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Reply to this passage"
@@ -379,6 +393,7 @@ export function NoteComposer({
 export function EditPopover({
   annotation,
   anchor,
+  unsavedRef,
   onColor,
   onSaveNote,
   onDelete,
@@ -386,6 +401,8 @@ export function EditPopover({
 }: {
   annotation: ReaderNote;
   anchor: DecorationRect | null;
+  /** Set while the box holds words the note does not have yet, so a page turn leaves it open. */
+  unsavedRef: RefObject<boolean>;
   onColor: (c: HighlightColor) => void;
   onSaveNote: (body: string) => void;
   onDelete: () => void;
@@ -393,6 +410,12 @@ export function EditPopover({
 }) {
   const [body, setBody] = useState(annotation.body ?? "");
   const pop = useAnchoredPopover(anchor, onClose);
+  useEffect(() => {
+    unsavedRef.current = body.trim() !== (annotation.body ?? "").trim();
+    return () => {
+      unsavedRef.current = false;
+    };
+  }, [body, annotation.body, unsavedRef]);
 
   // No full-screen backdrop: it would intercept every reader click and read as a frozen page.
   return (

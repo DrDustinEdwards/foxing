@@ -38,7 +38,7 @@ export function useReaderWrites({
   talk: string[] | null;
   requireSignIn: () => boolean;
 }) {
-  // Writes never swallow a failure: saving drives a role="status" indicator, writeError a role="alert" banner.
+  // These writes never swallow a failure: saving drives a role="status" indicator, writeError a role="alert" banner.
   const writes = [
     useSaveNote(),
     useUpdateAnnotation(),
@@ -103,9 +103,9 @@ export function useReaderWrites({
 
   // A reply goes to the read the note was shared with; the server takes the read and chapter from that note.
   const postReply = useCallback(
-    async (other: ReaderNote, body: string) => {
+    async (other: ReaderNote, id: string, body: string) => {
       if (!requireSignIn()) return false;
-      const ok = await saveRun({ id: newId(), type: "comment", bookId, body, parentId: other.id });
+      const ok = await saveRun({ id, type: "comment", bookId, body, parentId: other.id });
       return !!ok;
     },
     [requireSignIn, saveRun, bookId],
@@ -174,7 +174,7 @@ export function usePageKeys(engine: ReaderEngine | null, blocked: boolean) {
 
 /**
  * Where the reader is, and how much they read. The place is saved once they rest on it; a stretch of reading every five minutes; both
- * at once when they leave, since closing the tab unmounts nothing. The count is the phone's (reading-tally). `jump` is said before a
+ * at once when they leave, since closing the tab unmounts nothing. The log is sent quietly: what the server did not take goes again. The count is the phone's (reading-tally). `jump` is said before a
  * move that is no page turn: the page left was not read to its end.
  */
 export function useReadingProgress(
@@ -191,6 +191,7 @@ export function useReadingProgress(
   const jumped = useRef(true);
   const tally = useRef(startTally(0));
   const unsent = useRef<ReadingSession[]>([]);
+  const sent = useRef(0);
 
   const flush = useCallback(() => {
     clearTimeout(timer.current);
@@ -198,8 +199,10 @@ export function useReadingProgress(
     waiting.current = null;
     if (!at || samePosition(at, saved.current)) return;
     // Only a place the server took counts as saved. One it did not waits again, for the next page turn or the reader
-    // leaving, unless a newer place is already waiting.
+    // leaving, unless a newer place is already waiting. An answer that comes after a later save was sent says nothing.
+    const turn = ++sent.current;
     void save({ bookId, locator: at, progressPct: annotationPct(at) ?? 0 }).then((ok) => {
+      if (turn !== sent.current) return;
       if (ok) saved.current = at;
       else waiting.current ??= at;
     });
@@ -210,7 +213,8 @@ export function useReadingProgress(
     tally.current = next;
     if (session) unsent.current.push({ id: newId(), bookId, ...session });
     if (unsent.current.length === 0) return;
-    void log([...unsent.current]).then((done) => {
+    // A request holds only so many, so a long backlog goes a part at a time.
+    void log(unsent.current.slice(0, 100)).then((done) => {
       if (done) unsent.current = unsent.current.filter((s) => !done.includes(s.id));
     });
   }, [bookId, log]);
