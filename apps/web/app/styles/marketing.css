@@ -472,5 +472,8 @@
 .fx-select-all {
   display: inline-flex;
   align-items: center;
+  height: auto;
+  padding-block: 0.75rem;
+  line-height: 1.5;
   user-select: all;
 }

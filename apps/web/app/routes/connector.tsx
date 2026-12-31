@@ -1,4 +1,5 @@
 import { Link } from "capsomer/react/link";
+import { CopyLine } from "~/components/copy-line";
 import { FeatureList, GuidePage, Prose, Section } from "~/components/guide-page";
 import { CLASSICS } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
@@ -22,6 +23,7 @@ export function meta({ location }: Route.MetaArgs) {
 
 const NAV_ANCHORS = [
   { href: "#connect", label: "Connect" },
+  { href: "#tell", label: "Tell it to check" },
   { href: "#say", label: "What to say" },
   { href: "#spoilers", label: "Spoilers" },
   { href: "#yours", label: "Your account" },
@@ -41,9 +43,7 @@ export default function Connector() {
     >
       <Section id="connect" heading="Connect it once">
         <Prose>Give your AI app this address.</Prose>
-        <p>
-          <code className="cap-input fx-select-all">{ADDRESS}</code>
-        </p>
+        <CopyLine text={ADDRESS} label="Copy the address" />
         <Prose>
           In Claude, open{" "}
           <a className="link" href="https://claude.ai/customize/connectors">
@@ -64,6 +64,24 @@ export default function Connector() {
         </Prose>
         <Prose>In any other app that takes MCP servers, add the address as a remote server.</Prose>
         <Prose>Sign in to Foxing. Choose what the app may do. A Foxing account is free.</Prose>
+      </Section>
+
+      <Section id="tell" heading="Tell it to check Foxing first">
+        <Prose>
+          Your AI app may already know how a famous book ends. In a new chat it can answer from
+          memory without checking Foxing. Add this line to the app’s own instructions.
+        </Prose>
+        <CopyLine text={ASK_LINE} label="Copy the line" />
+        <Prose>
+          In Claude, open Settings and then Your Claude. Paste the line under Instructions.
+        </Prose>
+        <Prose>
+          In Grok, open Settings and then Customize. Choose Custom, paste the line, and save.
+        </Prose>
+        <Prose>
+          In ChatGPT, open Settings and then Personalization. Paste the line under Custom
+          instructions and save.
+        </Prose>
       </Section>
 
       <Section id="say" heading="What to say">
@@ -95,14 +113,8 @@ export default function Connector() {
           Foxing holds back a classic’s text past your place until you ask for more.
         </Prose>
         <Prose>
-          Your AI app may already know a famous book. In a new chat it can answer from memory
-          without checking Foxing. Add this line to the app’s custom instructions so it checks
-          first.
+          The app holds back best after you add the line above. It can still make mistakes.
         </Prose>
-        <p>
-          <code className="cap-input fx-select-all">{ASK_LINE}</code>
-        </p>
-        <Prose>It can still make mistakes.</Prose>
       </Section>
 
       <Section id="yours" heading="You stay in charge">

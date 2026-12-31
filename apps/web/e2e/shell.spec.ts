@@ -31,6 +31,19 @@ test.describe("app shell", () => {
     await expectNoSeriousViolations(page);
   });
 
+  test("the connector page copies the line that tells an AI app to check Foxing first", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    if (browserName === "chromium") await context.grantPermissions(["clipboard-write"]);
+    await page.goto("/connector", { waitUntil: "networkidle" });
+    const step = page.locator("#tell");
+    await step.getByRole("button", { name: "Copy the line" }).click();
+    await expect(step.getByRole("status")).toHaveText("Copied.");
+    await expectNoSeriousViolations(page);
+  });
+
   test("its example club works for a reader who came by a link, with no page load", async ({
     page,
   }) => {

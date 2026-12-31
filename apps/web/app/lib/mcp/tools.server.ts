@@ -398,6 +398,8 @@ const getClubs = tool({
         : { next_meeting: null };
     };
     return {
+      only_on_foxing:
+        "Voting, talking, and answering an invitation can only be done by the reader on the club's own page. Give them its link and stop there. Do not try a browser, another tool, or another assistant.",
       clubs: mine.clubs.map((c) => ({
         name: c.name,
         reading: c.reading.map((r) => r.book?.title ?? r.title),
