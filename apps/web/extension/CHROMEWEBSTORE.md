@@ -68,3 +68,14 @@ Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads
 The Test instructions tab says how to try it: the ebook reader and the tags need no account, and saving takes a free Foxing account, made with any email and no password.
 
 Before an upload, check by hand in Chrome what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
+
+## Firefox Add-ons
+
+Not submitted. It goes up under the Foxing LLC Mozilla account at https://addons.mozilla.org/developers/.
+
+- **File:** zip the contents of `extension/dist-firefox` after `npm run build:extension -w web -- --firefox`. It takes the same `version` rule.
+- **Source code:** Mozilla asks for it, because the build is bundled. Upload `git archive --format=zip HEAD`, and paste the build steps: "Node (the version in .nvmrc) and npm on Linux or macOS. Run `npm ci --allow-git=all` (some of our own packages come from our public GitHub repositories), then `npm run build:extension -w web -- --firefox`. The result is in apps/web/extension/dist-firefox."
+- **Name, summary, and description:** as above, with Firefox where they say Chrome.
+- **Website, support, and privacy policy:** as above.
+- **Data in the install prompt:** website content and browsing activity: the books, quotes, and highlights a reader saves to Foxing, and the title of the page a quote came from.
+- **Notes for the reviewer:** "The ebook reader needs no account. Press the Foxing button, choose My books, then Add a book, and pick any EPUB without DRM. Book tags are off until you press Turn on book tags, and Firefox then asks for access to three bookstores. Saving books and quotes takes a free account at foxing.app, made with any email address and no password. Requests go to foxing.app only. The innerHTML warnings are React's and Readium's own code. The import warning is the app loading its own bundled files."

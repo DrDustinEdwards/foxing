@@ -1,4 +1,5 @@
-// Builds the Chrome extension (extension/README.md) into extension/dist: `npm run build:extension -w web` makes the store build.
+// Builds the extension (extension/README.md) into extension/dist: `npm run build:extension -w web` makes the Chrome store's build,
+// and `-- --firefox` makes Firefox's in extension/dist-firefox.
 // `-- --site <origin>` points it at a local Foxing instead of foxing.app and adds DEV_KEY, and `-- --out <dir>` builds elsewhere.
 // `-- --allow <pattern>`, as often as needed, allows those pages from the start, for the browser tests: a test can neither answer
 // Chrome's question nor press the toolbar button.
@@ -10,13 +11,14 @@ import { build } from "vite";
 
 const { values } = parseArgs({
   options: {
+    firefox: { type: "boolean" },
     site: { type: "string" },
     out: { type: "string" },
     allow: { type: "string", multiple: true },
   },
 });
 const here = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-const out = values.out ?? here("extension/dist");
+const out = values.out ?? here(values.firefox ? "extension/dist-firefox" : "extension/dist");
 
 /** The public half of a throwaway key, which gives an unpacked development build the same id every time. The store assigns the published id. */
 const DEV_KEY =
@@ -80,9 +82,29 @@ await build({
 
 const manifest = JSON.parse(readFileSync(here("extension/manifest.json"), "utf8"));
 if (values.site) {
-  manifest.key = DEV_KEY;
+  if (!values.firefox) manifest.key = DEV_KEY;
   manifest.host_permissions = [`${values.site}/*`];
 }
 manifest.host_permissions.push(...(values.allow ?? []));
+if (values.firefox) forFirefox(manifest);
 writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
 cpSync(here("extension/icons"), `${out}/icons`, { recursive: true });
+
+/** Firefox runs the worker's script in a page of its own, and asks the reader about what leaves the computer as it installs. */
+function forFirefox(manifest) {
+  delete manifest.minimum_chrome_version;
+  manifest.description = manifest.description.replace("in Chrome", "in Firefox");
+  manifest.background = { scripts: ["service-worker.js"], type: "module" };
+  manifest.action.default_area = "navbar";
+  // Books and notes are kept on the computer, and Mozilla allows nothing from a private window to be stored.
+  manifest.incognito = "not_allowed";
+  manifest.browser_specific_settings = {
+    gecko: {
+      id: "extension@foxing.app",
+      // The first, with 140 on desktop alone, to ask about data as it installs.
+      strict_min_version: "142.0",
+      // The books, quotes, and highlights a reader saves to Foxing, and the title of the page a quote came from.
+      data_collection_permissions: { required: ["websiteContent", "browsingActivity"] },
+    },
+  };
+}
