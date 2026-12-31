@@ -157,7 +157,7 @@ export default function Today() {
             at={{ chapterId: target.chapterId }}
             lines={readLines(due)}
             onBook={() => router.push(`/reads/${due.read.id}`)}
-            onRead={() => router.push(readerPath(due.read.book.id, target))}
+            onRead={() => router.push(readerPath(due.read.book.id, due.read.id, target))}
           />
         ) : null}
         {reading && !due ? (
@@ -276,7 +276,9 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
       action={chapter ? (done ? "Join the talk" : "Read today's chapter") : "See the read"}
       quiet={done || !chapter}
       onAction={() =>
-        router.push(chapter && !done ? readerPath(read.book.id, chapter) : `/reads/${read.id}`)
+        router.push(
+          chapter && !done ? readerPath(read.book.id, read.id, chapter) : `/reads/${read.id}`,
+        )
       }
       onOpen={() => router.push(`/reads/${read.id}`)}
     />

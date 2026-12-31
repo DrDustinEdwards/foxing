@@ -22,12 +22,14 @@ export function PassageCommentSheet({
   bookId,
   passage,
   readId,
+  readName,
   onClose,
 }: {
   bookId: string;
   passage: PassagePillState;
   /** The read whose seat the reader holds for this book; null when there is none, and then nothing can be posted. */
   readId: string | null;
+  readName?: string;
   onClose: () => void;
 }) {
   const colors = useColors();
@@ -95,7 +97,9 @@ export function PassageCommentSheet({
       }
       header={
         <>
-          <SheetCloseBar onClose={onClose}>Passage discussion</SheetCloseBar>
+          <SheetCloseBar onClose={onClose}>
+            {readName ? `Discussion in ${readName}` : "Passage discussion"}
+          </SheetCloseBar>
           <View className="mx-4 mb-2 p-3 rounded-lg" style={{ backgroundColor: colors.fill }}>
             <Text
               style={{

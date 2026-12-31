@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type * as W from "@foxing/types";
-import { chapterStart, readerPath } from "../lib/chapter-start";
+import { chapterStart, readerHref, readerPath, readFor } from "../lib/chapter-start";
 
 const chapter = (id: string, href: string | null, startProgression = 0): W.BookChapter => ({
   id,
@@ -68,10 +68,26 @@ describe("readerPath", () => {
   });
 
   it("opens at the saved place only for the chapter the reader is in now", () => {
-    expect(readerPath("b1", record("c2", 5), [record("c3", null)])).toBe("/reader/b1");
+    expect(readerPath("b1", "r1", record("c2", 5), [record("c3", null)])).toBe(
+      "/reader/b1?read=r1",
+    );
     // Not reached yet, finished, or left behind for a later chapter: its first line.
-    expect(readerPath("b1", record("c2", null))).toBe("/reader/b1?chapter=c2");
-    expect(readerPath("b1", record("c2", 5, 9))).toBe("/reader/b1?chapter=c2");
-    expect(readerPath("b1", record("c2", 5), [record("c3", 8)])).toBe("/reader/b1?chapter=c2");
+    expect(readerPath("b1", "r1", record("c2", null))).toBe("/reader/b1?chapter=c2&read=r1");
+    expect(readerPath("b1", "r1", record("c2", 5, 9))).toBe("/reader/b1?chapter=c2&read=r1");
+    expect(readerPath("b1", "r1", record("c2", 5), [record("c3", 8)])).toBe(
+      "/reader/b1?chapter=c2&read=r1",
+    );
+  });
+});
+
+describe("the read a book is opened in", () => {
+  const seats = [{ id: "r1" }, { id: "r2" }];
+
+  it("is the one the link names, when the reader holds a seat in it", () => {
+    expect(readFor(seats, "r2")?.id).toBe("r2");
+    expect(readFor(seats, "gone")?.id).toBe("r1");
+    expect(readFor(seats)?.id).toBe("r1");
+    expect(readFor([], "r2")).toBeNull();
+    expect(readerHref("b1")).toBe("/reader/b1");
   });
 });

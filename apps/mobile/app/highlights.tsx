@@ -82,7 +82,11 @@ function Highlight({ h }: { h: Entry }) {
           onPress={() =>
             router.push({
               pathname: "/reader/[id]",
-              params: { id: bookId!, ...(h.locator && { at: encodeLocator(h.locator) }) },
+              params: {
+                id: bookId!,
+                ...(h.locator && { at: encodeLocator(h.locator) }),
+                ...(h.readId && { read: h.readId }),
+              },
             })
           }
           style={{ gap: 4 }}
