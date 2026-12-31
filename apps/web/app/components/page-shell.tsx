@@ -19,6 +19,7 @@ import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
 import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
+import { Wordmark } from "./wordmark";
 
 // The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
 // Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
@@ -59,7 +60,7 @@ const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
-  { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
+  { href: "/books", label: "Books", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
   { ...ME, icon: <Icon d={iconUser} /> },
@@ -76,7 +77,7 @@ function SiteNav() {
   ) => ({ ...section, current: inAny(pathname, paths) });
   const discover: HeaderSection = {
     id: "books",
-    label: user ? "Discover" : "Books",
+    label: "Books",
     current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
     panel: <BooksPanel signedIn={Boolean(user)} />,
@@ -106,7 +107,7 @@ function SiteNav() {
     },
     user
       ? { id: "notifications", label: "Notifications", icon: BELL_ICON, href: "/notifications" }
-      : { id: "join", label: "Start reading", kind: "button", href: "/books" },
+      : { id: "join", label: "Join free", kind: "button", href: "/signup" },
   ];
 
   return (
@@ -115,11 +116,7 @@ function SiteNav() {
         logo={{
           href: user ? "/today" : "/",
           label: "Foxing",
-          wordmark: (
-            <span className="fx-wordmark" aria-hidden="true">
-              Foxing
-            </span>
-          ),
+          wordmark: <Wordmark />,
         }}
         links="center"
         sections={sections}
@@ -149,7 +146,8 @@ function SiteFooter({ username }: { username: string | undefined }) {
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
         <div className="cap-stack fx-footer-brand" data-gap="4" data-align="start">
-          <p className="fx-footer-motto">Just Finish the Foxing Book</p>
+          <Wordmark label="Foxing" />
+          <p className="fx-footer-motto">Just finish the Foxing book.</p>
           <p className="cap-text measure-xs" data-size="small" data-tone="dim">
             Some text on Foxing, such as book descriptions, may be written with AI help.
           </p>
@@ -213,11 +211,6 @@ function SiteFooter({ username }: { username: string | undefined }) {
         <p>
           &copy; {year} {BUSINESS_NAME}. {BUSINESS_ADDRESS}
         </p>
-        {username ? null : (
-          <p className="fx-head fx-footer-giant" aria-hidden="true">
-            Foxing
-          </p>
-        )}
       </Container>
     </footer>
   );

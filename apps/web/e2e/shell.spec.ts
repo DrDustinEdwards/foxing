@@ -56,15 +56,12 @@ test.describe("app shell", () => {
     await expect.poll(background).not.toBe(rest);
   });
 
-  test("anonymous header shows Sign in and Start reading, not the account button", async ({
-    page,
-  }) => {
-    // Not the home page, whose own lead holds the button.
+  test("anonymous header shows Sign in and Join free, not the account button", async ({ page }) => {
     await page.goto("/books");
     // Scope to the header; "Sign in" also appears in the footer account column.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
-    await expect(header.getByRole("link", { name: /^start reading$/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /^join free$/i })).toBeVisible();
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 

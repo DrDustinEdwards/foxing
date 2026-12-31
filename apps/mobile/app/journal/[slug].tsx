@@ -26,7 +26,7 @@ export default function JournalPost() {
     <PickScreen title="Journal" query={query} notFound="This post is not here.">
       {post ? (
         <>
-          <Title size={40}>{post.title}</Title>
+          <Title size={30}>{post.title}</Title>
           {facts.length > 0 ? <Line tone="dim">{facts.join(" · ")}</Line> : null}
           {post.cover ? <PostImage {...post.cover} /> : null}
           <PostBody blocks={blocks} slug={post.slug} />

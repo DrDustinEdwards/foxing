@@ -90,13 +90,13 @@ export function Heading({
   style,
   children,
 }: {
-  /** The words' size in the reading face; the condensed capitals are set half again as large. */
+  /** The size of the words around it; the head is set a fifth larger. */
   size?: number;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
 }) {
   return (
-    <Title size={Math.round(size * 1.5)} style={style}>
+    <Title size={Math.round(size * 1.2)} style={style}>
       {children}
     </Title>
   );

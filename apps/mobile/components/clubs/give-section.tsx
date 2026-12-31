@@ -61,7 +61,7 @@ export function GiveSection({
   if (!storeSells && gifts.length === 0 && !bought.error) return null;
   return (
     <View style={{ gap: 10, marginTop: 24 }}>
-      <Title size={32}>Give</Title>
+      <Title size={24}>Give</Title>
       {cents !== null && price ? (
         <Pay
           path={`/reads/${readId}/gift`}

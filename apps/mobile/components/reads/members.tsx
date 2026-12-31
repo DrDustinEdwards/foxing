@@ -73,7 +73,7 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
   const [chosen, setChosen] = useState<GroupBell | null>(null);
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
-      <Title size={32}>Notifications</Title>
+      <Title size={24}>Notifications</Title>
       <Choice
         label="Notify me about"
         value={chosen ?? notify}

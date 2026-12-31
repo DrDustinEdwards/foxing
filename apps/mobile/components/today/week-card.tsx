@@ -22,7 +22,7 @@ export function WeekCard({ record, onPress }: { record: string | null; onPress: 
       className={CARD}
       style={{ margin: 12, marginBottom: 0, padding: 18, gap: 14 }}
     >
-      <Title accessibilityRole="text">{count(total, "minute")} this week.</Title>
+      <Title accessibilityRole="text">{count(total, "minute")} this week</Title>
       <View className="flex-row" style={{ gap: 6 }}>
         {week.map((d, i) => {
           const today = i === week.length - 1;

@@ -218,68 +218,69 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
 
   return (
     <PageShell>
-      <Container className="cap-stack" data-gap="9">
-        <div className="cap-stack" data-gap="5">
-          <Link to="/books" className="fx-back">
-            Discover
-          </Link>
-
-          <div className="fx-book-detail-grid">
-            <div className="cap-stack fx-book-detail-box" data-gap="4">
-              <div className="fx-book-detail-head">
-                {/* The LCP image. */}
-                <CoverImage
-                  src={book.coverUrl}
-                  alt={`Cover of ${book.title} by ${book.author}`}
-                  fallbackLabel={book.title}
-                  priority
-                  sizes="(min-width: 64rem) 180px, 40vw"
-                />
-                <div className="cap-stack" data-gap="3">
-                  <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
-                    {book.title}
-                  </h1>
-                  <p className="fx-book-detail-by">
-                    {book.authorSlug ? (
-                      <Link to={`/authors/${book.authorSlug}`} className="link">
-                        {book.author}
+      <section className="fx-ink fx-book-hero">
+        <div className="fx-wrap">
+          <div className="fx-book-detail-head">
+            {/* The LCP image. */}
+            <CoverImage
+              src={book.coverUrl}
+              alt={`Cover of ${book.title} by ${book.author}`}
+              fallbackLabel={book.title}
+              priority
+              sizes="(min-width: 64rem) 260px, 40vw"
+            />
+            <div className="cap-stack" data-gap="3">
+              <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
+                {book.title}
+              </h1>
+              <p className="fx-book-detail-by">
+                {book.authorSlug ? (
+                  <Link to={`/authors/${book.authorSlug}`} className="link">
+                    {book.author}
+                  </Link>
+                ) : (
+                  book.author
+                )}
+              </p>
+              {book.series ? <p className="fx-book-detail-text">{book.series}</p> : null}
+              <p className="fx-book-detail-text">
+                {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
+                {book.yearLabel
+                  ? // "c. 430 BC" keeps its small c.
+                    `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
+                  : year
+                    ? `First published ${year}. `
+                    : ""}
+                {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount)}
+              </p>
+              {book.subjects.length > 0 ? (
+                <p className="cap-text fx-book-detail-genres" data-tone="muted">
+                  {book.subjects.map((s, i) => (
+                    <Fragment key={s}>
+                      {i ? ", " : null}
+                      <Link to={`/books?subject=${encodeURIComponent(s)}`}>
+                        {catalogRepo.genreLabel(s)}
                       </Link>
-                    ) : (
-                      book.author
-                    )}
-                  </p>
-                  {book.series ? <p className="fx-book-detail-text">{book.series}</p> : null}
-                  <p className="fx-book-detail-text">
-                    {/* A label says its own kind of date ("written 1838–1877"), so only a plain year takes the sentence. */}
-                    {book.yearLabel
-                      ? // "c. 430 BC" keeps its small c.
-                        `${book.yearLabel.startsWith("c.") ? book.yearLabel : capitalize(book.yearLabel)}. `
-                      : year
-                        ? `First published ${year}. `
-                        : ""}
-                    {facts(chapters.length, minutesFrom(chapters, 0), book.wordCount)}
-                  </p>
-                  {book.subjects.length > 0 ? (
-                    <p className="cap-text fx-book-detail-genres" data-tone="muted">
-                      {book.subjects.map((s, i) => (
-                        <Fragment key={s}>
-                          {i ? ", " : null}
-                          <Link to={`/books?subject=${encodeURIComponent(s)}`}>
-                            {catalogRepo.genreLabel(s)}
-                          </Link>
-                        </Fragment>
-                      ))}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="fx-book-detail-stack" data-no-prefetch>
+                    </Fragment>
+                  ))}
+                </p>
+              ) : null}
+              <div data-no-prefetch>
                 {readable ? (
-                  <Button to={`/read/${book.slug}`} variant="primary" className="fx-wide">
+                  <Button to={`/read/${book.slug}`} variant="primary" className="fx-book-hero-go">
                     {mine?.status === "reading" ? "Continue reading" : "Start reading"}
                   </Button>
                 ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <Container className="cap-stack" data-gap="9">
+        <div className="cap-stack" data-gap="5">
+          <div className="fx-book-detail-grid">
+            <div className="cap-stack fx-book-detail-box" data-gap="4">
+              <div className="fx-book-detail-stack" data-no-prefetch>
                 <BookStatusControl
                   segmented
                   book={{

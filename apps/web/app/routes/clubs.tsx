@@ -126,25 +126,32 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
 
         <ForYouLists forYou={forYou} what="Clubs" row={(club) => <ClubRow club={club} />} />
 
-        <section className="cap-stack" data-gap="5">
-          <h2 className="fx-head" data-size="block">
-            Open to join
-          </h2>
-          <Finder path="/clubs" label="Search book clubs" found={found} />
-          {listed.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {narrowed
-                ? "No club matches. Try other words or another genre."
-                : "No clubs are listed yet."}
-            </p>
-          ) : (
-            <div className="fx-clubs-grid">
-              {listed.map((club, i) => (
-                <ClubRow key={club.id} club={club} position={signedIn ? undefined : i} />
-              ))}
-            </div>
-          )}
-        </section>
+        {/* With no club listed there is nothing to search or to head: the page's own button starts the first one. */}
+        {listed.length > 0 || narrowed ? (
+          <section className="cap-stack" data-gap="5">
+            <h2 className="fx-head" data-size="block">
+              Open to join
+            </h2>
+            <Finder path="/clubs" label="Search book clubs" found={found} />
+            {listed.length === 0 ? (
+              <p
+                className="cap-text"
+                data-size="small"
+                data-tone="dim"
+                data-face="ui"
+                role="status"
+              >
+                No club matches. Try other words or another genre.
+              </p>
+            ) : (
+              <div className="fx-clubs-grid">
+                {listed.map((club, i) => (
+                  <ClubRow key={club.id} club={club} position={signedIn ? undefined : i} />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">

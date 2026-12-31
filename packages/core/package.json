@@ -30,7 +30,7 @@
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.1.2",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.6.1",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.2",
+    "capsomer": "github:DrDustinEdwards/capsomer#v3.0.0",
     "drizzle-orm": "0.45.4",
     "entities": "9.0.0",
     "fast-xml-parser": "5.12.2",

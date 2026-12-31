@@ -35,21 +35,29 @@ a:hover > .fx-entity {
   }
 }
 
-/* Nothing yet is a white block like any other, not a dashed outline. */
-.fx-empty {
+/* Nothing yet, and a missing page, are a white block like any other: no dashed outline, and no red for a page that is only missing. */
+.fx-empty,
+.cap-error-page .cap-empty {
   border-style: none;
   border-radius: var(--radius-l);
   background: var(--surface);
   padding: var(--space-9) var(--space-6);
+  color: var(--text);
 }
 .fx-empty .cap-empty-title,
 .cap-error-page .cap-empty-title {
   font-family: var(--display);
   font-size: var(--title-4);
   font-weight: var(--weight-semibold);
-}
-.fx-empty .cap-empty-title {
   color: var(--text);
+}
+.cap-error-page .cap-empty-title {
+  font-size: var(--title-2);
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.035em;
+}
+.cap-error-page .cap-empty-media {
+  display: none;
 }
 .fx-empty .cap-empty-text,
 .cap-error-page .cap-empty-text {

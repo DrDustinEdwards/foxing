@@ -178,7 +178,7 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
 
       {leading.drafts.length > 0 ? (
         <View>
-          <Title size={32} style={{ marginBottom: 10 }}>
+          <Title size={24} style={{ marginBottom: 10 }}>
             Drafts
           </Title>
           {leading.drafts.map((read) =>

@@ -7,7 +7,7 @@ import {
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideFooter, Prose, Section } from "~/components/guide-page";
-import { Container, PageHeader } from "~/components/ui";
+import { Button, Container, PageHeader } from "~/components/ui";
 import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -27,39 +27,52 @@ export function meta({ location }: Route.MetaArgs) {
 export default function Pricing() {
   return (
     <PageShell>
-      <Container className="measure-prose cap-stack" data-gap="8">
+      <Container className="cap-stack" data-gap="8">
         <PageHeader title="Pricing" />
 
-        <Section id="reading" heading="Reading: $0">
-          <FeatureList
-            items={[
-              "Every classic, and your own DRM-free ebooks, EPUB or Kindle",
-              "Tracking, shelves, and your reading week",
-              "Notes, friends, and book clubs",
-              "Your Goodreads or StoryGraph list, imported",
-            ]}
-          />
-        </Section>
+        <div className="fx-plans">
+          <section className="fx-block cap-stack" data-gap="5" id="reading">
+            <h2 className="fx-head" data-size="block">
+              Reading
+            </h2>
+            <p className="fx-plan-price">$0</p>
+            <FeatureList
+              items={[
+                "Every classic, and your own DRM-free ebooks, EPUB or Kindle",
+                "Tracking, shelves, and your reading week",
+                "Notes, friends, and book clubs",
+                "Your Goodreads or StoryGraph list, imported",
+              ]}
+            />
+            <Button to="/signup" className="fx-plan-go">
+              Join free
+            </Button>
+          </section>
 
-        <Section
-          id="plus"
-          heading={`Foxing Plus: ${money(PLUS_PRICING.monthlyCents, "usd")} a month`}
-        >
-          <Prose>
-            Or {money(PLUS_PRICING.annualCents, "usd")} a year. AI that explains the hard sentence
-            and who that cousin is again. It never writes for you.{" "}
-            <Link to="/features#plus" className="link">
+          <section className="fx-block fx-ink fx-plan-plus cap-stack" data-gap="5" id="plus">
+            <h2 className="fx-head" data-size="block">
+              Foxing Plus
+            </h2>
+            <p className="fx-plan-price">
+              {money(PLUS_PRICING.monthlyCents, "usd")}
+              <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
+            </p>
+            <p>
+              AI that explains the hard sentence and who that cousin is again. It never writes for
+              you.
+            </p>
+            <p className="fx-small-dim">
+              Plus renews until you cancel, and sales tax is added where it applies. The{" "}
+              <Link to="/terms#paid-plans" className="link">
+                terms
+              </Link>{" "}
+              say when you can have your money back.
+            </p>
+            <Button to="/features#plus" className="fx-plan-go">
               What Plus does
-            </Link>
-          </Prose>
-          <Prose>
-            Plus renews until you cancel, and sales tax is added where it applies. The{" "}
-            <Link to="/terms#paid-plans" className="link">
-              terms
-            </Link>{" "}
-            say when you can have your money back.
-          </Prose>
-        </Section>
+            </Button>
+          </section>
+        </div>
 
         {MONEY_OPEN ? (
           <Section id="clubs" heading="Clubs: $0 to start">

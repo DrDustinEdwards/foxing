@@ -110,7 +110,7 @@ export default function NotificationsScreen() {
         ) : null}
       </BackHeader>
       <View className="px-4 pb-3" style={{ gap: 12 }}>
-        <Title size={56}>For you.</Title>
+        <Title size={40}>For you</Title>
         <SegmentTabs
           tabs={[
             { key: "notifications", label: "Notifications" },

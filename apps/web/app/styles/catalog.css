@@ -138,26 +138,56 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
+/* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
+.fx-book-hero {
+  --primary: var(--fx-fox);
+  --primary-hover: var(--fx-fox-deep);
+  --primary-line: var(--fx-fox);
+  margin-inline: var(--space-4);
+  margin-block-end: var(--space-8);
+  border-radius: var(--radius-xl);
+  padding-block: var(--space-8);
+  @media (min-width: 64rem) {
+    margin-inline: var(--space-6);
+  }
+
+  & .fx-book-detail-by,
+  & .fx-book-detail-by a {
+    color: var(--text);
+  }
+  & .fx-book-hero-go {
+    min-block-size: 3.5rem;
+    margin-block-start: var(--space-4);
+    padding-inline: var(--space-7);
+    font-size: var(--fs-h3);
+  }
+}
 .fx-book-detail-grid {
   display: grid;
   gap: var(--space-7-5);
   @media (min-width: 64rem) {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    gap: var(--space-10);
   }
 }
+/* What the reader does with the book: first on a phone, the side column on a wide screen. */
 .fx-book-detail-box {
   @media (min-width: 64rem) {
     position: sticky;
     top: var(--space-10);
+    order: 1;
     align-self: flex-start;
   }
 }
-/* The cover beside what the book is, its words sitting on the cover's foot. */
 .fx-book-detail-head {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-5);
   align-items: end;
+  @media (min-width: 64rem) {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    gap: var(--space-10);
+  }
 }
 .fx-book-detail-by {
   font-size: var(--fs-h3);
@@ -332,14 +362,21 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-book-detail-genres a:hover {
   text-decoration: underline;
 }
+/* A book's own title is set in the book face, as on its cards. */
 .fx-book-detail-head .fx-book-detail-title {
-  font-size: clamp(2.25rem, 1.5rem + 3vw, 3rem);
+  font-family: var(--prose);
+  font-weight: var(--weight-semibold);
+  font-size: clamp(2.25rem, 1rem + 6vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   overflow-wrap: break-word;
+  text-wrap: balance;
 
   &[data-word="long"] {
-    font-size: 2rem;
+    font-size: clamp(2rem, 1rem + 4.5vw, 5.5rem);
   }
   &[data-word="longest"] {
-    font-size: 1.5rem;
+    font-size: clamp(1.5rem, 0.75rem + 3.5vw, 4rem);
   }
 }

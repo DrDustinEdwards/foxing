@@ -22,7 +22,7 @@ export function ProfileHeader({
       <View className="flex-row items-center" style={{ gap: 16 }}>
         <Avatar profile={profile} size={88} />
         <View style={{ flex: 1, gap: 4 }}>
-          <Title size={44}>{profile.displayName ?? profile.username}</Title>
+          <Title size={32}>{profile.displayName ?? profile.username}</Title>
           <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textSecondary }}>
             @{profile.username}
           </Text>

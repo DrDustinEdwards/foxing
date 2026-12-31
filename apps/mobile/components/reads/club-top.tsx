@@ -58,7 +58,7 @@ export function NextMeeting({
       >
         {coverUrl ? <CoverBox uri={coverUrl} width={110} radius={0} /> : null}
         <View style={{ flex: 1, padding: 16, gap: 8 }}>
-          <Title size={30} color={colors.textOnDark}>
+          <Title size={24} color={colors.textOnDark}>
             {when(m.meetingDate, now)}
           </Title>
           <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>
@@ -123,7 +123,7 @@ export function WhereEveryoneIs({
   const { at, own, said } = whereEveryone(people, chapters);
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
-      <Title size={32}>Where everyone is</Title>
+      <Title size={24}>Where everyone is</Title>
       <View className={`${CARD} p-4`} style={{ gap: 12 }}>
         <ChapterBars chapters={bars} read={read} people={at} label={said} />
         <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textPrimary }}>

@@ -57,7 +57,7 @@ export default function ReadScreen() {
         const { read } = page;
         return (
           <>
-            <Title size={48} style={{ marginBottom: 8 }}>
+            <Title size={34} style={{ marginBottom: 8 }}>
               {read.title}
             </Title>
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
@@ -201,7 +201,7 @@ function SeatChapters({ page }: { page: W.ReadSeatPage }) {
         className="flex-row items-center justify-between"
         style={{ marginTop: 24, marginBottom: 10 }}
       >
-        <Title size={32}>Chapters</Title>
+        <Title size={24}>Chapters</Title>
         {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
       </View>
       {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}

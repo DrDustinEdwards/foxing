@@ -18,7 +18,7 @@ export function StatTile({
   const colors = useColors();
   const inside = (
     <>
-      <Title size={48} accessibilityRole="text">
+      <Title size={34} accessibilityRole="text">
         {value === undefined ? "…" : shortCount(value)}
       </Title>
       <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>

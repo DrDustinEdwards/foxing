@@ -48,7 +48,7 @@ function Spans({ spans, quote, style }: { spans: Span[]; quote?: boolean; style?
     if (span.code) return MONO;
     if (quote) return span.italic ? Fonts.book : Fonts.bookItalic;
     if (span.bold) return Fonts.strong;
-    return span.italic ? Fonts.uiItalic : undefined;
+    return span.italic ? Fonts.bookItalic : undefined;
   };
   return (
     <Text
@@ -92,7 +92,7 @@ function Drawn({ block, slug }: { block: Block; slug: string }) {
   switch (block.kind) {
     case "heading":
       return block.level <= 2 ? (
-        <Title size={28} style={{ marginTop: 20 }}>
+        <Title size={22} style={{ marginTop: 20 }}>
           {block.text}
         </Title>
       ) : (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Text, Linking } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { Title } from "@/components/ui/title";
+import { Slogan } from "@/components/ui/slogan";
 import { Screen } from "@/components/ui/screen";
 import { Button } from "@/components/ui/button";
 import { Line, Problem, TextField } from "@/components/ui/form-parts";
@@ -79,10 +79,7 @@ export default function Login() {
         bottomOffset={24}
       >
         <View className="mb-10" style={{ gap: 12 }}>
-          <Text className="font-wordmark text-2xl text-text-primary-light dark:text-text-primary-dark">
-            Foxing
-          </Text>
-          <Title size={56}>Just Finish the Foxing Book</Title>
+          <Slogan size={44} />
         </View>
 
         <View className="gap-4">

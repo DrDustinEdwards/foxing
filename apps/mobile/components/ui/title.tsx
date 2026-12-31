@@ -3,27 +3,28 @@ import { type StyleProp, Text, type TextProps, type TextStyle } from "react-nati
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-/** A headline or a section head: condensed capitals. A screen reader hears the words as written. */
+/** A headline or a section head: ExtraBold in sentence case, set tight. `book` is a book's own title, in the book face. */
 export function Title({
-  size = 35,
+  size = 26,
   color,
+  book,
   style,
   children,
   ...text
-}: TextProps & { size?: number; color?: string }) {
+}: TextProps & { size?: number; color?: string; book?: boolean }) {
   const colors = useColors();
   return (
     <Text
       accessibilityRole="header"
-      // Display capitals are large already: grown to the system's largest sizes, one word no longer fits a phone.
+      // A headline is large already: grown to the system's largest sizes, one word no longer fits a phone.
       maxFontSizeMultiplier={1.3}
       {...text}
       style={[
         {
-          fontFamily: Fonts.title,
+          fontFamily: book ? Fonts.bookTitle : Fonts.title,
           fontSize: size,
-          lineHeight: Math.round(size * 1.02),
-          textTransform: "uppercase",
+          lineHeight: Math.round(size * (book ? 1.12 : 1.04)),
+          letterSpacing: size * (book ? -0.01 : -0.035),
           color: color ?? colors.textPrimary,
         },
         style,
@@ -43,7 +44,7 @@ export function SectionTitle({
   children: ReactNode;
 }) {
   return (
-    <Title size={32} style={[{ marginTop: 24, marginBottom: 10 }, style]}>
+    <Title size={24} style={[{ marginTop: 24, marginBottom: 10 }, style]}>
       {children}
     </Title>
   );

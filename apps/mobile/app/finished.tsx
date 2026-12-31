@@ -45,7 +45,7 @@ function FromTheClub({ readId, chapterId }: { readId: string; chapterId: string 
   return (
     <View className="px-4 mt-6" style={{ gap: 10 }}>
       {notes.length > 0 ? (
-        <Title size={32}>
+        <Title size={24}>
           {notes.length === 1 ? "One note just opened." : "Notes just opened."}
         </Title>
       ) : null}
@@ -165,7 +165,7 @@ export default function Finished() {
                 Close
               </Text>
             </Pressable>
-            <Title size={72} color={colors.textOnField}>
+            <Title size={48} color={colors.textOnField}>
               {`Chapter ${number}, done.`}
             </Title>
             <Text
@@ -191,7 +191,7 @@ export default function Finished() {
         {read ? <FromTheClub readId={read.id} chapterId={chapter.id} /> : null}
 
         <View className="mx-4 mt-4 rounded-lg p-5" style={{ backgroundColor: colors.blockDark }}>
-          <Title size={32} color={colors.textOnDark}>
+          <Title size={24} color={colors.textOnDark}>
             {!next
               ? "That was the last chapter."
               : next.minutes === null
