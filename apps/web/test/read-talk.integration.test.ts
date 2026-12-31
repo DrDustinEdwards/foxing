@@ -57,6 +57,15 @@ describe("a chapter's thread", () => {
     expect((await send("writer")).status).toBe(422);
   });
 
+  it("takes one post from two sends of it at once", async () => {
+    const thread = await readTalk.chapterThread(db(), "read", ids[0]);
+    const send = () =>
+      post("reader", `/threads/${thread!.id}/posts`, { id: "p-both", content: "Once" });
+    const both = await Promise.all([send(), send()]);
+    expect(both.map((r) => r.status)).toEqual([201, 201]);
+    expect(await db().select().from(schema.clubPosts)).toHaveLength(1);
+  });
+
   it("is one thread a chapter, made on first need, and open only to who has finished the chapter", async () => {
     const [a, b] = await Promise.all([
       readTalk.chapterThread(db(), "read", ids[0]),

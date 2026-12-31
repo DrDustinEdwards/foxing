@@ -270,11 +270,13 @@ export function Choice<T extends string>({
   options,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const folded = options.length > LONG && !open;
@@ -287,6 +289,7 @@ export function Choice<T extends string>({
           kind="radio"
           label={o.label}
           on={o.value === value}
+          disabled={disabled}
           onPress={() => {
             onChange(o.value);
             setOpen(false);

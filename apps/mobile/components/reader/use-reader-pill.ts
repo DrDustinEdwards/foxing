@@ -57,7 +57,8 @@ export function useReaderPill({
     onTranslate: on(({ text }) => setTranslateText(text)),
     onAsk: on(({ text: selected }) => {
       // The question box takes 4,000 characters, with the words around the selection.
-      const text = selected.slice(0, 3900);
+      // The cut never leaves half of a two-unit character behind.
+      const text = selected.slice(0, 3900).replace(/[\uD800-\uDBFF]$/, "");
       setChatSeed(
         word
           ? `In "${word.surroundingText}", what does "${text}" mean? `
