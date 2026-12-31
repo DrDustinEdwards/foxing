@@ -1,5 +1,5 @@
-// The connector's tools (foxing.app/mcp). They look at and keep one reader's own reading, and nothing else: nothing is deleted, nothing
-// another person sees is written, and no other person's words are given. The plan and its reasons: Grok and Claude, 2026-12-31.
+// The connector's tools (foxing.app/mcp). They look at and keep one reader's own reading, and nothing else: nothing is deleted, what is
+// written is private (a shelf follows the reader's own settings), and no other person's words are given. The plan and its reasons: Grok and Claude, 2026-12-31.
 import {
   catalogRepo,
   chapterText,
