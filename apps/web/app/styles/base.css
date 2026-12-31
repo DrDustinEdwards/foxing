@@ -10,11 +10,15 @@
   --fx-ink: #1b1b1d;
   --fx-ink-raised: #3a3a3d;
   --fx-ink-text: #f3f3f1;
+  /* A highlighted line, and nothing else. */
+  --fx-butter: #f5d58a;
+  /* A friend's place in a book; the reader's own is fox. */
+  --fx-teal: #246d69;
   accent-color: var(--on);
 }
 
 /* Element defaults, in Capsomer's base layer after its own, so every Capsomer component still
-   wins over them. Everything is Archivo; Literata is for book text alone (--prose). */
+   wins over them. Everything is Bricolage Grotesque; Source Serif 4 is for book text and book titles (--prose). */
 @layer cap.base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -68,8 +72,7 @@
   }
 }
 
-/* The headline: condensed heavy capitals. A page's h1 and its section heads wear it; titles of
-   cards and rows stay at normal width. */
+/* The headline: ExtraBold in sentence case, set tight. A page's h1 and its section heads wear it. */
 .fx-head,
 .fx-page-title,
 .fx-book-detail-title,
@@ -81,16 +84,21 @@
 .cap-legal .cap-legal-title {
   font-family: var(--display);
   font-weight: var(--weight-heavy);
-  font-stretch: var(--title-stretch);
-  text-transform: var(--title-case);
   line-height: var(--title-leading);
+  letter-spacing: -0.028em;
   font-size: var(--title-2);
   color: var(--text);
   text-wrap: balance;
 }
 .fx-head[data-size="poster"] {
-  font-size: clamp(3.5rem, 2rem + 7vw, 9rem);
-  line-height: 0.92;
+  font-size: clamp(2.375rem, 1.5rem + 3.6vw, 5.25rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+.fx-head[data-size="page"] {
+  font-size: clamp(2.5rem, 1.9rem + 2vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
 }
 .fx-page-title,
 .fx-title-1,
@@ -419,6 +427,4 @@ textarea.cap-input {
 section > h2.cap-title[data-size="4"],
 section > .cap-spread > h2.cap-title[data-size="4"] {
   font-weight: var(--weight-heavy);
-  font-stretch: var(--title-stretch);
-  text-transform: var(--title-case);
 }

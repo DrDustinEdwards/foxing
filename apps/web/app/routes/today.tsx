@@ -112,7 +112,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           <TonightHeading tonight={tonight} when={when} />
         ) : (
           <h1 className="fx-head" data-size="poster">
-            {firstName}, pick a book.
+            {firstName}, pick a book
           </h1>
         )}
 
@@ -295,7 +295,7 @@ function Week({
   return (
     <aside className="fx-block">
       <h2 className="fx-head" data-size="block">
-        {count(total, "minute")} this week.
+        {count(total, "minute")} this week
       </h2>
       <ol className="fx-week">
         {week.map((d, i) => (

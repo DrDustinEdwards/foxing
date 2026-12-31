@@ -42,7 +42,7 @@ export function BookFace({
         eager={position !== undefined && position < EAGER_COVERS}
         sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
       />
-      <Title>{book.title}</Title>
+      <Title className="fx-book-title">{book.title}</Title>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         {book.author}
         {date ? (

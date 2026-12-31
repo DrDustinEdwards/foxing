@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageKeyAction } from "../app/components/reader/reader-writes";
-import { takesLiterata } from "../app/lib/reader/book-font";
+import { takesBookFace } from "../app/lib/reader/book-font";
 import { parseLayers } from "../app/lib/reader/marks";
 import { DEFAULT_SETTINGS, parseSettings, withChoice } from "../app/lib/reader/settings";
 
@@ -86,10 +86,10 @@ describe("stored reader preferences", () => {
   });
 });
 
-describe("takesLiterata", () => {
+describe("takesBookFace", () => {
   it("sets the languages whose letters the files hold", () => {
     for (const language of ["en", "en-GB", "en_US", "eng", "fr", "de-CH"])
-      expect(takesLiterata(language, "")).toBe(true);
+      expect(takesBookFace(language, "")).toBe(true);
   });
   it("leaves every other language, and one it cannot read, in the book's own face", () => {
     for (const language of [
@@ -106,10 +106,10 @@ describe("takesLiterata", () => {
       "",
       "?",
     ])
-      expect(takesLiterata(language, "")).toBe(false);
+      expect(takesBookFace(language, "")).toBe(false);
   });
   it("leaves a fixed-layout page alone, and not one sized to the screen", () => {
-    expect(takesLiterata("en", "width=600, height=800")).toBe(false);
-    expect(takesLiterata("en", "width=device-width, initial-scale=1")).toBe(true);
+    expect(takesBookFace("en", "width=600, height=800")).toBe(false);
+    expect(takesBookFace("en", "width=device-width, initial-scale=1")).toBe(true);
   });
 });

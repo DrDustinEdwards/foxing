@@ -28,7 +28,7 @@ export default function Write({ loaderData }: Route.ComponentProps) {
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="5">
           <h1 className="fx-head" data-size="poster">
-            Just write the foxing chapter.
+            Just write the foxing chapter
           </h1>
           <div className="cap-cluster" data-gap="3">
             <Link to="/write/new" className="cap-btn" data-variant="primary">

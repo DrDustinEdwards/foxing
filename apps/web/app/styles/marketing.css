@@ -1,65 +1,131 @@
-/* The home page: the poster, then one full-width band for each thing Foxing does. */
-.fx-home-poster {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-  padding-block: var(--space-5) var(--space-8);
-}
-.fx-home-poster .fx-head[data-size="poster"] {
-  font-size: clamp(4rem, 15vw, 13.5rem);
-  line-height: 0.86;
+/* The home page: the fox field with the slogan, then one part for each thing Foxing does. */
+.fx-home-hero {
+  position: relative;
+  overflow: hidden;
+  margin-inline: var(--space-4);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-5) 11rem;
+
+  @media (min-width: 64rem) {
+    margin-inline: var(--space-6);
+    padding: 7rem var(--space-9) 9rem;
+  }
+  & .fx-head[data-size="poster"] {
+    font-size: clamp(3rem, 1.4rem + 6vw, 6rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+    text-wrap: wrap;
+  }
+  /* The wordmark stands in the line as a word: as tall as the type, on its baseline. */
+  & .fx-wordmark {
+    --fx-wordmark-h: 1em;
+    margin-block-end: -0.194em;
+  }
+  /* On the fox field the main action is white and the other one is drawn in a white line. */
+  & .cap-btn {
+    --cap-btn-h: 3.5rem;
+    padding-inline: var(--space-6);
+    font-size: var(--text-lead);
+  }
+  & .cap-btn[data-variant="primary"] {
+    --cap-btn-bg: #ffffff;
+    --cap-btn-fg: var(--fx-ink);
+    --cap-btn-hover: #f3f3f1;
+    --cap-btn-line: #ffffff;
+  }
+  &.fx-fox .cap-btn:not([data-variant="primary"]) {
+    --cap-btn-bg: transparent;
+    --cap-btn-fg: #ffffff;
+    --cap-btn-hover: color-mix(in srgb, #ffffff 14%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, #ffffff 50%, transparent);
+  }
 }
 .fx-home-lead {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   align-items: flex-start;
+  max-inline-size: 40rem;
 
   & > p {
-    max-inline-size: 38rem;
+    max-inline-size: 29rem;
     font-size: var(--fs-h3);
+    font-weight: var(--weight-medium);
+    line-height: 1.4;
   }
 }
-/* The covers stand at different heights, three across on a phone. */
+.fx-home-part {
+  padding-block-start: clamp(4rem, 2rem + 6vw, 7.5rem);
+}
+.fx-home-part h2.fx-head,
+.fx-home-club h2.fx-head {
+  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.fx-home-say {
+  max-inline-size: 30rem;
+  font-size: var(--fs-h3);
+}
+/* An example evening: the cover, the chapter and its minutes, and the book as its chapters. */
+.fx-block.fx-home-evening {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  margin: 0;
+  border-radius: 1.25rem;
+
+  @media (min-width: 40rem) {
+    grid-template-columns: 9.375rem minmax(0, 1fr);
+    padding: var(--space-6);
+  }
+  & > figcaption {
+    grid-column: 1 / -1;
+  }
+}
+/* The one near-black block of the page: the example club beside what it shows. */
+.fx-home-club {
+  display: grid;
+  gap: var(--space-7);
+  align-items: center;
+  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--space-4) 0;
+  border-radius: var(--radius-xl);
+  padding: var(--space-7) var(--space-5);
+
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 32.5rem) minmax(0, 1fr);
+    gap: var(--space-9);
+    margin-inline: var(--space-6);
+    padding: var(--space-9);
+  }
+}
+/* Six covers in a row, three across on a phone, each with its title in the book face. */
 .fx-home-covers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5);
   align-items: start;
 
-  & li:nth-child(3n + 1) {
-    padding-block-start: var(--space-7);
-  }
-  & li:nth-child(3n) {
-    padding-block-start: var(--space-9);
-  }
   @media (min-width: 64rem) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    & li:nth-child(4) {
-      padding-block-start: var(--space-5);
-    }
   }
 }
-.fx-band {
-  padding-block: var(--space-10);
+.fx-home-passage {
+  margin: 0;
+  font-family: var(--prose);
+  font-size: clamp(1.3125rem, 1.1rem + 0.6vw, 1.5625rem);
+  line-height: 1.5;
 
-  &[data-tone="surface"] {
-    background: var(--surface);
+  & > p + p {
+    margin-block-start: var(--space-4);
   }
-  &.fx-fox,
-  &.fx-ink {
-    border-radius: 0;
-    padding-inline: 0;
-  }
-  /* The fox field stands in a frame of page, so the two dark bands do not run into one wall. */
-  &.fx-fox {
-    margin: var(--space-6) var(--space-4);
-    border-radius: var(--radius-l);
-  }
-  & .fx-head[data-size="poster"],
-  & h2.fx-head,
-  & h3.fx-head {
-    font-size: clamp(2.5rem, 6vw, 5.25rem);
+  & mark {
+    background: var(--fx-butter);
+    color: #1b1b1d;
   }
 }
 .fx-home-split {
@@ -85,7 +151,6 @@
   }
 }
 .fx-home-demo {
-  background: var(--ground);
   margin: 0;
 
   & .fx-rows {
@@ -145,9 +210,6 @@
   margin: var(--space-1) 0 0;
   accent-color: var(--primary);
   cursor: pointer;
-}
-.fx-home-after {
-  padding-block: var(--space-8);
 }
 
 .fx-guide-row {
@@ -217,13 +279,6 @@
   & a:hover {
     text-decoration: underline;
     text-underline-offset: 2px;
-  }
-}
-
-/* The page's lead holds Start reading, so the header's twin of it steps aside. */
-@media (min-width: 64rem) {
-  body:has(.fx-home-lead) .cap-site-header-cta {
-    display: none;
   }
 }
 
