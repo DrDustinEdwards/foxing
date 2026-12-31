@@ -64,6 +64,8 @@ describe("the chapter on the reader's screen", () => {
   it("tells two files of one name apart by their folders", () => {
     const rows = [row("a", "part1/intro.xhtml"), row("b", "part2/intro.xhtml")];
     expect(chapterAt(rows, "https://foxing.app/x/part2/intro.xhtml")).toBe(1);
+    const nested = [row("a", "intro.xhtml"), row("b", "part2/intro.xhtml")];
+    expect(chapterAt(nested, "https://foxing.app/x/part2/intro.xhtml")).toBe(1);
   });
 
   it("is none where one file holds several chapters", () => {

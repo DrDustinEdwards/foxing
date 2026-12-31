@@ -14,11 +14,13 @@ export function chapterAt(chapters: readonly ReaderChapterRow[], href: string | 
   // By path, either side of which may start higher up: two folders may each hold a file of one name.
   const path = (h: string) => `/${h.split("#")[0].replace(/^(?:\.?\/)+/, "")}`;
   const at = path(href);
-  const hits = chapters.flatMap((c, i) => {
-    if (c.href === null) return [];
-    const file = path(c.href);
-    return at.endsWith(file) || file.endsWith(at) ? [i] : [];
+  // The most of the path wins: a chapter at "intro.xhtml" is not the one at "part2/intro.xhtml".
+  const shared = chapters.map((c) => {
+    const file = c.href === null ? null : path(c.href);
+    return file && (at.endsWith(file) || file.endsWith(at)) ? Math.min(file.length, at.length) : 0;
   });
+  const most = Math.max(0, ...shared);
+  const hits = shared.flatMap((n, i) => (most && n === most ? [i] : []));
   return hits.length === 1 ? hits[0] : -1;
 }
 

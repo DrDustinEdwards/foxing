@@ -188,7 +188,7 @@ function BookDone({
       // Closed by the reader is done; a share that failed goes on to the copy.
       const done = await navigator.share({ title, url }).then(
         () => true,
-        (err: Error) => err.name === "AbortError",
+        (err: unknown) => (err as Error | undefined)?.name === "AbortError",
       );
       if (done) return;
     }
