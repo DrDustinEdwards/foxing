@@ -4,6 +4,7 @@ import { useUpdateBookClub } from "@foxing/client/book-clubs";
 import { CLUB_LINKS } from "@foxing/client/club-form";
 import type { BuyLink, BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
 import { Fragment, useState } from "react";
+import { buyPing } from "~/lib/book-href";
 import { SubmitRow } from "../settings/settings-card";
 
 /** The shops and a library search that have a book, in a line. */
@@ -11,7 +12,11 @@ export const BuyLinks = ({ links }: { links: BuyLink[] }) =>
   links.map((b, i) => (
     <Fragment key={b.url}>
       {i > 0 ? " · " : ""}
-      <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
+      <a
+        href={b.url}
+        ping={buyPing(b.retailer)}
+        rel={b.sponsored ? "sponsored noopener" : "noopener"}
+      >
         {b.label}
       </a>
     </Fragment>

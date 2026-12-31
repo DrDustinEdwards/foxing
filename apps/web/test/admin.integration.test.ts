@@ -731,3 +731,14 @@ describe("admin idle sign-out", () => {
     expect(body.code).toBe("admin_idle");
   });
 });
+
+it("counts the shop buttons pressed over the last 30 days, and only for the two shops", async () => {
+  await wipe();
+  const press = async (shop: string) =>
+    (await callApi(api, `/buy-clicks/${shop}`, { method: "POST" })).status;
+  expect(await Promise.all(["bookshop", "amazon", "amazon", "library"].map(press))).toEqual([
+    204, 204, 204, 404,
+  ]);
+  await db().insert(schema.buyClicks).values({ day: "2020-01-01", retailer: "amazon", clicks: 9 });
+  expect((await adminRepo.getAdminStats(db())).shopClicks).toEqual({ bookshop: 1, amazon: 2 });
+});

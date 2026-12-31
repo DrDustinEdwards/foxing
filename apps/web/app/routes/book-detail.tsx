@@ -25,7 +25,7 @@ import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
 import { Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
-import { readPath } from "~/lib/book-href";
+import { buyPing, readPath } from "~/lib/book-href";
 import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
@@ -226,6 +226,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
             <ButtonLink
               key={b.retailer}
               href={b.url}
+              ping={buyPing(b.retailer)}
               variant="secondary"
               away
               newTab

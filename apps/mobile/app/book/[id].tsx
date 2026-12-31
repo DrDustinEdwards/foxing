@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { queueWrite } from "@/lib/api";
+import { api, queueWrite } from "@/lib/api";
 import { webUrlOrNull } from "@/lib/web-url";
 import { useDownloads } from "@/lib/use-downloads";
 import { useFinishBook } from "@/components/book/use-finish-book";
@@ -166,7 +166,10 @@ export default function BookDetail() {
                 wide
                 label={sponsored ? `${label} (affiliate link)` : label}
                 link
-                onPress={() => void Linking.openURL(url)}
+                onPress={() => {
+                  if (retailer !== "library") api.post(`/buy-clicks/${retailer}`).catch(() => {});
+                  void Linking.openURL(url);
+                }}
               />
             );
           })}
