@@ -54,7 +54,8 @@ const HUBS = [
   {
     path: "/integrations",
     title: "Integrations",
-    description: "Every place Foxing works outside its own pages: Chrome and AI apps.",
+    description:
+      "Every place Foxing works outside its own pages: Chrome, AI apps, and the Grok bot.",
   },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {

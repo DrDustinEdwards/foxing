@@ -1,3 +1,4 @@
+import { linkOpen } from "@foxing/client/not-open";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
@@ -191,13 +192,15 @@ function SiteFooter() {
           <nav key={col.title} aria-label={col.title}>
             <p className="fx-footer-head">{col.title}</p>
             <ul>
-              {col.links.map(([to, label]) => (
-                <li key={to}>
-                  <Link to={to} className="fx-footer-link">
-                    {label}
-                  </Link>
-                </li>
-              ))}
+              {col.links
+                .filter(([to]) => linkOpen(to))
+                .map(([to, label]) => (
+                  <li key={to}>
+                    <Link to={to} className="fx-footer-link">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </nav>
         ))}
