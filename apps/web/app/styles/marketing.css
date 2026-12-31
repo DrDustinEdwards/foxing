@@ -41,6 +41,12 @@
     box-shadow: inset 0 0 0 2px color-mix(in srgb, #ffffff 50%, transparent);
   }
 }
+/* On a phone the hero's two actions are one width. */
+@media (max-width: 39.99rem) {
+  .fx-home-lead .cap-btn {
+    flex: 1 1 100%;
+  }
+}
 .fx-home-lead {
   position: relative;
   z-index: 1;
@@ -344,8 +350,23 @@
 :root[data-theme="dark"] .fx-plan-plus {
   box-shadow: inset 0 0 0 2px var(--fx-fox);
 }
+/* A plan's points are ticked. */
+.fx-plans .fx-mark {
+  font-size: 0;
+  &::before {
+    content: "\2713";
+    font-size: var(--fs-body);
+    color: var(--accent-text);
+  }
+}
 .fx-plan-go {
-  justify-self: start;
-  align-self: flex-start;
+  align-self: stretch;
+  justify-self: stretch;
+  min-block-size: 3rem;
   margin-block-start: auto;
+  /* The free plan's button is an outline, so the paid one is the plain next step. */
+  &:not([data-variant]) {
+    border: 1.5px solid currentColor;
+    background: transparent;
+  }
 }
