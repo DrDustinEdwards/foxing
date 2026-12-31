@@ -6,7 +6,7 @@ import {
 } from "@foxing/core/billing/config";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
-import { FeatureList, GuideFooter, Prose, Section } from "~/components/guide-page";
+import { FeatureList, Prose, Section } from "~/components/guide-page";
 import { Button, Container, PageHeader } from "~/components/ui";
 import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import { staticPageHeaders } from "~/lib/loader.server";
@@ -57,10 +57,14 @@ export default function Pricing() {
               {money(PLUS_PRICING.monthlyCents, "usd")}
               <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
             </p>
-            <p>
-              AI explains a hard sentence and reminds you who a character is. It never writes for
-              you.
-            </p>
+            <FeatureList
+              items={[
+                "Everything in Free",
+                "AI explains a hard sentence",
+                "AI reminds you who a character is",
+              ]}
+            />
+            <p>It never writes for you.</p>
             <p className="cap-text" data-size="small">
               Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
               the{" "}
@@ -96,8 +100,6 @@ export default function Pricing() {
             </Prose>
           </Section>
         ) : null}
-
-        <GuideFooter />
       </Container>
     </PageShell>
   );

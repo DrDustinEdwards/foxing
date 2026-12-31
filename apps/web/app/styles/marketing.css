@@ -127,11 +127,18 @@
   border-radius: var(--radius-xl);
   padding: var(--space-7) var(--space-5);
 
+  /* On a phone the words come first, then the example they describe. */
+  & > :first-child {
+    order: 1;
+  }
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 32.5rem) minmax(0, 1fr);
     gap: var(--space-9);
     margin-inline: var(--space-6);
     padding: var(--space-9);
+    & > :first-child {
+      order: 0;
+    }
   }
 }
 /* Six covers in a row, two across on a phone and three on a tablet, each with its title in the book face. */
@@ -388,7 +395,8 @@
   font-size: 0;
   &::before {
     content: "\2713";
-    font-size: var(--fs-body);
+    font-size: 1rem;
+    font-weight: var(--weight-heavy);
     color: var(--accent-text);
   }
 }

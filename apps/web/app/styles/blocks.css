@@ -140,8 +140,12 @@
 
 /* Where to buy the book: the shops side by side in a block of their own. */
 .fx-block.fx-buys {
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--space-2);
+  & > .cap-btn {
+    justify-content: space-between;
+    min-block-size: 3rem;
+  }
 }
 /* A quiet block that is one row: words, then the one thing to tap. */
 .fx-block.fx-aside {
