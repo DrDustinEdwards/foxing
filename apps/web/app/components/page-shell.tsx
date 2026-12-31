@@ -112,7 +112,7 @@ function SiteNav() {
         logo={{
           href: user ? "/today" : "/",
           label: "Foxing",
-          wordmark: <Wordmark />,
+          wordmark: <Wordmark live />,
         }}
         links="center"
         sections={sections}

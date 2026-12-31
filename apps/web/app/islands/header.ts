@@ -1,6 +1,7 @@
 import { enhance as enhanceHeader } from "capsomer/behavior/site-header";
 import { enhance as enhanceTheme } from "capsomer/behavior/theme-switch";
 
+import { pickEarMove } from "../lib/ear-move";
 import { startSearchPalette } from "../lib/search-palette";
 import { THEME_PREF_KEY } from "../lib/theme";
 
@@ -18,5 +19,8 @@ export default function start(): void {
     delete header.dataset.capReady;
   }
   enhanceHeader();
+  for (const mark of document.querySelectorAll<SVGElement>(".fx-wordmark-live")) {
+    mark.addEventListener("pointerenter", () => pickEarMove(mark));
+  }
   startSearchPalette();
 }

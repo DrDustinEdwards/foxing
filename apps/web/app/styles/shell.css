@@ -97,6 +97,112 @@
   }
 }
 
+/* The header's mark is the same drawing by reference, colored here, so its ears can move: they lift while the
+   pointer or the keyboard is on the mark, and the right one flicks once. The letters never change. */
+@property --fx-ear-l {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --fx-ear-r {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --fx-ear-y {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.fx-wordmark-live {
+  display: block;
+  overflow: visible;
+  block-size: var(--fx-wordmark-h, 2.5rem);
+  aspect-ratio: 680 / 242;
+  :root[data-theme="dark"] & {
+    --fx-wm-ink: #ffffff;
+    --fx-wm-ear: #e07840;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      --fx-wm-ink: #ffffff;
+      --fx-wm-ear: #e07840;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-wordmark-live {
+    transition:
+      --fx-ear-l 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+      --fx-ear-r 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+      --fx-ear-y 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  /* Four moves, one picked by components/wordmark.tsx each time the pointer comes: 0 lifts both and flicks the right
+     (the keyboard's too), 1 only lifts, 2 flicks the right twice, 3 flicks the left and then the right. */
+  a:is(:hover, :focus-visible) > .fx-wordmark-live {
+    &:not([data-ear="2"], [data-ear="3"]) {
+      --fx-ear-l: -7deg;
+      --fx-ear-r: 7deg;
+      --fx-ear-y: -3px;
+    }
+    &:not([data-ear]),
+    &[data-ear="0"] {
+      animation: fx-ear-flick 0.6s ease-out;
+    }
+    &[data-ear="2"] {
+      animation: fx-ear-twitch 0.55s ease-in-out;
+    }
+    &[data-ear="3"] {
+      animation: fx-ear-wiggle 0.65s ease-in-out;
+    }
+  }
+}
+@keyframes fx-ear-flick {
+  0% {
+    --fx-ear-r: 0deg;
+  }
+  35% {
+    --fx-ear-r: 7deg;
+  }
+  55% {
+    --fx-ear-r: 16deg;
+  }
+  75%,
+  100% {
+    --fx-ear-r: 7deg;
+  }
+}
+@keyframes fx-ear-twitch {
+  20% {
+    --fx-ear-r: 14deg;
+  }
+  40% {
+    --fx-ear-r: -3deg;
+  }
+  60% {
+    --fx-ear-r: 11deg;
+  }
+  80% {
+    --fx-ear-r: 0deg;
+  }
+}
+@keyframes fx-ear-wiggle {
+  20% {
+    --fx-ear-l: -12deg;
+  }
+  40% {
+    --fx-ear-l: 3deg;
+    --fx-ear-r: 0deg;
+  }
+  60% {
+    --fx-ear-l: 0deg;
+    --fx-ear-r: 12deg;
+  }
+  80% {
+    --fx-ear-r: -3deg;
+  }
+}
+
 /* A signed-in reader's phone has the tab bar and the picture's panel, so the menu button and its long sheet stay away. */
 .cap-site-header:has(.cap-site-header-avatar) .cap-site-header-menu {
   display: none;

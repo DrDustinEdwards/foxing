@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { pickEarMove } from "~/lib/ear-move";
 
 /**
  * Foxing's wordmark: the design system's own drawing (public/brand), never typed. On the page's ground it follows the
@@ -8,10 +9,13 @@ import type { ComponentProps } from "react";
 export function Wordmark({
   tone = "ground",
   label = "",
+  live = false,
   ...loading
 }: {
   tone?: "ground" | "white";
   label?: string;
+  /** The header's mark: the same drawing by reference, so its ears can answer the pointer. */
+  live?: boolean;
 } & Pick<ComponentProps<"img">, "fetchPriority" | "loading" | "decoding">) {
   const img = (file: string, only?: "light" | "dark") => (
     <img
@@ -23,6 +27,18 @@ export function Wordmark({
       {...loading}
     />
   );
+  if (live)
+    return (
+      <svg
+        className="fx-wordmark fx-wordmark-live"
+        viewBox="0 0 680 242"
+        aria-hidden="true"
+        // A hydrating page wires the pointer here; islands/header.ts does it on the others.
+        onPointerEnter={(event) => pickEarMove(event.currentTarget)}
+      >
+        <use href="/brand/wordmark-live.svg#mark" />
+      </svg>
+    );
   return (
     <span className="fx-wordmark">
       {tone === "white" ? (
