@@ -76,10 +76,11 @@ a:hover > .fx-entity {
     justify-content: flex-start;
     gap: var(--space-3);
     margin: 0;
-    @media (max-width: 39.99rem) {
-      & > .cap-btn {
+    & > .cap-btn {
+      min-block-size: 3rem;
+      min-inline-size: 11rem;
+      @media (max-width: 39.99rem) {
         flex: 1 1 100%;
-        min-block-size: 3rem;
       }
     }
   }
@@ -91,9 +92,10 @@ a:hover > .fx-entity {
   gap: var(--space-5);
   border-radius: var(--radius-xl);
   padding: var(--space-8) var(--space-6);
-  /* On a wide screen the field is tall enough to fill the page above the footer. */
+  /* On a wide screen the field is taller, with the title and the tip centered in it. */
   @media (min-width: 64rem) {
-    min-block-size: 24rem;
+    align-items: center;
+    min-block-size: 16rem;
   }
   & > .fx-tail-tip {
     flex: none;
