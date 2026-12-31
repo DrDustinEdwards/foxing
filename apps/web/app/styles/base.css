@@ -333,6 +333,8 @@ a.fx-row:hover {
 .cap-select[data-fill="ground"],
 .fx-input-ground {
   background: var(--ground);
+  /* Under 16px an iPhone zooms the page when the field is tapped. */
+  font-size: 1rem;
 }
 input[type="file"] {
   /* Its own width is wider than a phone. */

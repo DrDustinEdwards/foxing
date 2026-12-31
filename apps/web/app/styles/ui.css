@@ -76,6 +76,12 @@ a:hover > .fx-entity {
     justify-content: flex-start;
     gap: var(--space-3);
     margin: 0;
+    @media (max-width: 39.99rem) {
+      & > .cap-btn {
+        flex: 1 1 100%;
+        min-block-size: 3rem;
+      }
+    }
   }
 }
 .fx-error-hero {

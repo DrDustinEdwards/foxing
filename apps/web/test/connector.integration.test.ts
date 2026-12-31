@@ -261,6 +261,23 @@ describe("signing in", () => {
     expect(await db().select().from(schema.connections)).toEqual([]);
   });
 
+  it("moves on by itself when the form was sent before the page's script was ready", async () => {
+    const { client_id } = await json<{ client_id: string }>(register(BACK));
+    const path = await askPath(client_id);
+    const shown = await show(path, "ann");
+    const cookie = new Headers(shown.init?.headers).getSetCookie()[0].split(";")[0];
+    const init = form({ handle: String(shown.data.handle), intent: "allow" });
+    const said = (await action({
+      request: new Request(SITE + path, {
+        ...init,
+        headers: { ...init.headers, cookie, "x-test-user": "ann", "Sec-Fetch-Dest": "document" },
+      }),
+      context: page(),
+    } as never)) as unknown as { data: { to: string }; init: { headers: Headers } };
+    expect(said.data.to).toMatch(/^https:\/\/claude\.ai\/api\/mcp\/auth_callback\?code=/);
+    expect(said.init.headers.get("Refresh")).toBe(`0; url=${said.data.to}`);
+  });
+
   it("stops at once when the reader turns it off, and cannot be renewed", async () => {
     const { access_token, refresh_token, client_id } = await connect("ann");
     const [mine] = await connectionsDomain.listConnections(db(), "ann");

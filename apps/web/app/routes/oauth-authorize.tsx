@@ -11,19 +11,26 @@ import { ConsentRefusal, ConsentScreen } from "capsomer/react/consent";
 import "capsomer/banner.css";
 import "capsomer/panel.css";
 import "capsomer/consent.css";
+import { Link } from "capsomer/react/link";
 import type { FormHTMLAttributes } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { Wordmark } from "~/components/wordmark";
 import { cloudflareContext } from "~/context";
-import { type GrantProps, oauthApi, SCOPES } from "~/lib/mcp/oauth.server";
+import { type GrantProps, oauthApi, SCOPES, sourceOfApp } from "~/lib/mcp/oauth.server";
 import { readerOf, requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { signInFrom } from "~/lib/sign-in-path";
-import { sourceOfApp, withVia } from "~/lib/signup-source";
+import { withVia } from "~/lib/signup-source";
 import type { Route } from "./+types/oauth-authorize";
 
-export const handle = { hydrate: true, privatePage: true };
-export const headers = () => PRIVATE_PAGE_HEADERS;
+export const handle = { privatePage: true };
+
+export function headers({ actionHeaders }: Route.HeadersArgs) {
+  const all = new Headers(PRIVATE_PAGE_HEADERS);
+  const back = actionHeaders.get("Refresh");
+  if (back) all.set("Refresh", back);
+  return all;
+}
 export const meta = () => noindexPageMeta("Connect an app | Foxing");
 
 const EXPIRED = "This request is no longer good. Start again from the app you are connecting.";
@@ -31,6 +38,18 @@ const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 
 const refusal = (title: string, message: string, status: number) =>
   data({ ok: false as const, title, message }, { status });
+
+/**
+ * Back to the app. A form sent before the page's script is ready is the browser's own, and the page's policy (form-action) stops
+ * one that is redirected off the site: that reader gets a page that moves on by itself, with a link.
+ */
+function leave(request: Request, to: string, headers: Headers) {
+  if (request.headers.get("Sec-Fetch-Dest") !== "document") return redirect(to, { headers });
+  headers.delete("Location");
+  headers.set("Refresh", `0; url=${to}`);
+  return data({ error: null, to }, { headers });
+}
+const problem = (error: string, status: number) => data({ error, to: null }, { status });
 
 /** An app that describes itself at its own address has that page fetched, so one visitor cannot ask for many. */
 const slow = async (env: Env, request: Request) =>
@@ -70,7 +89,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
-  if (await slow(env, request)) return data({ error: TOO_MANY }, { status: 429 });
+  if (await slow(env, request)) return problem(TOO_MANY, 429);
   const { user } = await requireProfile(context, request);
   const form = await readForm(request, 16 * 1024);
   const handle = String(form.get("handle") ?? "");
@@ -78,7 +97,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   try {
     if (form.get("intent") !== "allow") {
       const denied = await oauth.denyConsent(request, handle);
-      return redirect(denied.redirectTo, { headers: denied.headers });
+      return leave(request, denied.redirectTo, denied.headers);
     }
     const canWrite = form.get("allow_write") === "1";
     const { request: asked, headers } = await oauth.approveConsent(request, handle, {
@@ -96,16 +115,15 @@ export async function action({ request, context }: Route.ActionArgs) {
       scope: asked.scope,
       props: { key } satisfies GrantProps,
     });
-    return redirect(redirectTo, { headers });
+    return leave(request, redirectTo, headers);
   } catch (err) {
     if (err instanceof AuthorizationError || err instanceof CimdFetchError)
-      return data({ error: EXPIRED }, { status: 400 });
-    if (err instanceof DomainError) return data({ error: err.message }, { status: 409 });
+      return problem(EXPIRED, 400);
+    if (err instanceof DomainError) return problem(err.message, 409);
     throw err;
   }
 }
 
-// React Router's Form, so the way back to the app is a move the page makes: the page's own policy stops a form that leaves the site.
 const PostForm = ({ className, children }: FormHTMLAttributes<HTMLFormElement>) => (
   <Form method="post" className={className}>
     {children}
@@ -114,6 +132,14 @@ const PostForm = ({ className, children }: FormHTMLAttributes<HTMLFormElement>) 
 
 export default function Authorize({ loaderData, actionData }: Route.ComponentProps) {
   const intent = useNavigation().formData?.get("intent");
+  if (actionData?.to)
+    return (
+      <ConsentRefusal title="Done">
+        <a className="link" href={actionData.to}>
+          Go back to your app
+        </a>
+      </ConsentRefusal>
+    );
   if (!loaderData.ok)
     return <ConsentRefusal title={loaderData.title}>{loaderData.message}</ConsentRefusal>;
   return (
@@ -141,7 +167,12 @@ export default function Authorize({ loaderData, actionData }: Route.ComponentPro
       hidden={{ handle: loaderData.handle }}
       submitting={intent === "allow" || intent === "deny" ? intent : null}
       brand={<Wordmark label="Foxing" />}
-      footnote="It cannot delete anything. It never sees your messages or payments. Turn it off at any time in Settings."
+      footnote={
+        <>
+          It cannot delete anything. It never sees your messages or payments. Turn it off at any
+          time in <Link to="/settings">Settings</Link>.
+        </>
+      }
       Form={PostForm}
     />
   );

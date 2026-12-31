@@ -10,6 +10,7 @@ import { DCR_CALLBACKS } from "@dustinedwards/site-runtime/mcp-login";
 import { mcpScopes } from "@dustinedwards/site-runtime/mcp-server";
 import { connectionsDomain, createDb } from "@foxing/core";
 import { SITE_ORIGIN } from "../origins";
+import type { SIGNUP_SOURCES } from "../signup-source";
 
 export const SCOPES = mcpScopes("foxing");
 export const MCP_PATH = "/mcp";
@@ -49,6 +50,16 @@ function registrationProblem(metadata: Record<string, unknown>): string | null {
   return other === undefined
     ? null
     : `The redirect URI ${JSON.stringify(String(other).slice(0, 200))} is not one Foxing knows. Publish a Client ID Metadata Document, or write to hello@foxing.app.`;
+}
+
+/** The listing a new account is counted under when an app sent the reader to sign in: by the host it asks to be sent back to. */
+export function sourceOfApp(redirectUri: string): keyof typeof SIGNUP_SOURCES {
+  const { hostname, protocol } = new URL(redirectUri);
+  const at = (host: string) => hostname === host || hostname.endsWith(`.${host}`);
+  if (at("claude.ai") || at("claude.com")) return "claude";
+  if (at("chatgpt.com") || at("openai.com")) return "chatgpt";
+  if (at("grok.com") || at("x.ai")) return "grok";
+  return at("cursor.com") || protocol === "cursor:" ? "cursor" : "ai-app";
 }
 
 type Handler = Extract<OAuthProviderOptions<Env>["apiHandler"], { fetch: unknown }>;

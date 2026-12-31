@@ -1,5 +1,5 @@
 // The connector's three tools that save: the place, the shelf, and a note.
-import { companion, diaryDomain, diaryRepo, libraryRepo, recordReadingSession } from "@foxing/core";
+import { diaryDomain, diaryRepo, libraryRepo, recordReadingSession } from "@foxing/core";
 import { z } from "zod";
 import { SITE_ORIGIN } from "../origins";
 import {

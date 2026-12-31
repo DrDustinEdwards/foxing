@@ -102,7 +102,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           <h1 className="fx-head" data-size="poster">
             Book clubs
           </h1>
-          <div className="cap-cluster" data-gap="3">
+          <div className="cap-cluster fx-clubs-top" data-gap="3">
             <ButtonLink to="/reads">Find a read</ButtonLink>
             <ButtonLink to="/clubs/new">Start a club</ButtonLink>
           </div>
