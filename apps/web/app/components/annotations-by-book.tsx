@@ -1,8 +1,11 @@
+import { useDeleteAnnotation } from "@foxing/client";
 import { type ReactNode, useState } from "react";
+import { useRevalidator } from "react-router";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader, Status } from "~/components/ui";
+import { RemoveButton } from "~/components/remove-button";
+import { Container, EmptyState, FormError, PageHeader, Status } from "~/components/ui";
 import { bookHref } from "~/lib/book-href";
 
 /** One of the reader's own notes with its book (a MyNotesPage note). */
@@ -11,7 +14,7 @@ type BookFields = {
   quote: string | null;
   body: string | null;
   sourceTitle: string | null;
-  book: { slug: string; title: string; author: string } | null;
+  book: { id: string; slug: string; title: string; author: string } | null;
 };
 
 /** Prefixed, so no title can read as another book's slug or as the filter's "all". */
@@ -91,6 +94,29 @@ function AnnotationFilters({
   );
 }
 
+function NoteCard({ note, children }: { note: BookFields; children: ReactNode }) {
+  const remove = useDeleteAnnotation();
+  const { revalidate } = useRevalidator();
+  return (
+    <li className="cap-card cap-stack" data-gap="5">
+      {children}
+      <div className="cap-cluster">
+        <RemoveButton
+          title="Remove this note?"
+          className="fx-text-btn"
+          disabled={remove.pending}
+          remove={async () => {
+            const done = await remove.run({ bookId: note.book?.id ?? null, id: note.id });
+            if (done) await revalidate();
+            return done;
+          }}
+        />
+      </div>
+      <FormError error={remove.error} />
+    </li>
+  );
+}
+
 function BookGroups<T extends BookFields>({
   items,
   empty,
@@ -152,9 +178,9 @@ function BookGroups<T extends BookFields>({
           </h2>
           <ul className="cap-stack" data-gap="4">
             {g.items.map((e) => (
-              <li key={e.id} className="cap-card cap-stack" data-gap="5">
+              <NoteCard key={e.id} note={e}>
                 {renderItem(e)}
-              </li>
+              </NoteCard>
             ))}
           </ul>
         </section>
