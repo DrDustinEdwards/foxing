@@ -398,7 +398,7 @@ a:hover > :is(.fx-book-title, strong) {
   a .cover-img {
     transition: translate 0.15s ease-out;
   }
-  a:hover .cover-img {
+  a:is(:hover, :focus-visible) .cover-img {
     translate: 0 -3px;
   }
 }

@@ -105,8 +105,7 @@
   padding: var(--space-3);
 }
 .cap-site-header-panel:has(> .fx-panel-books) {
-  inline-size: min(46rem, 100vw - 2rem);
-  max-inline-size: none;
+  --header-panel-w: 46rem;
 }
 .fx-panel-books {
   display: grid;
@@ -145,14 +144,14 @@
   background: var(--ground);
   color: var(--muted);
   font-size: 0.875rem;
-  & > img {
+  & > .cover-img {
+    display: block;
     inline-size: 7.5rem;
-    block-size: auto;
-    border-radius: 0.25rem;
-    transition: translate 0.15s ease-out;
-  }
-  &:hover > img {
-    translate: 0 -3px;
+    & > img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
   }
   & > span {
     display: grid;

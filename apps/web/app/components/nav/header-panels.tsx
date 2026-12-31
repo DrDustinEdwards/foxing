@@ -1,5 +1,6 @@
 // The Books panel of Capsomer's site header, and the same links as groups for the phone's sheet.
 import { linkOpen } from "@foxing/client/not-open";
+import type { GenreSlug } from "@foxing/types";
 import type { HeaderGroup } from "capsomer/react/site-header";
 import { Link } from "capsomer/react/link";
 
@@ -17,8 +18,8 @@ const BROWSE = [
 /** The addresses that light the Books section. */
 export const BOOKS_PATHS = [FIND_NEXT.href, ...BROWSE.map((l) => l.href), "/writers"];
 
-/** The eight genres readers ask for first; the rest are filters on the Books page. */
-const GENRES = [
+/** The eight genres readers ask for first, by the catalog's slugs and names; the rest are filters on the Books page. */
+const FIRST_GENRES: [GenreSlug, string][] = [
   ["literary-fiction", "Literary fiction"],
   ["romance", "Romance"],
   ["mystery", "Mystery"],
@@ -27,7 +28,13 @@ const GENRES = [
   ["science-fiction", "Science fiction"],
   ["horror", "Horror"],
   ["poetry", "Poetry"],
-].map(([slug, label]) => ({ href: `/books?subject=${slug}`, label }));
+];
+const GENRE_LINKS = FIRST_GENRES.map(([slug, label]) => ({
+  href: `/books?subject=${slug}`,
+  label,
+}));
+
+const FIRST_BOOK_COVER = "/media/covers/pride-and-prejudice-austen.jpg";
 
 /** How long a book runs, in the reader's words; the Books page keeps the word counts. */
 const LENGTHS = [
@@ -70,7 +77,7 @@ export function BooksPanel({ signedIn }: { signedIn: boolean }) {
       <div>
         <div className="cap-site-header-panel-label">Genres</div>
         <ul className="fx-panel-chips">
-          {GENRES.map((g) => (
+          {GENRE_LINKS.map((g) => (
             <li key={g.href}>
               <Link to={g.href} className="fx-tag">
                 {g.label}
@@ -95,14 +102,17 @@ export function BooksPanel({ signedIn }: { signedIn: boolean }) {
         </ul>
       </div>
       <Link to={`/books/${FIRST_BOOK.slug}`} className="fx-panel-book">
-        <img
-          src={`/media/covers/${FIRST_BOOK.slug}.jpg.webp?w=240`}
-          width="120"
-          height="180"
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
+        <picture className="cover-img">
+          <source type="image/avif" srcSet={`${FIRST_BOOK_COVER}.avif?w=240`} />
+          <img
+            src={`${FIRST_BOOK_COVER}.webp?w=240`}
+            width="120"
+            height="180"
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
         <span>
           <span className="cap-site-header-panel-label">Start here</span>
           <strong className="fx-book-title">{FIRST_BOOK.title}</strong>

@@ -12,7 +12,7 @@ const OWN = {
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
-const ADMIN_LINK = { to: "/admin", label: "Admin dashboard" };
+const ADMIN_LINK = { to: "/admin", label: "Dashboard" };
 const ownLinks = (user: NavUser) => [
   { to: `/u/${user.username}`, label: "Profile", icon: OWN.profile },
   { to: "/settings", label: "Settings", icon: iconSettings },
@@ -181,10 +181,8 @@ function AccountPanel({
         <LinkList label="Your reading" links={[ME_LINK, ...READING_LINKS, ...VOCABULARY_LINKS]} />
         <LinkList label="Collections" links={COLLECTION_LINKS} />
         <LinkList label="People" links={PEOPLE_LINKS} />
-        <LinkList
-          label={WRITER_LINKS.length > 0 ? "Writing" : "Foxing"}
-          links={[...WRITER_LINKS, ...(user.isAdmin ? [ADMIN_LINK] : [])]}
-        />
+        <LinkList label="Writing" links={WRITER_LINKS} />
+        <LinkList label="Admin" links={user.isAdmin ? [ADMIN_LINK] : []} />
       </div>
 
       <div className="fx-acct-foots">
