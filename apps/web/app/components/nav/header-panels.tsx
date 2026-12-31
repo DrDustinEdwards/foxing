@@ -7,13 +7,14 @@ import { Link } from "capsomer/react/link";
 const FIND_NEXT = {
   href: "/find-next-book",
   label: "Find your next book",
-  note: "Picked from what is on your shelf",
+  note: "Picked from your shelf",
 };
 const BROWSE = [
   { href: "/books", label: "All books", note: "Every classic, free to read" },
-  { href: "/awards", label: "Award winners", note: "Nobel, Pulitzer, Newbery, and more" },
-  { href: "/picks", label: "Book club picks", note: "Oprah, Reese, Jenna, and more" },
+  { href: "/awards", label: "Award winners", note: "Nobel, Pulitzer, and Newbery" },
+  { href: "/picks", label: "Book club picks", note: "Oprah, Reese, and Jenna" },
   { href: "/book-of-the-month", label: "Book of the Month", note: "One book, read together" },
+  { href: "/own-books", label: "Where to get books", note: "Shops, Kindle, and libraries" },
 ].filter((l) => linkOpen(l.href));
 /** The addresses that light the Books section. */
 export const BOOKS_PATHS = [FIND_NEXT.href, ...BROWSE.map((l) => l.href), "/writers"];

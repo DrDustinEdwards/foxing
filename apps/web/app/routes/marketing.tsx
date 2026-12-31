@@ -125,8 +125,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fx-wrap cap-stack fx-home-part" data-gap="7">
         <div className="cap-spread" data-align="end">
           <h2 className="fx-head">
-            {hundreds ? `${hundreds.toLocaleString("en-US")} classics` : "Classics"}, and your own
-            ebooks too
+            {hundreds ? `Over ${hundreds.toLocaleString("en-US")} classics` : "Classics"}, and your
+            own ebooks too
           </h2>
           <Button to="/books" variant="secondary">
             Browse the books
