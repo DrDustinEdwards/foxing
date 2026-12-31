@@ -33,7 +33,8 @@ export async function openConnection(c: Context<Env>, key: string): Promise<void
   const asked = `${c.req.method} ${c.req.path.replace(/^\/api\/v1/, "")}`;
   if (!OPEN.some((route) => route.test(asked)))
     throw errors.forbidden("A connected app cannot do that. Do it on foxing.app.");
-  if (!found.canWrite && c.req.method !== "GET" && c.req.method !== "DELETE")
+  // Letting go of its own key is the one change a look-only connection may make.
+  if (!found.canWrite && c.req.method !== "GET" && asked !== "DELETE /connections/current")
     throw errors.forbidden("This connection can only look. Connect again and allow changes.");
   c.set("session", { id: found.userId, email: "" });
   c.set("connectionId", found.id);

@@ -343,7 +343,6 @@ describe("the tools", () => {
       }),
     );
     expect(hello.instructions).toContain("tick Allow changes");
-    expect(hello.instructions).toContain("Reading happens on Foxing");
     // Asked for by name all the same, it is no tool of this connection.
     const tried = await rpc(looking, "tools/call", {
       name: "log_reading",
