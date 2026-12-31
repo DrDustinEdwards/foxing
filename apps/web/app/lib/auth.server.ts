@@ -34,7 +34,7 @@ import {
   sendVerificationEmail,
 } from "./email.server";
 import { SITE_ORIGIN } from "./origins";
-import { sourceAtSignup } from "./signup-source";
+import { sourceAtSignup } from "./signup-source.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 

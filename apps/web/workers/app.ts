@@ -62,7 +62,8 @@ import {
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
 import { NO_PREFETCH } from "../app/lib/prefetch";
-import { listingVia, VIA_COOKIE } from "../app/lib/signup-source";
+import { VIA_COOKIE } from "../app/lib/signup-source";
+import { listingVia } from "../app/lib/signup-source.server";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
 import { problemResponse } from "@dustinedwards/site-runtime/http-errors";
 import {

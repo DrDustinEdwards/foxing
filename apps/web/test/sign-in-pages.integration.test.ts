@@ -4,7 +4,8 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { afterLinkNew } from "../app/lib/auth-client";
-import { listingVia, VIA_COOKIE, viaOf } from "../app/lib/signup-source";
+import { VIA_COOKIE } from "../app/lib/signup-source";
+import { listingVia, viaOf } from "../app/lib/signup-source.server";
 import * as emailConfirm from "../app/routes/email-confirm";
 import * as settings from "../app/routes/settings";
 import * as signInConfirm from "../app/routes/sign-in-confirm";
@@ -66,6 +67,8 @@ it("a ?via= link is remembered once, for a source we list, on a page no cache ke
     ).headers;
   const tagged = visit("/read/emma-austen?chapter=x&via=grok-bot");
   expect(tagged.get("Set-Cookie")).toContain(`${VIA_COOKIE}=grok-bot`);
+  expect(tagged.get("Set-Cookie")).toContain("Max-Age=2592000");
+  expect(tagged.get("Cache-Control")).toContain("no-transform");
   expect(tagged.get("Cache-Control")).toContain("no-store");
   expect(tagged.get("Cache-Tag")).toBeNull();
   for (const path of ["/", "/?via=nobody", "/?via=constructor"])
