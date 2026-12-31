@@ -118,18 +118,29 @@
   gap: 0.125rem;
   padding-block: var(--space-2-5);
   & > strong {
-    font-weight: var(--weight-heavy);
+    font-weight: var(--weight-semibold);
   }
   & > span {
     font-size: 0.875rem;
     color: var(--muted);
   }
 }
+/* A group's name outweighs what is under it. */
+.fx-panel-books .cap-site-header-panel-label {
+  font-size: 1rem;
+  font-weight: var(--weight-heavy);
+  color: var(--text);
+}
 .fx-panel-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2-5);
   padding: 0 var(--space-4);
+  /* A chip a finger or a pointer lands on: 32px tall, in the panel's text size. */
+  & .fx-tag {
+    min-block-size: 2rem;
+    font-size: 0.875rem;
+  }
   & + .cap-site-header-panel-label {
     margin-block-start: var(--space-5);
   }
@@ -139,6 +150,7 @@
   display: grid;
   gap: var(--space-3);
   justify-items: start;
+  align-content: start;
   padding: var(--space-4);
   border-radius: var(--radius-block, 1rem);
   background: var(--ground);
@@ -156,9 +168,6 @@
   & > span {
     display: grid;
     gap: var(--space-1);
-  }
-  & .cap-site-header-panel-label {
-    padding: 0;
   }
   & strong {
     font-size: 1.125rem;
@@ -306,12 +315,12 @@
 .fx-footer-base {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
   padding-block: var(--space-5) var(--space-6);
   font-size: 0.875rem;
   color: var(--muted);
   & .fx-footer-link {
-    padding: 0;
     font-size: inherit;
   }
 }
