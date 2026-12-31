@@ -22,7 +22,12 @@
     ],
     "skip": ["packages/core/migrations/**"]
   },
-  "tokens": {},
+  "tokens": {
+    "--primary": "the dark theme's main action is fox with white words, set in app/styles/base.css until Capsomer's Foxing layer carries it in its next release",
+    "--primary-hover": "as --primary",
+    "--primary-line": "as --primary",
+    "--primary-fg": "as --primary"
+  },
   "copies": {
     "apps/mobile/lib/epub-content.ts": "htmlToText here keeps a line break after each block, which the reader's text-to-speech splits sentences on; Prelum's htmlToText flattens all white space to one space"
   }
