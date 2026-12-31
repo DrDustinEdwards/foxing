@@ -137,4 +137,19 @@ test.describe("reader", { tag: "@live" }, () => {
     // Scan our chrome only; the book content iframe is publisher HTML we do not own.
     await expectNoSeriousViolations(page, '[data-testid="reader-container"]');
   });
+
+  test("the top bar takes no tap until its scripts have run", async ({ page }) => {
+    let release = () => {};
+    const scripts = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\.js(\?|$)/, async (route) => {
+      await scripts;
+      await route.continue();
+    });
+    await page.goto(`/read/${SLUG}`, { waitUntil: "commit" });
+    const ask = page.getByRole("button", { name: "Ask about this book" });
+    await expect(ask).toBeDisabled();
+    release();
+    await ask.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
 });
