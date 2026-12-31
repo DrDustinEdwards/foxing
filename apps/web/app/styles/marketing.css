@@ -62,9 +62,15 @@
 }
 .fx-home-part h2.fx-head,
 .fx-home-club h2.fx-head {
-  font-size: clamp(2.25rem, 1rem + 4.4vw, 5.5rem);
+  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.5rem);
   line-height: 1;
   letter-spacing: -0.035em;
+}
+/* Beside the tall demo, the club's headline is the larger of the page's. */
+.fx-home-club h2.fx-head {
+  @media (min-width: 64rem) {
+    font-size: clamp(4.5rem, 1rem + 4.4vw, 5.5rem);
+  }
 }
 .fx-home-say {
   max-inline-size: 30rem;
