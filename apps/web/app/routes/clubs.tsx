@@ -113,7 +113,11 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
               Your clubs
             </h2>
             {mine.length === 0 ? (
-              <EmptyState title="You are not in a book club yet." />
+              <EmptyState title="You are not in a book club yet.">
+                <Link to="/clubs/new" className="cap-btn">
+                  Start a club
+                </Link>
+              </EmptyState>
             ) : (
               <div className="fx-clubs-grid">
                 {mine.map((club, i) => (
