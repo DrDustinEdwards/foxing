@@ -457,8 +457,9 @@
   min-block-size: 3rem;
   margin-block-start: auto;
   /* The free plan's button is an outline, so the paid one is the plain next step. */
-  &:not([data-variant]) {
+  .fx-plans &:not([data-variant]) {
+    --cap-btn-bg: transparent;
+    --cap-btn-hover: var(--ground);
     border: 1.5px solid currentColor;
-    background: transparent;
   }
 }

@@ -373,6 +373,33 @@ textarea.cap-input {
   --cap-btn-fg: var(--surface);
   --cap-btn-hover: var(--on-hover);
 }
+/* The fills in Foxing's files sit outside Capsomer's layer, so they outrank its hover and pressed states.
+   Said again here, above any of them, so every button answers the pointer. */
+.cap-btn.cap-btn.cap-btn.cap-btn:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
+  --cap-btn-bg: var(--cap-btn-hover);
+}
+/* What else takes a click answers too: a fold-out's line, a field, the header's mark, a cover. */
+summary:hover,
+.cap-legal-contents a:hover {
+  color: var(--accent-text);
+}
+:is(.cap-input, .cap-select, .cap-input-group):hover {
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+.cap-site-header-logo:hover {
+  opacity: 0.75;
+}
+a:hover > :is(.fx-book-title, strong) {
+  color: var(--accent-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  a .cover-img {
+    transition: translate 0.15s ease-out;
+  }
+  a:hover .cover-img {
+    translate: 0 -3px;
+  }
+}
 .fx-wide {
   inline-size: 100%;
   min-block-size: 3.25rem;
