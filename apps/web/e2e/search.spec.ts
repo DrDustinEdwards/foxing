@@ -11,7 +11,7 @@ test.describe("search depth", () => {
   test("a query renders grouped book results", async ({ page }) => {
     await page.goto(`/search?q=${encodeURIComponent(query)}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: /^books/i })).toBeVisible();
-    await expect(page.locator('a[href^="/books/"]').first()).toBeVisible();
+    await expect(page.locator('main a[href^="/books/"]').first()).toBeVisible();
   });
 
   test("the filter bar narrows the query by era through the visible controls", async ({ page }) => {
