@@ -96,7 +96,7 @@ const policy = privacyPolicy({
     },
     {
       id: "chrome",
-      title: "The Chrome extension",
+      title: "The browser extension",
       blocks: [
         "Your ebooks, highlights, and notes stay on your computer. The extension never tracks the sites you visit or sees your password. We only receive what you save (book details, quotes with the page title, and Kindle highlights with your notes) and any word you look up. Book tags on Amazon, Goodreads, and Bookshop are optional and checked on your computer.",
       ],
