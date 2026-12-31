@@ -1,3 +1,4 @@
+import { readerHref } from "@/lib/chapter-start";
 import { webPage } from "@/lib/web-url";
 import { keys, useReadLive, useReadPage } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
@@ -246,7 +247,10 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
       <Muted until={mutedUntil} />
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
-          <Button label="Open the book" onPress={() => router.push(`/reader/${read.book!.id}`)} />
+          <Button
+            label="Open the book"
+            onPress={() => router.push(readerHref(read.book!.id, { read: read.id }))}
+          />
         ) : null}
         {read.book ? (
           <Button

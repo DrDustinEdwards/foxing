@@ -39,6 +39,7 @@ import { ClubPanelSheet } from "@/components/reader/club-panel-sheet";
 import { UpgradeSheet } from "@/components/reader/upgrade-sheet";
 import { FloatingPill } from "@/components/reader/floating-pill";
 import { bookFileKey } from "@/lib/book-file";
+import { readFor } from "@/lib/chapter-start";
 import { authClient } from "@/lib/api";
 import { clearHistory } from "@/lib/position-history";
 import { useLeave } from "@/lib/use-leave";
@@ -54,8 +55,13 @@ import {
 
 export default function Reader() {
   const colors = useColors();
-  // `chapter` or `at` (a locator) is where the page that sent the reader here wants the book opened.
-  const { id, chapter, at } = useLocalSearchParams<{ id: string; chapter?: string; at?: string }>();
+  // `chapter` or `at` (a locator) is where the page that sent the reader here wants the book opened, and `read` whose notes show.
+  const {
+    id,
+    chapter,
+    at,
+    read: askedRead,
+  } = useLocalSearchParams<{ id: string; chapter?: string; at?: string; read?: string }>();
   const router = useRouter();
   const leave = useLeave();
   const isTablet = useWindowDimensions().width >= 768;
@@ -69,7 +75,7 @@ export default function Reader() {
   const me = useMe(undefined, !!userId);
   const myBook = useMyBook(book?.id ?? "", undefined, !!userId && !!book);
   // The read the reader holds a seat in for this book. Every reader of the layers below asks with it.
-  const read = readerPage.data?.shareableClubs[0] ?? null;
+  const read = readFor(readerPage.data?.shareableClubs, askedRead);
   const readId = read?.id ?? null;
   const layers = useBookNotes(book?.id ?? "", readId).data;
   const writes = useReaderWrites(book?.id ?? null);
@@ -204,7 +210,7 @@ export default function Reader() {
     }
   }
 
-  const chapterNow = useReaderChapter(id ?? "", book?.id ?? "", place, currentSpot);
+  const chapterNow = useReaderChapter(id ?? "", book?.id ?? "", readId, place, currentSpot);
 
   if (readerPage.isPending || !prefsLoaded || (book && initialSpot === undefined))
     return <ReaderPending />;
@@ -309,6 +315,7 @@ export default function Reader() {
           key={selection.spot}
           word={isWord}
           readId={readId}
+          readName={read?.name}
           locked={locked}
           onUpgrade={setUpgradeFeature}
           {...pill}
@@ -382,6 +389,7 @@ export default function Reader() {
           bookId={book.id}
           passage={commentSheet}
           readId={readId}
+          readName={read?.name}
           onClose={() => setCommentSheet(null)}
         />
       ) : null}
