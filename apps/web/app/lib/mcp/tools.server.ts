@@ -138,7 +138,7 @@ const getChapterText = tool({
   name: "get_chapter_text",
   title: "Read a chapter's text",
   description:
-    "The words of one chapter of a free classic. Use it to give the reader today's chapter, or to answer about a chapter from the book itself. With no chapter it gives the next one they have not read. It stops at that chapter unless the reader has asked to go further. It has no text for books outside Foxing's library and never sends a reader's own ebook.",
+    "The words of one chapter of a free classic. Use it to give the reader today's chapter, or to answer about a chapter from the book itself. If they say they just read one, save it with log_reading first. With no chapter it gives the next one they have not read. It stops at that chapter unless the reader has asked to go further. It has no text for books outside Foxing's library and never sends a reader's own ebook.",
   scope: "read",
   input: z.object({
     book,
@@ -153,7 +153,7 @@ const getChapterText = tool({
       .boolean()
       .default(false)
       .describe(
-        "True only when the reader said in this conversation that they want a chapter past their place.",
+        "True only when the reader asked for this chapter, knowing it is past their place.",
       ),
   }),
   run: async (ctx, input) => {
@@ -352,7 +352,7 @@ const getClubs = tool({
   name: "get_clubs",
   title: "My book clubs",
   description:
-    "The book clubs and group reads the reader is in: the book, the chapter that is due, and the next meeting. It gives no other member's name or words. Voting, answering an invitation, and talking are on foxing.app.",
+    "The book clubs and group reads the reader is in: the book and the next meeting, and for a group read the chapter that is due. It gives no other member's name or words. Voting, answering an invitation, and talking are on foxing.app.",
   scope: "read",
   input: z.object({}),
   run: async (ctx) => {

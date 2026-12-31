@@ -33,7 +33,8 @@ export function headers({ actionHeaders }: Route.HeadersArgs) {
 }
 export const meta = () => noindexPageMeta("Connect an app | Foxing");
 
-const EXPIRED = "This request is no longer good. Start again from the app you are connecting.";
+const EXPIRED =
+  "This request has expired or is not valid. Start again from the app you are connecting.";
 const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 
 const refusal = (title: string, message: string, status: number) =>
@@ -158,7 +159,8 @@ export default function Authorize({ loaderData, actionData }: Route.ComponentPro
       ]}
       write={{
         items: [
-          "Save your place and move books between your shelves.",
+          "Save your place and your reading time.",
+          "Add books to your shelves and move them.",
           "Save notes and stars that only you can see.",
         ],
         defaultChecked: true,
@@ -169,8 +171,8 @@ export default function Authorize({ loaderData, actionData }: Route.ComponentPro
       brand={<Wordmark label="Foxing" />}
       footnote={
         <>
-          It cannot delete anything. It never sees your messages or payments. Turn it off at any
-          time in <Link to="/settings">Settings</Link>.
+          It cannot delete anything. It never sees your messages, your payments, or the text of an
+          ebook you uploaded. Turn it off at any time in <Link to="/settings">Settings</Link>.
         </>
       }
       Form={PostForm}

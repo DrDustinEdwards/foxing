@@ -13,7 +13,7 @@ export function meta({ location }: Route.MetaArgs) {
   return buildMeta({
     title: "Foxing for Claude, ChatGPT, and Grok",
     description:
-      "Connect Foxing to the AI app you use. Tell it what page you are on and Foxing saves your place. It knows how far you have read before it talks about a book.",
+      "Connect Foxing to the AI app you use. Tell it what page you are on. Foxing saves your place and tells your AI how far you have read.",
     pathname: location.pathname,
   });
 }
@@ -31,7 +31,7 @@ export default function Connector() {
       title="Foxing for Claude, ChatGPT, and Grok"
       intro={
         <Prose>
-          Talk about your books in the AI app you already use. Say what page you are on and Foxing
+          Talk about your books in the AI app you already use. Say what page you are on. Foxing
           saves your place. It works for books on paper, Kindle, audio, and Foxing.
         </Prose>
       }
@@ -47,7 +47,7 @@ export default function Connector() {
           <a className="link" href="https://claude.ai/customize/connectors">
             Connectors
           </a>
-          . Choose Add custom connector and paste the address.
+          . Choose Add custom connector. Paste the address.
         </Prose>
         <Prose>
           In Grok, open{" "}
@@ -61,9 +61,7 @@ export default function Connector() {
           Some plans do not have this.
         </Prose>
         <Prose>In any other app that takes MCP servers, add the address as a remote server.</Prose>
-        <Prose>
-          Then sign in to Foxing and choose what the app may do. A Foxing account is free.
-        </Prose>
+        <Prose>Sign in to Foxing. Choose what the app may do. A Foxing account is free.</Prose>
       </Section>
 
       <Section id="say" heading="What to say">
@@ -71,7 +69,7 @@ export default function Connector() {
           items={[
             "“I’m on page 212 of The Secret History.”",
             "“I finished chapter 9 of Dracula.”",
-            "“I listened to three hours of Dune.”",
+            "“I’m three hours into Dune.”",
             "“What should I read tonight?”",
             "“Who is Renfield again?”",
             "“Read me the next chapter of Frankenstein.”",
@@ -84,19 +82,17 @@ export default function Connector() {
           ]}
         />
         <Prose>
-          Foxing has the full text of more than {CLASSICS} free classics. For any other book the app
-          knows your place and what you tell it.
+          Foxing has the full text of more than {CLASSICS} free classics. It gives your AI app your
+          place in other books but not their text.
         </Prose>
       </Section>
 
       <Section id="spoilers" heading="It knows where you stopped">
         <Prose>
-          Foxing tells your AI app how far you have read and asks it not to go past that. For books
-          in Foxing’s library, Foxing never sends text past your place unless you ask.
+          Foxing tells your AI app how far you have read. It asks the app not to go past that place.
+          Foxing holds back a classic’s text past your place until you ask for more.
         </Prose>
-        <Prose>
-          The app may still know a famous book from somewhere else. It can make mistakes.
-        </Prose>
+        <Prose>Your AI app may know a famous book already. It can still make mistakes.</Prose>
       </Section>
 
       <Section id="yours" heading="You stay in charge">

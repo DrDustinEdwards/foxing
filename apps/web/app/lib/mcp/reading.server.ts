@@ -75,7 +75,7 @@ export async function findBook(
   };
   const workKey = /^OL\d{1,12}W$/.exec(said)?.[0];
   const direct = workKey ? null : await catalogRepo.getBookByIdOrSlug(db, said, userId);
-  if (direct) return direct;
+  if (direct?.id === said) return direct;
 
   if (!workKey) {
     const shelf = await libraryRepo.shelfTitles(db, userId);
@@ -87,6 +87,7 @@ export async function findBook(
     }
     if (mine.length > 1) throw which(said, mine);
     if (mine.length === 1) return byId(mine[0].id);
+    if (direct) return direct;
 
     const found = await catalogRepo.searchCatalog(db, author ? `${said} ${author}` : said, {
       shared: true,
@@ -184,7 +185,7 @@ export function placeWords({ book, my, chapters, next, done }: Place): string {
 }
 
 export const KEEP_TO_PLACE =
-  "The reader has not read past this place. Do not mention events, deaths, reveals, or what becomes of anyone after it, unless they ask for spoilers in this message. If you are not sure whether something happens before this place, say so instead of guessing.";
+  "The reader has not read past this place. Do not mention events, deaths, reveals, or what becomes of anyone after it, unless they ask for that spoiler. One yes covers what they asked, not the rest of the book. If you are not sure whether something happens before this place, say so instead of guessing.";
 const FREE_TO_TELL = "The reader has finished this book, so all of it may be talked about.";
 const ASK_FIRST =
   "Foxing does not know how much of this book the reader has read. Ask before giving anything away.";

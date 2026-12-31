@@ -295,6 +295,11 @@ describe("signing in", () => {
     expect((await json<{ error: string }>(renewed)).error).toBe("invalid_grant");
   });
 
+  it("gives a token for what the reader ticked, and no more", async () => {
+    expect((await connect("ann")).scope).toBe("foxing.read foxing.write");
+    expect((await connect("bob", false)).scope).toBe("foxing.read");
+  });
+
   it("renews a live one", async () => {
     const { refresh_token, client_id } = await connect("ann");
     const renewed = await json<Tokens>(
@@ -338,10 +343,12 @@ describe("the tools", () => {
       }),
     );
     expect(hello.instructions).toContain("tick Allow changes");
-    await rpc(looking, "tools/call", {
+    // Asked for by name all the same, it is no tool of this connection.
+    const tried = await rpc(looking, "tools/call", {
       name: "log_reading",
       arguments: { book: "Dracula", chapter: "2" },
     });
+    expect(await tried.text()).toMatch(/log_reading not found/i);
     expect(await db().select().from(schema.userBooks)).toEqual([]);
   });
 
@@ -371,6 +378,42 @@ describe("the tools", () => {
     expect(await no(t, "log_reading", { book: "paper book", page: 3, percent: 4 })).toContain(
       "one place",
     );
+  });
+
+  it("keeps an audiobook by its minutes, and a sitting without moving the place", async () => {
+    const { access_token: t } = await connect("ann");
+    expect(await no(t, "log_reading", { book: "A Paper Book", audio_minutes_in: 180 })).toContain(
+      "how long the audiobook is",
+    );
+    const said = await ok(t, "log_reading", {
+      book: "A Paper Book",
+      audio_minutes_in: 180,
+      audio_minutes_total: 600,
+    });
+    expect(said.place).toContain("180 of 600 minutes (30%)");
+    expect(
+      (await ok(t, "log_reading", { book: "A Paper Book", audio_minutes_in: 300 })).place,
+    ).toContain("50%");
+    const sat = await ok(t, "log_reading", { book: "A Paper Book", minutes_read: 30 });
+    expect(sat.said).toBe("30 minutes of reading saved for today.");
+    expect(sat.place).toContain("50%");
+  });
+
+  it("asks which chapter when a book has two of that number, without their titles", async () => {
+    await db()
+      .insert(schema.bookChapters)
+      .values({
+        id: "again",
+        bookId: "dracula",
+        position: 9,
+        title: "II. The Betrayal",
+        href: "text/9.xhtml",
+        spans: [{ href: "text/9.xhtml", from: 0, to: 1, weight: 25 }],
+      });
+    const { access_token: t } = await connect("ann");
+    const asked = await no(t, "log_reading", { book: "Dracula", chapter: "2" });
+    expect(asked).toContain("#2, #5");
+    expect(asked).not.toContain("Betrayal");
   });
 
   it("never sends a chapter past the reader's place unless they asked", async () => {

@@ -19,7 +19,7 @@ export const logReading = tool({
   name: "log_reading",
   title: "Save my place",
   description:
-    "Saves how far the reader has got, in any book and any format, in one call. Use it for: I'm on page 212, I'm 40% in, I finished chapter 9, I listened to 3 hours, I read for 30 minutes, I finished it, 4 stars, and to put any of these right. The book goes on their Reading shelf by itself. Say one place only: a page, a percent, a chapter, or audio minutes. If the reader has not said which book or how far, ask first. A plan to read later is not reading, so do not log it.",
+    "Saves how far the reader has got, in any book and any format, in one call. Use it for: I'm on page 212, I'm 40% in, I finished chapter 9, I'm 3 hours into the audiobook, I just read for 30 minutes, I finished it, 4 stars, and to put any of these right. The book goes on their Reading shelf by itself. Say one place only: a page, a percent, a chapter, or audio minutes. If the reader has not said which book or how far, ask first. A plan (read 30 minutes tonight) is not reading, so do not log it.",
   scope: "write",
   input: z.object({
     book,
@@ -42,7 +42,15 @@ export const logReading = tool({
       .boolean()
       .default(false)
       .describe("True when they finished that chapter. False when they are in it or starting it."),
-    audio_minutes_in: z.number().int().min(0).max(20_000).optional(),
+    audio_minutes_in: z
+      .number()
+      .int()
+      .min(0)
+      .max(20_000)
+      .optional()
+      .describe(
+        "How far into the audiobook they are. If they only say how long they listened, use minutes_read and ask where they are now.",
+      ),
     audio_minutes_total: z.number().int().min(1).max(20_000).optional(),
     minutes_read: z
       .number()
@@ -159,9 +167,9 @@ function placeSaid(place: Place, input: Said): Record<string, unknown> | null {
       input.percent !== undefined
         ? input.percent / 100
         : input.page !== undefined
-          ? pages && input.page / pages
-          : input.audio_minutes_total && input.audio_minutes_in! / input.audio_minutes_total;
-    if (!share && share !== 0)
+          ? input.page / (pages || NaN)
+          : input.audio_minutes_in! / (input.audio_minutes_total ?? my.audioMinutes ?? NaN);
+    if (Number.isNaN(share))
       throw new ToolProblem(
         input.page !== undefined
           ? "Ask the reader how many pages their copy has, then send both."
@@ -178,7 +186,7 @@ function placeSaid(place: Place, input: Said): Record<string, unknown> | null {
   return chapters[at] ? { chapterId: chapters[at].id } : null;
 }
 
-/** Stars given in the last day by a connected app are put right; any others are kept, and new ones written beside them. */
+/** The latest stars are put right while they are private and a day old at most; older or shared ones are kept, and new ones written beside them. */
 async function saveStars(ctx: ToolContext, { id }: Book, given: number): Promise<string> {
   const { db, userId, timezone } = ctx;
   const last = await diaryRepo.latestEntryForBook(db, userId, id);
@@ -229,13 +237,18 @@ export const saveNote = tool({
       .optional()
       .describe("What the reader thinks, in their own words."),
     passage: z.string().max(20_000).optional().describe("The line from the book, word for word."),
-    book: book.optional().describe("The book it is about. Ask if it is not clear."),
+    book: book
+      .optional()
+      .describe(
+        "The book it is about. Use the one you are talking about, and ask if that is not clear.",
+      ),
     author,
   }),
   run: async (ctx, input) => {
     const [words, passage] = [input.words?.trim(), input.passage?.trim()];
     if (!words && !passage) throw new ToolProblem("Ask the reader what to save.");
     if (!input.book && !passage) throw new ToolProblem("Ask the reader which book this is about.");
+    const shelves = await libraryRepo.libraryStatuses(ctx.db, ctx.userId);
     const found = input.book ? await findBook(ctx, input.book, input.author, "reading") : null;
     const place = found && (await placeIn(ctx, found));
     const at = place && !place.done && place.my.status ? place.chapters[place.next] : undefined;
@@ -248,7 +261,11 @@ export const saveNote = tool({
       ...(at && !passage && { chapterId: at.id }),
     });
     return {
-      said: "Saved. Only the reader sees it.",
+      said: `Saved. Only the reader sees it.${
+        found && !shelves[found.id] && place?.my.status
+          ? ` ${found.title} was not on a shelf, so it is on Reading now.`
+          : ""
+      }`,
       saved: { passage, words, book: found?.title ?? null },
       link: `${SITE_ORIGIN}/${passage ? "commonplace" : "highlights"}`,
     };
