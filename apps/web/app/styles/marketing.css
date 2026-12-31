@@ -62,7 +62,7 @@
 }
 .fx-home-part h2.fx-head,
 .fx-home-club h2.fx-head {
-  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.5rem);
+  font-size: clamp(2.25rem, 1rem + 4.4vw, 5.5rem);
   line-height: 1;
   letter-spacing: -0.035em;
 }
@@ -175,6 +175,11 @@
 }
 .fx-home-demo {
   margin: 0;
+  /* On the dark field the demo stands on the field itself, not in a second rounded panel inside it. */
+  .fx-home-club > & {
+    background: transparent;
+    padding: 0;
+  }
 
   & .fx-rows {
     list-style: none;
