@@ -279,7 +279,7 @@
 .fx-footer-link:hover {
   color: var(--accent-text);
 }
-/* The company line: the name and the legal links at the left, Foxing's accounts at the right. */
+/* The company line: the name and the legal links. */
 .fx-footer-base {
   display: flex;
   flex-wrap: wrap;
