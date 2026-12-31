@@ -9,13 +9,10 @@ Its links carry `?via=grok-bot`, which is written on the accounts they make (`ap
 
 ## Publishing
 
-1. In Grok Bot, press **+**, name the Bot **Foxing Reader**, and send it:
+1. In Grok Bot, press **+**, name the Bot **Foxing Reader**, and send it this with the text of `profile.md` pasted below:
 
    ```
-   Fetch these two files:
-   https://foxing.app/foxing-reader/skill.md
-   https://raw.githubusercontent.com/DrDustinEdwards/foxing/main/integrations/grok-bot/profile.md
-   Save the first as a skill named "Read any book with Foxing", with exactly that text, frontmatter included. From the second, set your name, your title, and your description. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
+   Fetch https://foxing.app/foxing-reader/skill.md and save it as a skill named "Read any book with Foxing", with exactly that text, frontmatter included. Set your name, your title, and your description from the text below. Do not start a reading or set a routine. Reply with your name, title, and description as saved, and the skill's first and last lines.
    ```
 
 2. Try it, then have it delete the routine, the book's file, and anything it remembers of the trial, because the template copies routines.
