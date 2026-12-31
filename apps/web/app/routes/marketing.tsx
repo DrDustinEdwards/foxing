@@ -188,13 +188,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <h2 className="fx-head" data-size="block">
             From the Journal
           </h2>
-          <div className="fx-rows">
+          <div className="fx-home-journal">
             {posts.map((p) => (
-              <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-row">
-                <span className="fx-row-main">
-                  <strong>{p.title}</strong>
-                  {p.excerpt ? <small>{p.excerpt}</small> : null}
-                </span>
+              <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-block">
+                <strong>{p.title}</strong>
+                {p.excerpt ? <span>{p.excerpt}</span> : null}
               </Link>
             ))}
           </div>
