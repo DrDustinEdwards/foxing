@@ -4,7 +4,7 @@ import { useUpdateBookClub } from "@foxing/client/book-clubs";
 import { CLUB_LINKS } from "@foxing/client/club-form";
 import type { BuyLink, BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
 import { Fragment, useState } from "react";
-import { buyPing } from "~/lib/book-href";
+import { buyPing } from "~/lib/buy-ping";
 import { SubmitRow } from "../settings/settings-card";
 
 /** The shops and a library search that have a book, in a line. */
