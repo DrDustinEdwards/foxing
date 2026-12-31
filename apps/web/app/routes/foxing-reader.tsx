@@ -14,7 +14,7 @@ export function meta({ location }: Route.MetaArgs) {
   return buildMeta({
     title: "Foxing Reader for Grok",
     description:
-      "A free Grok bot that helps you finish any book. Tell it where you stopped. It plans a short reading for each day and never spoils the story.",
+      "A free Grok bot that helps you finish any book. Tell it where you stopped. It plans a short reading for each day. It never spoils the story unless you ask.",
     pathname: location.pathname,
   });
 }
@@ -27,8 +27,8 @@ const NAV_ANCHORS = [
   { href: "#list", label: "Your books" },
   { href: "#notes", label: "Notes" },
   { href: "#friends", label: "Friends" },
-  { href: "#connect", label: "Connect" },
   { href: "#say", label: "What to say" },
+  { href: "#connect", label: "Connect" },
 ];
 
 export default function FoxingReader() {
@@ -42,6 +42,7 @@ export default function FoxingReader() {
             the page where you stopped. It plans a short reading for each day until you reach the
             end.
           </Prose>
+          <Prose>The Grok Bot app needs its own paid plan.</Prose>
           <p>
             <a href={GROK_BOT} className="cap-btn" data-variant="primary">
               Add to Grok
@@ -55,16 +56,18 @@ export default function FoxingReader() {
         <FeatureList
           items={[
             "Read any book on paper, Kindle, or audio.",
-            "Start from a page, a percent, a chapter, or a photo of your page.",
-            "Get each reading at the time you choose.",
+            "Start from a page, a Kindle percent, a chapter, or a photo of your page.",
+            "Get one reading a day at the time you choose.",
+            "Each reading tells you the chapter or pages, how long it is, and one thing to think about.",
             "See the date you will finish.",
-            "Read for as many minutes a day as you like.",
+            "Start at about 20 minutes a day. Change that any time.",
             "Split a long chapter over several days.",
             "Ask for less on a busy day.",
             "Miss a day without guilt. Your book waits.",
+            "It stops after three unanswered readings. Write to it and it starts again.",
             "Pause any time.",
             "Hear the story so far when you come back after a few days.",
-            "Give it a library due date. It works out the pages a day and reminds you two days before.",
+            "Give it a library due date. It works out the pages for each day. It reminds you two days before the book is due.",
           ]}
         />
       </Section>
@@ -75,15 +78,15 @@ export default function FoxingReader() {
             "Ask who a character is.",
             "Ask what a passage or a word means.",
             "Get answers from the part of a classic you have read.",
-            "Send an ebook, PDF, or text file you own if it has no copy lock. It answers from that too.",
+            "Send an EPUB, PDF, or text file you own. It answers from that too. It cannot open a file with a copy lock.",
             "Send a photo of a page or paste a passage from any other book.",
             "Paste your Kindle highlights.",
-            "Hear a spoiler only after you say yes to one.",
+            "Get a spoiler only when you ask and say yes.",
           ]}
         />
         <Prose>
-          It cannot see inside a book that is not on Foxing. It knows what you tell it and what you
-          send. It can make mistakes.
+          It cannot see inside any other book. It knows what you tell it and what you send. It can
+          make mistakes.
         </Prose>
       </Section>
 
@@ -110,8 +113,8 @@ export default function FoxingReader() {
           items={[
             "Get three picks based on books you liked.",
             "Ask for something short.",
-            "Hear when an author you like has a new book.",
-            "See where to buy a book or find it at a library.",
+            "Get a message when an author you like has a new book.",
+            "See where to buy a book or find it at a library. Foxing may earn from a purchase.",
           ]}
         />
       </Section>
@@ -131,7 +134,7 @@ export default function FoxingReader() {
       <Section id="notes" heading="Save your notes and progress">
         <FeatureList
           items={[
-            "Tell it what you think. It saves your words as notes.",
+            "Tell it what you think. It saves your own words as notes.",
             "Get a picture of your progress. It can come every Sunday.",
             "Get a PDF of all your notes when you finish a book.",
             "Get a line to share when you finish.",
@@ -142,8 +145,25 @@ export default function FoxingReader() {
       <Section id="friends" heading="Read with friends">
         <FeatureList
           items={[
-            "Invite a friend to read the same pages each day.",
+            "Invite a friend to read the same pages each day with their own Foxing Reader.",
             "Start a free book club on Foxing. Talk about each chapter with spoilers covered.",
+          ]}
+        />
+      </Section>
+
+      <Section id="say" heading="What to say">
+        <FeatureList
+          items={[
+            "Say “done” when you finish a reading.",
+            "Say “just five minutes today” for a shorter one.",
+            "Say “read it to me” to hear a classic’s chapter.",
+            "Say “send it here” to read a classic’s chapter in the chat.",
+            "Say “what should I read next?” for three picks.",
+            "Say “add it to my list” to save a book.",
+            "Say “show my progress” for a picture.",
+            "Say “pause” to stop the daily readings.",
+            "Say “what can you do?” to see a short list.",
+            "Say “update yourself” to get the newest version.",
           ]}
         />
       </Section>
@@ -159,26 +179,9 @@ export default function FoxingReader() {
         />
         <Prose>
           <Link to="/connect" className="link">
-            Connect Grok
+            Connect your Foxing account
           </Link>
         </Prose>
-      </Section>
-
-      <Section id="say" heading="What to say">
-        <FeatureList
-          items={[
-            "Say “done” when you finish a reading.",
-            "Say “just five minutes today” for a shorter one.",
-            "Say “read it to me” to listen.",
-            "Say “send it here” to read in the chat.",
-            "Say “what should I read next?” for three picks.",
-            "Say “add it to my list” to save a book.",
-            "Say “show my progress” for a picture.",
-            "Say “pause” to stop the daily readings.",
-            "Say “what can you do?” to see a short list.",
-            "Say “update yourself” to get our newest version.",
-          ]}
-        />
         <Prose>
           Something not working?{" "}
           <Link to="/support" className="link">
