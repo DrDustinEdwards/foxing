@@ -37,10 +37,17 @@ describe("what is only its owner's to remove", () => {
       [...new Set((await db().select().from(table)).map((row) => row.userId))].sort();
     expect(await whose(schema.readThroughs)).toEqual(["ann", "bob"]);
     expect(await whose(schema.activityEvents)).toEqual(["ann", "bob"]);
+    const note = { id: "n1", type: "note", bookId: "b1", body: "Mine." };
+    expect((await send("POST", "/annotations", "bob", note)).status).toBe(201);
+    const entry = { bookId: "b1", ratingHalf: 8 };
+    expect((await send("POST", "/diary", "bob", entry)).status).toBe(201);
 
     expect((await send("DELETE", "/library/b1", "bob")).body).toEqual({ ok: true });
     expect(await whose(schema.readThroughs)).toEqual(["ann"]);
     expect(await whose(schema.activityEvents)).toEqual(["ann"]);
+    // What he wrote of it stays, stars and all.
+    expect(await db().select().from(schema.annotations)).toMatchObject([{ body: "Mine." }]);
+    expect(await db().select().from(schema.diaryEntries)).toMatchObject([{ ratingHalf: 8 }]);
   });
 
   it("a book on a shelf the reader made: DELETE /shelves/:id/books/:bookId", async () => {
