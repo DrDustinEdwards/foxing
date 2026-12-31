@@ -54,6 +54,18 @@ a:hover > .fx-book > :is(h2, h3) {
   overflow: hidden;
   border-radius: var(--radius-m);
   background-color: var(--sunken);
+  /* A book or a club with no picture wears the fox field, its title in white. */
+  &:has(> .cover-img-fallback) {
+    background-color: var(--fx-fox);
+    & span {
+      color: #ffffff;
+    }
+  }
+}
+/* A dark cover keeps its edge on a dark page. */
+:root[data-theme="dark"] .cover-img {
+  outline: 1px solid rgb(255 255 255 / 0.14);
+  outline-offset: -1px;
 }
 .cover-img-photo {
   inline-size: 100%;
@@ -140,9 +152,6 @@ a:hover > .fx-book > :is(h2, h3) {
 
 /* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
 .fx-book-hero {
-  --primary: var(--fx-fox);
-  --primary-hover: var(--fx-fox-deep);
-  --primary-line: var(--fx-fox);
   margin-inline: var(--space-4);
   margin-block-end: var(--space-8);
   border-radius: var(--radius-xl);
@@ -155,13 +164,16 @@ a:hover > .fx-book > :is(h2, h3) {
   & .fx-book-detail-by a {
     color: var(--text);
   }
-  --primary-fg: #ffffff;
   & .fx-book-hero-go,
   & .fx-book-hero-track {
     min-block-size: 3.5rem;
     margin-block-start: var(--space-4);
     padding-inline: var(--space-7);
     font-size: var(--fs-h3);
+    /* On a phone the two actions are one width, stacked. */
+    @media (max-width: 39.99rem) {
+      flex: 1 1 100%;
+    }
   }
   /* The second action on the dark field: an outline, so it reads as a button and not as an empty box. */
   & .fx-book-hero-track {

@@ -16,6 +16,13 @@
   --fx-teal: #246d69;
   accent-color: var(--on);
 }
+/* The main action is fox with white words in both themes, so a button looks the same on a dark page as on a dark block. */
+:root[data-theme="dark"] {
+  --primary: var(--fx-fox);
+  --primary-hover: var(--fx-fox-deep);
+  --primary-line: var(--fx-fox);
+  --primary-fg: #ffffff;
+}
 
 /* Element defaults, in Capsomer's base layer after its own, so every Capsomer component still
    wins over them. Everything is Bricolage Grotesque; Source Serif 4 is for book text and book titles (--prose). */
