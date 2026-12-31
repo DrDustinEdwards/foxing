@@ -425,6 +425,10 @@ export default function Library() {
             setAddOpen(false);
             router.push("/browse");
           }}
+          onSearch={(title) => {
+            setAddOpen(false);
+            router.push({ pathname: "/search", params: { q: title } });
+          }}
           onUploaded={() => {
             setAddOpen(false);
             selectShelf("reading");

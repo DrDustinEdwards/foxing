@@ -28,7 +28,8 @@ export default function ProfileScreen() {
   const leave = useLeave();
   const { username } = useLocalSearchParams<{ username: string }>();
   const query = useProfilePage(username ?? "");
-  const page = query.data;
+  // A profile that is gone or has blocked the reader answers not found, whatever copy is still held.
+  const page = isNotFound(query.error) ? undefined : query.data;
 
   return (
     <Screen>

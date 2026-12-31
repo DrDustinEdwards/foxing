@@ -86,6 +86,14 @@ export async function setMastered(w: W.VocabularyWord, mastered: boolean): Promi
     );
 }
 
+/** Removes a saved word through the queue, so it goes after any change still queued for it, which would make the word again. */
+export async function removeWord(id: string): Promise<void> {
+  if (await queueWrite({ id, resource: "vocabulary", verb: "delete" }))
+    queryClient.setQueryData<W.VocabularyWord[]>(keys.vocabulary, (words) =>
+      words?.filter((each) => each.id !== id),
+    );
+}
+
 export function useReaderWrites(bookId: string | null) {
   const qc = useQueryClient();
   return useMemo(() => {

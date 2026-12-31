@@ -1,7 +1,7 @@
 import { failedRequestMessage, useBookStatuses, useSetBookStatus } from "@foxing/client";
 import { MenuRow } from "@/components/book/bottom-sheet-menu";
 import { useEffect, useRef, useState } from "react";
-import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
+import { findCatalogBooks, titleFromBookUrl } from "@/lib/find-book";
 import { useOwnBook } from "@/lib/use-own-book";
 import { webPage } from "@/lib/web-url";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
@@ -16,11 +16,14 @@ export function AddBookSheet({
   onClose,
   onBrowse,
   onMatch,
+  onSearch,
   onUploaded,
 }: {
   onClose: () => void;
   onBrowse: () => void;
   onMatch: (slug: string) => void;
+  /** The link's title fits several books, so the reader picks among them. */
+  onSearch: (title: string) => void;
   /** The reader's own book was sent, and is on their Reading shelf. */
   onUploaded: () => void;
 }) {
@@ -48,10 +51,12 @@ export function AddBookSheet({
     setProblem(null);
     try {
       // Only a book whose title matches the link's: the first search hit alone could be a different book.
-      const match = await findCatalogBook(title, null);
+      const [match, ...others] = await findCatalogBooks(title, null);
       if (!open.current) return;
       if (!match) return setProblem("This book isn't in the Foxing catalog yet.");
-      if (!statuses?.[match.id]) setStatus.fire({ bookId: match.id, status: "want", book: match });
+      if (others.length > 0) return onSearch(title);
+      if (statuses && !statuses[match.id])
+        setStatus.fire({ bookId: match.id, status: "want", book: match });
       onMatch(match.slug);
     } catch (e) {
       setProblem(failedRequestMessage(e));
