@@ -31,7 +31,7 @@ export function AddBookSheet({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const statuses = useBookStatuses().data;
+  const shelves = useBookStatuses();
   const setStatus = useSetBookStatus();
   const ownBook = useOwnBook();
   // Closed while the lookup ran: its answer is no longer wanted.
@@ -55,8 +55,10 @@ export function AddBookSheet({
       if (!open.current) return;
       if (!match) return setProblem("This book isn't in the Foxing catalog yet.");
       if (others.length > 0) return onSearch(title);
-      if (statuses && !statuses[match.id])
-        setStatus.fire({ bookId: match.id, status: "want", book: match });
+      // Adding a book already on a shelf would move it, so the shelves are waited for.
+      const shelved = shelves.data ?? (await shelves.refetch()).data;
+      if (!shelved) return setProblem("Your shelves did not load. Try again.");
+      if (!shelved[match.id]) setStatus.fire({ bookId: match.id, status: "want", book: match });
       onMatch(match.slug);
     } catch (e) {
       setProblem(failedRequestMessage(e));
