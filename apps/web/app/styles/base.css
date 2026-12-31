@@ -380,6 +380,8 @@ textarea.cap-input {
 }
 /* What else takes a click answers too: a fold-out's line, a field, the header's mark, a cover. */
 summary:hover,
+a.cap-text:hover,
+label:has([type="checkbox"], [type="radio"]):hover,
 .cap-legal-contents a:hover {
   color: var(--accent-text);
 }
