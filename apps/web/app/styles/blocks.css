@@ -138,11 +138,6 @@
   }
 }
 
-/* Where to buy the book: the shops side by side in a block of their own. */
-.fx-block.fx-buys {
-  align-items: flex-start;
-  gap: var(--space-2);
-}
 /* A quiet block that is one row: words, then the one thing to tap. */
 .fx-block.fx-aside {
   flex-direction: row;
