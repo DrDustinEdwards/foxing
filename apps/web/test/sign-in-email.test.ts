@@ -42,7 +42,7 @@ describe("signing in by email", () => {
     vi.stubGlobal("window", { location: { assign: () => {} } });
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => stored.get(k) ?? null,
-      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
     });
     expect(readRecent()).toEqual(["a private search"]);
     await signOutToHome();
