@@ -43,8 +43,8 @@ export default function MeetingForm({
   const [kind, setKind] = useState(was.kind);
   const [readOf, setReadOf] = useState(was.readId);
   const [problem, setProblem] = useState<string | null>(null);
-  const readList = useMeetingReads(readId, true).data;
-  const reads = readList?.reads ?? [];
+  const meetingReads = useMeetingReads(readId, true).data;
+  const reads = meetingReads?.reads ?? [];
   const [host, setHost] = useState(was.hostId);
   const list = useReadPeople(readId);
   const people = list.data?.pages.flatMap((page) => page.people) ?? [];
@@ -91,7 +91,7 @@ export default function MeetingForm({
     const done = meeting
       ? await update.run({
           meetingId: meeting.id,
-          ...meetingChanges(fields, !!readList),
+          ...meetingChanges(fields, !!meetingReads),
           scope: form.get("scope") === "following" ? "following" : "one",
         })
       : await create.run({
