@@ -104,12 +104,12 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ME_LINK,
+          { to: ME_LINK.to, label: "Me" },
           ...READING_LINKS,
           ...VOCABULARY_LINKS,
           ...COLLECTION_LINKS,
           ...WRITER_LINKS,
-          ...(user.isAdmin ? [ADMIN_LINK] : []),
+          ...(user.isAdmin ? [{ to: ADMIN_LINK.to, label: "Admin dashboard" }] : []),
           ...PEOPLE_LINKS,
           ...ownLinks(user),
         ].map((l) => ({ label: l.label, href: l.to })),

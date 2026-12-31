@@ -34,8 +34,6 @@ const GENRE_LINKS = FIRST_GENRES.map(([slug, label]) => ({
   label,
 }));
 
-const FIRST_BOOK_COVER = "/media/covers/pride-and-prejudice-austen.jpg";
-
 /** How long a book runs, in the reader's words; the Books page keeps the word counts. */
 const LENGTHS = [
   ["short", "A weekend"],
@@ -49,6 +47,7 @@ const FIRST_BOOK = {
   title: "Pride and Prejudice",
   author: "Jane Austen",
 };
+const FIRST_BOOK_COVER = `/media/covers/${FIRST_BOOK.slug}.jpg`;
 
 /** Finding your next book needs your shelf, so it shows signed in. */
 const browse = (signedIn: boolean) => (signedIn ? [FIND_NEXT, ...BROWSE] : BROWSE);
@@ -114,7 +113,6 @@ export function BooksPanel({ signedIn }: { signedIn: boolean }) {
           />
         </picture>
         <span>
-          <span className="cap-site-header-panel-label">Start here</span>
           <strong className="fx-book-title">{FIRST_BOOK.title}</strong>
           <span>{FIRST_BOOK.author}</span>
         </span>
