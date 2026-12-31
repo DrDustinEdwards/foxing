@@ -145,8 +145,7 @@ describe("a book's chapters", () => {
       `${words(300, "three")} ${words(100, "more")}`,
     );
     const half = await chapterText(storedBookReader(env.MEDIA, slug), rows[3], {
-      href: "OEBPS/c3.xhtml",
-      progression: 0.5,
+      upTo: { href: "OEBPS/c3.xhtml", progression: 0.5 },
     });
     expect(half.split(" ").length).toBeGreaterThan(145);
     expect(half.split(" ").length).toBeLessThan(155);

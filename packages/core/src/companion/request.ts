@@ -126,7 +126,7 @@ export async function readingFor(
 
   let text: string | null = null;
   if (current && mayOpen(current.id)) {
-    text = await chapterText(read, current, leading ? undefined : place!);
+    text = await chapterText(read, current, { upTo: leading ? undefined : place! });
     // A selection can sit just past the last saved place, which trails the page by one save: the reader has plainly read that far.
     // Only that far: text further on is not taken on the app's word.
     const wanted = req.selection?.text.trim();

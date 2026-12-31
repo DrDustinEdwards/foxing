@@ -185,7 +185,7 @@ export function placeWords({ book, my, chapters, next, done }: Place): string {
 }
 
 const KEEP_TO_PLACE =
-  "The reader has not read past this place. Do not mention events, deaths, reveals, or what becomes of anyone after it, unless they ask for that spoiler. One yes covers what they asked, not the rest of the book. If you are not sure whether something happens before this place, say so instead of guessing.";
+  "The reader has not read past this place. Do not mention events, deaths, reveals, or what becomes of anyone after it, unless they ask for that spoiler. Asking who someone is or what happens to them is not asking for a spoiler: answer up to this place and offer to tell the rest. One yes covers what they asked, not the rest of the book. If you are not sure whether something happens before this place, say so instead of guessing.";
 const FREE_TO_TELL = "The reader has finished this book, so all of it may be talked about.";
 const ASK_FIRST =
   "Foxing does not know how much of this book the reader has read. Ask before giving anything away.";
@@ -225,6 +225,8 @@ function numberOf(word: string): number | null {
   const n = Array.from(word).map((r) => ROMAN[r]);
   return n.reduce((sum, v, i) => sum + (v < (n[i + 1] ?? 0) ? -v : v), 0);
 }
+/** A title that numbers something other than a chapter. */
+const PART_WORD = /^\W*(letter|canto|book|act|part|stave)\b/i;
 /** The number a chapter's title gives it: "Chapter IX", "CHAPTER 9. The Storm", "XII", "3. A Wedding". */
 function titleNumber(title: string): number | null {
   const words = (titleNames(title)[0] ?? "").split(" ");
@@ -252,6 +254,9 @@ export function chapterNamed({ chapters }: Place, said: string): number {
   let hits = whole;
   if (hits.length === 0 && number !== null) {
     hits = chapters.flatMap((c, i) => (titleNumber(c.title) === number ? [i] : []));
+    // "3" is Frankenstein's Chapter 3, not its Letter 3.
+    const plain = hits.filter((i) => !PART_WORD.test(chapters[i].title));
+    if (plain.length === 1 && !PART_WORD.test(said)) hits = plain;
     // A book whose chapters carry no numbers is counted from its first.
     if (hits.length === 0 && chapters[number - 1]) hits = [number - 1];
   }

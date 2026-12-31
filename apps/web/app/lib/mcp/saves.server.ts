@@ -1,5 +1,5 @@
 // The connector's three tools that save: the place, the shelf, and a note.
-import { diaryDomain, diaryRepo, libraryRepo, recordReadingSession } from "@foxing/core";
+import { diaryDomain, diaryRepo, libraryRepo, pagesOf, recordReadingSession } from "@foxing/core";
 import { z } from "zod";
 import { SITE_ORIGIN } from "../origins";
 import {
@@ -73,6 +73,7 @@ export const logReading = tool({
       throw new ToolProblem("Nothing to save yet. Ask the reader how far they got.");
     const moves = said > 0 || input.finished || !!input.minutes_read;
 
+    const shelves = await libraryRepo.libraryStatuses(db, userId);
     const found = await findBook(ctx, input.book, input.author, moves ? "reading" : "finished");
     const before = await placeIn(ctx, found);
     const path = `/library/${encodeURIComponent(found.id)}`;
@@ -85,7 +86,18 @@ export const logReading = tool({
 
     let ended = input.finished;
     if (said > 0 && !input.finished) {
-      const body = placeSaid(before, input);
+      const { page } = input;
+      let pages = input.pages_in_copy;
+      if (page !== undefined && !pages && !before.my.pageCountOverride && !found.pageCount) {
+        const usual = await pagesOf(found);
+        if (usual && page <= usual) {
+          pages = usual;
+          changed.push(
+            `Foxing went by ${usual} pages, the usual length. If the reader's copy has another number, log it again with pages_in_copy.`,
+          );
+        }
+      }
+      const body = placeSaid(before, { ...input, pages_in_copy: pages });
       if (body) await ctx.api("PUT", `${path}/progress`, { ...body, back: true });
       else ended = true;
     }
@@ -106,7 +118,7 @@ export const logReading = tool({
     if (moves && placeWords(before) !== placeWords(after)) {
       const back = !after.done && (before.done || behind(before, after));
       changed.unshift(
-        `${after.done ? "Marked finished" : back ? "Moved BACK" : "Place saved"}. It was: ${placeWords(before)} It is now: ${placeWords(after)}`,
+        `${after.done ? "Marked finished" : back ? "Moved BACK" : "Place saved"}. It was: ${shelves[found.id] ? placeWords(before) : "Not on a shelf."} It is now: ${placeWords(after)}`,
       );
     }
     if (input.stars !== undefined) changed.push(await saveStars(ctx, found, input.stars));
@@ -244,6 +256,11 @@ export const saveNote = tool({
       .describe(
         "The book it is about. Use the one you are talking about, and ask if that is not clear.",
       ),
+    chapter: z
+      .string()
+      .max(300)
+      .optional()
+      .describe("The chapter it is about, when that is not the one they are in."),
     author,
   }),
   run: async (ctx, input) => {
@@ -253,7 +270,12 @@ export const saveNote = tool({
     const shelves = await libraryRepo.libraryStatuses(ctx.db, ctx.userId);
     const found = input.book ? await findBook(ctx, input.book, input.author, "reading") : null;
     const place = found && (await placeIn(ctx, found));
-    const at = place && !place.done && place.my.status ? place.chapters[place.next] : undefined;
+    const at =
+      place && input.chapter && place.chapters.length > 0
+        ? place.chapters[chapterNamed(place, input.chapter)]
+        : place && !place.done && place.my.status
+          ? place.chapters[place.next]
+          : undefined;
     await ctx.api("POST", "/annotations", {
       id: crypto.randomUUID(),
       type: passage ? "commonplace" : "comment",

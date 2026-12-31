@@ -177,7 +177,9 @@ const getChapterText = tool({
         `That is chapter ${at + 1} of ${chapters.length}, and the reader is at chapter ${next + 1}. Tell them, and ask if they want to read ahead or if Foxing has their place wrong. log_reading moves their place.`,
       );
     const [row] = await chapterRows(ctx, found, chapters[at].id);
-    const text = await chapterText(storedBookReader(ctx.env.MEDIA, found.slug), row);
+    const text = await chapterText(storedBookReader(ctx.env.MEDIA, found.slug), row, {
+      paragraphs: true,
+    });
     const parts = Math.max(1, Math.ceil(text.length / PART));
     if (input.part > parts) throw new ToolProblem(`This chapter has ${parts} parts.`);
     return {
@@ -343,6 +345,10 @@ const suggestBooks = tool({
           .map((b) => say(b, `The same kind of book as ${liked?.title}`)),
         ...picks.recommendations.map((b) => say(b, b.reason)),
       ].slice(0, 10),
+      ...(input.like &&
+        related.length === 0 && {
+          no_match: `Foxing does not know what is like "${input.like}", so these fit the reader's other books. Suggest from what you know of it, and use search_books to see which are free on Foxing.`,
+        }),
       note: "These are the classics Foxing holds. Name other books too if one fits better, and use search_books for its link.",
     };
   },

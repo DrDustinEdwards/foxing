@@ -82,7 +82,7 @@ export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
 export { importShelf } from "./shelf-import";
-export { findElsewhere, shelveElsewhere } from "./elsewhere";
+export { findElsewhere, pagesOf, shelveElsewhere } from "./elsewhere";
 export * from "./read-gate";
 export { bookFile } from "./book-file";
 export * as dictionaryDomain from "./dictionary";
