@@ -6,7 +6,7 @@ import { Title } from "@/components/ui/title";
 
 export function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <Title size={28} style={{ marginTop: 26, marginBottom: 10, paddingHorizontal: 16 }}>
+    <Title size={22} style={{ marginTop: 26, marginBottom: 10, paddingHorizontal: 16 }}>
       {children}
     </Title>
   );

@@ -67,7 +67,7 @@ export function BookDone({
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, gap: 20 }}
       >
-        <Title size={64} color={colors.textOnField}>
+        <Title size={44} color={colors.textOnField}>
           You finished the foxing book.
         </Title>
         {coverUrl ? (
@@ -84,7 +84,7 @@ export function BookDone({
             }}
           />
         ) : (
-          <Title size={32} color={colors.textOnField}>
+          <Title size={24} color={colors.textOnField}>
             {title}
           </Title>
         )}
@@ -92,7 +92,7 @@ export function BookDone({
           <View className="flex-row">
             {stats.map(([value, label]) => (
               <View key={label} accessible style={{ flex: 1 }}>
-                <Title size={56} color={colors.textOnField} accessibilityRole="text">
+                <Title size={40} color={colors.textOnField} accessibilityRole="text">
                   {value}
                 </Title>
                 <Text

@@ -172,7 +172,7 @@ export default function Library() {
     });
 
   const headline = !editMode
-    ? "Your shelf."
+    ? "Library"
     : selectedBookIds.size > 0
       ? `${selectedBookIds.size} selected`
       : "Select books";
@@ -314,7 +314,7 @@ export default function Library() {
             {shelfStatus ? <ShowMore list={library} /> : null}
             <BoughtBooks />
             <View className={`${CARD} p-5 mt-4`} style={{ gap: 12 }}>
-              <Title size={32}>Bring your list with you.</Title>
+              <Title size={24}>Bring your list with you</Title>
               <Text
                 style={{
                   fontFamily: Fonts.ui,

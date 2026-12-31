@@ -43,7 +43,7 @@ export function Ratings({ readId }: { readId: string }) {
   const { mine, shared, rates, words, open, reveal } = ratings;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
-      <Title size={32}>Ratings</Title>
+      <Title size={24}>Ratings</Title>
       {rates ? (
         <MyRating key={`${mine} ${shared}`} readId={readId} mine={mine} shared={shared} />
       ) : null}
