@@ -58,6 +58,7 @@ export async function createPost(
   threadId: string,
   authorId: string,
   input: {
+    id?: string;
     content: string;
     parentPostId?: string;
     hasSpoiler?: boolean;
@@ -69,6 +70,7 @@ export async function createPost(
   const [row] = await db
     .insert(clubPosts)
     .values({
+      id: input.id,
       threadId,
       authorId,
       content: input.content,

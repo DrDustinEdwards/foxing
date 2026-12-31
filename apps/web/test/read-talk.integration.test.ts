@@ -45,6 +45,18 @@ beforeEach(async () => {
 });
 
 describe("a chapter's thread", () => {
+  it("takes a post sent again with the same id once", async () => {
+    const [a] = [await readTalk.chapterThread(db(), "read", ids[0])];
+    const send = (user: string) =>
+      post(user, `/threads/${a!.id}/posts`, { id: "p-once", content: "Once" });
+    expect((await send("reader")).status).toBe(201);
+    const again = await send("reader");
+    expect((await json<Made>(again)).post.id).toBe("p-once");
+    expect(await db().select().from(schema.clubPosts)).toHaveLength(1);
+    // Another person's id is not theirs to reuse.
+    expect((await send("writer")).status).toBe(422);
+  });
+
   it("is one thread a chapter, made on first need, and open only to who has finished the chapter", async () => {
     const [a, b] = await Promise.all([
       readTalk.chapterThread(db(), "read", ids[0]),

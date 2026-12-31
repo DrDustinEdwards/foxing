@@ -55,13 +55,15 @@ export function useReaderPill({
     onAnalyze: on(setPassageSheet),
     onComment: on(setCommentSheet),
     onTranslate: on(({ text }) => setTranslateText(text)),
-    onAsk: on(({ text }) =>
+    onAsk: on(({ text: selected }) => {
+      // The question box takes 4,000 characters, with the words around the selection.
+      const text = selected.slice(0, 3900);
       setChatSeed(
         word
           ? `In "${word.surroundingText}", what does "${text}" mean? `
           : `About this passage: "${text}" `,
-      ),
-    ),
+      );
+    }),
     onHighlight: (color: HighlightColor, privacy: PrivacyTier) =>
       on(({ text, spot }) => {
         writes.addAnnotation({

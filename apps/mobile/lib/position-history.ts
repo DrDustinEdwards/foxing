@@ -33,10 +33,15 @@ export async function saveHistory(bookId: string, history: PositionEntry[]): Pro
   }
 }
 
-export async function clearHistory(bookId: string): Promise<void> {
+/** False when the phone could not clear it. */
+export async function clearHistory(bookId: string): Promise<boolean> {
   try {
     await AsyncStorage.removeItem(key(bookId));
-  } catch {}
+    return true;
+  } catch (e) {
+    Sentry.captureException(e);
+    return false;
+  }
 }
 
 export function appendEntry(history: PositionEntry[], entry: PositionEntry): PositionEntry[] {

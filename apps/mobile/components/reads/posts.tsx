@@ -7,7 +7,7 @@ import { threaded } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import type { File } from "expo-file-system";
 import { ImageSquare, PaperPlaneRight } from "phosphor-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { authClient } from "@/lib/api";
 import { pickPostPhoto } from "@/lib/post-photo";
+import { clientId } from "@/lib/sync-queue";
 import { SPOILER_SWITCH } from "@/components/ui/spoiler-gate";
 
 /** What the box is writing: a new post, an answer to one, or a change to the reader's own. */
@@ -168,6 +169,7 @@ function Composer({
 }) {
   const colors = useColors();
   const create = useCreatePost();
+  const sent = useRef<{ key: string; id: string } | null>(null);
   const edit = useEditPost();
   const sendPhoto = useSendPostPhoto();
   const edited = writing?.kind === "edit" ? writing.post : null;
@@ -208,9 +210,13 @@ function Composer({
       setPhoto({ ...photo, imageKey });
     }
     const parentPostId = writing?.post.id;
+    // The same words sent again, after an answer that was lost, keep their id, so they are one post.
+    const key = JSON.stringify([content, hasSpoiler, parentPostId, imageKey]);
+    if (sent.current?.key !== key) sent.current = { key, id: clientId() };
     if (
       !(await create.run({
         ...at,
+        id: sent.current.id,
         content,
         hasSpoiler,
         imageKey: imageKey ?? undefined,
@@ -219,6 +225,7 @@ function Composer({
       }))
     )
       return;
+    sent.current = null;
     // What was typed while this one was on its way stays.
     setBody((now) => (now === body ? "" : now));
     setHasSpoiler(false);

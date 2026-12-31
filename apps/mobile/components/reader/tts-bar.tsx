@@ -27,7 +27,8 @@ export function TtsBar({
   /** The sentence to mark on the page; null for none. */
   onSentence: (sentence: string | null) => void;
   /** The next chapter's words, or null to stop there. */
-  onChapterEnd: () => Promise<ChapterText | null>;
+  /** `wanted` is false once Listen was paused or closed, and then the page is not turned. */
+  onChapterEnd: (wanted: () => boolean) => Promise<ChapterText | null>;
   onClose: () => void;
 }) {
   const colors = useColors();
@@ -91,7 +92,7 @@ export function TtsBar({
   }
 
   async function turnChapter(ask: number, rate: number) {
-    const next = await host.current.onChapterEnd().catch(() => null);
+    const next = await host.current.onChapterEnd(() => ask === asked.current).catch(() => null);
     if (ask !== asked.current) return;
     const list = splitSentences(next?.text ?? "", Speech.maxSpeechInputLength);
     if (list.length > 0) {
