@@ -15,6 +15,7 @@
   }
   & > :is(h2, h3) {
     font-family: var(--display);
+    min-block-size: 2lh;
     line-height: var(--leading-snug);
     color: var(--text);
   }
