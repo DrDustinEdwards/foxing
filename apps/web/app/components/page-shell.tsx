@@ -172,9 +172,9 @@ const FOOTER_COLS: { title: string; links: [to: string, label: string][] }[] = [
     links: [
       ["/guide", "How to use Foxing"],
       ["/support", "Support"],
+      ["/about", "About"],
       ["/accessibility", "Accessibility"],
       ["/delete-account", "Delete your account"],
-      ["/about", "About"],
     ],
   },
 ];
