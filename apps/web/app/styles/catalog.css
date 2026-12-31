@@ -146,15 +146,11 @@ a:hover > .fx-book > :is(h2, h3) {
   margin-inline: var(--space-4);
   margin-block-end: var(--space-8);
   border-radius: var(--radius-xl);
-  padding-block: var(--space-5) var(--space-9);
+  padding-block: var(--space-8);
   @media (min-width: 64rem) {
     margin-inline: var(--space-6);
   }
 
-  & .fx-back {
-    display: inline-block;
-    color: inherit;
-  }
   & .fx-book-detail-by,
   & .fx-book-detail-by a {
     color: var(--text);
@@ -188,7 +184,6 @@ a:hover > .fx-book > :is(h2, h3) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-5);
   align-items: end;
-  margin-block-start: var(--space-4);
   @media (min-width: 64rem) {
     grid-template-columns: 16.25rem minmax(0, 1fr);
     gap: var(--space-10);

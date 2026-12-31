@@ -220,9 +220,6 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <section className="fx-ink fx-book-hero">
         <div className="fx-wrap">
-          <Link to="/books" className="fx-back">
-            Books
-          </Link>
           <div className="fx-book-detail-head">
             {/* The LCP image. */}
             <CoverImage

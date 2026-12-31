@@ -1,6 +1,6 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { fromFollowed, useSavedTimezone, useToday } from "@foxing/client";
-import { count, fromLeader, opensLine, personName, timeOfDay } from "@foxing/client/read-words";
+import { count, fromLeader, opensLine, timeOfDay } from "@foxing/client/read-words";
 import { libraryRepo, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
@@ -67,7 +67,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ...today.waiting.map((w) => w.book?.id),
     ...Object.keys(shelved),
   ]);
-  const firstName = personName(profile).split(/\s+/)[0];
+  // A reader who has given no name is not greeted by their username.
+  const firstName = profile.displayName?.trim().split(/\s+/)[0] || null;
   const tzHour = hourInZone(profile.timezone);
   const reading = alone.find((e) => !inReads.has(e.bookId)) ?? null;
   return {
@@ -112,7 +113,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           <TonightHeading tonight={tonight} when={when} />
         ) : (
           <h1 className="fx-head" data-size="poster">
-            {firstName}, pick a book
+            {firstName ? `${firstName}, pick a book` : "Pick a book"}
           </h1>
         )}
 

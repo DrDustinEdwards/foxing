@@ -87,11 +87,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               eager
             />
             <div className="cap-stack" data-gap="3">
-              <p className="fx-label">Tonight</p>
-              <p className="fx-book-title">{tonight.title}</p>
-              <p>
-                <strong>Chapter {EVENING.read + 1}</strong>, 14 minutes
+              <p className="fx-home-evening-now">
+                Chapter {EVENING.read + 1}
+                <span>14 minutes</span>
               </p>
+              <p className="fx-book-title">{tonight.title}</p>
               <div
                 className="fx-strip"
                 role="img"
