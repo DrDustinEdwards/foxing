@@ -57,11 +57,12 @@ export function useReaderPill({
     onTranslate: on(({ text }) => setTranslateText(text)),
     onAsk: on(({ text: selected }) => {
       // The question box takes 4,000 characters, with the words around the selection.
-      // The cut never leaves half of a two-unit character behind.
-      const text = selected.slice(0, 3900).replace(/[\uD800-\uDBFF]$/, "");
+      // A cut never leaves half of a two-unit character behind.
+      const cut = (s: string) => s.slice(0, 1900).replace(/[\uD800-\uDBFF]$/, "");
+      const text = word ? cut(selected) : selected.slice(0, 3900).replace(/[\uD800-\uDBFF]$/, "");
       setChatSeed(
         word
-          ? `In "${word.surroundingText}", what does "${text}" mean? `
+          ? `In "${cut(word.surroundingText)}", what does "${text}" mean? `
           : `About this passage: "${text}" `,
       );
     }),
