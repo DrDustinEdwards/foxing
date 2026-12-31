@@ -138,12 +138,12 @@
   }
 }
 
-/* A quiet block that is one row: words, then the one thing to tap. */
 /* Where to buy the book: the shops side by side in a block of their own. */
 .fx-block.fx-buys {
   flex-flow: row wrap;
   gap: var(--space-3);
 }
+/* A quiet block that is one row: words, then the one thing to tap. */
 .fx-block.fx-aside {
   flex-direction: row;
   flex-wrap: wrap;
