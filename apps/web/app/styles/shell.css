@@ -138,7 +138,7 @@
       --fx-ear-y 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
   /* Four moves, one picked by components/wordmark.tsx each time the pointer comes: 0 lifts both and flicks the right
-     (the keyboard's too), 1 only lifts, 2 flicks the right twice, 3 flicks the left and then the right. */
+     (what the keyboard gets until a pointer has picked another), 1 only lifts, 2 flicks the right twice, 3 flicks the left and then the right. */
   a:is(:hover, :focus-visible) > .fx-wordmark-live {
     &:not([data-ear="2"], [data-ear="3"]) {
       --fx-ear-l: -7deg;
