@@ -49,6 +49,11 @@ export function readRecent(): string[] {
   return typeof window === "undefined" ? [] : parseRecent(readStored(RECENT_KEY));
 }
 
+/** Signing out takes them with it, so the next person at this browser is not shown them. */
+export function forgetRecent() {
+  writeStored(RECENT_KEY, "[]");
+}
+
 function pushRecent(query: string) {
   const next = [query, ...readRecent().filter((r) => r !== query)].slice(0, RECENT_MAX);
   writeStored(RECENT_KEY, JSON.stringify(next));

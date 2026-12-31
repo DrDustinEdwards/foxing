@@ -4,6 +4,7 @@ import {
 } from "@dustinedwards/site-runtime/sign-in-client";
 import { createAuthClient } from "better-auth/react";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import { forgetRecent } from "./search-commands";
 import { withVia } from "./signup-source";
 
 export const authClient = createAuthClient({
@@ -23,5 +24,6 @@ export const signInAgainIfStale = (error: unknown) => signInAgain(error, signInH
 export async function signOutToHome(): Promise<void> {
   const { error } = await authClient.signOut();
   if (error) throw new Error("Sign-out failed", { cause: error });
+  forgetRecent();
   window.location.assign("/");
 }
