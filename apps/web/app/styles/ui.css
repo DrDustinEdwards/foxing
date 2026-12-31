@@ -67,6 +67,14 @@ a:hover > .fx-entity {
     display: grid;
     gap: var(--space-4);
     justify-items: start;
+    padding-inline: var(--space-2);
+  }
+  & .cap-empty-content {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    margin: 0;
   }
 }
 .fx-error-hero {

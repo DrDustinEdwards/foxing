@@ -3,7 +3,6 @@
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import { SITE_NAME } from "~/lib/seo";
 import { PageShell } from "./page-shell";
-import { SearchBox } from "./search-box";
 import { TailTip } from "./tail";
 
 export const meta = ({ error }: { error?: unknown }) =>
@@ -25,9 +24,12 @@ export function ErrorBoundary({ error }: { error: unknown }) {
             <TailTip />
           </div>
         )}
-      >
-        <SearchBox />
-      </ErrorPage>
+        actions={
+          <a className="cap-btn" href="/books">
+            Browse the books
+          </a>
+        }
+      />
     </PageShell>
   );
 }
