@@ -155,11 +155,20 @@ a:hover > .fx-book > :is(h2, h3) {
   & .fx-book-detail-by a {
     color: var(--text);
   }
-  & .fx-book-hero-go {
+  --primary-fg: #ffffff;
+  & .fx-book-hero-go,
+  & .fx-book-hero-track {
     min-block-size: 3.5rem;
     margin-block-start: var(--space-4);
     padding-inline: var(--space-7);
     font-size: var(--fs-h3);
+  }
+  /* The second action on the dark field: an outline, so it reads as a button and not as an empty box. */
+  & .fx-book-hero-track {
+    --cap-btn-bg: transparent;
+    --cap-btn-fg: #ffffff;
+    --cap-btn-line: color-mix(in srgb, #ffffff 55%, transparent);
+    border: 1.5px solid var(--cap-btn-line);
   }
 }
 .fx-book-detail-grid {
@@ -179,11 +188,20 @@ a:hover > .fx-book > :is(h2, h3) {
     align-self: flex-start;
   }
 }
+/* On a phone the cover stands over the title, so a long title has the whole width. */
 .fx-book-detail-head {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-5);
   align-items: end;
+  & > :first-child {
+    max-inline-size: 11rem;
+  }
+  @media (min-width: 40rem) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    & > :first-child {
+      max-inline-size: none;
+    }
+  }
   @media (min-width: 64rem) {
     grid-template-columns: 16.25rem minmax(0, 1fr);
     gap: var(--space-10);

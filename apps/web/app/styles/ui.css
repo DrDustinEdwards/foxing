@@ -56,8 +56,39 @@ a:hover > .fx-entity {
   font-weight: var(--weight-heavy);
   letter-spacing: -0.035em;
 }
-.cap-error-page .cap-empty-media {
-  display: none;
+/* A missing page under the site's header: the title on a fox field with the tail's tip, then what to do next. */
+.cap-error-page:has(> .fx-error-hero) {
+  display: grid;
+  gap: var(--space-6);
+  max-inline-size: 60rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+  & .cap-error-page-body {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+    padding-inline: var(--space-2);
+  }
+  & .cap-empty-content {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+  }
+}
+.fx-error-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-6);
+  & > .fx-tail-tip {
+    flex: none;
+    inline-size: min(11.875rem, 34%);
+    block-size: auto;
+  }
 }
 .fx-empty .cap-empty-text,
 .cap-error-page .cap-empty-text {

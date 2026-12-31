@@ -140,7 +140,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   src={b.coverUrl}
                   alt=""
                   fallbackLabel={b.title}
-                  sizes="(min-width: 64rem) 190px, 30vw"
+                  sizes="(min-width: 64rem) 190px, (min-width: 40rem) 30vw, 45vw"
                 />
                 <span className="fx-book-title">{b.title}</span>
                 <span className="fx-small-dim">{b.author}</span>

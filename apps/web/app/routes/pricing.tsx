@@ -33,7 +33,7 @@ export default function Pricing() {
         <div className="fx-plans">
           <section className="fx-block cap-stack" data-gap="5" id="reading">
             <h2 className="fx-head" data-size="block">
-              Reading
+              Free
             </h2>
             <p className="fx-plan-price">$0</p>
             <FeatureList
@@ -58,19 +58,25 @@ export default function Pricing() {
               <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
             </p>
             <p>
-              AI that explains the hard sentence and who that cousin is again. It never writes for
+              AI explains a hard sentence and reminds you who a character is. It never writes for
               you.
             </p>
-            <p className="fx-small-dim">
-              Plus renews until you cancel, and sales tax is added where it applies. The{" "}
+            <p className="cap-text" data-size="small">
+              Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
+              the{" "}
               <Link to="/terms#paid-plans" className="link">
                 terms
-              </Link>{" "}
-              say when you can have your money back.
+              </Link>
+              .
             </p>
-            <Button to="/features#plus" className="fx-plan-go">
-              What Plus does
-            </Button>
+            <div className="cap-cluster fx-plan-go" data-gap="4">
+              <Button to="/settings" variant="primary">
+                Get Plus
+              </Button>
+              <Link to="/features#plus" className="link">
+                What Plus does
+              </Link>
+            </div>
           </section>
         </div>
 
