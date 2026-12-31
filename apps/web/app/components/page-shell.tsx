@@ -21,9 +21,9 @@ import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
 import { Wordmark } from "./wordmark";
 
-// The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
-// Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
-// and Book of the Month inside Discover. The footer alone links the Journal.
+// The places of Foxing: Today, Library, Books, and Clubs in the header, with the reader's picture for Me, and all five in a
+// phone's tab bar. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards, and Book of the Month
+// inside Books. A visitor's header also names the Journal and Pricing.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
@@ -60,8 +60,8 @@ const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
-  { href: "/books", label: "Books", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
+  { href: "/books", label: "Books", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
   { ...ME, icon: <Icon d={iconUser} /> },
 ];
@@ -80,19 +80,15 @@ function SiteNav() {
     label: "Books",
     current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
+    panelSize: "wide",
     panel: <BooksPanel signedIn={Boolean(user)} />,
   };
   const sections: HeaderSection[] = user
-    ? [
-        link(TODAY, [TODAY.href]),
-        discover,
-        link(LIBRARY, LIBRARY_PATHS),
-        link(CLUBS, CLUB_PATHS),
-        link(ME, mePaths(user.username)),
-      ]
+    ? [link(TODAY, [TODAY.href]), link(LIBRARY, LIBRARY_PATHS), discover, link(CLUBS, CLUB_PATHS)]
     : [
         discover,
         link(CLUBS, CLUB_PATHS),
+        link({ id: "journal", href: "/journal", label: "Journal" }, ["/journal"]),
         link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 

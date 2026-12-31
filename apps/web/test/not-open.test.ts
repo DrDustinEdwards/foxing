@@ -33,7 +33,6 @@ const reader: NavUser = {
   subscriptionTier: "free",
   isAdmin: false,
   stats: { booksThisYear: 0, dayStreak: 0, highlights: 0 },
-  vocabularyToMaster: 3,
 };
 
 /** The page's HTML, drawn as the server draws it for this reader. */

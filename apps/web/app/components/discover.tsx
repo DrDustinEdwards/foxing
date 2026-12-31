@@ -17,6 +17,8 @@ export type ShortBook = {
 
 const WAYS = [
   ["#books", "Everything"],
+  ["/awards", "Award winners"],
+  ["/picks", "Book club picks"],
   ["/clubs", "Clubs"],
 ] as const;
 

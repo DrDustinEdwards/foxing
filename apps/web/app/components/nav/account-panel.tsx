@@ -1,16 +1,6 @@
 // The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and those it lacks pass their own path.
-import { plural } from "@drdustinedwards/site-helpers/text";
 import type { HeaderAccount } from "capsomer/react/site-header";
-import {
-  Icon,
-  iconAward,
-  iconBook,
-  iconFolder,
-  iconGoals,
-  iconSettings,
-  iconShield,
-  iconStats,
-} from "capsomer/react/icons";
+import { Icon, iconSettings } from "capsomer/react/icons";
 import { linkOpen } from "@foxing/client/not-open";
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
@@ -19,80 +9,40 @@ import { Avatar, avatarInitials, noun } from "../ui";
 
 const OWN = {
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
-  write: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
-const READING_ICONS: Record<(typeof READING_LINKS)[number]["to"], string> = {
-  "/stats": iconStats,
-  "/goals": iconGoals,
-  "/year": iconAward,
-};
-const ADMIN_LINK = { to: "/admin", label: "Admin dashboard" };
+const ADMIN_LINK = { to: "/admin", label: "Dashboard" };
 const ownLinks = (user: NavUser) => [
   { to: `/u/${user.username}`, label: "Profile", icon: OWN.profile },
   { to: "/settings", label: "Settings", icon: iconSettings },
 ];
-const ME_LINK = { to: "/me", label: "Me" };
+const ME_LINK = { to: "/me", label: "Overview" };
 const PEOPLE_LINKS = [
   { to: "/feed", label: "Friends" },
   { to: "/reads", label: "Reads" },
+  { to: "/messages", label: "Messages" },
 ];
 const WRITER_LINKS = [
   { to: "/write", label: "Your books" },
   { to: "/write/page", label: "Your page" },
 ].filter((l) => linkOpen(l.to));
 
-function MenuLink({
-  to,
-  label,
-  sublabel,
-  icon,
-}: {
-  to: string;
-  label: string;
-  sublabel?: string;
-  icon: string;
-}) {
-  return (
-    <Link to={to} className="fx-acct-link">
-      <span className="fx-acct-icon">
-        <Icon d={icon} />
-      </span>
-      <span className="cap-shrink cap-grow">
-        <span className="fx-acct-label">{label}</span>
-        {sublabel ? <span className="fx-acct-sub">{sublabel}</span> : null}
-      </span>
-    </Link>
-  );
-}
-
-function LinksRow({
-  label,
-  icon,
-  links,
-}: {
-  label: string;
-  icon: string;
-  links: { to: string; label: string }[];
-}) {
+/** A named list of the reader's pages: the name is heavier than its links and no smaller. */
+function LinkList({ label, links }: { label: string; links: { to: string; label: string }[] }) {
   if (links.length === 0) return null;
   return (
-    <div className="fx-acct-row">
-      <span className="fx-acct-icon">
-        <Icon d={icon} />
-      </span>
-      <div className="cap-shrink">
-        <span className="fx-acct-label">{label}</span>
-        <span className="fx-acct-sub fx-acct-inline">
-          {links.map((l, i) => (
-            <span key={l.to}>
-              {i > 0 ? <span aria-hidden="true">·</span> : null}
-              <Link to={l.to}>{l.label}</Link>
-            </span>
-          ))}
-        </span>
-      </div>
+    <div>
+      <p className="fx-acct-head">{label}</p>
+      <ul>
+        {links.map((l) => (
+          <li key={l.to}>
+            <Link to={l.to} className="fx-acct-plain">
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -154,13 +104,12 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ME_LINK,
+          { to: ME_LINK.to, label: "Me" },
           ...READING_LINKS,
           ...VOCABULARY_LINKS,
           ...COLLECTION_LINKS,
           ...WRITER_LINKS,
-          ...(user.isAdmin ? [ADMIN_LINK] : []),
-          { to: "/messages", label: "Messages" },
+          ...(user.isAdmin ? [{ to: ADMIN_LINK.to, label: "Admin dashboard" }] : []),
           ...PEOPLE_LINKS,
           ...ownLinks(user),
         ].map((l) => ({ label: l.label, href: l.to })),
@@ -187,11 +136,6 @@ function AccountPanel({
     { label: "day streak", value: user.stats.dayStreak },
     { label: noun(user.stats.highlights, "highlight"), value: user.stats.highlights },
   ];
-  const vocab =
-    user.vocabularyToMaster > 0
-      ? `${plural(user.vocabularyToMaster, "word")} to master`
-      : undefined;
-
   return (
     <div className="fx-acct">
       <div className="fx-acct-who">
@@ -233,27 +177,13 @@ function AccountPanel({
         ))}
       </dl>
 
-      <div className="fx-acct-group">
-        <MenuLink {...ME_LINK} icon={OWN.profile} />
-        {READING_LINKS.map((l) => (
-          <MenuLink key={l.to} {...l} icon={READING_ICONS[l.to]} />
-        ))}
-        {VOCABULARY_LINKS.map((l) => (
-          <MenuLink key={l.to} {...l} sublabel={vocab} icon={iconBook} />
-        ))}
+      <div className="fx-acct-lists">
+        <LinkList label="Your reading" links={[ME_LINK, ...READING_LINKS, ...VOCABULARY_LINKS]} />
+        <LinkList label="Collections" links={COLLECTION_LINKS} />
+        <LinkList label="People" links={PEOPLE_LINKS} />
+        <LinkList label="Writing" links={WRITER_LINKS} />
+        <LinkList label="Admin" links={user.isAdmin ? [ADMIN_LINK] : []} />
       </div>
-
-      <div className="fx-acct-group">
-        <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
-        <LinksRow label="People" icon={OWN.profile} links={PEOPLE_LINKS} />
-        <LinksRow label="Writing" icon={OWN.write} links={WRITER_LINKS} />
-      </div>
-
-      {user.isAdmin ? (
-        <div className="fx-acct-group">
-          <MenuLink {...ADMIN_LINK} icon={iconShield} />
-        </div>
-      ) : null}
 
       <div className="fx-acct-foots">
         {ownLinks(user).map((l) => (
