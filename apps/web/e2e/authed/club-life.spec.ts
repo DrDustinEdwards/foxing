@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   name = `Browser test club ${Date.now().toString(36)}`;
   await page.goto("/clubs", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1, name: "Book clubs" })).toBeVisible();
-  await page.getByRole("link", { name: "Start a club", exact: true }).click();
+  await page.getByRole("link", { name: "Start a club", exact: true }).first().click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("About").fill("Made by a browser test.");
   await page.getByLabel("Who can find it").selectOption("private");

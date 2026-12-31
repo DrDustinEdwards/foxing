@@ -44,7 +44,7 @@ export default function Pricing() {
                 "Your Goodreads or StoryGraph list, imported",
               ]}
             />
-            <Button to="/signup" className="fx-plan-go">
+            <Button to="/signup" variant="secondary" className="fx-plan-go">
               Join free
             </Button>
           </section>
@@ -69,14 +69,12 @@ export default function Pricing() {
               </Link>
               .
             </p>
-            <div className="cap-cluster fx-plan-go" data-gap="4">
-              <Button to="/settings" variant="primary">
-                Get Plus
-              </Button>
-              <Link to="/features#plus" className="link">
-                What Plus does
-              </Link>
-            </div>
+            <Link to="/features#plus" className="link">
+              What Plus does
+            </Link>
+            <Button to="/settings" variant="primary" className="fx-plan-go">
+              Get Plus
+            </Button>
           </section>
         </div>
 
@@ -87,11 +85,7 @@ export default function Pricing() {
               and the host keeps {LEADER_SHARE_PERCENT}% of what is left after the card fee.
             </Prose>
           </Section>
-        ) : (
-          <Section id="clubs" heading="Clubs: $0">
-            <Prose>Start a club, or join one, and read together.</Prose>
-          </Section>
-        )}
+        ) : null}
 
         {WRITERS_OPEN ? (
           <Section id="writers" heading="Writers: $0 to publish">
