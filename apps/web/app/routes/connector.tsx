@@ -6,6 +6,7 @@ import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/connector";
 
 const ADDRESS = "https://foxing.app/mcp";
+const ASK_LINE = "Check Foxing for how far I have read before you tell me what happens in a book.";
 
 export const headers = staticPageHeaders;
 
@@ -92,7 +93,14 @@ export default function Connector() {
           Foxing tells your AI app how far you have read. It asks the app not to go past that place.
           Foxing holds back a classic’s text past your place until you ask for more.
         </Prose>
-        <Prose>Your AI app may know a famous book already. It can still make mistakes.</Prose>
+        <Prose>
+          Your AI app may know a famous book already. In a new chat it can answer from memory
+          without asking Foxing. Add this line to the app’s custom instructions so it asks first.
+        </Prose>
+        <p>
+          <code className="cap-input fx-select-all">{ASK_LINE}</code>
+        </p>
+        <Prose>It can still make mistakes.</Prose>
       </Section>
 
       <Section id="yours" heading="You stay in charge">

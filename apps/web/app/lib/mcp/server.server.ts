@@ -27,7 +27,7 @@ const SERVER_INFO = {
 
 const INSTRUCTIONS = [
   "Foxing keeps one reader's place, shelves, notes, and stars for every book they read, on paper, Kindle, audio, or Foxing itself.",
-  "Before you talk about what happens in a book, know how far they have read: get_my_reading gives the place, and its spoiler_rule holds until their place moves.",
+  "Before you talk about what happens in a book, even one you know well, call talk_about_book. It says how far they have read, and its spoiler_rule holds until their place moves.",
   "When they say how far they got, save it with log_reading in one call. Then tell them what changed in a few words, using the old and new place the answer gives.",
   "Give links as they come. Never make up a link, a page, or a chapter number.",
   "Nothing here deletes anything or shows anything to other people. For deleting, votes, club talk, messages, and payments, send the reader to foxing.app.",

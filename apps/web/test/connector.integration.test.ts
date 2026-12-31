@@ -486,7 +486,7 @@ describe("the tools", () => {
     const here = await ok(t, "get_my_reading", { book: "Dracula" });
     expect(here.next_chapter).toMatchObject({ number: 2, title: "II. The Storm" });
     expect(here.spoiler_rule).toContain("not read past this place");
-    const look = await ok(t, "get_book", { book: "Dracula" });
+    const look = await ok(t, "talk_about_book", { book: "Dracula" });
     expect(JSON.stringify(look)).not.toContain("Widow");
     expect(look.held_back).toContain("2 later chapters");
 
@@ -520,7 +520,7 @@ describe("the tools", () => {
     const ann = (await connect("ann")).access_token;
     const bob = (await connect("bob")).access_token;
     expect(await no(ann, "get_chapter_text", { book: "mine" })).toContain("does not send the text");
-    expect(await no(bob, "get_book", { book: "mine" })).not.toContain("My Novel");
+    expect(await no(bob, "talk_about_book", { book: "mine" })).not.toContain("My Novel");
   });
 
   it("saves only a private note, and finds it again", async () => {
@@ -588,7 +588,7 @@ describe("the tools", () => {
   it("asks which book when a title fits two", async () => {
     await seedClassic("dracula-2", "Dracula");
     const { access_token: t } = await connect("ann");
-    expect(await no(t, "get_book", { book: "Dracula!" })).toContain("dracula-2");
+    expect(await no(t, "talk_about_book", { book: "Dracula!" })).toContain("dracula-2");
   });
 
   it("lets a suspended reader look and not change", async () => {
