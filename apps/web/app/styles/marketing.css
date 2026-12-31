@@ -87,8 +87,9 @@
     grid-column: 1 / -1;
   }
 }
-/* The promise is the large thing: which chapter, and how long it takes. */
-.fx-home-evening-now {
+/* A figure set large with its measure under it: the example chapter and its minutes, a plan and its price. */
+.fx-home-evening-now,
+.fx-plan-price {
   font-family: var(--display);
   font-size: clamp(1.75rem, 1.25rem + 2vw, 2.75rem);
   font-weight: var(--weight-heavy);
@@ -98,6 +99,7 @@
   & > span {
     display: block;
     margin-block-start: var(--space-2);
+    font-family: var(--ui);
     font-size: var(--fs-h3);
     font-weight: var(--weight-semibold);
     letter-spacing: 0;
@@ -317,20 +319,10 @@
   }
 }
 .fx-plan-price {
-  font-family: var(--display);
   font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
-  font-weight: var(--weight-heavy);
-  line-height: 1;
-  letter-spacing: -0.035em;
 
   & > span {
-    display: block;
-    margin-block-start: var(--space-2);
-    font-family: var(--ui);
     font-size: var(--fs-body);
-    font-weight: var(--weight-semibold);
-    letter-spacing: 0;
-    color: var(--muted);
   }
 }
 .fx-plan-go {
