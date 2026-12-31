@@ -3,7 +3,7 @@ import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
 import type { RouterContextProvider } from "react-router";
 import { cloudflareContext } from "~/context";
 import { nextFrom } from "./sign-in-path";
-import { viaOf } from "./signup-source";
+import { viaOf } from "./signup-source.server";
 
 type Args = { context: Readonly<RouterContextProvider>; request: Request };
 
