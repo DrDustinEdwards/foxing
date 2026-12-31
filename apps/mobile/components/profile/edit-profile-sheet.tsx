@@ -47,7 +47,8 @@ export function EditProfileSheet({
   const [displayName, setDisplayName] = useState(profile.displayName ?? "");
   const [username, setUsername] = useState(profile.username);
   const [bio, setBio] = useState(profile.bio ?? "");
-  const [genres, setGenres] = useState(() => knownGenres(profile.favoriteGenres));
+  const [genresWere] = useState(() => knownGenres(profile.favoriteGenres));
+  const [genres, setGenres] = useState(genresWere);
   const status = useUsernameStatus(username, profile.username);
   const refused = status === "invalid" || status === "taken";
 
@@ -60,7 +61,10 @@ export function EditProfileSheet({
     const saved = await updateMe.run({
       displayName: displayName.trim() || null,
       bio: bio.trim() || null,
-      favoriteGenres: genres,
+      // Sent only when changed: this list is narrowed to the genres the form knows.
+      ...([...genres].sort().join() === [...genresWere].sort().join()
+        ? {}
+        : { favoriteGenres: genres }),
     });
     if (saved !== undefined) onClose();
   }

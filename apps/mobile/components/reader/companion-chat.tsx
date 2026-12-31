@@ -2,6 +2,7 @@ import { useCompanion } from "@foxing/client";
 import { useState } from "react";
 import { View, Text, TextInput, ActivityIndicator } from "react-native";
 import { CompanionStatus } from "@/components/reader/companion-status";
+import { ReportSheet } from "@/components/safety/report-sheet";
 import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/card";
 import { inputStyle, Line } from "@/components/ui/form-parts";
@@ -13,6 +14,8 @@ import { Fonts } from "@/constants/fonts";
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  /** The stored answer's id, which a report names. */
+  id?: string;
 }
 
 /** Mount it only while it is open: each opening is a new talk. */
@@ -38,6 +41,11 @@ export function CompanionChat({
   const [threadId, setThreadId] = useState<string>();
   if (companion.threadId && companion.threadId !== threadId) setThreadId(companion.threadId);
   const sending = companion.pending;
+  // Kept on its answer, so an earlier one can still be reported once another question is asked.
+  const last = messages.at(-1);
+  if (companion.messageId && last?.role === "assistant" && !last.id)
+    setMessages([...messages.slice(0, -1), { ...last, id: companion.messageId }]);
+  const [reporting, setReporting] = useState<string | null>(null);
 
   // Asks the last question in `asked` and adds the reply; `send` and Try again both come here.
   async function ask(asked: ChatMessage[]) {
@@ -58,7 +66,9 @@ export function CompanionChat({
   function send() {
     const message = input.trim();
     if (!message || sending) return;
-    const updated = [...messages, { role: "user" as const, content: message }];
+    // A question that was never answered gives way to the next one.
+    const answeredSoFar = messages.at(-1)?.role === "user" ? messages.slice(0, -1) : messages;
+    const updated = [...answeredSoFar, { role: "user" as const, content: message }];
     setMessages(updated);
     setInput("");
     void ask(updated);
@@ -115,6 +125,12 @@ export function CompanionChat({
             >
               {m.content}
             </Text>
+            {/* The newest answer's report is below, with the composer's status. */}
+            {m.id && m.id !== companion.messageId ? (
+              <Line tone="link" accessibilityRole="button" onPress={() => setReporting(m.id!)}>
+                Report this answer
+              </Line>
+            ) : null}
           </View>
         );
       })}
@@ -125,6 +141,14 @@ export function CompanionChat({
         planLine="The companion is a Foxing Plus feature."
         onRetry={() => void ask(messages)}
       />
+      {reporting ? (
+        <ReportSheet
+          visible
+          targetType="ai_answer"
+          targetId={reporting}
+          onClose={() => setReporting(null)}
+        />
+      ) : null}
     </SheetScaffold>
   );
 }
