@@ -11,8 +11,14 @@ export type ReaderChapterRow = {
 /** The one chapter that is the whole of the file on screen; none where the file holds several or is not a chapter. */
 export function chapterAt(chapters: readonly ReaderChapterRow[], href: string | undefined) {
   if (!href) return -1;
-  const file = (h: string | null) => h?.split("#")[0].split("/").pop();
-  const hits = chapters.flatMap((c, i) => (file(c.href) === file(href) ? [i] : []));
+  // By path, either side of which may start higher up: two folders may each hold a file of one name.
+  const path = (h: string) => `/${h.split("#")[0].replace(/^(?:\.?\/)+/, "")}`;
+  const at = path(href);
+  const hits = chapters.flatMap((c, i) => {
+    if (c.href === null) return [];
+    const file = path(c.href);
+    return at.endsWith(file) || file.endsWith(at) ? [i] : [];
+  });
   return hits.length === 1 ? hits[0] : -1;
 }
 

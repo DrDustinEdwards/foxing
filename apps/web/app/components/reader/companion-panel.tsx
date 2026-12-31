@@ -221,6 +221,7 @@ export default function CompanionPanel({
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about this book"
           aria-label="Ask about this book"
+          maxLength={4000}
           className="cap-input fx-reader-note"
         />
         <button type="submit" className="cap-btn" disabled={ai.pending || !question.trim()}>

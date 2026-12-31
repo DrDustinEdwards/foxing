@@ -184,7 +184,14 @@ function BookDone({
   const hours = Math.round(minutes / 60);
   async function share() {
     const url = `${window.location.origin}${bookHref(slug)}`;
-    if (navigator.share) return navigator.share({ title, url }).catch(() => {});
+    if (navigator.share) {
+      // Closed by the reader is done; a share that failed goes on to the copy.
+      const done = await navigator.share({ title, url }).then(
+        () => true,
+        (err: Error) => err.name === "AbortError",
+      );
+      if (done) return;
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);

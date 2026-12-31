@@ -8,7 +8,8 @@ export function CopyButton({ text, onSaid }: { text: string; onSaid: (said: stri
       className="cap-btn"
       disabled={!useHydrated()}
       onClick={() =>
-        void navigator.clipboard.writeText(text).then(
+        // Wrapped, so a browser with no clipboard says so too.
+        void (async () => navigator.clipboard.writeText(text))().then(
           () => onSaid("Copied."),
           () => onSaid("Your browser did not allow the copy: select the link and copy it."),
         )

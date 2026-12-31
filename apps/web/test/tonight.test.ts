@@ -61,6 +61,11 @@ describe("the chapter on the reader's screen", () => {
     expect(chapterAt(rows, "https://foxing.app/x/text/two.xhtml")).toBe(1);
   });
 
+  it("tells two files of one name apart by their folders", () => {
+    const rows = [row("a", "part1/intro.xhtml"), row("b", "part2/intro.xhtml")];
+    expect(chapterAt(rows, "https://foxing.app/x/part2/intro.xhtml")).toBe(1);
+  });
+
   it("is none where one file holds several chapters", () => {
     const rows = [row("a", "text/all.xhtml#a"), row("b", "text/all.xhtml#b")];
     expect(chapterAt(rows, "text/all.xhtml")).toBe(-1);
