@@ -10,6 +10,7 @@ import { View } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";
 import { Choice, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
+import { readerId } from "@/lib/api";
 
 /** Shelves, finish dates, ratings, and reviews from a Goodreads or StoryGraph file. */
 export default function ImportScreen() {
@@ -27,6 +28,7 @@ export default function ImportScreen() {
     setProblem(null);
     setSaid([]);
     setStopped(false);
+    const reader = readerId();
     let rows: ReturnType<typeof readShelfFile>;
     try {
       // Any file can be picked: phones disagree on what type a .csv is, and what is in it is checked here.
@@ -46,6 +48,7 @@ export default function ImportScreen() {
       rows,
       (done, total) => setProgress({ done, total }),
       clubId || undefined,
+      () => readerId() === reader,
     );
     setProgress(null);
     setProblem(sent.error);

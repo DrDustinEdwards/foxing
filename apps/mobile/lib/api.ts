@@ -113,8 +113,9 @@ const KEPT_PRIVATE: Record<string, string> = {
 export const QUEUE = "sync_queue";
 
 /** Notes written before their writer was asked are private on the server. A yes sends each again, to be shared as it was meant. */
-async function askAndShare(ops: SyncOp[]) {
-  if (!(await askToShare(true))) return;
+async function askAndShare(ops: SyncOp[], reader: string) {
+  // The question can wait on the screen while another reader signs in.
+  if (!(await askToShare(true)) || readerId() !== reader) return;
   try {
     await api.post("/me/share-consent");
     await shareAgain(readerKey(QUEUE), ops);
@@ -128,15 +129,16 @@ async function askAndShare(ops: SyncOp[]) {
 }
 
 async function sendQueue(): Promise<void> {
-  if (!readerId()) return;
+  const reader = readerId();
+  if (!reader) return;
   try {
     const {
       answered,
       keptPrivate: kept,
       notDeleted,
-    } = await flush(readerKey(QUEUE), syncTransport);
+    } = await flush(readerKey(QUEUE), syncTransport, () => readerId() === reader);
     const unasked = kept.flatMap((k) => (k.why === "not_agreed" ? [k.op] : []));
-    if (unasked.length > 0) void askAndShare(unasked);
+    if (unasked.length > 0) void askAndShare(unasked, reader);
     const keptPrivate = kept.flatMap((k) => (k.why === "not_agreed" ? [] : [k.why]));
     // A shared note the server kept private is said, never passed over in silence.
     const why =

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readShelfFile } from "../src/shelf-file";
+import { readShelfFile, sendShelf } from "../src/shelf-file";
 
 test("a date is read with a time, without a day, and in either export's form", () => {
   const read = (date: string) =>
@@ -45,4 +45,18 @@ test("a binding or a StoryGraph format says print, ebook, or audiobook, or nothi
   expect(readShelfFile("Title,ISBN/UID,Read Status\nEmma,B0ABC12345,read")?.[0]).not.toHaveProperty(
     "isbn",
   );
+});
+
+test("an import stops once the reader who chose the file is no longer signed in", async () => {
+  const rows = readShelfFile(`Title,Read Status\n${"Emma,read\n".repeat(60)}`) ?? [];
+  let sends = 0;
+  const api = {
+    post: async <T>(_path: string, body?: unknown) => {
+      sends++;
+      return { done: (body as { rows: unknown[] }).rows.length } as T;
+    },
+  };
+  const sent = await sendShelf(api, rows, undefined, undefined, () => sends === 0);
+  expect(sends).toBe(1);
+  expect(sent.error).toBe("You signed out, so the import stopped.");
 });

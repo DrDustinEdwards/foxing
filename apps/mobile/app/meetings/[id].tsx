@@ -2,7 +2,13 @@ import { MONEY_OPEN } from "@foxing/client/not-open";
 import { keys, useReadLive, useReadPage, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { meetingPlace, placesLine, readyWords, turnWords } from "@foxing/client/talk-words";
+import {
+  meetingOver,
+  meetingPlace,
+  placesLine,
+  readyWords,
+  turnWords,
+} from "@foxing/client/talk-words";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, View } from "react-native";
@@ -56,7 +62,6 @@ function Facts({ page }: { page: MeetingPrep }) {
   const m = page.meeting;
   const place = meetingPlace(m);
   const link = webUrlOrNull(m.locationUrl);
-  const past = (m.endDate ?? m.meetingDate) < now;
   return (
     <View style={{ gap: 8 }}>
       <Heading>{m.title}</Heading>
@@ -71,7 +76,7 @@ function Facts({ page }: { page: MeetingPrep }) {
           .join(" · ")}
       </Line>
       {m.description ? <Line>{m.description}</Line> : null}
-      {m.isCancelled || past ? null : (
+      {m.isCancelled || meetingOver(m, now) ? null : (
         <>
           {m.videoRoom ? (
             <RoomEntry meetingId={m.id} />

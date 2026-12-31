@@ -157,3 +157,11 @@ test("a queue that cannot be read is never written over; a broken one is said to
   expect(alert).toHaveBeenCalledTimes(1);
   expect(queue()).toEqual([["n3", "create"]]);
 });
+
+test("a queue is not sent once another reader has signed in", async () => {
+  await note("n1", "create");
+  const send = vi.fn(server(applied));
+  await flush(KEY, send, () => false);
+  expect(send).not.toHaveBeenCalled();
+  expect(queue()).toEqual([["n1", "create"]]);
+});
