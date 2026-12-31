@@ -123,9 +123,10 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
                 <Pill
                   label={page.viewerHasAsCloseFriend ? "Close friend" : "Add to close friends"}
                   active={page.viewerHasAsCloseFriend}
-                  onPress={() =>
-                    closeFriend.fire({ userId: profile.id, on: !page.viewerHasAsCloseFriend })
-                  }
+                  onPress={() => {
+                    if (!closeFriend.pending)
+                      closeFriend.fire({ userId: profile.id, on: !page.viewerHasAsCloseFriend });
+                  }}
                 />
               ) : null}
             </View>

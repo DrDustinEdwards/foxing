@@ -94,21 +94,24 @@ export async function listEntriesForUser(
   opts: { limit?: number } = {},
 ): Promise<DiaryEntry[]> {
   if (allowedVisibilities.length === 0) return [];
-  return db
-    .select()
-    .from(diaryEntries)
-    .where(
-      and(
-        eq(diaryEntries.userId, userId),
-        // Here and not on the rows read, so a stranger gets a full page of what is theirs to see.
-        inArray(diaryEntries.visibility, allowedVisibilities),
-        // What the screen holds is its writer's alone to see.
-        viewerId === userId ? undefined : isNull(diaryEntries.heldAt),
-        visibleTo(diaryEntries.bookId, viewerId),
-      ),
-    )
-    .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.id))
-    .limit(opts.limit ?? -1);
+  return (
+    db
+      .select()
+      .from(diaryEntries)
+      .where(
+        and(
+          eq(diaryEntries.userId, userId),
+          // Here and not on the rows read, so a stranger gets a full page of what is theirs to see.
+          inArray(diaryEntries.visibility, allowedVisibilities),
+          // What the screen holds is its writer's alone to see.
+          viewerId === userId ? undefined : isNull(diaryEntries.heldAt),
+          visibleTo(diaryEntries.bookId, viewerId),
+        ),
+      )
+      // As latestEntryForBook reads "latest": of one day's entries, the one last changed comes first.
+      .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.updatedAt), desc(diaryEntries.id))
+      .limit(opts.limit ?? -1)
+  );
 }
 
 export async function listPublicReviewsForBook(
