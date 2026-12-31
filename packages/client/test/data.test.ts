@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 
 import { ApiError, createApiClient, path, qs } from "../src/http";
 import { keys } from "../src/keys";
+import { useSetBookStatus } from "../src/library";
 import { useRemovePost } from "../src/read-talk";
 import { useRoomDoor, useRoomStatus } from "../src/video-rooms";
 import { renderHookInApp } from "./render-hook";
@@ -171,4 +172,13 @@ test("the door lets a person back in after leaving, and not after being put out"
   act(() => door.now.onOver("kicked"));
   expect(door.now).toMatchObject({ call: null, open: false });
   door.unmount();
+});
+
+test("a shelf change the phone queues answers something, so it is not taken for a failed one", async () => {
+  const hook = renderHookInApp(useSetBookStatus, {}, async () => {});
+  let answered: unknown;
+  await act(async () => {
+    answered = await hook.now.run({ bookId: "b1", status: "want" });
+  });
+  expect(answered).toBeDefined();
 });

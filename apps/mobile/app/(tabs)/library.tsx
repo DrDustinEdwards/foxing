@@ -127,22 +127,46 @@ export default function Library() {
     });
   }, []);
 
-  const onSelectAll = useCallback(() => {
-    setSelectedBookIds((prev) => {
-      if (prev.size === books.length && books.length > 0) {
-        return new Set();
-      }
-      return new Set(books.map((b) => b.bookId));
-    });
-  }, [books]);
+  const onSelectAll = useCallback(async () => {
+    if (selectedBookIds.size === books.length && books.length > 0)
+      return setSelectedBookIds(new Set());
+    let all: { bookId: string }[] = books;
+    // All means the whole shelf, so the pages not asked for yet are fetched first.
+    if (shelfStatus && library.hasNextPage) {
+      if (library.isFetchingNextPage) return;
+      let got = await library.fetchNextPage();
+      while (got.hasNextPage && !got.isError) got = await library.fetchNextPage();
+      if (got.isError)
+        return Alert.alert("Not all selected", "The whole shelf could not be loaded. Try again.");
+      all = got.data?.pages.flatMap((page) => page.books) ?? [];
+    }
+    setSelectedBookIds(new Set(all.map((b) => b.bookId)));
+  }, [books, library, selectedBookIds, shelfStatus]);
 
+  // The edit closes at once; a book whose change fails is picked again, and said.
   const bulk = useCallback(
-    (change: (row: BookRow) => void) => {
-      for (const row of books) if (selectedBookIds.has(row.bookId)) change(row);
+    (change: (row: BookRow) => Promise<unknown>) => {
+      const picked = books.filter((row) => selectedBookIds.has(row.bookId));
       setBulkShelfPickerOpen(false);
       exitBulkEdit();
+      void Promise.all(picked.map(change)).then((done) => {
+        const failed = picked.filter((_, i) => done[i] === undefined);
+        if (failed.length === 0) return;
+        setEditing(shelf);
+        setSelectedBookIds(new Set(failed.map((row) => row.bookId)));
+        Alert.alert(
+          "Not all changed",
+          `${count(failed.length, "book")} could not be changed. Try again with what is still selected.`,
+        );
+      });
     },
-    [books, exitBulkEdit, selectedBookIds],
+    [books, exitBulkEdit, selectedBookIds, shelf],
+  );
+
+  const changeStatus = useCallback(
+    (row: BookRow, status: W.ShelfStatus | null) =>
+      setBookStatus.run({ bookId: row.bookId, status, book: { ...row, id: row.bookId } }),
+    [setBookStatus],
   );
 
   const selectedDownloads = Array.from(selectedBookIds).filter((id) => downloaded.has(id));
@@ -153,10 +177,10 @@ export default function Library() {
     if (removable.length === 0) return Alert.alert("Nothing to take off here", kept);
     confirmTakeOff(
       count(removable.length, "book"),
-      () => bulk((row) => removable.includes(row) && setStatus(row, null)),
+      () => bulk(async (row) => (removable.includes(row) ? changeStatus(row, null) : row)),
       removable.length < selectedBookIds.size ? [kept] : [],
     );
-  }, [books, bulk, selectedBookIds, setStatus]);
+  }, [books, bulk, changeStatus, selectedBookIds]);
 
   const onLongPressShelf = ({ id, name }: W.Shelf) =>
     confirmAct({
@@ -211,9 +235,9 @@ export default function Library() {
               {editMode ? (
                 // Done is in the bar at the bottom, with the rest of what can be done to the picked books.
                 action(
-                  allSelected ? "None" : "All",
+                  library.isFetchingNextPage ? "Loading…" : allSelected ? "None" : "All",
                   allSelected ? "Deselect all books" : "Select all books",
-                  onSelectAll,
+                  () => void onSelectAll(),
                 )
               ) : (
                 <>
@@ -359,7 +383,7 @@ export default function Library() {
                 Icon={MinusCircle}
                 label="Take off this shelf"
                 onPress={() =>
-                  bulk(({ bookId }) => toggleShelfBook.fire({ shelfId: shelf, bookId, on: false }))
+                  bulk(({ bookId }) => toggleShelfBook.run({ shelfId: shelf, bookId, on: false }))
                 }
                 disabled={selectedBookIds.size === 0}
               />
@@ -386,9 +410,11 @@ export default function Library() {
         visible={bulkShelfPickerOpen}
         onClose={() => setBulkShelfPickerOpen(false)}
         shelves={shelves.filter((s) => s.id !== shelf)}
-        onMove={(status) => bulk((row) => row.status !== status && setStatus(row, status))}
+        onMove={(status) =>
+          bulk(async (row) => (row.status === status ? row : changeStatus(row, status)))
+        }
         onAdd={(shelfId) =>
-          bulk(({ bookId }) => toggleShelfBook.fire({ shelfId, bookId, on: true }))
+          bulk(({ bookId }) => toggleShelfBook.run({ shelfId, bookId, on: true }))
         }
       />
 

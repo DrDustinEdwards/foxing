@@ -11,19 +11,29 @@ import { forgetOpened, useOwnBook } from "@/lib/use-own-book";
 export default function OpenBook() {
   const router = useRouter();
   const ownBook = useOwnBook();
-  const [handed] = useState(openedBook);
+  const [handed, setHanded] = useState(openedBook);
+  const [added, setAdded] = useState(false);
 
   if (!handed) return <Redirect href="/library" />;
 
   const add = async () => {
-    if (!(await ownBook.addOpened())) return;
-    forgetOpened();
-    router.replace("/library");
+    if (!(await ownBook.addOpened(handed))) return;
+    forgetOpened(handed);
+    // Another book can be handed over while this one is on the screen: it is offered next.
+    const next = openedBook();
+    if (!next) return router.replace("/library");
+    setHanded(next);
+    setAdded(true);
   };
 
   return (
     <PickScreen title="Add this book">
-      <Line size={14}>Add the book you opened to your library? {UPLOAD_HINT}</Line>
+      <Line size={14}>
+        {added
+          ? "Added. Add the next book you opened, too?"
+          : "Add the book you opened to your library?"}{" "}
+        {UPLOAD_HINT}
+      </Line>
       <Button
         label={ownBook.pending ? "Uploading…" : "Add to my library"}
         disabled={ownBook.pending}

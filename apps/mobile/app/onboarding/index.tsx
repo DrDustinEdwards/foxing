@@ -48,9 +48,10 @@ export default function OnboardingScreen() {
   const handle = username.trim().toLowerCase();
   const status = useUsernameStatus(handle);
 
-  // One pass at the end, with the same writes every other screen makes: the profile first (a retry never meets
-  // "Already onboarded"), then the picked books, which wait in the queue like any shelf change, and the goal.
-  // Skipped steps are cleared, so only what is set is sent.
+  // One pass at the end, with the same writes every other screen makes: the profile first, then the picked books, which
+  // wait in the queue like any shelf change, and the goal. Skipped steps are cleared, so only what is set is sent. A
+  // retry of a profile saved without the answer arriving is refused "Already onboarded"; the write rereads the account
+  // either way, and the app moves on.
   async function finish(save: boolean) {
     const made = await onboard.run({
       username: handle,

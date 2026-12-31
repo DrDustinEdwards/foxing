@@ -72,7 +72,7 @@ const ICONS: Record<string, Icon> = {
 function sections(rows: W.NotificationItem[]) {
   const today = new Date().setHours(0, 0, 0, 0);
   const week = new Date(today);
-  week.setDate(week.getDate() - 6);
+  week.setDate(week.getDate() - 7);
   return [
     { title: "Today", data: rows.filter((n) => n.createdAt >= today) },
     {
