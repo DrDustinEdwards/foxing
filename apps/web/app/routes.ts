@@ -24,6 +24,7 @@ export default [
     route("own-books", "routes/own-books.tsx"),
     route("extension", "routes/extension.tsx"),
     route("foxing-reader", "routes/foxing-reader.tsx"),
+    route("connector", "routes/connector.tsx"),
     route("app-guide", "routes/app-guide.tsx"),
 
     route("books", "routes/books.tsx"),
@@ -86,6 +87,7 @@ export default [
     route("me", "routes/me.tsx"),
     route("settings", "routes/settings.tsx"),
     route("connect", "routes/connect.tsx"),
+    route("oauth/authorize", "routes/oauth-authorize.tsx"),
     route("library", "routes/library.tsx"),
     route("import", "routes/import.tsx"),
     route("shelves/:id", "routes/shelf-detail.tsx"),

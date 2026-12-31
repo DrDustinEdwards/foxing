@@ -23,6 +23,7 @@ export const TRACKED_PAGES = [
   "/app-guide",
   "/extension",
   "/foxing-reader",
+  "/connector",
   "/privacy",
   "/terms",
   "/support",

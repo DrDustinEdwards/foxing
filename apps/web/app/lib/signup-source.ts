@@ -4,7 +4,15 @@ import { privateRender } from "@dustinedwards/site-runtime/edge-cache";
 import { hostCookie, readCookie } from "@dustinedwards/site-runtime/headers";
 
 /** A new listing adds its line here before its links go out. */
-const SIGNUP_SOURCES = { "grok-bot": "Grok bot", "firefox-store": "Firefox Add-ons" } as const;
+const SIGNUP_SOURCES = {
+  "grok-bot": "Grok bot",
+  "firefox-store": "Firefox Add-ons",
+  claude: "Claude connector",
+  chatgpt: "ChatGPT connector",
+  grok: "Grok connector",
+  cursor: "Cursor connector",
+  "ai-app": "Another AI app",
+} as const;
 
 type SignupSource = keyof typeof SIGNUP_SOURCES;
 
@@ -35,6 +43,16 @@ export function rememberVia(request: Request, response: Response): Response {
 /** `path` naming the source. The emailed link is often opened in another browser, which holds no cookie, so it carries this. */
 export const withVia = (path: string, via: string | null) =>
   via ? `${path}&${new URLSearchParams({ [VIA]: via })}` : path;
+
+/** The app whose connection brought this person to sign in (routes/oauth-authorize.tsx), by the host it asks to be sent back to. */
+export function sourceOfApp(redirectUri: string): SignupSource {
+  const { hostname, protocol } = new URL(redirectUri);
+  const at = (host: string) => hostname === host || hostname.endsWith(`.${host}`);
+  if (at("claude.ai") || at("claude.com")) return "claude";
+  if (at("chatgpt.com") || at("openai.com")) return "chatgpt";
+  if (at("grok.com") || at("x.ai")) return "grok";
+  return at("cursor.com") || protocol === "cursor:" ? "cursor" : "ai-app";
+}
 
 /** The source of the account this request makes: this browser's, else the one its emailed link carries. */
 export function sourceAtSignup(request: Request): SignupSource | null {

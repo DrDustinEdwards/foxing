@@ -76,7 +76,7 @@ describe("connecting", () => {
     const { results } = await env.DB.prepare("SELECT * FROM connections").all();
     expect(JSON.stringify(results)).not.toContain(key.slice(4));
     expect((await exportAccount(db(), "ann")).connections).toEqual([
-      { app: "grok", createdAt: expect.any(Date), lastUsedAt: null },
+      { app: "grok", name: null, canWrite: true, createdAt: expect.any(Date), lastUsedAt: null },
     ]);
   });
 });
