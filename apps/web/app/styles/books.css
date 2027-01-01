@@ -59,17 +59,6 @@
       border-radius: var(--radius-l);
       background: var(--surface);
       padding: var(--space-5);
-      position: relative;
-      /* The tail tip fills the corner two or three boxes leave empty. */
-      &::after {
-        content: "";
-        position: absolute;
-        inset: auto var(--space-5) var(--space-5) auto;
-        inline-size: 9rem;
-        aspect-ratio: 188 / 126;
-        background: var(--sunken);
-        mask: url("/brand/tail-tip.svg") center / contain no-repeat;
-      }
       & > .cover-img {
         grid-row: 1 / span 2;
       }
