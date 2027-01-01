@@ -77,7 +77,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
-        text: "Award winners and celebrity club picks",
+        text: "Award winners and book club picks",
         pages: ["awards", "awards/:slug", "picks", "picks/:clubSlug"],
       },
       { text: "Suggestions from what you have read and liked", pages: ["find-next-book"] },

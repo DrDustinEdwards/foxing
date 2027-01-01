@@ -10,7 +10,7 @@ import { HELLO_EMAIL, LEGAL_EMAIL, PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/support";
 
-const UPDATED = "2026-12-27";
+const UPDATED = "2027-01-01";
 
 function Mail({ to }: { to: string }) {
   return (
@@ -27,9 +27,8 @@ const SECTIONS: LegalSection[] = [
     title: "Report a post, note, or person",
     body: (
       <p>
-        Use Report on the post, note, or profile, on the website or in the app. Block on a profile
-        hides everything that person writes. If you cannot sign in, email <Mail to={HELLO_EMAIL} />{" "}
-        with a link to what you saw.
+        Use Report on the post, note, or profile. Block on a profile hides everything that person
+        writes. If you cannot sign in, email <Mail to={HELLO_EMAIL} /> with a link to what you saw.
       </p>
     ),
   },

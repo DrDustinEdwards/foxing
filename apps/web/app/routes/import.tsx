@@ -2,6 +2,7 @@
 // book Foxing does not carry is kept on the shelves all the same. A reader in a book club may send the books they want to read on
 // to the club's want list.
 import { useApi } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -114,7 +115,7 @@ export default function ImportBooks({ loaderData }: Route.ComponentProps) {
               <>
                 <progress max={progress.total} value={progress.done} />
                 <p className="cap-text" data-face="ui">
-                  {progress.done} of {progress.total} books
+                  {progress.done} of {count(progress.total, "book")}
                 </p>
               </>
             ) : null}

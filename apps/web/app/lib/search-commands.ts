@@ -18,7 +18,7 @@ const RECENT_MAX = 6;
 const PUBLIC_LINKS = [
   { to: "/books", label: "Browse books" },
   { to: "/awards", label: "Award winners" },
-  { to: "/picks", label: "Celebrity picks" },
+  { to: "/picks", label: "Book club picks" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [

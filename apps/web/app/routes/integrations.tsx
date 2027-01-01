@@ -36,7 +36,7 @@ const INTEGRATIONS = [
     short: "Grok bot",
     name: "Foxing Reader for Grok",
     to: "/foxing-reader",
-    text: "A free Grok bot that plans a short reading a day for any book and answers your questions without spoilers.",
+    text: "A free Grok bot that plans a short reading a day for any book and answers your questions without spoilers. The Grok Bot app needs its own paid plan.",
   },
 ];
 

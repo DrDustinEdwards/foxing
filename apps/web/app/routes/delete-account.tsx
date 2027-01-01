@@ -9,7 +9,7 @@ import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/delete-account";
 
-const UPDATED = "2026-12-23";
+const UPDATED = "2027-01-01";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -22,7 +22,7 @@ const SECTIONS: LegalSection[] = [
           <Link to="/settings" className="link">
             Settings
           </Link>
-          , on this website or in the Foxing app.
+          .
         </li>
         <li>Choose Delete account and confirm.</li>
       </ol>
@@ -47,8 +47,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Deleting your account ends your Foxing Plus subscription at once. No further charge is made.
-        If you subscribed in the phone app, cancel in your Apple or Google account; Foxing cannot do
-        that for you.
+        If you subscribed through Apple or Google, cancel in that account; Foxing cannot do that for
+        you.
       </p>
     ),
   },
