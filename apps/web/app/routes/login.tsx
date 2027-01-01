@@ -1,6 +1,12 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { useSearchParams } from "react-router";
-import { AuthDivider, AuthLink, AuthShell, signInErrorMessage } from "~/components/auth-shell";
+import {
+  AuthDivider,
+  AuthLink,
+  AuthShell,
+  signInErrorMessage,
+  signInReason,
+} from "~/components/auth-shell";
 import { MagicLinkForm } from "~/components/email-sign-in";
 import { PasskeyButton, SocialButtons } from "~/components/sign-in-buttons";
 import type { Route } from "./+types/login";
@@ -24,7 +30,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     <AuthShell
       title="Sign in"
       terms
-      subtitle={next ? "Sign in to go on." : undefined}
+      subtitle={next ? `Sign in ${signInReason(next) ?? "to go on"}.` : undefined}
       footer={
         <>
           New to Foxing?{" "}

@@ -57,7 +57,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <h1 className="fx-head" data-size="poster">
             Just finish the <Wordmark tone="white" label="Foxing" fetchPriority="high" /> book.
           </h1>
-          <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
+          <p>
+            Classics, your own ebooks, and a book club that reads at your speed. Free to read, with
+            no account needed.
+          </p>
           <div className="cap-cluster" data-gap="3">
             <Button to="/books">Start reading</Button>
             <Button to="/import" variant="secondary">
@@ -117,7 +120,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             Friends write in the margins as they read. Each note stays shut until you finish its
             chapter, so the group chat is safe to open.
           </p>
-          <Button to="/reads">Start a book club</Button>
+          <Button to="/clubs/new">Start a book club</Button>
         </div>
       </section>
 

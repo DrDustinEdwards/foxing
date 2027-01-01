@@ -90,3 +90,14 @@ export function AuthDivider() {
     </div>
   );
 }
+
+/** What signing in is for, from the page the reader was on her way to: "to bring your list". */
+const REASONS: [string, string][] = [
+  ["/import", "to bring your list"],
+  ["/library", "to add your ebook"],
+  ["/join/", "to join"],
+  ["/clubs/new", "to start a club"],
+  ["/reads/new", "to start a read"],
+];
+export const signInReason = (next: string | null | undefined) =>
+  REASONS.find(([path]) => next?.startsWith(path))?.[1];
