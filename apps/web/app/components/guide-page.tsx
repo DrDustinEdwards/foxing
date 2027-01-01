@@ -1,4 +1,4 @@
-import { ButtonLink, Link } from "capsomer/react/link";
+import { ButtonLink } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
 import "~/styles/marketing.css";
