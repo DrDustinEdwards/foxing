@@ -3,7 +3,7 @@
   min-height: 100dvh;
   place-items: center;
   background-color: var(--ground);
-  padding: var(--space-8) var(--space-5-5);
+  padding: var(--space-8) var(--space-5);
 }
 .fx-auth-shell-box {
   width: 100%;

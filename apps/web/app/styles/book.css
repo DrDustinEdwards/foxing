@@ -1,13 +1,11 @@
 /* The book page alone: its dark header, its two columns, its notes and where to buy. */
 /* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
 .fx-book-hero {
-  margin-inline: var(--space-4);
+  /* Its edge is the header mark's: 16px on a phone, 24px from 48rem. */
+  margin-inline: max(var(--space-5), min(var(--space-6), (100vw - 48rem + 1px) * 999));
   margin-block-end: var(--space-8);
   border-radius: var(--radius-xl);
   padding-block: var(--space-8);
-  @media (min-width: 64rem) {
-    margin-inline: var(--space-6);
-  }
 
   /* Deep enough in every hue for white words and the fox button, in both themes. */
   :root &.fx-ink[style*="--fx-cover-hue"] {
