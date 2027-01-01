@@ -209,7 +209,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <div>
                   <strong>{p.title}</strong>
                   {p.excerpt ? (
-                    <span className="cap-clamp" data-lines="4">
+                    <span className="cap-clamp" data-lines="3">
                       {p.excerpt}
                     </span>
                   ) : null}
