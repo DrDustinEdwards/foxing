@@ -307,3 +307,7 @@ summary {
     display: none;
   }
 }
+/* A pager's end with nowhere to go keeps a whole edge, like its neighbor. */
+.cap-page[aria-disabled="true"] {
+  border-style: solid;
+}

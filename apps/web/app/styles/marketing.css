@@ -2,12 +2,11 @@
 .fx-home-hero {
   position: relative;
   overflow: hidden;
-  margin-inline: var(--space-4);
+  /* Its edge is the header mark's: 16px on a phone, 24px from 48rem. */
+  margin-inline: max(var(--space-5), min(var(--space-6), (100vw - 48rem + 1px) * 999));
   border-radius: var(--radius-xl);
   padding: var(--space-8) var(--space-5) 11rem;
-
   @media (min-width: 64rem) {
-    margin-inline: var(--space-6);
     padding: 7rem var(--space-9) 9rem;
   }
   & .fx-head[data-size="poster"] {
@@ -320,7 +319,7 @@
 /* The Journal's newest posts, side by side on a wide screen. */
 .fx-home-journal {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   @media (min-width: 48rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

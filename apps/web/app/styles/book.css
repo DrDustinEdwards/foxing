@@ -1,13 +1,11 @@
 /* The book page alone: its dark header, its two columns, its notes and where to buy. */
 /* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
 .fx-book-hero {
-  margin-inline: var(--space-4);
+  /* Its edge is the header mark's: 16px on a phone, 24px from 48rem. */
+  margin-inline: max(var(--space-5), min(var(--space-6), (100vw - 48rem + 1px) * 999));
   margin-block-end: var(--space-8);
   border-radius: var(--radius-xl);
   padding-block: var(--space-8);
-  @media (min-width: 64rem) {
-    margin-inline: var(--space-6);
-  }
 
   /* Deep enough in every hue for white words and the fox button, in both themes. */
   :root &.fx-ink[style*="--fx-cover-hue"] {
@@ -39,23 +37,25 @@
 }
 .fx-book-detail-grid {
   display: grid;
-  gap: var(--space-7-5);
+  /* One gap between boxes, across and down, at every width. */
+  gap: var(--space-5);
+  & > .cap-stack {
+    gap: var(--space-5);
+  }
+  /* A book with nothing to say of itself has no empty column, and gives its width to the side boxes. */
+  & > :empty {
+    display: none;
+  }
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-    /* One gap between boxes, across and down, and the last box of each column runs to the foot of the other. */
-    gap: var(--space-5);
+    /* The last box of each column runs to the foot of the other. */
     & > .cap-stack {
-      gap: var(--space-5);
       & > :last-child {
         flex: 1 0 auto;
       }
     }
-    /* A book with nothing to say of itself gives its whole width to the side boxes. */
     &:has(> .cap-stack:empty) {
       grid-template-columns: minmax(0, 1fr);
-      & > :empty {
-        display: none;
-      }
     }
   }
 }
@@ -75,6 +75,12 @@
   display: grid;
   gap: var(--space-5);
   align-items: end;
+  /* Below the wide layout the actions share their row in equal parts, or stack at one width. */
+  @media (max-width: 63.99rem) {
+    & .cap-cluster > .cap-btn {
+      flex: 1 1 11rem;
+    }
+  }
   @media (max-width: 39.99rem) {
     grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: var(--space-3) var(--space-4);

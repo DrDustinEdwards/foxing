@@ -48,7 +48,7 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
         />
         <PageHeader title={club.name} lede={club.description ?? club.curator ?? undefined} />
         {club.picks.length === 0 ? <EmptyState title="No picks yet" /> : null}
-        <ul className="fx-card-grid fx-pick-club-grid">
+        <ul className="fx-card-grid">
           {club.picks.map(({ book: b, ...p }) => {
             const line = [
               p.pickYear && monthText(p.pickYear, p.pickMonth, MONTH_ABBR),
