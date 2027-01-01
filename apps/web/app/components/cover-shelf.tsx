@@ -20,7 +20,7 @@ export type ShelfBook = {
 /**
  * The newest books of a list for its row, each once, named one by one: this is public page data, and a book's card holds more than
  * the row shows. A row shows six different books where the list has them: first one by each author that no row above has shown
- * (`shown`), then whatever is next, and a book with a cover before one without.
+ * (`shown`), then its other unseen books, and a seen one only to fill the row; a book with a cover comes before one without.
  */
 export function shelfBooks(books: ShelfBook[], shown = new Set<string>()): ShelfBook[] {
   const all = [...new Map(books.map((b) => [b.slug, b])).values()];
@@ -28,7 +28,8 @@ export function shelfBooks(books: ShelfBook[], shown = new Set<string>()): Shelf
   const fresh = all.filter(
     (b) => !shown.has(b.slug) && !authors.has(b.author) && authors.add(b.author),
   );
-  const ordered = [...new Set([...fresh, ...all])];
+  // A book a row above showed comes back only when the list has nothing else to fill the row.
+  const ordered = [...new Set([...fresh, ...all.filter((b) => !shown.has(b.slug)), ...all])];
   const row = [...ordered.filter((b) => b.coverUrl), ...ordered.filter((b) => !b.coverUrl)].slice(
     0,
     SHELF,
