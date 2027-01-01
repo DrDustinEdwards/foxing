@@ -276,10 +276,10 @@ describe("Covers: each size is made once", () => {
       httpMetadata: { contentType: "image/jpeg" },
     });
     // Three widths in all, so the whole catalog fits the free resize limit.
-    const offered = (["cover", "coverThumb"] as const).flatMap((use) =>
-      coverAttributes("https://covers.foxing.app/a.jpg", { use }).srcset?.match(/\d+w/g),
-    );
-    expect(new Set(offered)).toEqual(new Set(["130w", "260w", "480w"]));
+    const widths = (use: "cover" | "coverThumb") =>
+      coverAttributes("https://covers.foxing.app/a.jpg", { use }).srcset?.match(/\d+w/g);
+    expect(widths("coverThumb")).toEqual(["130w", "260w"]);
+    expect(widths("cover")).toEqual(["260w", "480w"]);
     const res = await fetchWorker("/media/covers/emma.jpg.webp?w=260");
     expect(res.status).toBe(200);
     const body = await res.text();
