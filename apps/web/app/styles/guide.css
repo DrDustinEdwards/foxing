@@ -65,20 +65,33 @@
     line-height: var(--line-box-5);
     color: var(--text);
   }
-  @media (min-width: 64rem) {
-    & > ul {
-      display: block;
-      max-inline-size: 72rem;
-      columns: 2 24rem;
-      column-gap: var(--space-9);
-      & > li {
-        break-inside: avoid;
-        margin-block-end: var(--space-4);
-      }
-    }
-  }
+}
+/* The tab's picture of the site: above its list on a phone, cut to its top; beside the list on a wide screen, whole. */
+.fx-tab-picture {
+  order: -1;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 15rem;
+  border-radius: var(--radius-l);
+  object-fit: cover;
+  object-position: top;
 }
 .fx-tab-panel:target,
 .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
   display: flex;
+}
+@media (min-width: 64rem) {
+  .fx-tab-panel:target,
+  .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    column-gap: var(--space-9);
+    align-items: start;
+  }
+  .fx-tab-picture {
+    order: 0;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    max-block-size: none;
+  }
 }

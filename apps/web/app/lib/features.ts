@@ -174,10 +174,13 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["meetings/:id"],
       },
       {
-        text: "Messages between adults who share a club or a read, off until you turn them on",
+        text: "Private messages with adults in your club or read, off until you turn them on",
         pages: ["messages", "messages/:id"],
       },
-      { text: "Reporting, a word filter, and a person checking anything doubtful", pages: [] },
+      {
+        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
+        pages: [],
+      },
     ],
   },
   {
