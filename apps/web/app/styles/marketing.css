@@ -5,7 +5,7 @@
   /* Its edge is the page's (styles/base.css). */
   margin-inline: var(--fx-edge);
   border-radius: var(--radius-xl);
-  padding: var(--space-8) var(--space-5) clamp(8rem, 28vw, 11rem);
+  padding: var(--space-8) var(--space-5) clamp(7rem, 26vw, 11rem);
   @media (min-width: 64rem) {
     padding: 6rem var(--space-9) 6.5rem;
   }
@@ -277,8 +277,8 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: var(--space-1) var(--space-5) var(--space-6);
-    margin-inline: calc(-1 * var(--space-5));
+    padding: 0 var(--space-5);
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) calc(-1 * var(--space-4));
   }
   .fx-guide-link {
     display: inline-flex;
