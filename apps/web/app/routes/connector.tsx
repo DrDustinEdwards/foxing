@@ -25,8 +25,8 @@ const NAV_ANCHORS = [
   { href: "#connect", label: "Connect" },
   { href: "#tell", label: "Tell it to check" },
   { href: "#say", label: "What to say" },
-  { href: "#spoilers", label: "Spoilers" },
-  { href: "#yours", label: "Your account" },
+  { href: "#spoilers", label: "Where you stopped" },
+  { href: "#yours", label: "You stay in charge" },
 ];
 
 export default function Connector() {
@@ -88,8 +88,6 @@ export default function Connector() {
         <FeatureList
           items={[
             "“I’m on page 212 of The Secret History.”",
-            "“I finished chapter 9 of Dracula.”",
-            "“I’m three hours into Dune.”",
             "“What should I read tonight?”",
             "“Who is Renfield again?”",
             "“Read me the next chapter of Frankenstein.”",
@@ -98,7 +96,6 @@ export default function Connector() {
             "“I finished it. Four and a half stars.”",
             "“Am I on track for my goal this year?”",
             "“When does my book club meet?”",
-            "“What should I read next?”",
           ]}
         />
         <Prose>
