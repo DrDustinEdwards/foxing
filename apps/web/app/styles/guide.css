@@ -241,6 +241,13 @@
   &[data-tint="4"] {
     --tint: #ccb8e8 38%;
   }
+  /* On the dark ground the butter and the lilac are held back to the depth of the other two. */
+  :root[data-theme="dark"] &[data-tint="2"] {
+    --tint: var(--fx-butter) 14%;
+  }
+  :root[data-theme="dark"] &[data-tint="4"] {
+    --tint: #ccb8e8 14%;
+  }
 }
 /* The tab's way in, a clear step under its boxes. */
 .fx-tab-panel > .fx-guide-end {
