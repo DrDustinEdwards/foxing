@@ -23,14 +23,14 @@ export type ShelfBook = {
  * (`shown`), then its other unseen books, and a seen one only to fill the row; a book with a cover comes before one without.
  */
 export function shelfBooks(books: ShelfBook[], shown = new Set<string>()): ShelfBook[] {
-  const all = [...new Map(books.map((b) => [b.slug, b])).values()];
+  const each = [...new Map(books.map((b) => [b.slug, b])).values()];
+  const all = [...each.filter((b) => b.coverUrl), ...each.filter((b) => !b.coverUrl)];
   const authors = new Set<string>();
   const fresh = all.filter(
     (b) => !shown.has(b.slug) && !authors.has(b.author) && authors.add(b.author),
   );
   // A book a row above showed comes back only when the list has nothing else to fill the row.
-  const ordered = [...new Set([...fresh, ...all.filter((b) => !shown.has(b.slug)), ...all])];
-  const row = [...ordered.filter((b) => b.coverUrl), ...ordered.filter((b) => !b.coverUrl)].slice(
+  const row = [...new Set([...fresh, ...all.filter((b) => !shown.has(b.slug)), ...all])].slice(
     0,
     SHELF,
   );
