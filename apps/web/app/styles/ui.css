@@ -60,15 +60,16 @@ a:hover > .fx-entity {
 .cap-error-page:has(> .fx-error-hero) {
   display: grid;
   gap: var(--space-6);
-  max-inline-size: 60rem;
+  /* On the page's own edge, as every page is (styles/base.css). */
+  max-inline-size: 90rem;
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--fx-pad);
   & .cap-error-page-body {
     display: grid;
     gap: var(--space-4);
     justify-items: start;
     max-inline-size: none;
-    padding-inline: var(--space-6);
+    padding-inline: 0;
   }
   & .cap-empty-content {
     display: flex;

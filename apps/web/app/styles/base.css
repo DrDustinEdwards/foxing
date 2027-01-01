@@ -115,7 +115,8 @@
 }
 .fx-page-title,
 .fx-title-1,
-.fx-journal-post-title {
+.fx-journal-post-title,
+.cap-legal .cap-legal-title {
   font-size: clamp(2.75rem, 2rem + 3.5vw, 5.5rem);
 }
 .fx-head[data-size="block"] {
@@ -208,6 +209,20 @@ a.fx-row:hover {
 }
 .measure-prose {
   max-inline-size: 65ch;
+}
+/* A text page stands on the page's own edge like every other page: its lines keep the reading measure, and its title has the
+   whole width, so a long one stays on one line. */
+.fx-wrap.measure-prose {
+  max-inline-size: 90rem;
+  & > :not(.fx-page-head, .cap-legal),
+  & > .cap-legal > :not(.cap-legal-head) {
+    max-inline-size: 65ch;
+  }
+  /* Capsomer centers a legal document in its own column; here it is a page like the others. */
+  & > .cap-legal {
+    max-inline-size: none;
+    margin-inline: 0;
+  }
 }
 .center {
   margin-inline: auto;
