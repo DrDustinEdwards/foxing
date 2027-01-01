@@ -13,6 +13,7 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
 import type { Route } from "./+types/marketing";
 import "~/styles/marketing.css";
+import "~/styles/home.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
