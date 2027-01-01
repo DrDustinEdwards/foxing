@@ -337,10 +337,6 @@
     line-height: var(--leading-snug);
   }
   & span {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
     font-size: 0.9375rem;
     color: var(--muted);
   }
