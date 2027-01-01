@@ -40,7 +40,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Definitions for any word you select, no account needed", pages: [] },
       {
-        text: "Your own DRM-free ebooks, EPUB or Kindle, several at once, private to you and yours to download",
+        text: "Your own DRM-free EPUB and Kindle books, private to you and yours to download",
         pages: ["own-books"],
       },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
@@ -75,7 +75,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["search"],
       },
       {
-        text: "Search finds books Foxing does not carry too, with their covers, and one tap puts one on your shelf",
+        text: "Search also finds books Foxing does not carry, covers included, and one tap shelves them",
         pages: ["search"],
       },
       {

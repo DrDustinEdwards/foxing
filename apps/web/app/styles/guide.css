@@ -66,12 +66,13 @@
     color: var(--text);
   }
 }
-/* The tab's picture of the site, every one in the same white mount: above its list on a phone, beside it on a wide screen. */
+/* The tab's picture of the site, each screen straight on the same mount (one tone in both themes: the pictures are of
+   the light site): above its list on a phone, beside it on a wide screen. */
 .fx-tab-picture {
   order: -1;
   padding: var(--space-3);
   border-radius: var(--radius-l);
-  background: var(--surface);
+  background: #e4e4e0;
   & img {
     display: block;
     inline-size: 100%;
@@ -116,9 +117,5 @@
     grid-column: 2;
     grid-row: 1 / span 4;
     padding: var(--space-5);
-  }
-  /* The buttons under the tabs stand at one height whichever tab is open. */
-  .fx-tab-panel {
-    min-block-size: 33rem;
   }
 }

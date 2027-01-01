@@ -26,7 +26,8 @@ const PLUS = {
 const PICTURES: Record<string, string> = {
   read: "The reader open on the first chapter of Pride and Prejudice, with three minutes left in the chapter.",
   find: "A shelf of books to finish in a weekend, each with how long it takes to read.",
-  track: "Reading activity for a year, week by week, with a six day streak.",
+  track:
+    "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, and 412 highlights.",
   together:
     "A passage from Persuasion with a friend's note beside it, and bars for each chapter showing eight of twenty-four read.",
   account:
