@@ -92,6 +92,7 @@ export default function Connector() {
             "“Who is Renfield again?”",
             "“Read me the next chapter of Frankenstein.”",
             "“What did I write about grief?”",
+            "“Add Middlemarch to my list.”",
             "“I finished it. Four and a half stars.”",
             "“Am I on track for my goal this year?”",
             "“When does my book club meet?”",
