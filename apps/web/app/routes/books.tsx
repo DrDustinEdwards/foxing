@@ -2,7 +2,8 @@ import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { parsePage } from "capsomer/behavior/pagination";
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
-import { catalogRepo, type Db, views } from "@foxing/core";
+import { catalogRepo, type Db, listChapters, toBookChapter, views } from "@foxing/core";
+import { minutesFrom } from "~/lib/tonight";
 import { Discover, type ShortBook } from "~/components/discover";
 import { Link } from "capsomer/react/link";
 import { Pager } from "~/components/pager";
@@ -80,15 +81,24 @@ async function discoverRows(db: Db) {
 async function shortBooks(db: Db): Promise<ShortBook[]> {
   const rows = await catalogRepo.listShortBooks(db, Math.floor(Date.now() / 86_400_000), 6);
   // Named one by one: this is public page data, and a book's row holds more than the page shows.
-  return rows.map((b) => ({
-    slug: b.slug,
-    title: b.title,
-    author: b.author,
-    coverUrl: b.coverUrl,
-    publicationYear: b.publicationYear,
-    yearLabel: b.yearLabel,
-    minutes: Math.max(1, Math.round((b.wordCount ?? 0) / WORDS_PER_MINUTE)),
-  }));
+  return Promise.all(
+    rows.map(async (b) => {
+      // The time the book's own page gives: its body chapters' minutes, else its word count.
+      const chapters = (await listChapters(db, b.id)).filter((c) => c.isBody).map(toBookChapter);
+      return {
+        slug: b.slug,
+        title: b.title,
+        author: b.author,
+        coverUrl: b.coverUrl,
+        publicationYear: b.publicationYear,
+        yearLabel: b.yearLabel,
+        minutes: Math.max(
+          1,
+          minutesFrom(chapters, 0) ?? Math.round((b.wordCount ?? 0) / WORDS_PER_MINUTE),
+        ),
+      };
+    }),
+  );
 }
 
 export const headers = () => publicPageHeaders({ freshSeconds: 1800, staleSeconds: 86400 });

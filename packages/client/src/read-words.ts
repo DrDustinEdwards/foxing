@@ -14,8 +14,8 @@ export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string 
 
 /** A printed page, for a page count or a pace in pages. */
 export const WORDS_PER_PAGE = 250;
-/** A usual reader's pace, for a reading time where theirs is not known. */
-export const WORDS_PER_MINUTE = 250;
+/** A usual reader's pace, for a reading time where theirs is not known: the pace the chapter minutes are counted at. */
+export const WORDS_PER_MINUTE = 238;
 
 /** "11 minutes", "about 4 hours": past an hour and a half a count of minutes says little. */
 export const readingTime = (minutes: number) =>
