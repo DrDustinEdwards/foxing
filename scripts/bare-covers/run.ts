@@ -23,7 +23,7 @@ const FORMATS = ["avif", "webp"] as const;
 type Work = { slug: string; epub_url: string; cover_url: string | null };
 type Made = { slug: string; hue: number | null };
 
-const readJson = <T>(name: string): T => JSON.parse(readFileSync(resolve(OUT, name), "utf-8")) as T;
+const report = <T>(name: string): T => JSON.parse(readFileSync(resolve(OUT, name), "utf-8")) as T;
 function writeOut(name: string, body: string | Buffer) {
   const path = resolve(OUT, name);
   mkdirSync(dirname(path), { recursive: true });
@@ -111,8 +111,8 @@ function list() {
 }
 
 async function make() {
-  const work = readJson<Work[]>("work.json");
-  const made: Made[] = existsSync(resolve(OUT, "made.json")) ? readJson<Made[]>("made.json") : [];
+  const work = report<Work[]>("work.json");
+  const made: Made[] = existsSync(resolve(OUT, "made.json")) ? report<Made[]>("made.json") : [];
   const done = new Set(made.map((m) => m.slug));
   const missing: string[] = [];
   for (const book of work) {
@@ -150,7 +150,7 @@ async function make() {
 
 /** One bulk put a content type: the covers, then each format's sizes under the key the image route keeps them at. */
 function upload() {
-  const made = readJson<Made[]>("made.json");
+  const made = report<Made[]>("made.json");
   const put = (
     bucket: string,
     type: string,
@@ -194,8 +194,8 @@ function upload() {
 }
 
 function sql() {
-  const old = new Map(readJson<Work[]>("work.json").map((book) => [book.slug, book.cover_url]));
-  const made = readJson<Made[]>("made.json");
+  const old = new Map(report<Work[]>("work.json").map((book) => [book.slug, book.cover_url]));
+  const made = report<Made[]>("made.json");
   const quote = (value: string | null) =>
     value === null ? "NULL" : `'${value.replaceAll("'", "''")}'`;
   writeOut(
