@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { URL } from "node:url";
 
 import { GENRES as API_GENRES } from "../../packages/types/src/catalog.ts";
 import { GENRES } from "../src/tools-catalog.ts";
