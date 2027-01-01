@@ -47,7 +47,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
       {
-        text: "Your own DRM-free EPUB and Kindle books stay private and yours to download",
+        text: "DRM-free EPUB and Kindle books you add stay private and yours to download",
         group: "Your own books",
         pages: ["own-books"],
       },

@@ -136,8 +136,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
     gap: var(--space-5);
   }
-  /* A board with no holes: the first groups at the left, the picture and the rest at the right, and each side's boxes
-     sharing what is left so both reach the foot of the row. A tab's only group is as tall as its lines. */
+  /* A board with no holes: the first groups at the left, the picture and the rest at the right, and the last box of the
+     shorter side reaching the foot of the row. A tab's only group is as tall as its lines. */
   .fx-tab-side {
     display: flex;
     flex-direction: column;
@@ -147,8 +147,8 @@
     order: 0;
     padding: var(--space-5);
   }
-  .fx-tab-side:has(+ .fx-tab-side > .fx-tab-group) > .fx-tab-group,
-  .fx-tab-side > .fx-tab-picture ~ .fx-tab-group {
+  .fx-tab-side:has(+ .fx-tab-side > .fx-tab-group) > .fx-tab-group:last-child,
+  .fx-tab-side > .fx-tab-picture ~ .fx-tab-group:last-child {
     flex: 1 0 auto;
   }
   .fx-tab-panel > .fx-guide-text-2 {
