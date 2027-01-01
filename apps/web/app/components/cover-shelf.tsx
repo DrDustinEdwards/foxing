@@ -17,14 +17,44 @@ export type ShelfBook = {
   year?: number | null;
 };
 
-/** The newest books of a list, each once, named one by one: this is public page data, and a book's card holds more than the row shows. */
-export const shelfBooks = (books: ShelfBook[]): ShelfBook[] =>
-  [...new Map(books.map((b) => [b.slug, b])).values()]
-    .slice(0, SHELF)
-    .map(({ slug, title, author, coverUrl, year }) => ({ slug, title, author, coverUrl, year }));
+/**
+ * The newest books of a list for its row, each once, named one by one: this is public page data, and a book's card holds more than
+ * the row shows. A row shows six different books where the list has them: first one by each author that no row above has shown
+ * (`shown`), then whatever is next.
+ */
+export function shelfBooks(books: ShelfBook[], shown = new Set<string>()): ShelfBook[] {
+  const all = [...new Map(books.map((b) => [b.slug, b])).values()];
+  const authors = new Set<string>();
+  const fresh = all.filter(
+    (b) => !shown.has(b.slug) && !authors.has(b.author) && authors.add(b.author),
+  );
+  const row = [...new Set([...fresh, ...all])].slice(0, SHELF);
+  for (const b of row) shown.add(b.slug);
+  return row.map(({ slug, title, author, coverUrl, year }) => ({
+    slug,
+    title,
+    author,
+    coverUrl,
+    year,
+  }));
+}
+
+/** The way down a long page of shelves: each shelf's name, a tap away. */
+export function ShelfNav({ shelves }: { shelves: { slug: string; name: string }[] }) {
+  return (
+    <nav aria-label="On this page" className="cap-cluster fx-discover-ways" data-gap="3">
+      {shelves.map((s) => (
+        <a key={s.slug} href={`#${s.slug}`} className="cap-chip">
+          {s.name}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 /** A named row of covers with the way to the whole list: a prize's winners, a club's picks. */
 export function CoverShelf({
+  id,
   to,
   name,
   note,
@@ -32,6 +62,7 @@ export function CoverShelf({
   books,
   first,
 }: {
+  id: string;
   to: string;
   name: string;
   note: ReactNode;
@@ -42,7 +73,7 @@ export function CoverShelf({
 }) {
   const boxes = books.length <= 3;
   return (
-    <section className="cap-stack" data-gap="4">
+    <section id={id} className="cap-stack fx-shelf" data-gap="4">
       <div className="cap-spread fx-shelf-head" data-align="end">
         <div>
           <h2 className="fx-head" data-size="block">

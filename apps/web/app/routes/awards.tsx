@@ -1,6 +1,6 @@
 import { catalogRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
-import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
+import { CoverShelf, ShelfNav, shelfBooks } from "~/components/cover-shelf";
 import { Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -13,12 +13,15 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
   const awards = await catalogRepo.listAwards(db);
   // Each prize shows its newest winners as a row of covers; the prize's own page lists them all.
-  const shelves = await Promise.all(
-    awards.map(async (a) => {
-      const entries = (await catalogRepo.getAwardBySlug(db, a.slug))?.entries ?? [];
-      return { ...a, books: shelfBooks(entries.map((e) => ({ ...e.book, year: e.year }))) };
-    }),
-  );
+  const lists = await Promise.all(awards.map((a) => catalogRepo.getAwardBySlug(db, a.slug)));
+  const shown = new Set<string>();
+  const shelves = awards.map((a, i) => ({
+    ...a,
+    books: shelfBooks(
+      (lists[i]?.entries ?? []).map((e) => ({ ...e.book, year: e.year })),
+      shown,
+    ),
+  }));
   return { awards: shelves };
 }
 
@@ -50,10 +53,12 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Award winners" />
+        <ShelfNav shelves={awards} />
         <div className="cap-stack" data-gap="8">
           {awards.map((a, row) => (
             <CoverShelf
               key={a.slug}
+              id={a.slug}
               to={`/awards/${a.slug}`}
               name={a.name}
               note={awardBooks(a.count, a.scope)}

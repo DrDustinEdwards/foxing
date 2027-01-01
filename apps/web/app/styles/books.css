@@ -23,6 +23,14 @@
   }
 }
 
+/* A page of shelves: its jump row stands clear of the first shelf, and a jump lands below the header. */
+nav.fx-discover-ways:has(+ div > .fx-shelf) {
+  margin-block-end: var(--space-8);
+}
+.fx-shelf {
+  scroll-margin-block-start: var(--space-10);
+}
+
 /* Discover's rows. */
 .fx-discover-reads {
   display: grid;
@@ -52,6 +60,13 @@
   }
   & strong {
     min-block-size: 2lh;
+  }
+  /* A title in a row of covers takes two lines, no more and no less, so every author in the row sits at one height. */
+  &:not([data-boxes]) strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   /* The author stands at the foot of the card, so a long title moves no author out of line. */
   & .fx-small-dim {

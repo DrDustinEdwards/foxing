@@ -1,7 +1,8 @@
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
 import "~/styles/marketing.css";
+import "~/styles/guide.css";
 
 /** The frame of the guide pages: the title, a line or two under it, links to the sections, and the way in at the end. */
 export function GuidePage({
@@ -78,15 +79,13 @@ export function FeatureList({ items }: { items: string[] }) {
 
 export function GuideFooter() {
   return (
-    <p className="fx-ui-muted">
-      <Link to="/signup" className="link">
-        Create an account
-      </Link>{" "}
-      or{" "}
-      <Link to="/books" className="link">
-        browse the library
-      </Link>
-      .
-    </p>
+    <div className="cap-cluster" data-gap="3">
+      <ButtonLink to="/books" variant="primary" size="lg">
+        Browse the books
+      </ButtonLink>
+      <ButtonLink to="/signup" size="lg">
+        Join free
+      </ButtonLink>
+    </div>
   );
 }
