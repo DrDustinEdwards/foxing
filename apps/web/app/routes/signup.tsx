@@ -1,6 +1,6 @@
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
-import { AuthDivider, AuthLink, AuthShell } from "~/components/auth-shell";
+import { AuthDivider, AuthLink, AuthShell, signInReason } from "~/components/auth-shell";
 import { MagicLinkForm } from "~/components/email-sign-in";
 import { SocialButtons } from "~/components/sign-in-buttons";
 import type { Route } from "./+types/signup";
@@ -20,6 +20,7 @@ export default function Signup({ loaderData }: Route.ComponentProps) {
   return (
     <AuthShell
       title="Create your account"
+      subtitle={`Create a free account ${signInReason(next) ?? "to keep your place"}.`}
       terms
       footer={
         <>

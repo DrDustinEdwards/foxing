@@ -1,7 +1,7 @@
 import { catalogRepo, views } from "@foxing/core";
 import { redirect } from "react-router";
 import { Link } from "capsomer/react/link";
-import { CoverImage } from "~/components/cover-image";
+import { CoverImage, CoverPicture } from "~/components/cover-image";
 import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
 import { TailBookmark } from "~/components/tail";
@@ -22,7 +22,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     views.home(db),
     catalogRepo.listPublishedPosts(db, { pageSize: 3 }),
   ]);
-  return { ...home, posts: journal.posts };
+  // A story wears the painting on the book it is about, as it does in the Journal.
+  const about = await catalogRepo.postBooks(
+    db,
+    journal.posts.map((p) => p.slug),
+  );
+  return { ...home, posts: journal.posts, about: Object.fromEntries(about) };
 }
 
 export const headers = listingPageHeaders;
@@ -44,7 +49,7 @@ export function meta({ location }: Route.MetaArgs) {
 const EVENING = { chapters: 24, read: 8 };
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { pick, books, posts, total } = loaderData;
+  const { pick, books, posts, about, total } = loaderData;
   const covers = [...(pick ? [pick.book] : []), ...books.filter((b) => b.slug !== pick?.book.slug)];
   const tonight = covers[0];
   // The catalog's size to the hundred below, so the line stays true as books are added.
@@ -57,7 +62,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <h1 className="fx-head" data-size="poster">
             Just finish the <Wordmark tone="white" label="Foxing" fetchPriority="high" /> book.
           </h1>
-          <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
+          <p>
+            Classics, your own ebooks, and a book club that reads at your speed. Free to read, with
+            no account needed.
+          </p>
           <div className="cap-cluster" data-gap="3">
             <Button to="/books">Start reading</Button>
             <Button to="/import" variant="secondary">
@@ -117,7 +125,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             Friends write in the margins as they read. Each note stays shut until you finish its
             chapter, so the group chat is safe to open.
           </p>
-          <Button to="/reads">Start a book club</Button>
+          <Button to="/clubs/new">Start a book club</Button>
         </div>
       </section>
 
@@ -190,8 +198,22 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div className="fx-home-journal">
             {posts.map((p) => (
               <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-block">
-                <strong>{p.title}</strong>
-                {p.excerpt ? <span>{p.excerpt}</span> : null}
+                {about[p.slug] ? (
+                  <CoverPicture
+                    src={about[p.slug].coverUrl}
+                    alt=""
+                    use="coverThumb"
+                    sizes="5.5rem"
+                  />
+                ) : null}
+                <div>
+                  <strong>{p.title}</strong>
+                  {p.excerpt ? (
+                    <span className="cap-clamp" data-lines="3">
+                      {p.excerpt}
+                    </span>
+                  ) : null}
+                </div>
               </Link>
             ))}
           </div>

@@ -60,15 +60,16 @@ a:hover > .fx-entity {
 .cap-error-page:has(> .fx-error-hero) {
   display: grid;
   gap: var(--space-6);
-  max-inline-size: 60rem;
+  /* On the page's own edge, as every page is (styles/base.css). */
+  max-inline-size: 90rem;
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--fx-pad);
   & .cap-error-page-body {
     display: grid;
     gap: var(--space-4);
     justify-items: start;
     max-inline-size: none;
-    padding-inline: var(--space-6);
+    padding-inline: 0;
   }
   & .cap-empty-content {
     display: flex;
@@ -307,7 +308,47 @@ summary {
     display: none;
   }
 }
-/* A pager's end with nowhere to go keeps a whole edge, like its neighbor. */
+/* A pager's end with nowhere to go is quiet beside its neighbor and does not answer the pointer. */
 .cap-page[aria-disabled="true"] {
   border-style: solid;
+  border-color: var(--line);
+  background: none;
+  color: var(--dim);
+  cursor: default;
+}
+
+/* Pricing, side by side: both lists start on one line. */
+@media (min-width: 48rem) {
+  .fx-plans .fx-plan-price {
+    min-block-size: calc(1lh + 1.125rem);
+  }
+}
+/* A shelf's head on a phone: the name and count take the room, "See all" sits level with their middle at a finger's height. */
+@media (max-width: 39.99rem) {
+  .cap-spread.fx-shelf-head {
+    align-items: center;
+    & > div {
+      flex: 1;
+      min-inline-size: 0;
+    }
+    & p {
+      margin-block-start: var(--space-1);
+    }
+    & > .cap-btn {
+      min-block-size: 2.75rem;
+    }
+  }
+}
+/* A book page's author, genre and prize links: 24px targets, the lines where they were. */
+.fx-book-detail-by a {
+  padding-block: 2px;
+}
+.fx-book-detail-genres {
+  line-height: 1.8;
+  & a {
+    padding-block: 3px;
+  }
+}
+li.cap-text[data-face="ui"] > a.link:first-child {
+  padding-block: 4px;
 }

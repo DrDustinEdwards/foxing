@@ -36,7 +36,7 @@ export default function Guide() {
         <FeatureList
           items={[
             "Literary award winners, organized by award",
-            "Celebrity picks, organized by club",
+            "Book club picks, organized by club",
             "A command palette (Ctrl+K or Cmd+K) for jumping anywhere fast",
           ]}
         />
@@ -72,7 +72,7 @@ export default function Guide() {
         <Prose>
           foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads one
           book after another, and every member gets a seat in the book it is reading. Clubs are
-          separate from the celebrity picks at foxing.app/picks. A club can be listed or link only.
+          separate from the book club picks at foxing.app/picks. A club can be listed or link only.
         </Prose>
       </Section>
 

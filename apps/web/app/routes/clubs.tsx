@@ -7,7 +7,7 @@ import { ButtonLink, Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, FormError } from "~/components/ui";
+import { Container, EmptyState, FormError, PageHeader } from "~/components/ui";
 import { clubPageHeaders } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { data } from "react-router";
@@ -81,9 +81,6 @@ function ClubRow({ club, position }: { club: BookClubCard; position?: number }) 
             Run by {personName(club.leader)} · {count(club.memberCount, "member")}
           </p>
         </div>
-        <span className="fx-club-go" aria-hidden="true">
-          &rsaquo;
-        </span>
       </div>
     </Link>
   );
@@ -98,15 +95,17 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="8">
-        <div className="cap-spread" data-gap="5" data-align="center">
-          <h1 className="fx-head" data-size="poster">
-            Book clubs
-          </h1>
-          <div className="cap-cluster fx-clubs-top" data-gap="3">
-            <ButtonLink to="/reads">Find a read</ButtonLink>
-            <ButtonLink to="/clubs/new">Start a club</ButtonLink>
-          </div>
-        </div>
+        <PageHeader
+          title="Book clubs"
+          actions={
+            <div className="cap-cluster fx-clubs-top" data-gap="3">
+              <ButtonLink to="/reads">Find a read</ButtonLink>
+              <ButtonLink to="/clubs/new" variant="primary">
+                Start a club
+              </ButtonLink>
+            </div>
+          }
+        />
 
         {signedIn ? (
           <section className="cap-stack" data-gap="5">
@@ -157,15 +156,6 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             )}
           </section>
         ) : null}
-
-        <section className="fx-block fx-fox fx-club-start">
-          <h2 className="fx-head" data-size="block">
-            Start a club with your friends
-          </h2>
-          <ButtonLink to="/clubs/new" variant="primary">
-            Start a club
-          </ButtonLink>
-        </section>
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">

@@ -14,7 +14,7 @@ test.describe("onboarding (an account of its own)", () => {
     d1(`DELETE FROM user WHERE email = '${email}';`);
   });
 
-  test("signs in, walks the two-step flow through visible UI, and lands on the book with reading set", async ({
+  test("signs in, walks the two-step flow through visible UI, and lands in the book with reading set", async ({
     page,
     baseURL,
   }) => {
@@ -37,9 +37,12 @@ test.describe("onboarding (an account of its own)", () => {
     await expect(startButtons.first()).toBeVisible();
     await startButtons.first().click();
 
-    // Lands on the book's page.
-    await expect(page).toHaveURL(/\/books\/[a-z0-9-]+$/);
+    // "Start reading" opens the book in the reader.
+    await expect(page).toHaveURL(/\/read\/[a-z0-9-]+$/);
     await expect(page.getByRole("alert")).toHaveCount(0);
+
+    // The book's own page shows what was saved.
+    await page.goto(new URL(page.url()).pathname.replace("/read/", "/books/"));
 
     // The status control is SSR'd from the real D1 row: "Reading" here proves the
     // write actually persisted, not just optimistic client state.

@@ -90,7 +90,8 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
     setSavingId(book.id);
     const done = await setStatus.run({ bookId: book.id, status: "reading", book });
     setSavingId(null);
-    if (done) void navigate(`/books/${book.slug}`);
+    // A book Foxing holds opens in the reader; any other goes to its page.
+    if (done) void navigate(book.readable ? `/read/${book.slug}` : `/books/${book.slug}`);
   }
 
   if (step === 1) {
@@ -209,7 +210,11 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
                 data-size="sm"
                 data-block
               >
-                {savingId === book.id ? "Adding..." : "Start reading"}
+                {savingId === book.id
+                  ? "Adding..."
+                  : book.readable
+                    ? "Start reading"
+                    : "I’m reading this"}
               </button>
             </li>
           ))}

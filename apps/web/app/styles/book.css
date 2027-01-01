@@ -75,6 +75,10 @@
   display: grid;
   gap: var(--space-5);
   align-items: end;
+  /* Beside a tall cover the words stand at its middle, so the field has no empty top. */
+  @media (min-width: 64rem) {
+    align-items: center;
+  }
   /* Below the wide layout the actions share their row in equal parts, or stack at one width. */
   @media (max-width: 63.99rem) {
     & .cap-cluster > .cap-btn {

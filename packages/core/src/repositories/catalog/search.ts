@@ -99,9 +99,20 @@ function strictHits(q: string, typing = false): Hits {
   return sql`SELECT book_id, length(title) AS score FROM books_search WHERE ${sql.join(words, sql` AND `)}`;
 }
 
+/** The book titled as the query says goes first, whatever else mentions the words: case and a leading article aside. */
+function titled(rawQuery: string): SQL {
+  const bare = rawQuery
+    .slice(0, QUERY_MAX)
+    .trim()
+    .toLowerCase()
+    .replace(/^(the|a|an)\s+/, "");
+  return sql`lower(b.title) IN (${bare}, ${`the ${bare}`}, ${`a ${bare}`}, ${`an ${bare}`})`;
+}
+
 async function runMatch(
   db: Db,
   hits: Hits,
+  first: SQL,
   { page, shared, ...filters }: SearchFilters & { page?: number; shared?: boolean },
   pageSize: number,
 ) {
@@ -115,7 +126,7 @@ async function runMatch(
   const [{ n }] = await db.all<{ n: number }>(sql`SELECT COUNT(*) AS n ${matched}`);
   const at = pageEnvelope(page ?? 1, pageSize, n);
   const rows = await db.all<{ id: string }>(
-    sql`SELECT b.id ${matched} ORDER BY h.score, b.title LIMIT ${at.perPage} OFFSET ${at.offset}`,
+    sql`SELECT b.id ${matched} ORDER BY ${first} DESC, h.score, b.title LIMIT ${at.perPage} OFFSET ${at.offset}`,
   );
   const books = await getBooksByIds(
     db,
@@ -145,11 +156,12 @@ export async function searchCatalog(
   const hits = isbn
     ? sql`SELECT id AS book_id, 0 AS score FROM books WHERE isbn13 = ${isbn.isbn13} OR isbn = ${isbn.isbn}`
     : strictHits(q);
-  const strict = await runMatch(db, hits, opts, pageSize);
+  const first = titled(rawQuery);
+  const strict = await runMatch(db, hits, first, opts, pageSize);
   const loose = strict.total === 0 && !isbn ? fuzzyExpr(q) : null;
   if (!loose) return { ...strict, fuzzy: false };
   const few = Math.min(pageSize, CLOSEST);
-  const { books } = await runMatch(db, byTrigram(loose), { ...opts, page: 1 }, few);
+  const { books } = await runMatch(db, byTrigram(loose), first, { ...opts, page: 1 }, few);
   const total = books.length;
   return { books, total, fuzzy: total > 0, page: 1, pageSize: few, pageCount: 1 };
 }
@@ -183,5 +195,6 @@ export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promis
 
 export async function suggest(db: Db, rawQuery: string, limit = 8): Promise<BookCard[]> {
   const q = sanitize(rawQuery);
-  return q ? (await runMatch(db, strictHits(q, true), { shared: true }, limit)).books : [];
+  if (!q) return [];
+  return (await runMatch(db, strictHits(q, true), titled(rawQuery), { shared: true }, limit)).books;
 }

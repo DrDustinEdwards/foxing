@@ -5,12 +5,13 @@
   /* Its edge is the page's (styles/base.css). */
   margin-inline: var(--fx-edge);
   border-radius: var(--radius-xl);
-  padding: var(--space-8) var(--space-5) 11rem;
+  padding: var(--space-8) var(--space-5) clamp(7rem, 26vw, 11rem);
   @media (min-width: 64rem) {
-    padding: 7rem var(--space-9) 9rem;
+    padding: 6rem var(--space-9) 6.5rem;
   }
+  /* The slogan is the field's picture: on a wide screen it runs most of the way across. */
   & .fx-head[data-size="poster"] {
-    font-size: clamp(3rem, 1.4rem + 6vw, 6rem);
+    font-size: clamp(3rem, 1rem + 8.2vw, 10.5rem);
     line-height: 0.98;
     letter-spacing: -0.035em;
     color: #ffffff;
@@ -53,7 +54,7 @@
   flex-direction: column;
   gap: var(--space-6);
   align-items: flex-start;
-  max-inline-size: 40rem;
+  max-inline-size: 62rem;
 
   & > p {
     max-inline-size: 29rem;
@@ -270,6 +271,36 @@
     text-decoration-line: underline;
   }
 }
+/* On a phone the section links are one line to swipe, so none is left on a line of its own. */
+@media (max-width: 39.99rem) {
+  .fx-guide-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 var(--space-5);
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) calc(-1 * var(--space-4));
+  }
+  .fx-guide-link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+  /* The comparison's answers fill each row, Foxing's across the top, on the page's own edges. */
+  .cap-table-wrap[data-reflow] {
+    border: 0;
+    background: none;
+
+    & > .cap-table > tbody > tr {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding-inline: 0;
+
+      & > td:first-of-type {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
 /* The Journal's newest posts, side by side on a wide screen. */
 .fx-home-journal {
   display: grid;
@@ -278,9 +309,27 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   & > a {
+    flex-direction: row;
+    align-items: start;
+    gap: var(--space-5);
     text-decoration: none;
     &:hover {
       background: var(--fx-hover);
+    }
+    & > picture {
+      flex: none;
+      inline-size: 5.5rem;
+      & > img {
+        display: block;
+        aspect-ratio: 2 / 3;
+        inline-size: 100%;
+        border-radius: var(--radius-s);
+        object-fit: cover;
+      }
+    }
+    & > div {
+      display: grid;
+      gap: var(--space-2);
     }
   }
   & strong {

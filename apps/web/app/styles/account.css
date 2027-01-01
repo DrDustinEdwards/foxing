@@ -24,9 +24,16 @@
   & :is(.cap-input, .cap-btn) {
     min-block-size: 3rem;
   }
+  /* Not balanced: balancing broke after "agree to". The terms' names are kept together below. */
   & > .cap-text {
-    text-wrap: balance;
+    text-wrap: wrap;
   }
+}
+/* The other ways in are outline buttons: the flat gray fill read as switched off on the white card. */
+.cap-card.fx-auth-shell-card .cap-btn:not([data-variant]) {
+  --cap-btn-bg: transparent;
+  --cap-btn-line: var(--dim);
+  --cap-btn-hover: var(--ground);
 }
 .fx-auth-shell-link-2 {
   font-weight: var(--weight-medium);
@@ -181,4 +188,8 @@
 .fx-auth-shell-mark {
   align-self: center;
   --fx-wordmark-h: 3.2rem;
+}
+/* "Terms and Privacy Policy." stays on one line, so the sentence breaks before it. */
+.fx-auth-shell-terms {
+  white-space: nowrap;
 }

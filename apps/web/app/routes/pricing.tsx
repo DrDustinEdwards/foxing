@@ -8,6 +8,7 @@ import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, Prose, Section } from "~/components/guide-page";
 import { Button, Container, PageHeader } from "~/components/ui";
+import { PLUS_FEATURES } from "~/lib/features";
 import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -42,6 +43,8 @@ export default function Pricing() {
                 "Tracking, shelves, and your reading week",
                 "Notes, friends, and book clubs",
                 "Your Goodreads or StoryGraph list, imported",
+                "Definitions for any word you select",
+                "Reading in the browser, with no account needed",
               ]}
             />
             <Button to="/signup" variant="secondary" className="fx-plan-go">
@@ -58,16 +61,11 @@ export default function Pricing() {
               <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
             </p>
             <FeatureList
-              items={[
-                "Everything in Free",
-                "AI explains a hard sentence",
-                "AI reminds you who a character is",
-                "It never writes for you",
-              ]}
+              items={["Everything in Free", ...PLUS_FEATURES, "It never writes for you"]}
             />
             <p className="cap-text" data-size="small">
-              Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
-              the{" "}
+              Plus renews until you cancel. Cancel any time in Settings. Sales tax is added where it
+              applies. Refunds are in the{" "}
               <Link to="/terms#paid-plans" className="link">
                 terms
               </Link>

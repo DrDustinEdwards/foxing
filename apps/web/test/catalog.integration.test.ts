@@ -114,6 +114,26 @@ describe("catalog search", () => {
     expect(await slugs("Darcy")).toEqual(["darcy", "darcysons"]);
   });
 
+  it("ranks the book whose title is the query first, a leading article aside", async () => {
+    // As on the live site: the rival says the word again in a short description, the book itself has a long one that never does.
+    const book = async (id: string, title: string, slug: string, about: string) => {
+      await seedBook(id, { title, slug });
+      await companionRepo.upsertCachedAction(db(), id, "book_description", about, "test");
+    };
+    const long = "A family moves to the city and waits there for news. ".repeat(40);
+    await book("female", "The Female Persuasion", "female-persuasion", "Persuasion, persuasion.");
+    await book("novel", "Persuasion", "persuasion", long);
+    await book("sequel", "Castle Keep", "castle-keep", "Castle, castle.");
+    await book("castle", "The Castle", "castle", long);
+
+    const firsts = async (q: string) => [
+      (await catalogRepo.searchCatalog(db(), q)).books[0].slug,
+      (await catalogRepo.suggest(db(), q))[0].slug,
+    ];
+    expect(await firsts("PERSUASION")).toEqual(["persuasion", "persuasion"]);
+    expect(await firsts("castle")).toEqual(["castle", "castle"]);
+  });
+
   it("excludes community books from search", async () => {
     const res = await catalogRepo.searchCatalog(db(), "Community");
     expect(res.books).toHaveLength(0);

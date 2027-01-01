@@ -35,8 +35,11 @@ export function AuthShell({
             <div>{children}</div>
             {terms ? (
               <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                By continuing you agree to the <AuthLink to="/terms">Terms</AuthLink> and{" "}
-                <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+                By continuing you agree to the{" "}
+                <span className="fx-auth-shell-terms">
+                  <AuthLink to="/terms">Terms</AuthLink> and{" "}
+                  <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+                </span>
               </p>
             ) : null}
           </div>
@@ -90,3 +93,14 @@ export function AuthDivider() {
     </div>
   );
 }
+
+/** What signing in is for, from the page the reader was on her way to: "to bring your list". */
+const REASONS: [string, string][] = [
+  ["/import", "to bring your list"],
+  ["/library", "to add your ebook"],
+  ["/join/", "to join"],
+  ["/clubs/new", "to start a club"],
+  ["/reads/new", "to start a read"],
+];
+export const signInReason = (next: string | null | undefined) =>
+  REASONS.find(([path]) => next?.startsWith(path))?.[1];

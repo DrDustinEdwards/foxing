@@ -43,32 +43,8 @@
     }
   }
 }
-/* The way to begin one, under the clubs there are. */
-.fx-club-start {
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: 10rem;
-  padding: var(--space-7);
-  & > h2.fx-head {
-    font-size: 2rem;
-  }
-  & > .cap-btn {
-    --cap-btn-h: 3rem;
-    flex: 1 1 100%;
-    padding-inline: var(--space-6);
-    @media (min-width: 40rem) {
-      flex: none;
-    }
-  }
-}
 .fx-club-row .cap-title {
   font-size: 1.25rem;
-}
-.fx-club-go {
-  margin-inline-start: auto;
-  font-size: var(--fs-h3);
-  color: var(--dim);
 }
 .fx-clubs-grid {
   display: grid;
@@ -118,6 +94,41 @@
     inline-size: 100%;
     & > * {
       flex: 1;
+    }
+  }
+}
+
+/* An invite: one centered column, the book it is reading in a box, and a button a thumb can't miss. */
+.fx-invite {
+  text-align: center;
+  & > * {
+    align-self: center;
+  }
+  & .fx-invite-book {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+    inline-size: min(100%, 26rem);
+    text-align: start;
+    & > .cover-img {
+      flex: none;
+      inline-size: 7rem;
+    }
+    & > div {
+      display: grid;
+      gap: var(--space-1);
+    }
+    & strong {
+      font-family: var(--prose);
+      font-size: var(--title-4);
+      line-height: 1.2;
+    }
+  }
+  & .fx-invite-go {
+    inline-size: min(100%, 26rem);
+    & > .cap-btn {
+      inline-size: 100%;
+      min-block-size: 3.5rem;
     }
   }
 }

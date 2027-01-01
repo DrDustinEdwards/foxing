@@ -73,21 +73,19 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
                   <li key={post.slug}>
                     <Link
                       to={`/journal/${post.slug}`}
-                      className="group items-start py-4 fx-journal-archive-link-2"
+                      className="group py-4 fx-journal-archive-link-2"
                     >
                       <div className="cap-stack fx-journal-archive-box" data-gap="1">
-                        <p className="cap-clamp fx-item-title" data-lines="1">
-                          {post.title}
-                        </p>
+                        <p className="cap-clamp fx-item-title">{post.title}</p>
                         {post.excerpt ? (
                           <p className="cap-clamp fx-prose-muted" data-lines="1">
                             {post.excerpt}
                           </p>
                         ) : null}
+                        {post.tags?.[0] ? (
+                          <span className="fx-small-dim">{titleCase(post.tags[0])}</span>
+                        ) : null}
                       </div>
-                      {post.tags?.[0] ? (
-                        <span className="cap-keep fx-small-dim">{titleCase(post.tags[0])}</span>
-                      ) : null}
                     </Link>
                   </li>
                 ))}

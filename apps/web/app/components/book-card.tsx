@@ -21,11 +21,14 @@ export function BookFace({
   book,
   position,
   headingLevel = 3,
+  clamp,
   children,
 }: {
   book: Omit<BookCardData, "slug">;
   position?: number;
   headingLevel?: 2 | 3;
+  /** Stop a long title at three lines. */
+  clamp?: boolean;
   children?: React.ReactNode;
 }) {
   const Title = headingLevel === 2 ? "h2" : "h3";
@@ -42,7 +45,12 @@ export function BookFace({
         eager={position !== undefined && position < EAGER_COVERS}
         sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
       />
-      <Title className="fx-book-title">{book.title}</Title>
+      <Title
+        className={clamp ? "fx-book-title cap-clamp" : "fx-book-title"}
+        data-lines={clamp ? "3" : undefined}
+      >
+        {book.title}
+      </Title>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         {book.author}
         {date ? (
@@ -67,6 +75,7 @@ export function BookCard({
   className?: string;
   position?: number;
   headingLevel?: 2 | 3;
+  clamp?: boolean;
 }) {
   return (
     <Link to={bookHref(book.slug)} className={className}>

@@ -91,6 +91,13 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
+/* On a phone the search filters share the search field's edges. */
+@media (max-width: 39.99rem) {
+  .cap-filter-bar-fields {
+    flex-basis: 100%;
+  }
+}
+
 .fx-search-field {
   --control: 3rem;
 }
@@ -137,7 +144,6 @@ a:hover > .fx-book > :is(h2, h3) {
 
 /* A title that is a link's own words: it takes the link's color as the link is pointed at. */
 .fx-awards-title,
-.fx-picks-title,
 .fx-item-title {
   font-family: var(--display);
   font-size: var(--title-4);

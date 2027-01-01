@@ -1,7 +1,6 @@
 import { WRITERS_OPEN } from "@foxing/client/not-open";
 import { parsePage } from "capsomer/behavior/pagination";
-import { formatCount } from "@drdustinedwards/site-helpers/text";
-import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
+import { count, WORDS_PER_MINUTE } from "@foxing/client/read-words";
 import { catalogRepo, type Db, listChapters, toBookChapter, views } from "@foxing/core";
 import { minutesFrom } from "~/lib/tonight";
 import { Discover, type ShortBook } from "~/components/discover";
@@ -9,7 +8,7 @@ import { Link } from "capsomer/react/link";
 import { Pager } from "~/components/pager";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, Filters } from "~/components/ui";
+import { Container, EmptyState, Filters, PageHeader } from "~/components/ui";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { loaderBase } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -115,7 +114,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     ...buildMeta({
       title: label,
       page: filters.page,
-      description: `Browse ${formatCount(result.total)} readable classics on Foxing. Filter by genre, era, and length.`,
+      description: `Browse ${count(result.total, "readable classic")} on Foxing. Filter by genre, era, and length.`,
       pathname: location.pathname,
       canonical: absoluteUrl(canonicalPath),
       noindex: filters.page > result.pageCount,
@@ -182,14 +181,12 @@ export default function Books({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <div className="cap-stack" data-gap="8">
-          <h1 className="fx-head" data-size="page">
-            Books
-          </h1>
+          <PageHeader title="Books" />
           {discover ? <Discover {...discover} /> : null}
 
           <section id="books" className="cap-stack" data-gap="5">
             <h2 className="fx-head" data-size="block">
-              {formatCount(result.total)} books
+              {count(result.total, "book")}
             </h2>
             {/* Plain links, no client JS, fully cacheable. */}
             <Filters label="Filter and sort" on={on}>
@@ -252,14 +249,20 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                       </FacetLink>
                     ))}
                   </div>
-                  {anyFilterSet ? (
-                    <Link to="/books" className="cap-text link" data-size="small" data-face="ui">
-                      Clear filters
-                    </Link>
-                  ) : null}
                 </div>
               </div>
             </Filters>
+            {/* Outside the panel, which is shut: a reader with filters on, and maybe nothing found, sees the way out. */}
+            {anyFilterSet ? (
+              <Link
+                to="/books"
+                className="cap-text link self-start"
+                data-size="small"
+                data-face="ui"
+              >
+                Clear filters
+              </Link>
+            ) : null}
 
             {result.books.length === 0 ? (
               <EmptyState title="No books match those filters" />
