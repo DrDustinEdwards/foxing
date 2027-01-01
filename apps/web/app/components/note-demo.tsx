@@ -1,58 +1,84 @@
-import { Avatar } from "capsomer/react/avatar";
-import "capsomer/avatar.css";
 import { useEffect, useRef } from "react";
 import start from "~/islands/note-demo";
 import { notesAhead } from "~/lib/notes-ahead";
 
-// An example club reading Persuasion, drawn to show what a note does; no reader on Foxing is in it.
-/** Each chapter's height, in the steps styles/blocks.css draws, low enough that a face fits over the longest. */
+// A page of Persuasion with the note a friend left beside one of its lines; no reader on Foxing wrote these notes.
+/** Each chapter's height, in the steps styles/blocks.css draws. */
 const BARS = [4, 3, 4, 3, 4, 5, 5, 4, 4, 5, 4, 6, 4, 4, 4, 4, 5, 5, 4, 5, 7, 6, 7, 3];
-/** The chapter each friend has reached. */
-const FRIENDS: Readonly<Record<number, string>> = { 5: "Jo", 10: "Maya", 14: "Priya" };
+/** The line each note is about, as the book has it (Standard Ebooks' text): the words before the marked ones, the marked ones, and the rest. */
 const NOTES = [
   {
     chapter: 1,
     who: "Jo",
+    line: [
+      "Sir Walter Elliot, of Kellynch Hall, in Somersetshire, was a man who, ",
+      "for his own amusement, never took up any book but the Baronetage;",
+      " there he found occupation for an idle hour, and consolation in a distressed one;",
+    ],
     said: "Sir Walter reads his own entry in the Baronetage for fun. I know this man.",
   },
   {
     chapter: 4,
     who: "Maya",
+    line: [
+      "Anne Elliot, with all her claims of birth, beauty, and mind, ",
+      "to throw herself away at nineteen;",
+      " involve herself at nineteen in an engagement with a young man, who had nothing but himself to recommend him",
+    ],
     said: "Eight years ago she was nineteen and they talked her out of him. I am already furious.",
   },
   {
     chapter: 7,
     who: "Priya",
+    line: [
+      "“Henrietta asked him what he thought of you, when they went away, and he said, ",
+      "‘You were so altered he should not have known you again.’",
+      "”",
+    ],
     said: "He says she is so altered he would not have known her. And Mary tells her.",
   },
   {
     chapter: 9,
     who: "Maya",
+    line: [
+      "his little sturdy hands were unfastened from around her neck, and ",
+      "he was resolutely borne away, before she knew that Captain Wentworth had done it.",
+      "",
+    ],
     said: "He lifts the kid off her back and does not say one word. I had to put my phone down.",
   },
   {
     chapter: 10,
     who: "Priya",
+    line: [
+      "Anne found a nice seat for her, on a dry sunny bank, ",
+      "under the hedgerow, in which she had no doubt of their still being,",
+      " in some spot or other.",
+    ],
     said: "The hedge. She cannot leave, and she has to hear all of it.",
   },
-  { chapter: 12, who: "Priya", said: "Louisa. The steps. I gasped on the train." },
+  {
+    chapter: 12,
+    who: "Priya",
+    line: [
+      "she was too precipitate by half a second, ",
+      "she fell on the pavement on the Lower Cobb, and was taken up lifeless!",
+      "",
+    ],
+    said: "Louisa. The steps. I gasped on the train.",
+  },
 ];
 
 /** Where you stand until you drag. */
 const START = 8;
 
-function Face({ who, size }: { who: string; size?: "sm" }) {
-  return (
-    <span data-reader={who}>
-      <Avatar name={who} fallback={who === "You" ? who : who[0]} size={size} />
-    </span>
-  );
-}
+/** The last note the reader has reached: the one whose page shows. */
+const shown = (chapter: number) => NOTES.findLast((n) => n.chapter <= chapter)?.chapter;
 
 /**
- * The home page's club: drag through the book, and each friend's note opens as you reach its chapter. The server draws
- * every note and islands/note-demo.ts opens and shuts them: /site.js starts it on the home page itself, and React does
- * where a link on a hydrated page (sign in, search) brought the reader here.
+ * The home page's book club: drag through the book, and the page turns to each friend's note as you reach its chapter.
+ * The server draws every page and islands/note-demo.ts turns them: /site.js starts it on the home page itself, and React
+ * does where a link on a hydrated page (sign in, search) brought the reader here.
  */
 export function NoteDemo() {
   const demo = useRef<HTMLElement>(null);
@@ -66,21 +92,33 @@ export function NoteDemo() {
       data-gap="4"
       data-island="note-demo"
     >
-      <figcaption className="fx-small-dim">An example club reading Persuasion.</figcaption>
-      <div
-        className="fx-bars"
-        data-people
-        role="img"
-        aria-label={`The book as ${BARS.length} chapters. ${Object.entries(FRIENDS)
-          .map(([at, who]) => `${who} is on chapter ${at}.`)
-          .join(" ")}`}
-      >
+      <div className="fx-home-pages">
+        {NOTES.map((n) => (
+          <article
+            key={n.chapter}
+            className="fx-block fx-home-page"
+            data-chapter={n.chapter}
+            data-shut={n.chapter !== shown(START) || undefined}
+          >
+            <p className="cap-spread fx-small-dim">
+              <span>Persuasion</span>
+              <span>Chapter {n.chapter}</span>
+            </p>
+            <blockquote>
+              {n.line[0]}
+              <mark>{n.line[1]}</mark>
+              {n.line[2]}
+            </blockquote>
+            <p>
+              <small>{n.who}, in the margin</small>
+              {n.said}
+            </p>
+          </article>
+        ))}
+      </div>
+      <div className="fx-bars" role="img" aria-label={`The book as ${BARS.length} chapters.`}>
         {BARS.map((h, i) => (
-          <span key={i}>
-            {i + 1 === START ? <Face who="You" size="sm" /> : null}
-            {FRIENDS[i + 1] ? <Face who={FRIENDS[i + 1]} size="sm" /> : null}
-            <i data-h={h} data-state={i < START ? "read" : "ahead"} />
-          </span>
+          <i key={i} data-h={h} data-state={i < START ? "read" : "ahead"} />
         ))}
       </div>
       <div>
@@ -98,24 +136,6 @@ export function NoteDemo() {
           aria-valuetext={`${START} of ${BARS.length} chapters read`}
         />
       </div>
-      <ul className="fx-rows">
-        {NOTES.map((n) => (
-          <li
-            key={n.chapter}
-            className="fx-row"
-            data-chapter={n.chapter}
-            hidden={n.chapter > START}
-          >
-            <Face who={n.who} />
-            <span className="fx-row-main">
-              <small>
-                {n.who}, chapter {n.chapter}
-              </small>
-              <span>{n.said}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
       <p className="fx-block" data-tone="quiet" role="status">
         {notesAhead(NOTES.filter((n) => n.chapter > START).length)}
       </p>
