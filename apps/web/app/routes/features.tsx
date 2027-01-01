@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { FeatureExample } from "~/components/feature-examples";
 import { FeatureList, GuideFooter, GuidePage } from "~/components/guide-page";
 import { FEATURE_SECTIONS, PLUS_FEATURES } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
@@ -34,17 +35,6 @@ const NEXT: Record<string, { label: string; to: string }> = {
   plus: { label: "See pricing", to: "/pricing" },
 };
 /** What each tab's picture shows: the page itself as a reader sees it (public/features, all 1200 by 900). */
-/** Each tab's picture, a long screen of the site that runs off the foot of its frame: what it shows. */
-const PICTURES: Record<string, string> = {
-  read: "The reader open on the first chapter of Pride and Prejudice, with one minute left in the chapter.",
-  find: "Books in the catalog as their cover paintings, each with its title, author, and year.",
-  track:
-    "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, 412 highlights, 58 notes, and 96 words looked up.",
-  together:
-    "A passage from chapter 7 of Persuasion with one sentence highlighted, a friend's note about it, and bars for each chapter showing eight of twenty-four read.",
-  account: "Notification settings: an alert switch and an email switch for each kind of message.",
-  plus: "A hard sentence from Pride and Prejudice put in plain English, and a question about a character answered as of chapter 10.",
-};
 /** A tab's lines in their groups of like things: a line that names a group starts it. */
 const grouped = (items: { text: string; group?: string }[]) =>
   items.reduce<{ name?: string; items: string[] }[]>((groups, f) => {
@@ -105,17 +95,7 @@ export default function Features() {
               <h2 className="cap-sr-only">{s.heading}</h2>
               <div className="fx-tab-side">{s.groups.slice(0, s.cut).map(group)}</div>
               <div className="fx-tab-side">
-                <div className="fx-tab-picture">
-                  <img
-                    src={`/features/${s.id}.avif`}
-                    alt={PICTURES[s.id] ?? ""}
-                    width={1200}
-                    height={1500}
-                    // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
+                <FeatureExample id={s.id} />
                 {s.groups.slice(s.cut).map((g, n) => group(g, s.cut + n))}
               </div>
               <GuideFooter {...NEXT[s.id]} />

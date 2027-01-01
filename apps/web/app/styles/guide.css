@@ -73,23 +73,113 @@
     color: var(--text);
   }
 }
-/* The tab's picture of the site: a long screen on a mount (one tone in both themes: the pictures are of the light
-   site), held at its top and running off the foot of its frame. Above the lists on a phone, beside them on a wide
-   screen, where the frame is as tall as the lists leave it. */
-.fx-tab-picture {
-  position: relative;
+/* The tab's example: a part of the site built here (feature-examples.tsx) on a quiet mount, above the lists on a
+   phone and beside them on a wide screen, where it is as tall as the lists leave it and its part fills it. */
+.fx-tab-show {
   order: -1;
-  block-size: 16rem;
-  overflow: hidden;
+  display: grid;
+  margin: 0;
+  padding: var(--space-5);
   border-radius: var(--radius-l);
-  background: #e4e4e0;
-  & img {
-    position: absolute;
-    inset: var(--space-5) var(--space-5) auto;
-    inline-size: calc(100% - 2 * var(--space-5));
-    block-size: auto;
-    border-start-start-radius: var(--radius-m);
-    border-start-end-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--ground), var(--text) 6%);
+  & > div {
+    display: grid;
+    min-block-size: 0;
+  }
+  & .fx-block {
+    background: var(--surface);
+  }
+  /* Pricing sets the two answers side by side; here there is one. */
+  & .fx-plus-example {
+    padding: var(--space-6);
+    align-content: center;
+    & > div {
+      grid-template-columns: none;
+    }
+  }
+  & .fx-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    & > div {
+      display: grid;
+      align-content: center;
+    }
+  }
+  & .fx-home-page > p:last-child {
+    margin-block-start: auto;
+  }
+  & > div > .cap-stack {
+    align-content: center;
+    padding: var(--space-6);
+  }
+  /* On a phone the mount is thinner, so a row of two switches keeps to one line. */
+  @media (max-width: 39.99rem) {
+    padding: var(--space-3);
+    & > div > .cap-stack {
+      padding: var(--space-3);
+    }
+  }
+}
+/* A page of the reader: its bar, the text, and how much of the chapter is left over the line of progress. */
+.fx-show-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  font-size: var(--fs-detail);
+  font-weight: var(--weight-heading);
+  & > div {
+    flex: 1 1 13rem;
+    min-block-size: 0;
+    container-type: size;
+    font-family: var(--prose);
+    font-size: 1.0625rem;
+    font-weight: var(--weight-regular);
+    line-height: 1.6;
+    /* The page ends on a whole line, however tall the space is. */
+    & > div {
+      block-size: round(down, 100cqb, 1lh);
+      overflow: hidden;
+    }
+    & p + p {
+      text-indent: 1.5em;
+    }
+  }
+  & > .fx-small-dim {
+    text-align: center;
+    font-weight: var(--weight-regular);
+  }
+  & > i {
+    block-size: 0.25rem;
+    border-radius: 1rem;
+    background: linear-gradient(
+      to right,
+      var(--primary) 4%,
+      color-mix(in srgb, var(--text), transparent 85%) 0
+    );
+  }
+}
+/* Three covers, each over its title and its author. */
+.fx-show-shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-content: center;
+  .fx-tab-panel & > li {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    margin: 0;
+    font-size: var(--fs-detail);
+    line-height: var(--leading-snug);
+    & > img {
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      margin-block-end: var(--space-2);
+      border-radius: var(--radius-m);
+    }
   }
 }
 /* A dot in the tab's own orange, where the page's other lists have a faint point. */
@@ -159,10 +249,9 @@
     flex-direction: column;
     gap: var(--space-5);
   }
-  .fx-tab-picture {
+  .fx-tab-show {
     order: 0;
-    flex: 1 0 12rem;
-    block-size: auto;
+    flex: 1 0 auto;
   }
   .fx-tab-panel > .fx-guide-end {
     grid-column: 1 / -1;

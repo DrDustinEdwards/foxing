@@ -80,6 +80,41 @@ const shown = (chapter: number) => NOTES.filter((n) => n.chapter <= chapter).at(
  * The server draws every page and islands/note-demo.ts turns them: /site.js starts it on the home page itself, and React
  * does where a link on a hydrated page (sign in, search) brought the reader here.
  */
+/** One page of the book with the line a friend marked and what they wrote beside it. */
+function NotePage({ note: n, shut }: { note: (typeof NOTES)[number]; shut?: boolean }) {
+  return (
+    <article
+      className="fx-block fx-home-page"
+      data-chapter={n.chapter}
+      data-shut={shut || undefined}
+    >
+      <p className="cap-spread fx-small-dim">
+        <span>Persuasion</span>
+        <span>Chapter {n.chapter}</span>
+      </p>
+      <blockquote>
+        {n.line[0]}
+        <mark>{n.line[1]}</mark>
+        {n.line[2]}
+      </blockquote>
+      <p>
+        <small>{n.who}</small>
+        {n.said}
+      </p>
+    </article>
+  );
+}
+
+/** The page the demo opens on, standing still: a picture of a shared note where the demo itself is not running. */
+export function NoteSample() {
+  const note = NOTES.find((n) => n.chapter === shown(START));
+  return note ? (
+    <div className="fx-home-demo">
+      <NotePage note={note} />
+    </div>
+  ) : null;
+}
+
 export function NoteDemo() {
   const demo = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -94,26 +129,7 @@ export function NoteDemo() {
     >
       <div className="fx-home-pages">
         {NOTES.map((n) => (
-          <article
-            key={n.chapter}
-            className="fx-block fx-home-page"
-            data-chapter={n.chapter}
-            data-shut={n.chapter !== shown(START) || undefined}
-          >
-            <p className="cap-spread fx-small-dim">
-              <span>Persuasion</span>
-              <span>Chapter {n.chapter}</span>
-            </p>
-            <blockquote>
-              {n.line[0]}
-              <mark>{n.line[1]}</mark>
-              {n.line[2]}
-            </blockquote>
-            <p>
-              <small>{n.who}</small>
-              {n.said}
-            </p>
-          </article>
+          <NotePage key={n.chapter} note={n} shut={n.chapter !== shown(START)} />
         ))}
       </div>
       <div className="fx-bars" role="img" aria-label={`The book as ${BARS.length} chapters.`}>

@@ -6,6 +6,7 @@ import {
 } from "@foxing/core/billing/config";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
+import { PlusExample } from "~/components/plus-example";
 import { FeatureList, Prose, Section } from "~/components/guide-page";
 import { Button, Container, PageHeader } from "~/components/ui";
 import { PLUS_FEATURES } from "~/lib/features";
@@ -80,32 +81,7 @@ export default function Pricing() {
           </section>
         </div>
 
-        <section className="fx-block fx-plus-example" aria-labelledby="plus-example">
-          <h2 className="fx-head" data-size="block" id="plus-example">
-            Plus in Pride and Prejudice
-          </h2>
-          <div>
-            <figure>
-              <blockquote>
-                The power of doing anything with quickness is always much prized by the possessor,
-                and often without any attention to the imperfection of the performance.
-              </blockquote>
-              <figcaption>
-                <strong>In plain English</strong>
-                People who do things fast are proud of the speed, and they often miss how sloppy the
-                result is.
-              </figcaption>
-            </figure>
-            <figure>
-              <blockquote>Who is Charlotte Lucas?</blockquote>
-              <figcaption>
-                <strong>As of chapter 10</strong>
-                Elizabeth's close friend, the sensible eldest daughter of the Lucas family, who live
-                a short walk away. Nothing past the chapter you are on.
-              </figcaption>
-            </figure>
-          </div>
-        </section>
+        <PlusExample />
 
         {MONEY_OPEN ? (
           <Section id="clubs" heading="Clubs: $0 to start">
