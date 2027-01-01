@@ -87,7 +87,7 @@
     min-block-size: 0;
   }
   & .fx-block {
-    background: var(--surface);
+    background: var(--fx-show-card, var(--surface));
   }
   /* Pricing sets the two answers side by side; here there is one. */
   & .fx-plus-example {
@@ -131,16 +131,16 @@
   & .fx-show-rows {
     align-content: center;
     & > * {
-      background: var(--surface);
+      background: var(--fx-show-card, var(--surface));
     }
   }
 }
 /* On the dark ground the mount and a card on it are nearly one tone, so the cards take a step up and the highlight
    a step down. */
 :root[data-theme="dark"] .fx-tab-show {
-  --surface: color-mix(in srgb, var(--ground), var(--text) 13%);
+  --fx-show-card: color-mix(in srgb, var(--ground), var(--text) 13%);
   & .cap-card {
-    background: var(--surface);
+    background: var(--fx-show-card);
   }
   & mark {
     background: color-mix(in srgb, var(--fx-butter), #1b1b1d 28%);
