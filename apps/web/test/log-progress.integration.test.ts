@@ -1,5 +1,5 @@
 // A reader says by hand where they are in a book Foxing holds no text for (PUT /library/:bookId/progress).
-import { schema } from "@foxing/core";
+import { recordReadingSession, schema } from "@foxing/core";
 import type { MyBookState, ReadingStats } from "@foxing/types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, db, json, seedBook, seedUser, testApi, uploadBook, wipe } from "./test-api";
@@ -62,6 +62,21 @@ describe("progress said by hand", () => {
     expect((await state("bare", { percent: 40 })).progressPct).toBe(40);
     expect(await pages()).toEqual([0]);
     expect((await stats()).streak).toMatchObject({ currentStreak: 1, totalPagesRead: 0 });
+  });
+
+  it("counts every day in the run as a day read, whether or not it was timed", async () => {
+    await shelve("bare", "reading");
+    await recordReadingSession(db(), {
+      userId: "lp_a",
+      bookId: "bare",
+      startedAt: new Date(Date.now() - 86_400_000),
+      pagesRead: 0,
+    });
+    await log("bare", { percent: 40 });
+    const { streak, week } = await stats();
+    expect(streak.currentStreak).toBe(2);
+    expect(week.map((d) => d.minutes)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(week.filter((d) => d.read)).toHaveLength(streak.currentStreak);
   });
 
   it("takes the minutes listened of an audiobook, out of its length", async () => {

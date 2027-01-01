@@ -240,10 +240,15 @@
         }
       }
     }
+    /* On a phone a friend two chapters on stands where "You" ends, so "You" takes a row of its own above. */
     @media (max-width: 39.99rem) {
+      margin-block-start: 2rem;
       & .cap-avatar {
         --cap-avatar-box: 1.625rem;
         font-size: 0.75rem;
+      }
+      & [data-reader="You"] {
+        translate: 0 -2rem;
       }
     }
   }
