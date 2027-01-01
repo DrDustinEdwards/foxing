@@ -127,14 +127,11 @@
 /* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
    measure, with rules between them. */
 .fx-book-detail-notes {
-  & > details {
-    max-width: 65ch;
-  }
-
   & details[open] > summary {
     margin-block-end: var(--space-2);
   }
   & details > .article-prose {
+    max-width: 65ch;
     padding-block-end: var(--space-5);
   }
 }
