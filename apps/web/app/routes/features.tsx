@@ -38,7 +38,7 @@ export default function Features() {
               {s.label}
             </a>
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
-              <h2 className="fx-guide-title">{s.heading}</h2>
+              <h2 className="cap-sr-only">{s.heading}</h2>
               <FeatureList items={s.items} />
               {s.id === PLUS.id ? (
                 <Prose>
