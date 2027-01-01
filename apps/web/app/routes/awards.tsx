@@ -69,7 +69,7 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
         <div className="cap-stack" data-gap="8">
           {awards.map((a, row) => (
             <section key={a.slug} className="cap-stack" data-gap="4">
-              <div className="cap-spread" data-align="end">
+              <div className="cap-spread fx-shelf-head" data-align="end">
                 <div>
                   <h2 className="fx-head" data-size="block">
                     <Link to={`/awards/${a.slug}`}>{a.name}</Link>

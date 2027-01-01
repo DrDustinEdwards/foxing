@@ -157,7 +157,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           )}
           <div className="cap-stack" data-gap="4">
             {/* A reader who has not read yet is shown a book, not a week of zeros. */}
-            {tonight || goal || week.some((d) => d.minutes > 0) ? (
+            {tonight || goal || week.some((d) => d.read) ? (
               <Week week={week} streak={streak} goal={goal} />
             ) : null}
             {wanted.length > 0 ? (
@@ -321,7 +321,7 @@ function Week({
   goal: { year: number; target: number; progress: number } | null;
 }) {
   const total = week.reduce((sum, d) => sum + d.minutes, 0);
-  const days = week.filter((d) => d.minutes > 0).length;
+  const days = week.filter((d) => d.read).length;
   return (
     <aside className="fx-block">
       <h2 className="fx-head" data-size="block">
@@ -332,7 +332,7 @@ function Week({
           <li key={d.day} data-today={i === week.length - 1 || undefined}>
             <span
               className="fx-week-dot"
-              data-read={d.minutes > 0 || undefined}
+              data-read={d.read || undefined}
               aria-label={`${new Date(d.day).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}: ${count(d.minutes, "minute")}`}
               role="img"
             >

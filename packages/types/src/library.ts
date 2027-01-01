@@ -114,8 +114,9 @@ export interface ReadingStats {
   genres: { name: string; value: number }[];
   booksYearGoalTarget: number | null;
   streak: Streak;
-  /** The last 7 days, oldest first; `day` is the reader's own date written as its UTC midnight, so show it in UTC. */
-  week: { day: number; minutes: number; pages: number }[];
+  /** The last 7 days, oldest first; `day` is the reader's own date written as its UTC midnight, so show it in UTC.
+   *  `read` is the streak's rule for a day read: any session, timed or not. */
+  week: { day: number; read: boolean; minutes: number; pages: number }[];
 }
 
 export interface MyBookState {

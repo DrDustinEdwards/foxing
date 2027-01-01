@@ -54,13 +54,33 @@
     align-self: flex-start;
   }
 }
-/* On a phone the cover stands over the title, so a long title has the whole width. */
+/* On a phone the title and author stand beside a small cover, and the facts and actions run under both at full width. */
 .fx-book-detail-head {
   display: grid;
   gap: var(--space-5);
   align-items: end;
-  & > :first-child {
-    max-inline-size: 11rem;
+  @media (max-width: 39.99rem) {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    & > .cap-stack {
+      display: contents;
+      & > * {
+        grid-column: 1 / -1;
+      }
+      & > .fx-book-detail-title {
+        grid-column: 2;
+        align-self: end;
+        font-size: clamp(1.625rem, 1rem + 3.5vw, 2.25rem);
+      }
+      & > .fx-book-detail-by {
+        grid-column: 2;
+        align-self: start;
+      }
+    }
+    /* The cover beside both lines. */
+    & > :first-child {
+      grid-row: 1 / span 2;
+    }
   }
   @media (min-width: 40rem) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

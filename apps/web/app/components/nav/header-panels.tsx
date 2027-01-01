@@ -48,7 +48,7 @@ const FIRST_BOOK = {
   title: "Pride and Prejudice",
   author: "Jane Austen",
 };
-const FIRST_BOOK_COVER = `/media/covers/${FIRST_BOOK.slug}.jpg`;
+const FIRST_BOOK_COVER = `/media/covers/art/${FIRST_BOOK.slug}.jpg`;
 
 /** Finding your next book needs your shelf, so it shows signed in. */
 const browse = (signedIn: boolean) => (signedIn ? [FIND_NEXT, ...BROWSE] : BROWSE);

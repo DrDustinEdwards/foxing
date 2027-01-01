@@ -33,8 +33,27 @@
   & a {
     text-decoration: none;
   }
+  & a {
+    block-size: 100%;
+  }
   & strong {
     min-block-size: 2lh;
+  }
+  /* The author stands at the foot of the card, so a long title moves no author out of line. */
+  & .fx-small-dim {
+    margin-block-start: auto;
+    font-size: 0.875rem;
+  }
+}
+/* A shelf's name and its "See all" share a line at every width. */
+.fx-shelf-head {
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  & > .cap-btn {
+    flex: none;
+  }
+  & .fx-small-dim {
+    font-size: 0.875rem;
   }
 }
 .fx-row > .cover-img {
