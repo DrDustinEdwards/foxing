@@ -254,3 +254,16 @@
     }
   }
 }
+
+/* The home page closes on the fox field, as it opened, with the same two ways in. */
+.fx-home-close {
+  padding-block: var(--space-10);
+  margin-block-start: var(--space-10);
+}
+/* It meets the footer, with no strip of page between them. */
+.fx-main:has(> .fx-home-close) {
+  padding-block-end: 0;
+  & ~ footer {
+    margin-block-start: 0;
+  }
+}

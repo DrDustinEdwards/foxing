@@ -1,3 +1,4 @@
+@import "./row-fade.css";
 /* A guide page on a wide screen: each section's name stands beside its text, so the page uses its width and a reader scans the names. */
 @media (min-width: 64rem) {
   .fx-wrap.measure-prose > .fx-guide-section {
@@ -10,6 +11,26 @@
       position: sticky;
       inset-block-start: var(--space-10);
       text-wrap: balance;
+    }
+  }
+}
+
+/* Features: the few lines under a section's name are read, so they stand at full size in the page's ink. */
+.fx-feature-list[data-lead] > li {
+  font-size: var(--title-5);
+  line-height: var(--line-box-5);
+  color: var(--text);
+}
+/* The rest close the page as one compact list, in columns where there is room. */
+.fx-wrap.measure-prose > .fx-feature-more {
+  max-inline-size: none;
+  & > .fx-feature-list {
+    display: block;
+    columns: 3 18rem;
+    column-gap: var(--space-8);
+    & > li {
+      break-inside: avoid;
+      margin-block-end: var(--space-3);
     }
   }
 }

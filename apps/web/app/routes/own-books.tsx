@@ -122,7 +122,7 @@ export default function OwnBooks() {
         <Prose>
           To read a file without an account, use{" "}
           <Link to="/extension" className="link">
-            Foxing for Chrome
+            Foxing for{"\u00a0"}Chrome
           </Link>
           .
         </Prose>

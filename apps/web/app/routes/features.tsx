@@ -25,7 +25,7 @@ export default function Features() {
     >
       {FEATURE_SECTIONS.map((s) => (
         <Section key={s.id} id={s.id} heading={s.heading}>
-          <FeatureList items={s.items.map((f) => f.text)} />
+          <FeatureList lead items={s.items.filter((f) => f.lead).map((f) => f.text)} />
         </Section>
       ))}
 
@@ -36,10 +36,17 @@ export default function Features() {
             See pricing
           </Link>
         </Prose>
-        <FeatureList items={PLUS_FEATURES} />
+        <FeatureList lead items={PLUS_FEATURES} />
       </Section>
 
-      <Prose>iPhone and Android apps are on the way.</Prose>
+      <section className="cap-stack fx-feature-more" data-gap="5">
+        <h2 className="fx-guide-title">Everything else</h2>
+        <FeatureList
+          items={FEATURE_SECTIONS.flatMap((s) => s.items)
+            .filter((f) => !f.lead)
+            .map((f) => f.text)}
+        />
+      </section>
     </GuidePage>
   );
 }

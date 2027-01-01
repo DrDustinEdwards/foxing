@@ -10,7 +10,7 @@ import { noindexPageMeta } from "~/lib/seo";
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export function meta() {
-  return noindexPageMeta("Create your Foxing account");
+  return noindexPageMeta("Join Foxing");
 }
 
 export const loader = (args: Route.LoaderArgs) => signInPage(args);

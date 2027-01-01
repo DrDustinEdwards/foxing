@@ -62,9 +62,9 @@ export function Prose({ children }: { children: React.ReactNode }) {
   return <p className="fx-guide-text-2">{children}</p>;
 }
 
-export function FeatureList({ items }: { items: string[] }) {
+export function FeatureList({ items, lead }: { items: string[]; lead?: boolean }) {
   return (
-    <ul className="cap-stack" data-gap="3">
+    <ul className="cap-stack fx-feature-list" data-gap="3" data-lead={lead || undefined}>
       {items.map((item) => (
         <li key={item} className="fx-guide-row-2">
           <span aria-hidden="true" className="fx-mark">
