@@ -373,6 +373,23 @@ describe("journal tags + archive", () => {
     ]);
   });
 
+  it("finds the book a post is about from the first book its text links to", async () => {
+    await seed();
+    const linked =
+      "Start with [the book](/books/the-brothers-karamazov-dostoyevsky), then [another](/books/none).";
+    await db()
+      .update(schema.journalPosts)
+      .set({ content: linked })
+      .where(eq(schema.journalPosts.slug, "on-dostoyevsky"));
+    const books = await catalogRepo.postBooks(db(), ["on-dostoyevsky", "austens-wit"]);
+    expect([...books]).toEqual([
+      [
+        "on-dostoyevsky",
+        { title: "The Brothers Karamazov", coverUrl: "https://covers.foxing.app/karamazov.jpg" },
+      ],
+    ]);
+  });
+
   it("counts tags across published posts only", async () => {
     const tags = await catalogRepo.listTags(db());
     expect(tags).toEqual(
