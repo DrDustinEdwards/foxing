@@ -1,6 +1,7 @@
 // The Journal's media library through the real Worker entry: Carrel's site API and the /media route that serves
 // what it stores. Images has no local emulation, so its stand-in measures by the size given and appends the steps
 // asked, so its output differs from its input.
+import { coverAttributes } from "~/lib/images";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import type { ErrorBody, MediaDetail, MediaItem, WriteResult } from "@dustinedwards/site-api";
 import { adminRepo, schema } from "@foxing/core";
@@ -274,14 +275,19 @@ describe("Covers: each size is made once", () => {
     await env.COVERS.put("emma.jpg", "cover bytes", {
       httpMetadata: { contentType: "image/jpeg" },
     });
-    const res = await fetchWorker("/media/covers/emma.jpg.webp?w=240");
+    // Three widths in all, so the whole catalog fits the free resize limit.
+    const widths = (use: "cover" | "coverThumb") =>
+      coverAttributes("https://covers.foxing.app/a.jpg", { use }).srcset?.match(/\d+w/g);
+    expect(widths("coverThumb")).toEqual(["130w", "260w"]);
+    expect(widths("cover")).toEqual(["260w", "480w"]);
+    const res = await fetchWorker("/media/covers/emma.jpg.webp?w=260");
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain(MARK);
 
     const { objects } = await env.MEDIA.list({ prefix: "sizes/" });
     expect(objects.map((o) => o.key)).toEqual([
-      expect.stringMatching(/^sizes\/media\/covers\/emma\.jpg\?w=240&/),
+      expect.stringMatching(/^sizes\/media\/covers\/emma\.jpg\?w=260&/),
     ]);
     expect(await (await env.MEDIA.get(objects[0].key))?.text()).toBe(body);
     expect((await env.COVERS.list()).objects.map((o) => o.key)).toEqual(["emma.jpg"]);
