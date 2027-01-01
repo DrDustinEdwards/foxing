@@ -176,7 +176,7 @@ const FOOTER_COLS: { title: string; links: [to: string, label: string][] }[] = [
 ];
 
 function SiteFooter() {
-  const [year] = useState(() => new Date().getFullYear());
+  const [year] = useState(() => new Date().getUTCFullYear());
   return (
     <footer className="fx-footer">
       <Container className="fx-footer-cols">

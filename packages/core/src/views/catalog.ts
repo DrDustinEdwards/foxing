@@ -243,6 +243,7 @@ export async function bookFacts(
       author: book.author,
       authorSlug: byAuthor.length ? book.authorSlug : null,
       coverUrl: book.coverUrl,
+      coverHue: book.coverHue,
       publicationYear: book.publicationYear,
       yearLabel: book.yearLabel,
       readable: catalogRepo.isReadable(book),

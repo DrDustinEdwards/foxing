@@ -99,6 +99,10 @@
   flex: 1 1 0%;
   cursor: pointer;
   accent-color: var(--primary);
+  /* On a dark page the browser draws a white track behind a dark fill; the light fox gets a dim one. */
+  :root[data-theme="dark"] & {
+    accent-color: var(--accent-text);
+  }
 }
 
 /* Reader engine frame sizing. @readium/navigator tags its content iframes with
