@@ -182,7 +182,7 @@ function SiteFooter() {
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
         <div className="fx-footer-brand">
-          <Wordmark label="Foxing" decoding="async" />
+          <Wordmark label="Foxing" loading="lazy" decoding="async" />
           <p className="fx-footer-motto">Just finish the Foxing book.</p>
         </div>
         <nav aria-label="Follow" className="fx-footer-social">

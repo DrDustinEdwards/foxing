@@ -19,7 +19,7 @@ export default function Signup({ loaderData }: Route.ComponentProps) {
   const { methods, next, via } = loaderData;
   return (
     <AuthShell
-      title="Create your account"
+      title="Join Foxing"
       subtitle={`Create a free account ${signInReason(next) ?? "to keep your place"}.`}
       terms
       footer={
@@ -35,6 +35,7 @@ export default function Signup({ loaderData }: Route.ComponentProps) {
           turnstileSiteKey={methods.turnstileSiteKey}
           next={next ?? undefined}
           via={via}
+          label="Email me a link to finish"
         />
       </div>
     </AuthShell>

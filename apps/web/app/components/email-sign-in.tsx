@@ -40,9 +40,12 @@ export function MagicLinkForm({
   turnstileSiteKey,
   next = "/me",
   via,
+  label = "Email me a sign-in link",
 }: {
   turnstileSiteKey: string | null;
   next?: string;
+  /** What the button says: a new reader is not signing in yet. */
+  label?: string;
   /** The listing that sent this browser (lib/signup-source.ts). */
   via: string | null;
 }) {
@@ -116,7 +119,7 @@ export function MagicLinkForm({
             className="cap-btn cap-full"
             data-size="lg"
           >
-            {pending ? "Sending..." : "Email me a sign-in link"}
+            {pending ? "Sending..." : label}
           </button>
         </form>
       )}

@@ -17,14 +17,49 @@ export type ShelfBook = {
   year?: number | null;
 };
 
-/** The newest books of a list, each once, named one by one: this is public page data, and a book's card holds more than the row shows. */
-export const shelfBooks = (books: ShelfBook[]): ShelfBook[] =>
-  [...new Map(books.map((b) => [b.slug, b])).values()]
-    .slice(0, SHELF)
-    .map(({ slug, title, author, coverUrl, year }) => ({ slug, title, author, coverUrl, year }));
+/**
+ * The newest books of a list for its row, each once, named one by one: this is public page data, and a book's card holds more than
+ * the row shows. A row shows six different books where the list has them: first one by each author that no row above has shown
+ * (`shown`), then its other unseen books, and a seen one only to fill the row; a book with a cover comes before one without.
+ */
+export function shelfBooks(books: ShelfBook[], shown = new Set<string>()): ShelfBook[] {
+  const each = [...new Map(books.map((b) => [b.slug, b])).values()];
+  const all = [...each.filter((b) => b.coverUrl), ...each.filter((b) => !b.coverUrl)];
+  const authors = new Set<string>();
+  const fresh = all.filter(
+    (b) => !shown.has(b.slug) && !authors.has(b.author) && authors.add(b.author),
+  );
+  // A book a row above showed comes back only when the list has nothing else to fill the row.
+  const row = [...new Set([...fresh, ...all.filter((b) => !shown.has(b.slug)), ...all])].slice(
+    0,
+    SHELF,
+  );
+  for (const b of row) shown.add(b.slug);
+  return row.map(({ slug, title, author, coverUrl, year }) => ({
+    slug,
+    title,
+    author,
+    coverUrl,
+    year,
+  }));
+}
+
+/** The way down a long page of shelves: each shelf's name, a tap away. */
+export function ShelfNav({ shelves }: { shelves: { slug: string; name: string }[] }) {
+  return (
+    <nav aria-label="On this page" className="cap-cluster fx-discover-ways" data-gap="3">
+      {shelves.map((s) => (
+        <a key={s.slug} href={`#${s.slug}`} className="cap-chip">
+          {s.name}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 /** A named row of covers with the way to the whole list: a prize's winners, a club's picks. */
 export function CoverShelf({
+  id,
   to,
   name,
   note,
@@ -32,6 +67,7 @@ export function CoverShelf({
   books,
   first,
 }: {
+  id: string;
   to: string;
   name: string;
   note: ReactNode;
@@ -41,8 +77,12 @@ export function CoverShelf({
   first: boolean;
 }) {
   const boxes = books.length <= 3;
+  // What the stylesheet gives a cover (books.css): a box's small one, or a share of the row on a wide screen and the swipe row's 150 px.
+  const sizes = boxes
+    ? "(min-width: 40rem) 112px, 22vw"
+    : `(min-width: 64rem) ${Math.round(100 / books.length) - 2}vw, 150px`;
   return (
-    <section className="cap-stack" data-gap="4">
+    <section id={id} className="cap-stack fx-shelf" data-gap="4">
       <div className="cap-spread fx-shelf-head" data-align="end">
         <div>
           <h2 className="fx-head" data-size="block">
@@ -71,7 +111,7 @@ export function CoverShelf({
                 eager={first}
                 alt=""
                 fallbackLabel={b.title}
-                sizes="(min-width: 64rem) 220px, 150px"
+                sizes={sizes}
               />
               <strong>{b.title}</strong>
               <span className="fx-small-dim">{b.author}</span>

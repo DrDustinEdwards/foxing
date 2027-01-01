@@ -1,5 +1,5 @@
 import { catalogRepo } from "@foxing/core";
-import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
+import { CoverShelf, ShelfNav, shelfBooks } from "~/components/cover-shelf";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
@@ -13,12 +13,15 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
   const clubs = await catalogRepo.listExternalClubs(db);
   // Each club shows its newest picks as a row of covers; the club's own page lists them all.
-  const shelves = await Promise.all(
-    clubs.map(async (c) => {
-      const picks = (await catalogRepo.getClubBySlug(db, c.slug))?.picks ?? [];
-      return { ...c, books: shelfBooks(picks.map((p) => ({ ...p.book, year: p.pickYear }))) };
-    }),
-  );
+  const lists = await Promise.all(clubs.map((c) => catalogRepo.getClubBySlug(db, c.slug)));
+  const shown = new Set<string>();
+  const shelves = clubs.map((c, i) => ({
+    ...c,
+    books: shelfBooks(
+      (lists[i]?.picks ?? []).map((p) => ({ ...p.book, year: p.pickYear })),
+      shown,
+    ),
+  }));
   return { clubs: shelves };
 }
 
@@ -50,10 +53,12 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Book club picks" />
+        <ShelfNav shelves={clubs.map((c) => ({ slug: c.slug, name: c.shortName ?? c.name }))} />
         <div className="cap-stack" data-gap="8">
           {clubs.map((c, row) => (
             <CoverShelf
               key={c.slug}
+              id={c.slug}
               to={`/picks/${c.slug}`}
               name={c.name}
               note={[c.curator, plural(c.pickCount, "pick")].filter(Boolean).join(" · ")}
