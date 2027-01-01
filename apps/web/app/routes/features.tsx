@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { FeatureList, GuideFooter, GuidePage, Prose } from "~/components/guide-page";
+import { FeatureList, GuideFooter, GuidePage } from "~/components/guide-page";
 import { FEATURE_SECTIONS, PLUS_FEATURES } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -19,7 +19,7 @@ const PLUS = {
   id: "plus",
   label: "Plus",
   heading: "Foxing Plus: AI that helps, never replaces",
-  items: PLUS_FEATURES.map((text, i) => ({
+  items: [...PLUS_FEATURES, "It knows only what you have read"].map((text, i) => ({
     text,
     group: i === 0 ? "AI that helps, never replaces" : undefined,
   })),
@@ -34,38 +34,16 @@ const NEXT: Record<string, { label: string; to: string }> = {
   plus: { label: "See pricing", to: "/pricing" },
 };
 /** What each tab's picture shows: the page itself as a reader sees it (public/features, all 1200 by 900). */
-/** Each tab's picture: what it shows, and its size in pixels. */
-const PICTURES: Record<string, { alt: string; width: number; height: number }> = {
-  read: {
-    alt: "The reader open on the first chapter of Pride and Prejudice, with three minutes left in the chapter.",
-    width: 1200,
-    height: 900,
-  },
-  find: {
-    alt: "A shelf of books to finish in a weekend, each with how long it takes to read.",
-    width: 1200,
-    height: 900,
-  },
-  track: {
-    alt: "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, 412 highlights, 58 notes, and 96 words looked up.",
-    width: 1200,
-    height: 1281,
-  },
-  together: {
-    alt: "A passage from chapter 7 of Persuasion with one sentence highlighted, and a friend's note about it underneath.",
-    width: 1188,
-    height: 1074,
-  },
-  account: {
-    alt: "Notification settings: an alert switch and an email switch for your reads, club replies, and club meetings.",
-    width: 1200,
-    height: 735,
-  },
-  plus: {
-    alt: "A hard sentence from Pride and Prejudice, and the same sentence in plain English under it.",
-    width: 1200,
-    height: 1004,
-  },
+/** Each tab's picture, a long screen of the site that runs off the foot of its frame: what it shows. */
+const PICTURES: Record<string, string> = {
+  read: "The reader open on the first chapter of Pride and Prejudice, with one minute left in the chapter.",
+  find: "Books in the catalog as their cover paintings, each with its title, author, and year.",
+  track:
+    "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, 412 highlights, 58 notes, and 96 words looked up.",
+  together:
+    "A passage from chapter 7 of Persuasion with one sentence highlighted, a friend's note about it, and bars for each chapter showing eight of twenty-four read.",
+  account: "Notification settings: an alert switch and an email switch for each kind of message.",
+  plus: "A hard sentence from Pride and Prejudice put in plain English, and a question about a character answered as of chapter 10.",
 };
 /** A tab's lines in their groups of like things: a line that names a group starts it. */
 const grouped = (items: { text: string; group?: string }[]) =>
@@ -76,14 +54,15 @@ const grouped = (items: { text: string; group?: string }[]) =>
   }, []);
 
 /**
- * Where a tab's groups divide on a wide screen: the first ones stand left and the rest under the picture at the right, at the
- * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines.
+ * Where a tab's groups divide on a wide screen: the first ones stand left and the rest under the picture at the right. The
+ * picture's frame takes whatever height is left over, so the left side must be the taller: the fewest groups that outweigh
+ * the rest and the least frame (about eight lines). A group weighs its lines and its name.
  */
 function cut(groups: { items: string[] }[]) {
   const weight = (from: number, to: number) =>
     groups.slice(from, to).reduce((sum, g) => sum + g.items.length * 1.4 + 2.5, 0);
-  const uneven = (k: number) => Math.abs(weight(0, k) - 12 - weight(k, groups.length));
-  return groups.reduce((best, _, i) => (uneven(i + 1) < uneven(best) ? i + 1 : best), 1);
+  const at = groups.findIndex((_, k) => weight(0, k + 1) >= weight(k + 1, groups.length) + 8);
+  return at < 0 ? groups.length : at + 1;
 }
 
 const TABS = [
@@ -91,25 +70,16 @@ const TABS = [
   { ...PLUS, groups: grouped(PLUS.items) },
 ].map((s) => ({ ...s, cut: cut(s.groups) }));
 
-/** How a tab ends: its own step, and on Plus the promise first. */
-const ending = (id: string) => (
-  <>
-    {id === PLUS.id ? <Prose>It knows only what you have read.</Prose> : null}
-    <GuideFooter {...NEXT[id]} />
-  </>
-);
-
-/** One group of like lines under its name, on the tint of its place in the tab. The tab's last group ends with its way in. */
-const group = (g: { name?: string; items: string[] }, n: number, end?: React.ReactNode) => (
+/** One group of like lines under its name, on the tint of its place in the tab. */
+const group = (g: { name?: string; items: string[] }, n: number) => (
   <div
     key={g.items[0]}
     className="cap-stack fx-tab-group"
-    data-gap="3"
+    data-gap="4"
     data-tint={g.name ? n + 1 : undefined}
   >
     {g.name ? <h3>{g.name}</h3> : null}
     <FeatureList items={g.items} />
-    {end}
   </div>
 );
 
@@ -121,38 +91,34 @@ export default function Features() {
   return (
     <GuidePage title="What Foxing does" footer={false}>
       <div className="fx-tabs">
-        {TABS.map((s, i) => (
+        {TABS.map((s) => (
           <Fragment key={s.id}>
             <a href={`#${s.id}`} className="fx-tab">
               {s.label}
             </a>
-            <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
+            <section
+              id={s.id}
+              className="cap-stack fx-tab-panel"
+              data-gap="5"
+              data-few={s.items.length <= 5 || undefined}
+            >
               <h2 className="cap-sr-only">{s.heading}</h2>
+              <div className="fx-tab-side">{s.groups.slice(0, s.cut).map(group)}</div>
               <div className="fx-tab-side">
-                {s.groups
-                  .slice(0, s.cut)
-                  .map((g, n) => group(g, n, n === s.groups.length - 1 ? ending(s.id) : null))}
-              </div>
-              <div className="fx-tab-side">
-                <picture className="fx-tab-picture">
-                  {i === 0 ? (
-                    <source media="(max-width: 39.99rem)" srcSet="/features/read-phone.avif" />
-                  ) : null}
+                <div className="fx-tab-picture">
                   <img
                     src={`/features/${s.id}.avif`}
-                    {...PICTURES[s.id]}
-                    alt={PICTURES[s.id]?.alt ?? ""}
+                    alt={PICTURES[s.id] ?? ""}
+                    width={1200}
+                    height={1500}
                     // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
                     loading="lazy"
                     decoding="async"
                   />
-                </picture>
-                {s.groups
-                  .slice(s.cut)
-                  .map((g, n) =>
-                    group(g, s.cut + n, s.cut + n === s.groups.length - 1 ? ending(s.id) : null),
-                  )}
+                </div>
+                {s.groups.slice(s.cut).map((g, n) => group(g, s.cut + n))}
               </div>
+              <GuideFooter {...NEXT[s.id]} />
             </section>
           </Fragment>
         ))}
