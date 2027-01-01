@@ -73,7 +73,7 @@ const NOTES = [
 const START = 8;
 
 /** The last note the reader has reached: the one whose page shows. */
-const shown = (chapter: number) => NOTES.findLast((n) => n.chapter <= chapter)?.chapter;
+const shown = (chapter: number) => NOTES.filter((n) => n.chapter <= chapter).at(-1)?.chapter;
 
 /**
  * The home page's book club: drag through the book, and the page turns to each friend's note as you reach its chapter.
