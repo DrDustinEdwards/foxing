@@ -230,6 +230,29 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const year = bookDate(book);
   const note = commissionNote(buys);
 
+  // The book's prizes, last of the boxes that stand beside the book for a visitor.
+  const prizes =
+    awards.length > 0 ? (
+      <div className="fx-block">
+        <ul className="cap-stack" data-gap="3">
+          {awards.map((a) => (
+            <li
+              key={`${a.awardSlug}-${a.year}`}
+              className="cap-text"
+              data-size="small"
+              data-face="ui"
+            >
+              <Link to={`/awards/${a.awardSlug}`} className="link">
+                {a.awardName}
+              </Link>
+              <span className="cap-text" data-tone="dim">
+                {a.year ? `, ${a.year}` : ""} · {a.distinction}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
   // Where to buy the book and its talk: beside the book for a visitor, whose side column holds nothing else, and
   // under the description for a reader, whose side column holds the shelf.
   const links = (
@@ -262,6 +285,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
           Join the talk
         </Button>
       </div>
+      {prizes}
     </>
   );
   return (
@@ -384,7 +408,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               )}
             </div>
 
-            <div className="cap-stack" data-gap="7">
+            <div className="cap-stack" data-gap="4">
               {times.length > 1 ? (
                 <div className="cap-stack fx-block" data-gap="3">
                   <h2 className="fx-head" data-size="block">
@@ -443,30 +467,8 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
 
               {signedIn ? links : null}
 
-              {awards.length > 0 ? (
-                <div className="cap-card">
-                  <ul className="cap-stack" data-gap="3">
-                    {awards.map((a) => (
-                      <li
-                        key={`${a.awardSlug}-${a.year}`}
-                        className="cap-text"
-                        data-size="small"
-                        data-face="ui"
-                      >
-                        <Link to={`/awards/${a.awardSlug}`} className="link">
-                          {a.awardName}
-                        </Link>
-                        <span className="cap-text" data-tone="dim">
-                          {a.year ? `, ${a.year}` : ""} · {a.distinction}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
               {notes.length > 0 ? (
-                <div className="fx-book-detail-notes">
+                <div className="fx-block fx-book-detail-notes">
                   {notes.map((n) => (
                     <details key={n.id}>
                       <summary className="fx-summary">{n.title}</summary>

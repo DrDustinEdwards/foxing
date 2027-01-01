@@ -42,16 +42,32 @@
   gap: var(--space-7-5);
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-    gap: var(--space-10);
+    /* One gap between boxes, across and down, and the last box of each column runs to the foot of the other. */
+    gap: var(--space-5);
+    & > .cap-stack {
+      gap: var(--space-5);
+      & > :last-child {
+        flex: 1 0 auto;
+      }
+    }
+    /* A book with nothing to say of itself gives its whole width to the side boxes. */
+    &:has(> .cap-stack:empty) {
+      grid-template-columns: minmax(0, 1fr);
+      & > :empty {
+        display: none;
+      }
+    }
   }
 }
-/* What the reader does with the book: first on a phone, the side column on a wide screen. */
+/* What the reader does with the book: first on a phone, the side column on a wide screen. A reader's controls follow the page. */
 .fx-book-detail-box {
   @media (min-width: 64rem) {
-    position: sticky;
-    top: var(--space-10);
     order: 1;
-    align-self: flex-start;
+    &:has(.fx-book-detail-stack) {
+      position: sticky;
+      top: var(--space-10);
+      align-self: flex-start;
+    }
   }
 }
 /* On a phone the title and author stand beside a small cover, and the facts and actions run under both at full width. */
@@ -111,7 +127,9 @@
 /* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
    measure, with rules between them. */
 .fx-book-detail-notes {
-  max-width: 65ch;
+  & > details {
+    max-width: 65ch;
+  }
 
   & details[open] > summary {
     margin-block-end: var(--space-2);
@@ -123,8 +141,10 @@
 /* Where to buy the book: each shop a row of its block, its arrow at the edge. */
 .fx-block.fx-buys {
   gap: 0;
+  /* Each row's words start on the block's own edge, where the note under them starts; the hover fill runs past it. */
   & > .cap-btn {
     justify-content: space-between;
     min-block-size: 3rem;
+    margin-inline: -0.75rem;
   }
 }
