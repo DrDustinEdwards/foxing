@@ -434,10 +434,6 @@
     color: var(--accent-text);
   }
 }
-/* The line under the ticked points starts where their words do. */
-.fx-plan-note {
-  padding-inline-start: 1.375rem;
-}
 /* Pricing: one hard sentence and one question, each with the answer Plus gives. */
 .fx-plus-example {
   display: grid;
