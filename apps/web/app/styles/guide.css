@@ -116,7 +116,7 @@
   & h3 {
     font-family: var(--display);
     font-size: var(--title-3);
-    line-height: var(--line-box-3);
+    line-height: var(--leading-snug);
   }
   &[data-tint="1"] {
     --tint: var(--fx-fox) 13%;
@@ -170,7 +170,7 @@
   /* A tab with a few lines says them larger. */
   .fx-tab-panel[data-few] li {
     font-size: var(--title-3);
-    line-height: var(--line-box-3);
+    line-height: var(--leading-snug);
   }
   .fx-tab-panel[data-few] li + li {
     margin-block-start: var(--space-4);
