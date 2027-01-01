@@ -42,6 +42,10 @@
   line-height: var(--line-box-5);
   color: var(--dim);
 }
+/* The cover the reader sees while the book opens. */
+.fx-reader-opening > .cover-img {
+  inline-size: 10rem;
+}
 .fx-reader-view-btn,
 .fx-reader-view-btn-2 {
   top: 0;
