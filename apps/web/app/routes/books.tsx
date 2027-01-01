@@ -9,7 +9,7 @@ import { Link } from "capsomer/react/link";
 import { Pager } from "~/components/pager";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, Filters } from "~/components/ui";
+import { Container, EmptyState, Filters, PageHeader } from "~/components/ui";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { loaderBase } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -182,9 +182,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <div className="cap-stack" data-gap="8">
-          <h1 className="fx-head" data-size="page">
-            Books
-          </h1>
+          <PageHeader title="Books" />
           {discover ? <Discover {...discover} /> : null}
 
           <section id="books" className="cap-stack" data-gap="5">

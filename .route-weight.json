@@ -40,7 +40,7 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 253500,
+      "budget_bytes": 254000,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/stats": {

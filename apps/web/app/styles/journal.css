@@ -1,7 +1,5 @@
 .fx-journal-archive-link-2 {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-5);
+  display: block;
   border-radius: var(--radius-m);
   padding-inline: var(--space-3);
   margin-inline: calc(-1 * var(--space-3));
@@ -11,9 +9,19 @@
     background-color: var(--fx-hover);
   }
 }
+/* Held to a readable line. */
 .fx-journal-archive-box {
-  flex-grow: 1;
-  min-width: 0;
+  max-inline-size: 65ch;
+}
+/* A small link with a 44px target, its words where they were. */
+.fx-journal-all {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block: calc((100% - 2.75rem) / 2);
+  }
 }
 
 /* The post is prose in flow, where the series box's own margins collapse with these, so the

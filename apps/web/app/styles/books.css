@@ -9,6 +9,20 @@
   justify-content: space-between;
 }
 
+/* On a phone the ways in are one line to swipe, so none is left on a line of its own. */
+@media (max-width: 39.99rem) {
+  .fx-discover-ways {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: var(--space-1) var(--space-5);
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-5));
+    & > * {
+      flex: none;
+    }
+  }
+}
+
 /* Discover's rows. */
 .fx-discover-reads {
   display: grid;

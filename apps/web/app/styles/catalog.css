@@ -91,6 +91,13 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
+/* On a phone the search filters share the search field's edges. */
+@media (max-width: 39.99rem) {
+  .cap-filter-bar-fields {
+    flex-basis: 100%;
+  }
+}
+
 .fx-search-field {
   --control: 3rem;
 }

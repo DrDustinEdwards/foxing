@@ -36,7 +36,7 @@ export function Discover({
     <>
       <div className="cap-stack fx-discover-top" data-gap="4">
         <SearchBox />
-        <nav aria-label="What to look for" className="cap-cluster" data-gap="3">
+        <nav aria-label="What to look for" className="cap-cluster fx-discover-ways" data-gap="3">
           {WAYS.map(([href, label]) => (
             <Link key={href} to={href} className="cap-chip">
               {label}

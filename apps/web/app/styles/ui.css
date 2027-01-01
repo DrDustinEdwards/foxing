@@ -308,7 +308,11 @@ summary {
     display: none;
   }
 }
-/* A pager's end with nowhere to go keeps a whole edge, like its neighbor. */
+/* A pager's end with nowhere to go is quiet beside its neighbor and does not answer the pointer. */
 .cap-page[aria-disabled="true"] {
   border-style: solid;
+  border-color: var(--line);
+  background: none;
+  color: var(--dim);
+  cursor: default;
 }

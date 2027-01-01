@@ -74,9 +74,9 @@ export function GroupedResults({
               <h2 id="results-books" className="group-label">
                 Books · {formatCount(bookTotal)}
               </h2>
-              <BookGrid>
+              <BookGrid six>
                 {books.map((b) => (
-                  <BookCard key={b.slug} book={b} />
+                  <BookCard key={b.slug} book={b} clamp />
                 ))}
               </BookGrid>
             </section>

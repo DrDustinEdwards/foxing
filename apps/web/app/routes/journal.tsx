@@ -59,7 +59,12 @@ export default function Journal({ loaderData }: Route.ComponentProps) {
       <Container>
         <PageHeader title="The Journal">
           <p>
-            <Link to="/journal/archive" className="cap-text link" data-size="small" data-face="ui">
+            <Link
+              to="/journal/archive"
+              className="cap-text link fx-journal-all"
+              data-size="small"
+              data-face="ui"
+            >
               All articles
             </Link>
           </p>
