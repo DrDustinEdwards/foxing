@@ -76,6 +76,10 @@ export function CoverShelf({
   first: boolean;
 }) {
   const boxes = books.length <= 3;
+  // What the stylesheet gives a cover (books.css): a box's small one, or a share of the row on a wide screen and the swipe row's 150 px.
+  const sizes = boxes
+    ? "(min-width: 40rem) 112px, 22vw"
+    : `(min-width: 64rem) ${Math.round(100 / books.length) - 2}vw, 150px`;
   return (
     <section id={id} className="cap-stack fx-shelf" data-gap="4">
       <div className="cap-spread fx-shelf-head" data-align="end">
@@ -106,7 +110,7 @@ export function CoverShelf({
                 eager={first}
                 alt=""
                 fallbackLabel={b.title}
-                sizes="(min-width: 64rem) 220px, 150px"
+                sizes={sizes}
               />
               <strong>{b.title}</strong>
               <span className="fx-small-dim">{b.author}</span>
