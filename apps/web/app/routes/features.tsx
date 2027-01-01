@@ -1,6 +1,5 @@
-import { Link } from "capsomer/react/link";
 import { Fragment } from "react";
-import { FeatureList, GuidePage, Prose } from "~/components/guide-page";
+import { FeatureList, GuideFooter, GuidePage, Prose } from "~/components/guide-page";
 import { FEATURE_SECTIONS, PLUS_FEATURES } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -20,19 +19,53 @@ const PLUS = {
   id: "plus",
   label: "Plus",
   heading: "Foxing Plus: AI that helps, never replaces",
-  items: PLUS_FEATURES,
+  items: PLUS_FEATURES.map((text, i) => ({
+    text,
+    group: i === 0 ? "AI that helps, never replaces" : undefined,
+  })),
+};
+/** Where each tab leads: the step that fits what the tab is about. */
+const NEXT: Record<string, { label: string; to: string }> = {
+  read: { label: "Start reading", to: "/books" },
+  find: { label: "Browse the books", to: "/books" },
+  track: { label: "Bring your Goodreads list", to: "/import" },
+  together: { label: "See book clubs", to: "/clubs" },
+  account: { label: "Join free", to: "/signup" },
+  plus: { label: "See pricing", to: "/pricing" },
 };
 /** What each tab's picture shows: the page itself as a reader sees it (public/features, all 1200 by 900). */
-const PICTURES: Record<string, string> = {
-  read: "The reader open on the first chapter of Pride and Prejudice, with three minutes left in the chapter.",
-  find: "A shelf of books to finish in a weekend, each with how long it takes to read.",
-  track:
-    "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, and 412 highlights.",
-  together:
-    "A passage from Persuasion with a friend's note beside it, and bars for each chapter showing eight of twenty-four read.",
-  account:
-    "Notification settings: a switch for each kind of message, a time for the daily message, and quiet hours.",
-  plus: "A hard sentence from Pride and Prejudice put in plain English, and a question about a character answered as of chapter 10.",
+/** Each tab's picture: what it shows, and its size in pixels. */
+const PICTURES: Record<string, { alt: string; width: number; height: number }> = {
+  read: {
+    alt: "The reader open on the first chapter of Pride and Prejudice, with three minutes left in the chapter.",
+    width: 1200,
+    height: 900,
+  },
+  find: {
+    alt: "A shelf of books to finish in a weekend, each with how long it takes to read.",
+    width: 1200,
+    height: 900,
+  },
+  track: {
+    alt: "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, 412 highlights, 58 notes, and 96 words looked up.",
+    width: 1200,
+    height: 1281,
+  },
+  together: {
+    alt: "A passage from chapter 7 of Persuasion with one sentence highlighted, and a friend's note about it underneath.",
+    width: 1188,
+    height: 1232,
+  },
+  account: {
+    alt: "Notification settings: an alert switch and an email switch for each kind of message.",
+    width: 1200,
+    height: 1222,
+  },
+  plus: {
+    alt: "A hard sentence from Pride and Prejudice, and the same sentence in plain English under it.",
+    width: 1200,
+    height: 972,
+  },
 };
 /** A tab's lines in their groups of like things: a line that names a group starts it. */
 const grouped = (items: { text: string; group?: string }[]) =>
@@ -44,18 +77,19 @@ const grouped = (items: { text: string; group?: string }[]) =>
 
 /**
  * Where a tab's groups divide on a wide screen: the first ones stand left and the rest under the picture at the right, at the
- * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines.
+ * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines;
+ * the buttons under the left groups, about three.
  */
 function cut(groups: { items: string[] }[]) {
   const weight = (from: number, to: number) =>
     groups.slice(from, to).reduce((sum, g) => sum + g.items.length * 1.4 + 2.5, 0);
-  const uneven = (k: number) => Math.abs(weight(0, k) - 12 - weight(k, groups.length));
+  const uneven = (k: number) => Math.abs(weight(0, k) + 3 - 12 - weight(k, groups.length));
   return groups.reduce((best, _, i) => (uneven(i + 1) < uneven(best) ? i + 1 : best), 1);
 }
 
 const TABS = [
   ...FEATURE_SECTIONS.map((s) => ({ ...s, groups: grouped(s.items) })),
-  { ...PLUS, groups: grouped(PLUS.items.map((text) => ({ text }))) },
+  { ...PLUS, groups: grouped(PLUS.items) },
 ].map((s) => ({ ...s, cut: cut(s.groups) }));
 
 /** One group of like lines under its name, on the tint of its place in the tab. */
@@ -77,7 +111,7 @@ const group = (g: { name?: string; items: string[] }, n: number) => (
  */
 export default function Features() {
   return (
-    <GuidePage title="What Foxing does">
+    <GuidePage title="What Foxing does" footer={false}>
       <div className="fx-tabs">
         {TABS.map((s, i) => (
           <Fragment key={s.id}>
@@ -86,7 +120,11 @@ export default function Features() {
             </a>
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
-              <div className="fx-tab-side">{s.groups.slice(0, s.cut).map(group)}</div>
+              <div className="fx-tab-side">
+                {s.groups.slice(0, s.cut).map(group)}
+                {s.id === PLUS.id ? <Prose>It knows only what you have read.</Prose> : null}
+                <GuideFooter {...NEXT[s.id]} />
+              </div>
               <div className="fx-tab-side">
                 <picture className="fx-tab-picture">
                   {i === 0 ? (
@@ -94,9 +132,8 @@ export default function Features() {
                   ) : null}
                   <img
                     src={`/features/${s.id}.avif`}
-                    alt={PICTURES[s.id] ?? ""}
-                    width={1200}
-                    height={900}
+                    {...PICTURES[s.id]}
+                    alt={PICTURES[s.id]?.alt ?? ""}
                     // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
                     loading="lazy"
                     decoding="async"
@@ -104,14 +141,6 @@ export default function Features() {
                 </picture>
                 {s.groups.slice(s.cut).map((g, n) => group(g, s.cut + n))}
               </div>
-              {s.id === PLUS.id ? (
-                <Prose>
-                  It knows only what you have read.{" "}
-                  <Link to="/pricing" className="link">
-                    See pricing
-                  </Link>
-                </Prose>
-              ) : null}
             </section>
           </Fragment>
         ))}

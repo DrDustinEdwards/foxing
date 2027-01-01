@@ -81,6 +81,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     items: [
       {
         text: "Search by title, author, character, or ISBN and find it with the author misspelled",
+        group: "Search",
         pages: ["search"],
       },
       {
@@ -89,6 +90,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       {
         text: "Browse by genre, era, length, or author",
+        group: "Browse",
         pages: ["books", "authors/:slug"],
       },
       {
@@ -119,21 +121,23 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     items: [
       {
         text: "Want to read, reading, finished, paused, abandoned, and your own shelves",
+        group: "Your shelves",
         pages: ["library", "shelves/:id"],
       },
       {
         text: "Bring your Goodreads or StoryGraph shelves with their covers, page counts, and series",
         pages: ["import"],
       },
+      { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       {
         text: "A reading diary with ratings and reviews",
+        group: "Your record",
         pages: ["diary", "diary/new", "diary/:id/edit"],
       },
       {
         text: "Goals, streaks, stats, and your year in books",
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
       },
-      { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
     ],
   },
@@ -200,7 +204,11 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     label: "Yours",
     heading: "Your account, your data",
     items: [
-      { text: "Sign in with a passkey instead of a password", pages: ["signup", "passkey"] },
+      {
+        text: "Sign in with a passkey instead of a password",
+        group: "Your account",
+        pages: ["signup", "passkey"],
+      },
       {
         text: "Choose what you hear about and set quiet hours",
         pages: ["settings", "notifications"],

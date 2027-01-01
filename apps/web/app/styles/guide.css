@@ -15,6 +15,13 @@
   }
 }
 
+/* On a phone the title, the tabs and the picture share the first screen. */
+@media (max-width: 39.99rem) {
+  .fx-wrap.measure-prose:has(> .fx-tabs) {
+    --layout-gap: var(--space-5);
+    margin-block-start: calc(var(--space-5) * -1);
+  }
+}
 /* Features: tabs across the top, the same on a phone. Each tab is a link to its section, and the section that is the page's target is the one shown; with no target, the first. */
 .fx-wrap.measure-prose > .fx-tabs {
   display: grid;
@@ -121,6 +128,11 @@
     --tint: #ccb8e8 38%;
   }
 }
+/* The tab's way in comes last, after the groups of both sides. */
+.fx-tab-side > .fx-guide-end {
+  order: 2;
+  margin-block-start: var(--space-5);
+}
 /* On a phone the two sides are one column, the picture first. */
 .fx-tab-side {
   display: contents;
@@ -136,8 +148,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
     gap: var(--space-5);
   }
-  /* A board with no holes: the first groups at the left, the picture and the rest at the right, and the last box of the
-     shorter side reaching the foot of the row. A tab's only group is as tall as its lines. */
+  /* A board with no holes: the first groups at the left, the picture and the rest at the right, each box as tall
+     as its lines. A tab's only group is as tall as its lines. */
   .fx-tab-side {
     display: flex;
     flex-direction: column;
@@ -146,12 +158,18 @@
   .fx-tab-picture {
     order: 0;
     padding: var(--space-5);
+    /* A picture about as tall as it is wide is kept to the size it was taken at. */
+    & img:not([height="900"], [height="972"]) {
+      max-inline-size: 26rem;
+      margin-inline: auto;
+    }
   }
-  .fx-tab-side:has(+ .fx-tab-side > .fx-tab-group) > .fx-tab-group:last-child,
+  /* The right side's last group reaches the foot of the row; at the left, the way in stands on it. */
   .fx-tab-side > .fx-tab-picture ~ .fx-tab-group:last-child {
     flex: 1 0 auto;
   }
-  .fx-tab-panel > .fx-guide-text-2 {
-    grid-column: 1 / -1;
+  .fx-tab-side > .fx-guide-end {
+    margin-block-start: auto;
+    padding-block-start: var(--space-5);
   }
 }
