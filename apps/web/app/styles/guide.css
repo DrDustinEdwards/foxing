@@ -15,22 +15,76 @@
   }
 }
 
-/* Features: the few lines under a section's name are read, so they stand at full size in the page's ink. */
-.fx-feature-list[data-lead] > li {
-  font-size: var(--title-5);
-  line-height: var(--line-box-5);
-  color: var(--text);
-}
-/* The rest close the page as one compact list, in columns where there is room. */
-.fx-wrap.measure-prose > .fx-feature-more {
+/* Features: tabs. Each tab is a link to its section, and the section that is the page's target is the one shown; with no target, the first. */
+.fx-wrap.measure-prose > .fx-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-2);
   max-inline-size: none;
-  & > .fx-feature-list {
-    display: block;
-    columns: 3 18rem;
-    column-gap: var(--space-8);
-    & > li {
-      break-inside: avoid;
-      margin-block-end: var(--space-3);
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(14rem, 24rem) minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto) 1fr;
+    gap: var(--space-1) var(--space-8);
+  }
+}
+.fx-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  font-family: var(--display);
+  font-size: var(--title-5);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--dur-1, 120ms);
+  &:hover {
+    background: var(--sunken);
+  }
+  @media (min-width: 64rem) {
+    grid-column: 1;
+    justify-content: flex-start;
+    padding-inline: var(--space-5);
+    background: none;
+    font-size: var(--title-3);
+    color: var(--muted);
+  }
+}
+.fx-tab:has(+ .fx-tab-panel:target),
+.fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab:first-child {
+  background: var(--text);
+  color: var(--ground);
+}
+.fx-tab-panel {
+  display: none;
+  /* Under the tabs on a phone, whichever tab it follows in the page. */
+  order: 1;
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-6);
+  /* Choosing a tab moves the page no further than the tabs themselves. */
+  scroll-margin-block-start: 50vh;
+  & li {
+    font-size: var(--title-5);
+    line-height: var(--line-box-5);
+    color: var(--text);
+  }
+  @media (min-width: 64rem) {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    padding-block-start: 0;
+    & > ul {
+      display: block;
+      columns: 2 22rem;
+      column-gap: var(--space-8);
+      & > li {
+        break-inside: avoid;
+        margin-block-end: var(--space-4);
+      }
     }
   }
+}
+.fx-tab-panel:target,
+.fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
+  display: flex;
 }

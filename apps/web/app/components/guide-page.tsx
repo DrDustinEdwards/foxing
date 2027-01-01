@@ -13,7 +13,8 @@ export function GuidePage({
 }: {
   title: string;
   intro?: React.ReactNode;
-  anchors: { href: string; label: string }[];
+  /** Links to the page's sections; a page that shows one section at a time has its own. */
+  anchors?: { href: string; label: string }[];
   children: React.ReactNode;
 }) {
   return (
@@ -21,7 +22,7 @@ export function GuidePage({
       <Container className="measure-prose cap-stack" data-gap="8">
         <PageHeader title={title} />
         {intro}
-        <GuideNav anchors={anchors} />
+        {anchors ? <GuideNav anchors={anchors} /> : null}
         {children}
         <GuideFooter />
       </Container>
@@ -62,9 +63,9 @@ export function Prose({ children }: { children: React.ReactNode }) {
   return <p className="fx-guide-text-2">{children}</p>;
 }
 
-export function FeatureList({ items, lead }: { items: string[]; lead?: boolean }) {
+export function FeatureList({ items }: { items: string[] }) {
   return (
-    <ul className="cap-stack fx-feature-list" data-gap="3" data-lead={lead || undefined}>
+    <ul className="cap-stack" data-gap="3">
       {items.map((item) => (
         <li key={item} className="fx-guide-row-2">
           <span aria-hidden="true" className="fx-mark">

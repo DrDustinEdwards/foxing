@@ -1,5 +1,6 @@
 import { Link } from "capsomer/react/link";
-import { FeatureList, GuidePage, Prose, Section } from "~/components/guide-page";
+import { Fragment } from "react";
+import { FeatureList, GuidePage, Prose } from "~/components/guide-page";
 import { FEATURE_SECTIONS, PLUS_FEATURES } from "~/lib/features";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -15,38 +16,42 @@ export function meta({ location }: Route.MetaArgs) {
   });
 }
 
-const PLUS = { id: "plus", label: "Plus" };
+const PLUS = {
+  id: "plus",
+  label: "Plus",
+  heading: "Foxing Plus: AI that helps, never replaces",
+  items: PLUS_FEATURES,
+};
+const TABS = [...FEATURE_SECTIONS.map((s) => ({ ...s, items: s.items.map((f) => f.text) })), PLUS];
 
+/**
+ * One section at a time, chosen by its tab. The tabs are links to the sections and the open one is the page's target, so
+ * it works without script, a link to /features#plus opens Plus, and Back returns to the last tab.
+ */
 export default function Features() {
   return (
-    <GuidePage
-      title="What Foxing does"
-      anchors={[...FEATURE_SECTIONS, PLUS].map((s) => ({ href: `#${s.id}`, label: s.label }))}
-    >
-      {FEATURE_SECTIONS.map((s) => (
-        <Section key={s.id} id={s.id} heading={s.heading}>
-          <FeatureList lead items={s.items.filter((f) => f.lead).map((f) => f.text)} />
-        </Section>
-      ))}
-
-      <Section id={PLUS.id} heading="Foxing Plus: AI that helps, never replaces">
-        <Prose>
-          It knows only what you have read.{" "}
-          <Link to="/pricing" className="link">
-            See pricing
-          </Link>
-        </Prose>
-        <FeatureList lead items={PLUS_FEATURES} />
-      </Section>
-
-      <section className="cap-stack fx-feature-more" data-gap="5">
-        <h2 className="fx-guide-title">Everything else</h2>
-        <FeatureList
-          items={FEATURE_SECTIONS.flatMap((s) => s.items)
-            .filter((f) => !f.lead)
-            .map((f) => f.text)}
-        />
-      </section>
+    <GuidePage title="What Foxing does">
+      <div className="fx-tabs">
+        {TABS.map((s) => (
+          <Fragment key={s.id}>
+            <a href={`#${s.id}`} className="fx-tab">
+              {s.label}
+            </a>
+            <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
+              <h2 className="fx-guide-title">{s.heading}</h2>
+              <FeatureList items={s.items} />
+              {s.id === PLUS.id ? (
+                <Prose>
+                  It knows only what you have read.{" "}
+                  <Link to="/pricing" className="link">
+                    See pricing
+                  </Link>
+                </Prose>
+              ) : null}
+            </section>
+          </Fragment>
+        ))}
+      </div>
     </GuidePage>
   );
 }
