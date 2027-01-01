@@ -9,6 +9,7 @@
   --header-h: 4.25rem;
   --header-link-weight: 600;
   --header-link-current-weight: 800;
+  padding-inline: var(--fx-edge);
 }
 .cap-site-header-link[aria-current="page"] {
   color: var(--accent-text);

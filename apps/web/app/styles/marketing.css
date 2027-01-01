@@ -2,8 +2,8 @@
 .fx-home-hero {
   position: relative;
   overflow: hidden;
-  /* Its edge is the header mark's: 16px on a phone, 24px from 48rem. */
-  margin-inline: max(var(--space-5), min(var(--space-6), (100vw - 48rem + 1px) * 999));
+  /* Its edge is the page's (styles/base.css). */
+  margin-inline: var(--fx-edge);
   border-radius: var(--radius-xl);
   padding: var(--space-8) var(--space-5) 11rem;
   @media (min-width: 64rem) {
@@ -121,7 +121,7 @@
   display: grid;
   gap: var(--space-7);
   align-items: center;
-  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--space-4) 0;
+  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--fx-edge) 0;
   border-radius: var(--radius-xl);
   padding: var(--space-7) var(--space-5);
 
@@ -132,7 +132,6 @@
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 32.5rem) minmax(0, 1fr);
     gap: var(--space-9);
-    margin-inline: var(--space-6);
     padding: var(--space-9);
     & > :first-child {
       order: 0;
