@@ -34,11 +34,16 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: [],
       },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
-      { text: "Finish a chapter from its last page and see how far you are", pages: [] },
+      {
+        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
+        pages: ["connector", "integrations", "connect"],
+      },
+      { text: "Definitions for any word you select, no account needed", pages: [] },
       {
         text: "Your own DRM-free ebooks, EPUB or Kindle, several at once, private to you and yours to download",
         pages: ["own-books"],
       },
+      { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       {
         text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
         pages: ["extension"],
@@ -46,10 +51,6 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
         pages: ["foxing-reader"],
-      },
-      {
-        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
-        pages: ["connector", "integrations", "connect"],
       },
       {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
@@ -60,7 +61,6 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["books/:slug"],
       },
       { text: "Your page in a book, kept even without an account", pages: [] },
-      { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
     ],
@@ -150,15 +150,19 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Spoilers stay covered until you reach that chapter", pages: [] },
       { text: "See which chapter everyone in a group read has reached", pages: [] },
+      {
+        text: "A discussion page for every book, locked by chapter",
+        pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
+      },
+      {
+        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
+        pages: [],
+      },
       { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
       {
         text: "Replies, reactions, and pictures in the talk, with a description for readers who cannot see them",
         pages: [],
-      },
-      {
-        text: "A discussion page for every book, locked by chapter",
-        pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
@@ -176,10 +180,6 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         text: "Private messages with adults in your club or read, off until you turn them on",
         pages: ["messages", "messages/:id"],
-      },
-      {
-        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
-        pages: [],
       },
     ],
   },

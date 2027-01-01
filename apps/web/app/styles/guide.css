@@ -66,15 +66,38 @@
     color: var(--text);
   }
 }
-/* The tab's picture of the site: above its list on a phone, cut to its top; beside the list on a wide screen, whole. */
+/* The tab's picture of the site, every one in the same white mount: above its list on a phone, beside it on a wide screen. */
 .fx-tab-picture {
   order: -1;
-  inline-size: 100%;
-  block-size: auto;
-  max-block-size: 15rem;
+  padding: var(--space-3);
   border-radius: var(--radius-l);
-  object-fit: cover;
-  object-position: top;
+  background: var(--surface);
+  & img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--radius-m);
+  }
+}
+/* A dot in the tab's own orange, where the page's other lists have a faint point. */
+.fx-tab-panel .fx-mark {
+  flex: none;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  margin-block-start: calc((1lh - 0.4rem) / 2);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--primary);
+  color: transparent;
+}
+.fx-tab-panel li + li {
+  margin-block-start: var(--space-2);
+}
+.fx-tab-more > summary {
+  font-size: var(--title-5);
+}
+.fx-tab-more[open] > summary {
+  margin-block-end: var(--space-3);
 }
 .fx-tab-panel:target,
 .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
@@ -91,7 +114,11 @@
   .fx-tab-picture {
     order: 0;
     grid-column: 2;
-    grid-row: 1 / span 3;
-    max-block-size: none;
+    grid-row: 1 / span 4;
+    padding: var(--space-5);
+  }
+  /* The buttons under the tabs stand at one height whichever tab is open. */
+  .fx-tab-panel {
+    min-block-size: 33rem;
   }
 }
