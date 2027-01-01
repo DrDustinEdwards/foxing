@@ -230,7 +230,7 @@
   position: absolute;
   inset-block-end: var(--space-5);
   inset-inline-end: var(--space-5);
-  inline-size: 11.875rem;
+  inline-size: clamp(8.5rem, 30vw, 11.875rem);
 
   & > .fx-tail-tip {
     display: block;

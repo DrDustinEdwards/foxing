@@ -5,7 +5,7 @@
   /* Its edge is the page's (styles/base.css). */
   margin-inline: var(--fx-edge);
   border-radius: var(--radius-xl);
-  padding: var(--space-8) var(--space-5) 11rem;
+  padding: var(--space-8) var(--space-5) clamp(8rem, 28vw, 11rem);
   @media (min-width: 64rem) {
     padding: 6rem var(--space-9) 6.5rem;
   }
