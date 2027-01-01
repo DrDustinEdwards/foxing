@@ -202,91 +202,44 @@
     padding: 0;
   }
 
-  & .fx-rows {
-    list-style: none;
-    padding: 0;
-  }
-  /* Who wrote the note and where: a label a step under the note, not the browser's small. */
-  & .fx-row-main > small {
-    font-size: 0.875rem;
-  }
-  /* The line that says the club is an example: small, and as easy to read as the notes' own labels. */
-  & > figcaption {
-    font-size: 0.875rem;
-    color: var(--muted);
-  }
-  /* The first and last chapters' faces are wider than their bars. */
-  & .fx-bars {
-    overflow: visible;
-    /* The faces stand in a row of their own over the bars, each with a ring of the field so two that meet stay two. */
-    & > span > i {
-      margin-block-start: auto;
-    }
-    & .cap-avatar {
-      --cap-avatar-box: 2rem;
-      box-shadow: 0 0 0 2px var(--ground);
-      font-size: 0.875rem;
-      font-weight: var(--weight-heavy);
-    }
-    /* "You" is a word, so its face is a pill wide enough to read, in front of a friend's it meets. */
-    & [data-reader="You"] {
-      z-index: 1;
-      & > .cap-avatar {
-        inline-size: auto;
-        & > .cap-avatar-fallback {
-          padding-inline: 0.625rem;
-        }
-      }
-    }
-    /* On a phone a friend two chapters on stands where "You" ends, so "You" takes a row of its own above. */
-    @media (max-width: 39.99rem) {
-      margin-block-start: 2rem;
-      & .cap-avatar {
-        --cap-avatar-box: 1.625rem;
-        font-size: 0.75rem;
-      }
-      & [data-reader="You"] {
-        translate: 0 -2rem;
-      }
-    }
-  }
-  & .cap-avatar-fallback {
+  /* A page of the book as the reader shows it: the line a friend marked, and what they wrote beside it. */
+  /* Every page stands in the one place, so the slider under them stays still as they turn. */
+  & > .fx-home-pages {
     display: grid;
-    place-items: center;
-    inline-size: 100%;
-    block-size: 100%;
-    border-radius: inherit;
-    background: var(--reader);
-    color: #1b1b1d;
   }
-  & [data-reader="Jo"] {
-    --reader: #9fd0cc;
-  }
-  & [data-reader="Maya"] {
-    --reader: #c9b8e8;
-  }
-  & [data-reader="Priya"] {
-    --reader: #e3b440;
-  }
-  & [data-reader="You"] {
-    --reader: #f89c6c;
-    position: relative;
-    z-index: 1;
-
-    /* You stand in front of a friend on the same chapter. */
-    & + [data-reader] {
-      display: none;
+  & .fx-home-page {
+    grid-area: 1 / 1;
+    gap: var(--space-5);
+    & > blockquote {
+      margin: 0;
+      font-family: var(--prose);
+      font-size: 1.1875rem;
+      line-height: 1.6;
+      & > mark {
+        background: var(--fx-butter);
+        color: #1b1b1d;
+      }
     }
-  }
-  /* A note opens as its chapter is reached. */
-  @media (prefers-reduced-motion: no-preference) {
-    & .fx-row {
-      transition:
-        opacity var(--dur-fast) var(--ease-out),
-        translate var(--dur-fast) var(--ease-out);
-      @starting-style {
+    & > p:last-child {
+      display: grid;
+      gap: var(--space-1);
+      border-inline-start: 3px solid var(--primary);
+      padding-inline-start: var(--space-4);
+      & > small {
+        font-size: 0.875rem;
+        font-weight: var(--weight-bold);
+        color: var(--muted);
+      }
+    }
+    /* Shut, a page keeps its place and is out of sight and out of reach. */
+    &[data-shut] {
+      visibility: hidden;
+    }
+    /* A page turns in as its chapter is reached. */
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--dur-fast) var(--ease-out);
+      &[data-shut] {
         opacity: 0;
-        translate: 0 var(--space-2);
       }
     }
   }
@@ -433,10 +386,6 @@
     font-weight: var(--weight-heavy);
     color: var(--accent-text);
   }
-}
-/* The line under the ticked points starts where their words do. */
-.fx-plan-note {
-  padding-inline-start: 1.375rem;
 }
 /* Pricing: one hard sentence and one question, each with the answer Plus gives. */
 .fx-plus-example {
