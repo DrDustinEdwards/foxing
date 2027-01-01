@@ -367,104 +367,6 @@
   }
 }
 
-/* The footer: the name and the slogan, three lists of about one length, then the company line with the legal pages. */
-.fx-footer {
-  margin-block-start: var(--space-10);
-  background: var(--sunken);
-}
-.fx-footer-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8) var(--space-6);
-  padding-block: var(--space-9) var(--space-8);
-  /* Beside the lists the name, the slogan, and the accounts stack at the left, and each list runs the height of all three. */
-  @media (min-width: 64rem) {
-    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto 1fr;
-    row-gap: var(--space-4);
-    & > nav:not(.fx-footer-social) {
-      grid-row: 1 / span 2;
-    }
-  }
-  & li + li {
-    margin-block-start: var(--space-2);
-  }
-}
-.fx-footer-brand {
-  display: grid;
-  gap: var(--space-4);
-  @media (max-width: 63.99rem) {
-    grid-column: 1 / -1;
-  }
-}
-.fx-footer-motto {
-  font-size: var(--fs-h3);
-  font-weight: var(--weight-heavy);
-  letter-spacing: -0.02em;
-}
-/* A list's name is heavier than the links under it, and no smaller. */
-.fx-footer-head {
-  margin-block-end: var(--space-3);
-  font-size: var(--fs-body);
-  font-weight: var(--weight-heavy);
-}
-.fx-footer-link {
-  /* A target at least 24px tall. */
-  display: inline-block;
-  padding-block: var(--space-1);
-  font-size: var(--fs-body);
-  color: var(--muted);
-}
-.fx-footer-link:hover {
-  color: var(--accent-text);
-}
-/* The company line: the name and the legal links. */
-.fx-footer-base {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-6);
-  padding-block: var(--space-5) var(--space-6);
-  font-size: 0.875rem;
-  color: var(--muted);
-  & > nav {
-    display: flex;
-    gap: var(--space-6);
-  }
-  & .fx-footer-link {
-    font-size: inherit;
-  }
-}
-/* Foxing's accounts: under the slogan beside the lists, and in the open place beside the last list on a phone. */
-.fx-footer-social {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  /* Its name shows only where it stands as a list among the lists. */
-  & > p {
-    flex-basis: 100%;
-    margin-block-end: 0;
-  }
-  & > p + a {
-    margin-inline-start: -0.75rem;
-  }
-  @media (min-width: 64rem) {
-    grid-area: 2 / 1;
-    & > p {
-      display: none;
-    }
-  }
-  & > a {
-    padding: 0.75rem;
-    line-height: 0;
-  }
-  & svg {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-    fill: currentColor;
-  }
-}
-
 .cap-cmd {
   font-family: var(--ui);
 }
@@ -473,4 +375,8 @@
 .cap-site-header-sheet-cta {
   position: sticky;
   bottom: 0;
+}
+/* The sheet's last row (Sign in) clears the screen's foot. */
+.cap-site-header-sheet-account {
+  padding-block-end: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
 }

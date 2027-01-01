@@ -185,6 +185,16 @@ function SiteFooter() {
           <Wordmark label="Foxing" decoding="async" />
           <p className="fx-footer-motto">Just finish the Foxing book.</p>
         </div>
+        <nav aria-label="Follow" className="fx-footer-social">
+          <p className="fx-footer-head">Follow</p>
+          {SOCIAL_LINKS.map((l) => (
+            <a key={l.to} href={l.to} rel="me" className="fx-footer-link">
+              <svg role="img" aria-label={`Foxing on ${l.label}`}>
+                <use href={`/social-marks.svg#${l.label}`} />
+              </svg>
+            </a>
+          ))}
+        </nav>
         {FOOTER_COLS.map((col) => (
           <nav key={col.title} aria-label={col.title}>
             <p className="fx-footer-head">{col.title}</p>
@@ -201,16 +211,6 @@ function SiteFooter() {
             </ul>
           </nav>
         ))}
-        <nav aria-label="Follow" className="fx-footer-social">
-          <p className="fx-footer-head">Follow</p>
-          {SOCIAL_LINKS.map((l) => (
-            <a key={l.to} href={l.to} rel="me" className="fx-footer-link">
-              <svg role="img" aria-label={`Foxing on ${l.label}`}>
-                <use href={`/social-marks.svg#${l.label}`} />
-              </svg>
-            </a>
-          ))}
-        </nav>
       </Container>
       <Container className="fx-footer-base">
         <p>

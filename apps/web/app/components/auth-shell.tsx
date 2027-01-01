@@ -35,8 +35,11 @@ export function AuthShell({
             <div>{children}</div>
             {terms ? (
               <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                By continuing you agree to the <AuthLink to="/terms">Terms</AuthLink> and{" "}
-                <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+                By continuing you agree to the{" "}
+                <span className="fx-auth-shell-terms">
+                  <AuthLink to="/terms">Terms</AuthLink> and{" "}
+                  <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+                </span>
               </p>
             ) : null}
           </div>

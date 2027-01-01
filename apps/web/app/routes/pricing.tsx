@@ -43,6 +43,8 @@ export default function Pricing() {
                 "Tracking, shelves, and your reading week",
                 "Notes, friends, and book clubs",
                 "Your Goodreads or StoryGraph list, imported",
+                "Definitions for any word you select",
+                "Reading in the browser, with no account needed",
               ]}
             />
             <Button to="/signup" variant="secondary" className="fx-plan-go">

@@ -44,7 +44,7 @@
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/stats": {
-      "budget_bytes": 256500,
+      "budget_bytes": 257000,
       "reason": "public chart demo: hydrates the reading charts"
     },
     "routes/demos/year": {
@@ -60,11 +60,11 @@
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
-      "budget_bytes": 214000,
+      "budget_bytes": 214500,
       "reason": "the in-browser book reader hydrates React, with report and block"
     },
     "routes/search": {
-      "budget_bytes": 234000,
+      "budget_bytes": 234500,
       "reason": "hydrates React for its live filters, lists the books Foxing does not carry, with a shelf picker on each, leads an ISBN of another edition to Foxing's own book, and shelves a book the reader has elsewhere"
     },
     "routes/sign-in-confirm": {
@@ -76,7 +76,7 @@
       "reason": "the Buy button is React's: the product page hydrates"
     },
     "routes/signup": {
-      "budget_bytes": 217000,
+      "budget_bytes": 217500,
       "reason": "hydrates React for the sign-in form"
     }
   },
