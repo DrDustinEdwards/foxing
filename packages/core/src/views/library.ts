@@ -100,11 +100,12 @@ export async function streak(
   now = Date.now(),
   known?: Pick<profilesRepo.Profile, "timezone"> | null,
 ): Promise<W.Streak> {
-  const [s, profile, finished, highlights, words] = await Promise.all([
+  const [s, profile, finished, highlights, notes, words] = await Promise.all([
     goalsRepo.getStreak(db, userId),
     known ?? profilesRepo.getProfileById(db, userId),
     libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
+    annotationsRepo.countNotes(db, userId),
     vocabularyRepo.countSavedWords(db, userId),
   ]);
   const tz = profile?.timezone ?? null;
@@ -114,6 +115,7 @@ export async function streak(
     longestStreak: s?.longestStreak ?? 0,
     totalBooksFinished: finished,
     totalHighlights: highlights,
+    totalNotes: notes,
     totalPagesRead: s?.totalPagesRead ?? 0,
     totalWordsLookedUp: words,
     lastReadDate: ms(s?.lastReadDate),

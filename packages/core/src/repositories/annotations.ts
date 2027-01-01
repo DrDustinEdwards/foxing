@@ -14,20 +14,24 @@ const onProfile = and(
   visibleTo(annotations.bookId, null),
 );
 
-/** Count of a user's highlights; `publicOnly` never reveals private ones. */
-export async function countHighlights(db: Db, userId: string, publicOnly = false): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(annotations)
-    .where(
-      and(
-        eq(annotations.userId, userId),
-        eq(annotations.type, "highlight"),
-        publicOnly ? onProfile : undefined,
-      ),
-    );
-  return Number(row?.n ?? 0);
-}
+/** Count of a user's highlights or notes; `publicOnly` never reveals private ones. */
+const countOf =
+  (type: "highlight" | "note") =>
+  async (db: Db, userId: string, publicOnly = false): Promise<number> => {
+    const [row] = await db
+      .select({ n: sql<number>`count(*)` })
+      .from(annotations)
+      .where(
+        and(
+          eq(annotations.userId, userId),
+          eq(annotations.type, type),
+          publicOnly ? onProfile : undefined,
+        ),
+      );
+    return Number(row?.n ?? 0);
+  };
+export const countHighlights = countOf("highlight");
+export const countNotes = countOf("note");
 
 export type AnnotationCard = {
   id: string;

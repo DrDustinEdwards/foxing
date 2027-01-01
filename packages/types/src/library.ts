@@ -62,6 +62,7 @@ export interface Streak {
   longestStreak: number;
   totalBooksFinished: number;
   totalHighlights: number;
+  totalNotes: number;
   totalPagesRead: number;
   totalWordsLookedUp: number;
   lastReadDate: number | null;

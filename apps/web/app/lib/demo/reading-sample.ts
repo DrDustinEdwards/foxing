@@ -24,6 +24,7 @@ function streakFor(finished: number): Streak {
     longestStreak: 21,
     totalBooksFinished: finished + 37,
     totalHighlights: 412,
+    totalNotes: 58,
     totalPagesRead: 18_940,
     totalWordsLookedUp: 96,
     lastReadDate: null,
