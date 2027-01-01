@@ -42,7 +42,10 @@
   /* The author stands at the foot of the card, so a long title moves no author out of line. */
   & .fx-small-dim {
     margin-block-start: auto;
+    overflow: hidden;
     font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 /* A shelf's name and its "See all" share a line at every width. */

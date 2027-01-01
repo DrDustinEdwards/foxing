@@ -146,7 +146,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
           title: "Reading order",
           html: seriesText(book) ? readingOrder : null,
         },
-        { id: "similar", title: "If you like this", html: similarBooks },
+        // The shelf of books like this one says it in covers; the written note stands in only where there is no shelf.
+        {
+          id: "similar",
+          title: "If you like this",
+          html: related.length > 0 ? null : similarBooks,
+        },
       ].filter((n): n is { id: string; title: string; html: string } => n.html !== null),
       book: {
         slug: book.slug,

@@ -107,7 +107,6 @@
   font-weight: var(--weight-heavy);
   line-height: 1;
   letter-spacing: -0.035em;
-
   & > span {
     display: block;
     margin-block-start: var(--space-2);
@@ -411,11 +410,13 @@
   & > .fx-block {
     align-content: start;
     padding: var(--space-7);
+    & > p {
+      text-wrap: balance;
+    }
   }
 }
 .fx-plan-price {
   font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
-
   & > span {
     font-size: var(--fs-body);
   }
@@ -456,6 +457,9 @@
     align-content: start;
     gap: var(--space-4);
     margin: 0;
+    /* Side by side, both answers start on one line however long the passage above each is. */
+    grid-row: span 2;
+    grid-template-rows: subgrid;
   }
   & blockquote {
     margin: 0;
@@ -485,7 +489,6 @@
     border: 1.5px solid currentColor;
   }
 }
-
 /* An address to copy whole: one tap selects all of it. */
 .fx-select-all {
   display: inline-flex;
