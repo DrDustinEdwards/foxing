@@ -8,6 +8,8 @@ export const CLASSICS = "1,400";
 
 interface Feature {
   text: string;
+  /** The first of a new group of like lines: the Features page sets each group on its own ground. */
+  next?: true;
   /** The pages (paths in routes.ts) where a reader does it. */
   pages: string[];
 }
@@ -34,23 +36,19 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: [],
       },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
-      {
-        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
-        pages: ["connector", "integrations", "connect"],
-      },
+      { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Definitions for any word you select, no account needed", pages: [] },
+      { text: "Your page in a book, kept even without an account", pages: [] },
+      { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
+      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
       {
         text: "Your own DRM-free EPUB and Kindle books, private to you and yours to download",
+        next: true,
         pages: ["own-books"],
       },
-      { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       {
         text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
         pages: ["extension"],
-      },
-      {
-        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
-        pages: ["foxing-reader"],
       },
       {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
@@ -60,9 +58,15 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Your page, percent, or time listened in those books, updated by hand and counted in your streak",
         pages: ["books/:slug"],
       },
-      { text: "Your page in a book, kept even without an account", pages: [] },
-      { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
-      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
+      {
+        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
+        next: true,
+        pages: ["connector", "integrations", "connect"],
+      },
+      {
+        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
+        pages: ["foxing-reader"],
+      },
     ],
   },
   {
@@ -148,21 +152,21 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
           "reads/:slug/t/:threadId",
         ],
       },
-      { text: "Spoilers stay covered until you reach that chapter", pages: [] },
-      { text: "See which chapter everyone in a group read has reached", pages: [] },
-      {
-        text: "A discussion page for every book, locked by chapter",
-        pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
-      },
-      {
-        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
-        pages: [],
-      },
       { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
       {
+        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
+        pages: ["meetings/:id"],
+      },
+      { text: "Spoilers stay covered until you reach that chapter", next: true, pages: [] },
+      { text: "See which chapter everyone in a group read has reached", pages: [] },
+      {
         text: "Replies, reactions, and pictures in the talk, with a description for readers who cannot see them",
         pages: [],
+      },
+      {
+        text: "A discussion page for every book, locked by chapter",
+        pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
@@ -171,15 +175,16 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       {
         text: "Follow readers, see what friends finish, and keep a close friends list",
+        next: true,
         pages: ["people", "feed", "u/:username"],
-      },
-      {
-        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
-        pages: ["meetings/:id"],
       },
       {
         text: "Private messages with adults in your club or read, off until you turn them on",
         pages: ["messages", "messages/:id"],
+      },
+      {
+        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
+        pages: [],
       },
     ],
   },

@@ -34,10 +34,18 @@ const PICTURES: Record<string, string> = {
     "Notification settings: a switch for each kind of message, a time for the daily message, and quiet hours.",
   plus: "A hard sentence from Pride and Prejudice put in plain English, and a question about a character answered as of chapter 10.",
 };
-/** How many lines a tab opens with; the rest wait behind "more". */
-const LEAD = 6;
+/** A tab's lines in their groups of like things: a line marked `next` starts a new one. */
+const grouped = (items: { text: string; next?: true }[]) =>
+  items.reduce<string[][]>((groups, f) => {
+    if (f.next || groups.length === 0) groups.push([]);
+    groups.at(-1)?.push(f.text);
+    return groups;
+  }, []);
 
-const TABS = [...FEATURE_SECTIONS.map((s) => ({ ...s, items: s.items.map((f) => f.text) })), PLUS];
+const TABS = [
+  ...FEATURE_SECTIONS.map((s) => ({ ...s, groups: grouped(s.items) })),
+  { ...PLUS, groups: [PLUS.items] },
+];
 
 /**
  * One section at a time, chosen by its tab. The tabs are links to the sections and the open one is the page's target, so
@@ -54,13 +62,11 @@ export default function Features() {
             </a>
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
-              <FeatureList items={s.items.slice(0, LEAD)} />
-              {s.items.length > LEAD ? (
-                <details className="fx-tab-more">
-                  <summary>{s.items.length - LEAD} more</summary>
-                  <FeatureList items={s.items.slice(LEAD)} />
-                </details>
-              ) : null}
+              <div className="cap-stack fx-tab-groups" data-gap="3">
+                {s.groups.map((g) => (
+                  <FeatureList key={g[0]} items={g} />
+                ))}
+              </div>
               <picture className="fx-tab-picture">
                 {i === 0 ? (
                   <source media="(max-width: 39.99rem)" srcSet="/features/read-phone.avif" />

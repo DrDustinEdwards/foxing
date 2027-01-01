@@ -94,11 +94,11 @@
 .fx-tab-panel li + li {
   margin-block-start: var(--space-2);
 }
-.fx-tab-more > summary {
-  font-size: var(--title-5);
-}
-.fx-tab-more[open] > summary {
-  margin-block-end: var(--space-3);
+/* Each group of like lines on its own soft ground. */
+.fx-tab-groups > ul {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--ground), var(--text) 4%);
 }
 .fx-tab-panel:target,
 .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
