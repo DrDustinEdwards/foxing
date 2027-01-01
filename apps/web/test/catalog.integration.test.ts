@@ -376,7 +376,7 @@ describe("journal tags + archive", () => {
   it("finds the book a post is about from the first book its text links to", async () => {
     await seed();
     const linked =
-      "Start with [the book](/book/the-brothers-karamazov-dostoyevsky), then [another](/books/none).";
+      "A [shop](/bookshop) first. Start with [the book](/book/the-brothers-karamazov-dostoyevsky), then [another](/books/none).";
     await db()
       .update(schema.journalPosts)
       .set({ content: linked })
