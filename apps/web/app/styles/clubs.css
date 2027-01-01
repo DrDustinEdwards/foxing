@@ -72,15 +72,12 @@
 }
 .fx-clubs-grid {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   @media (min-width: 40rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.fx-pick-club-grid {
-  --grid-gap: var(--space-5-5);
-}
 .fx-pick-club-link {
   width: 5rem;
 }

@@ -33,16 +33,14 @@
   object-fit: cover;
 }
 
-.fx-journal-tag-grid {
-  --grid-gap: var(--space-6);
-}
 .fx-journal-tag-grid > li {
   display: grid;
 }
 .fx-journal-tag-card {
   --pad-card: var(--space-5-5);
 }
-.fx-journal-tag-title {
+.fx-journal-tag-title,
+.fx-journal-title-2 {
   font-family: var(--display);
   font-size: var(--fs-h3);
   line-height: var(--leading-snug-5);
@@ -52,9 +50,6 @@
   }
 }
 
-.fx-journal-grid {
-  --grid-gap: var(--space-7);
-}
 .fx-journal-card {
   gap: var(--space-6);
   --pad-card: var(--space-5-5);
@@ -101,13 +96,7 @@
   object-fit: cover;
 }
 .fx-journal-title-2 {
-  font-family: var(--display);
   font-size: var(--title-4);
-  line-height: var(--leading-snug-5);
-  color: var(--text);
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
-  }
 }
 .fx-journal-row-2 {
   gap: var(--space-3);

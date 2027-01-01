@@ -320,7 +320,7 @@
 /* The Journal's newest posts, side by side on a wide screen. */
 .fx-home-journal {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   @media (min-width: 48rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

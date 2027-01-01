@@ -68,7 +68,7 @@ export default function Journal({ loaderData }: Route.ComponentProps) {
             <>
               {lead ? <LeadPost post={lead} cover={covers[lead.coverImageUrl ?? ""]} /> : null}
               {rest.length > 0 ? (
-                <div className="fx-card-grid fx-journal-grid">
+                <div className="fx-card-grid">
                   {rest.map((p) => (
                     <PostCard key={p.slug} post={p} cover={covers[p.coverImageUrl ?? ""]} />
                   ))}
