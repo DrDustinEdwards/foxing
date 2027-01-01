@@ -8,8 +8,8 @@ export const CLASSICS = "1,400";
 
 interface Feature {
   text: string;
-  /** The first of a new group of like lines: the Features page sets each group on its own ground. */
-  next?: true;
+  /** On the first line of a group of like lines, the group's name: the Features page sets each group on its own ground. */
+  group?: string;
   /** The pages (paths in routes.ts) where a reader does it. */
   pages: string[];
 }
@@ -29,6 +29,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     items: [
       {
         text: `More than ${CLASSICS} books in the public domain in the United States, open to anyone, no account needed`,
+        group: "Reading in Foxing",
         pages: ["books/:slug", "read/:slug"],
       },
       {
@@ -39,11 +40,15 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Definitions for any word you select", pages: [] },
       { text: "Your page in a book, kept even without an account", pages: [] },
-      { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
+      {
+        text: "Bookmarks, highlights, and notes, saved to your account",
+        group: "Notes and highlights",
+        pages: ["highlights"],
+      },
       { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
       {
         text: "Your own DRM-free EPUB and Kindle books, private to you and yours to download",
-        next: true,
+        group: "Your own books",
         pages: ["own-books"],
       },
       {
@@ -60,7 +65,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       {
         text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
-        next: true,
+        group: "AI apps",
         pages: ["connector", "integrations", "connect"],
       },
       {
@@ -139,6 +144,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     items: [
       {
         text: "Book clubs, public or by invitation, that read one book after another",
+        group: "Clubs and meetings",
         pages: ["clubs", "clubs/new", "clubs/:slug", "join/:code"],
       },
       {
@@ -158,7 +164,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
         pages: ["meetings/:id"],
       },
-      { text: "Spoilers stay covered until you reach that chapter", next: true, pages: [] },
+      { text: "Spoilers stay covered until you reach that chapter", group: "The talk", pages: [] },
       { text: "See which chapter everyone in a group read has reached", pages: [] },
       {
         text: "Replies, reactions, and pictures in the chapter talk, with a description for readers who cannot see them",
@@ -175,7 +181,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       {
         text: "Follow readers, see what friends finish, and keep a close friends list",
-        next: true,
+        group: "People and safety",
         pages: ["people", "feed", "u/:username"],
       },
       {

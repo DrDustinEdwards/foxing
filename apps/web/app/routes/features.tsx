@@ -34,17 +34,17 @@ const PICTURES: Record<string, string> = {
     "Notification settings: a switch for each kind of message, a time for the daily message, and quiet hours.",
   plus: "A hard sentence from Pride and Prejudice put in plain English, and a question about a character answered as of chapter 10.",
 };
-/** A tab's lines in their groups of like things: a line marked `next` starts a new one. */
-const grouped = (items: { text: string; next?: true }[]) =>
-  items.reduce<string[][]>((groups, f) => {
-    if (f.next || groups.length === 0) groups.push([]);
-    groups.at(-1)?.push(f.text);
+/** A tab's lines in their groups of like things: a line that names a group starts it. */
+const grouped = (items: { text: string; group?: string }[]) =>
+  items.reduce<{ name?: string; items: string[] }[]>((groups, f) => {
+    if (f.group || groups.length === 0) groups.push({ name: f.group, items: [] });
+    groups.at(-1)?.items.push(f.text);
     return groups;
   }, []);
 
 const TABS = [
   ...FEATURE_SECTIONS.map((s) => ({ ...s, groups: grouped(s.items) })),
-  { ...PLUS, groups: [PLUS.items] },
+  { ...PLUS, groups: grouped(PLUS.items.map((text) => ({ text }))) },
 ];
 
 /**
@@ -62,11 +62,12 @@ export default function Features() {
             </a>
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
-              <div className="cap-stack fx-tab-groups" data-gap="3">
-                {s.groups.map((g) => (
-                  <FeatureList key={g[0]} items={g} />
-                ))}
-              </div>
+              {s.groups.map((g) => (
+                <div key={g.items[0]} className="cap-stack fx-tab-group" data-gap="3">
+                  {g.name ? <h3>{g.name}</h3> : null}
+                  <FeatureList items={g.items} />
+                </div>
+              ))}
               <picture className="fx-tab-picture">
                 {i === 0 ? (
                   <source media="(max-width: 39.99rem)" srcSet="/features/read-phone.avif" />
