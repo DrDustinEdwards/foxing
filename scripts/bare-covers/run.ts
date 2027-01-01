@@ -3,10 +3,11 @@
 // Stages, each run by hand from the repository root, signed in as wrangler is:
 //   node scripts/bare-covers/run.ts list     the catalog's Standard Ebooks books, from D1
 //   node scripts/bare-covers/run.ts make     fetch each painting, write the cover, its sizes and its hue
-//   node scripts/bare-covers/run.ts upload   put the covers in foxing-covers and the sizes in foxing-media
+//   node scripts/bare-covers/run.ts upload   put the covers in foxing-covers and the sizes in foxing-epubs (MEDIA)
 //   node scripts/bare-covers/run.ts sql      write apply.sql and undo.sql (books.cover_url, books.cover_hue)
 // The sizes are made here so the image service makes none: a month's free allowance is smaller than the catalog.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import sharp from "sharp";
@@ -148,7 +149,11 @@ async function make() {
   );
 }
 
-/** One bulk put a content type: the covers, then each format's sizes under the key the image route keeps them at. */
+/**
+ * One bulk put a content type: the covers, then each format's sizes under the key the image route keeps them at
+ * (site-runtime image-respond.mjs: the stored path, the width, the format unless WebP, the route's quality, and the
+ * cover's R2 ETag, which for a single put is the file's MD5 in quotes).
+ */
 function upload() {
   const made = report<Made[]>("made.json");
   const put = (
@@ -179,14 +184,20 @@ function upload() {
       file: resolve(OUT, `covers/art/${slug}.jpg`),
     })),
   );
+  const etag = (slug: string) =>
+    encodeURIComponent(
+      `"${createHash("md5")
+        .update(readFileSync(resolve(OUT, `covers/art/${slug}.jpg`)))
+        .digest("hex")}"`,
+    );
   for (const format of FORMATS)
     put(
-      "foxing-media",
+      "foxing-epubs",
       `image/${format}`,
       `put-${format}.json`,
       made.flatMap(({ slug }) =>
         WIDTHS.map((width) => ({
-          key: `sizes/media/covers/art/${slug}.jpg.${format}?w=${width}`,
+          key: `sizes/media/covers/art/${slug}.jpg?w=${width}${format === "avif" ? "&f=avif" : ""}&__q=85&__v=${etag(slug)}`,
           file: resolve(OUT, `sizes/${format}/${width}/${slug}`),
         })),
       ),
