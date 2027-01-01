@@ -1,9 +1,20 @@
 // Public Journal reads are published-only.
 import { pageEnvelope } from "capsomer/behavior/pagination";
-import { and, asc, desc, eq, getTableColumns, isNotNull, lte, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  lte,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { clampPageSize } from "./page-size";
 import type { Db } from "../../db";
-import { journalPosts, journalSlugRedirects, profiles } from "../../schema";
+import { books, journalPosts, journalSlugRedirects, profiles } from "../../schema";
 
 const live = eq(journalPosts.isPublished, true);
 
@@ -87,6 +98,43 @@ async function listPosts(
     .offset(offset);
 
   return { posts, total, page, pageSize: perPage, pageCount };
+}
+
+/** The book each post is about (the first one its text links to), by post slug: the Journal's index shows that book's painting. */
+export async function postBooks(
+  db: Db,
+  slugs: string[],
+): Promise<Map<string, { title: string; coverUrl: string }>> {
+  const out = new Map<string, { title: string; coverUrl: string }>();
+  if (slugs.length === 0) return out;
+  const linked = await db
+    .select({
+      slug: journalPosts.slug,
+      // The text from the first book link on, enough to hold a book's slug.
+      link: sql<
+        string | null
+      >`CASE WHEN instr(${journalPosts.content}, '/books/') > 0 THEN substr(${journalPosts.content}, instr(${journalPosts.content}, '/books/') + 7, 120) END`,
+    })
+    .from(journalPosts)
+    .where(inArray(journalPosts.slug, slugs));
+  const bookOf = new Map<string, string>();
+  for (const { slug, link } of linked) {
+    const book = link?.match(/^[a-z0-9-]+/)?.[0];
+    if (book) bookOf.set(slug, book);
+  }
+  if (bookOf.size === 0) return out;
+  const found = await db
+    .select({ slug: books.slug, title: books.title, coverUrl: books.coverUrl })
+    .from(books)
+    // Only a catalog book: a reader's own upload stays theirs.
+    .where(
+      and(inArray(books.slug, [...new Set(bookOf.values())]), eq(books.sourceType, "catalog")),
+    );
+  for (const [slug, book] of bookOf) {
+    const row = found.find((b) => b.slug === book);
+    if (row?.coverUrl) out.set(slug, { title: row.title, coverUrl: row.coverUrl });
+  }
+  return out;
 }
 
 export async function getPostBySlug(
