@@ -62,9 +62,9 @@ export default function Pricing() {
                 "Everything in Free",
                 "AI explains a hard sentence",
                 "AI reminds you who a character is",
+                "It never writes for you",
               ]}
             />
-            <p className="fx-plan-note">It never writes for you.</p>
             <p className="cap-text" data-size="small">
               Plus renews until you cancel, and sales tax is added where it applies. Refunds are in
               the{" "}
@@ -73,12 +73,12 @@ export default function Pricing() {
               </Link>
               .
             </p>
-            <Button to="/settings" variant="primary" className="fx-plan-go">
-              Get Plus
-            </Button>
             <Link to="/features#plus" className="link">
               What Plus does
             </Link>
+            <Button to="/settings" variant="primary" className="fx-plan-go">
+              Get Plus
+            </Button>
           </section>
         </div>
 
@@ -86,9 +86,6 @@ export default function Pricing() {
           <h2 className="fx-head" data-size="block" id="plus-example">
             Plus in Pride and Prejudice
           </h2>
-          <p className="cap-text" data-size="small">
-            An example of what Plus answers while you read.
-          </p>
           <div>
             <figure>
               <blockquote>

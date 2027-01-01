@@ -18,7 +18,7 @@
 /* Short books: a row to swipe on a phone, six across the page on a wide screen. Titles take two lines, so the hours line up. */
 .fx-discover-short {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--space-5);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -33,8 +33,62 @@
   & a {
     text-decoration: none;
   }
+  & a {
+    block-size: 100%;
+  }
   & strong {
     min-block-size: 2lh;
+  }
+  /* The author stands at the foot of the card, so a long title moves no author out of line. */
+  & .fx-small-dim {
+    margin-block-start: auto;
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* A shelf short of six books fills its row all the same: its covers widen on a wide screen, and three or fewer stand
+   in boxes at every width, one to a line until there is room for them side by side. */
+.fx-discover-short[data-boxes] {
+  display: grid;
+  & a {
+    display: grid;
+    grid-template-columns: clamp(5.5rem, 22vw, 11rem) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    padding: var(--space-5);
+    & > .cover-img {
+      grid-row: 1 / span 2;
+    }
+    & > strong {
+      align-self: end;
+      min-block-size: 0;
+      font-size: var(--title-3);
+      line-height: 1.15;
+    }
+    & > .fx-small-dim {
+      align-self: start;
+      margin-block-start: 0;
+      font-size: 1rem;
+    }
+  }
+}
+@media (min-width: 64rem) {
+  .fx-discover-short[style*="--fx-shelf"] {
+    grid-template-columns: repeat(var(--fx-shelf), minmax(0, 1fr));
+  }
+}
+/* A shelf's name and its "See all" share a line at every width. */
+.fx-shelf-head {
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  & > .cap-btn {
+    flex: none;
+  }
+  & .fx-small-dim {
+    font-size: 0.875rem;
   }
 }
 .fx-row > .cover-img {

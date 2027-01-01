@@ -100,11 +100,12 @@ export async function streak(
   now = Date.now(),
   known?: Pick<profilesRepo.Profile, "timezone"> | null,
 ): Promise<W.Streak> {
-  const [s, profile, finished, highlights, words] = await Promise.all([
+  const [s, profile, finished, highlights, notes, words] = await Promise.all([
     goalsRepo.getStreak(db, userId),
     known ?? profilesRepo.getProfileById(db, userId),
     libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
+    annotationsRepo.countNotes(db, userId),
     vocabularyRepo.countSavedWords(db, userId),
   ]);
   const tz = profile?.timezone ?? null;
@@ -114,6 +115,7 @@ export async function streak(
     longestStreak: s?.longestStreak ?? 0,
     totalBooksFinished: finished,
     totalHighlights: highlights,
+    totalNotes: notes,
     totalPagesRead: s?.totalPagesRead ?? 0,
     totalWordsLookedUp: words,
     lastReadDate: ms(s?.lastReadDate),
@@ -181,6 +183,7 @@ export async function stats(
 
   const week = Array.from({ length: 7 }, (_, i) => ({
     day: weekStart + i * DAY_MS,
+    read: false,
     minutes: 0,
     pages: 0,
   }));
@@ -188,6 +191,8 @@ export async function stats(
     const start = session.startedAt.getTime();
     const slot = week[localDay(start, tz) - weekStart / DAY_MS];
     if (!slot) continue;
+    // As the streak counts it: progress said by hand has no end time, so minutes cannot say whether a day was read.
+    slot.read = true;
     slot.pages += session.pagesRead;
     if (session.endedAt) slot.minutes += Math.round((session.endedAt.getTime() - start) / 60_000);
   }

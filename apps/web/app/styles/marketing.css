@@ -2,12 +2,11 @@
 .fx-home-hero {
   position: relative;
   overflow: hidden;
-  margin-inline: var(--space-4);
+  /* Its edge is the page's (styles/base.css). */
+  margin-inline: var(--fx-edge);
   border-radius: var(--radius-xl);
   padding: var(--space-8) var(--space-5) 11rem;
-
   @media (min-width: 64rem) {
-    margin-inline: var(--space-6);
     padding: 7rem var(--space-9) 9rem;
   }
   & .fx-head[data-size="poster"] {
@@ -107,7 +106,6 @@
   font-weight: var(--weight-heavy);
   line-height: 1;
   letter-spacing: -0.035em;
-
   & > span {
     display: block;
     margin-block-start: var(--space-2);
@@ -123,7 +121,7 @@
   display: grid;
   gap: var(--space-7);
   align-items: center;
-  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--space-4) 0;
+  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--fx-edge) 0;
   border-radius: var(--radius-xl);
   padding: var(--space-7) var(--space-5);
 
@@ -134,7 +132,6 @@
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 32.5rem) minmax(0, 1fr);
     gap: var(--space-9);
-    margin-inline: var(--space-6);
     padding: var(--space-9);
     & > :first-child {
       order: 0;
@@ -204,73 +201,46 @@
     padding: 0;
   }
 
-  & .fx-rows {
-    list-style: none;
-    padding: 0;
-  }
-  /* Who wrote the note and where: a label a step under the note, not the browser's small. */
-  & .fx-row-main > small {
-    font-size: 0.875rem;
-  }
-  /* The first and last chapters' faces are wider than their bars. */
-  & .fx-bars {
-    overflow: visible;
-    /* The faces stand in a row of their own over the bars, small enough on a phone to stay apart. */
-    & > span > i {
-      margin-block-start: auto;
-    }
-    @media (max-width: 39.99rem) {
-      & .cap-avatar {
-        --cap-avatar-box: 1.375rem;
-        font-size: 0.5rem;
-      }
-      /* "You" is a word, so its face is a pill wide enough to read. */
-      & [data-reader="You"] > .cap-avatar {
-        inline-size: auto;
-        font-size: 0.6875rem;
-        & > .cap-avatar-fallback {
-          padding-inline: 0.5rem;
-        }
-      }
-    }
-  }
-  & .cap-avatar-fallback {
+  /* A page of the book as the reader shows it: the line a friend marked, and what they wrote beside it. */
+  /* Every page stands in the one place, so the slider under them stays still as they turn. */
+  & > .fx-home-pages {
     display: grid;
-    place-items: center;
-    inline-size: 100%;
-    block-size: 100%;
-    border-radius: inherit;
-    background: var(--reader);
-    color: #1b1b1d;
   }
-  & [data-reader="Jo"] {
-    --reader: #9fd0cc;
-  }
-  & [data-reader="Maya"] {
-    --reader: #c9b8e8;
-  }
-  & [data-reader="Priya"] {
-    --reader: #e3b440;
-  }
-  & [data-reader="You"] {
-    --reader: #f89c6c;
-    position: relative;
-    z-index: 1;
-
-    /* You stand in front of a friend on the same chapter. */
-    & + [data-reader] {
-      display: none;
+  & .fx-home-page {
+    grid-area: 1 / 1;
+    gap: var(--space-5);
+    & > blockquote {
+      margin: 0;
+      font-family: var(--prose);
+      font-size: 1.1875rem;
+      line-height: 1.6;
+      & > mark {
+        background: var(--fx-butter);
+        color: #1b1b1d;
+      }
     }
-  }
-  /* A note opens as its chapter is reached. */
-  @media (prefers-reduced-motion: no-preference) {
-    & .fx-row {
-      transition:
-        opacity var(--dur-fast) var(--ease-out),
-        translate var(--dur-fast) var(--ease-out);
-      @starting-style {
+    /* The note keeps to the foot of the page, as the shorter lines leave room above it. */
+    & > p:last-child {
+      display: grid;
+      margin-block-start: auto;
+      gap: var(--space-1);
+      border-inline-start: 3px solid var(--primary);
+      padding-inline-start: var(--space-4);
+      & > small {
+        font-size: 0.875rem;
+        font-weight: var(--weight-bold);
+        color: var(--muted);
+      }
+    }
+    /* Shut, a page keeps its place and is out of sight and out of reach. */
+    &[data-shut] {
+      visibility: hidden;
+    }
+    /* A page turns in as its chapter is reached. */
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--dur-fast) var(--ease-out);
+      &[data-shut] {
         opacity: 0;
-        translate: 0 var(--space-2);
       }
     }
   }
@@ -303,7 +273,7 @@
 /* The Journal's newest posts, side by side on a wide screen. */
 .fx-home-journal {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   @media (min-width: 48rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -393,11 +363,13 @@
   & > .fx-block {
     align-content: start;
     padding: var(--space-7);
+    & > p {
+      text-wrap: balance;
+    }
   }
 }
 .fx-plan-price {
   font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
-
   & > span {
     font-size: var(--fs-body);
   }
@@ -415,10 +387,6 @@
     font-weight: var(--weight-heavy);
     color: var(--accent-text);
   }
-}
-/* The line under the ticked points starts where their words do. */
-.fx-plan-note {
-  padding-inline-start: 1.375rem;
 }
 /* Pricing: one hard sentence and one question, each with the answer Plus gives. */
 .fx-plus-example {
@@ -438,6 +406,9 @@
     align-content: start;
     gap: var(--space-4);
     margin: 0;
+    /* Side by side, both answers start on one line however long the passage above each is. */
+    grid-row: span 2;
+    grid-template-rows: subgrid;
   }
   & blockquote {
     margin: 0;
@@ -467,7 +438,6 @@
     border: 1.5px solid currentColor;
   }
 }
-
 /* An address to copy whole: one tap selects all of it. */
 .fx-select-all {
   display: inline-flex;

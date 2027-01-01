@@ -98,7 +98,8 @@ function SiteNav() {
       label: PALETTE_LABEL,
       className: SEARCH_BUTTON_CLASS,
       icon: SEARCH_ICON,
-      keys: "Ctrl K",
+      // The shortcut is named for a reader who has joined; a visitor sees a plain search field.
+      keys: user ? "Ctrl K" : undefined,
       onClick: () => window.dispatchEvent(new CustomEvent("foxing:search-open")),
     },
     user
@@ -176,7 +177,7 @@ const FOOTER_COLS: { title: string; links: [to: string, label: string][] }[] = [
 ];
 
 function SiteFooter() {
-  const [year] = useState(() => new Date().getFullYear());
+  const [year] = useState(() => new Date().getUTCFullYear());
   return (
     <footer className="fx-footer">
       <Container className="fx-footer-cols">

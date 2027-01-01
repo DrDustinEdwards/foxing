@@ -30,6 +30,7 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
             [`finished in ${year}`, formatCount(finishedThisYear)],
             ["pages read", formatCount(streak.totalPagesRead)],
             ["highlights", formatCount(streak.totalHighlights)],
+            ["notes", formatCount(streak.totalNotes)],
             ["words looked up", formatCount(streak.totalWordsLookedUp)],
           ]}
         />

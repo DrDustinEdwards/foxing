@@ -42,6 +42,10 @@
   line-height: var(--line-box-5);
   color: var(--dim);
 }
+/* The cover the reader sees while the book opens. */
+.fx-reader-opening > .cover-img {
+  inline-size: 10rem;
+}
 .fx-reader-view-btn,
 .fx-reader-view-btn-2 {
   top: 0;
@@ -95,6 +99,10 @@
   flex: 1 1 0%;
   cursor: pointer;
   accent-color: var(--primary);
+  /* On a dark page the browser draws a white track behind a dark fill; the light fox gets a dim one. */
+  :root[data-theme="dark"] & {
+    accent-color: var(--accent-text);
+  }
 }
 
 /* Reader engine frame sizing. @readium/navigator tags its content iframes with

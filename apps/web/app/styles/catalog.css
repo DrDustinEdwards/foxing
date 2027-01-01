@@ -157,6 +157,8 @@ a:hover > .fx-book > :is(h2, h3) {
   font-size: var(--fs-h3);
   line-height: var(--line-box-7);
   color: var(--muted);
+  /* No word is left alone on a phone's second line. */
+  text-wrap: balance;
 }
 .fx-book-detail-box-3,
 .fx-botm-text-2 {
@@ -260,8 +262,20 @@ a:hover > .fx-book > :is(h2, h3) {
   @media (min-width: 40rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* A last row that is short of cards has no hole: its last card runs to the edge. */
+  @media (min-width: 40rem) and (max-width: 63.99rem) {
+    & > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
   @media (min-width: 64rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    & > :last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+    & > :last-child:nth-child(3n + 2) {
+      grid-column: span 2;
+    }
   }
 }
 

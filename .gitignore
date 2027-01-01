@@ -35,6 +35,7 @@ apps/web/.cache/
 
 # Explode pipeline: the work list, its reports, and the books --local writes
 scripts/explode-epubs/reports/
+scripts/bare-covers/reports/
 scripts/explode-epubs/out/
 apps/web/e2e/.auth/
 

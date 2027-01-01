@@ -1,14 +1,16 @@
 /* The book page alone: its dark header, its two columns, its notes and where to buy. */
 /* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
 .fx-book-hero {
-  margin-inline: var(--space-4);
+  /* Its edge is the page's (styles/base.css). */
+  margin-inline: var(--fx-edge);
   margin-block-end: var(--space-8);
   border-radius: var(--radius-xl);
   padding-block: var(--space-8);
-  @media (min-width: 64rem) {
-    margin-inline: var(--space-6);
-  }
 
+  /* Deep enough in every hue for white words and the fox button, in both themes. */
+  :root &.fx-ink[style*="--fx-cover-hue"] {
+    background: oklch(0.3 0.06 var(--fx-cover-hue));
+  }
   & .fx-book-detail-by,
   & .fx-book-detail-by a {
     color: var(--text);
@@ -35,28 +37,72 @@
 }
 .fx-book-detail-grid {
   display: grid;
-  gap: var(--space-7-5);
+  /* One gap between boxes, across and down, at every width. */
+  gap: var(--space-5);
+  & > .cap-stack {
+    gap: var(--space-5);
+  }
+  /* A book with nothing to say of itself has no empty column, and gives its width to the side boxes. */
+  & > :empty {
+    display: none;
+  }
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-    gap: var(--space-10);
+    /* The last box of each column runs to the foot of the other. */
+    & > .cap-stack {
+      & > :last-child {
+        flex: 1 0 auto;
+      }
+    }
+    &:has(> .cap-stack:empty) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
-/* What the reader does with the book: first on a phone, the side column on a wide screen. */
+/* What the reader does with the book: first on a phone, the side column on a wide screen. A reader's controls follow the page. */
 .fx-book-detail-box {
   @media (min-width: 64rem) {
-    position: sticky;
-    top: var(--space-10);
     order: 1;
-    align-self: flex-start;
+    &:has(.fx-book-detail-stack) {
+      position: sticky;
+      top: var(--space-10);
+      align-self: flex-start;
+    }
   }
 }
-/* On a phone the cover stands over the title, so a long title has the whole width. */
+/* On a phone the title and author stand beside a small cover, and the facts and actions run under both at full width. */
 .fx-book-detail-head {
   display: grid;
   gap: var(--space-5);
   align-items: end;
-  & > :first-child {
-    max-inline-size: 11rem;
+  /* Below the wide layout the actions share their row in equal parts, or stack at one width. */
+  @media (max-width: 63.99rem) {
+    & .cap-cluster > .cap-btn {
+      flex: 1 1 11rem;
+    }
+  }
+  @media (max-width: 39.99rem) {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    & > .cap-stack {
+      display: contents;
+      & > * {
+        grid-column: 1 / -1;
+      }
+      & > .fx-book-detail-title {
+        grid-column: 2;
+        align-self: end;
+        font-size: clamp(1.625rem, 1rem + 3.5vw, 2.25rem);
+      }
+      & > .fx-book-detail-by {
+        grid-column: 2;
+        align-self: start;
+      }
+    }
+    /* The cover beside both lines. */
+    & > :first-child {
+      grid-row: 1 / span 2;
+    }
   }
   @media (min-width: 40rem) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -67,6 +113,12 @@
   @media (min-width: 64rem) {
     grid-template-columns: 16.25rem minmax(0, 1fr);
     gap: var(--space-10);
+  } /* On a wide screen the cover and the lines under the title grow, so the header's text reaches across the band. */
+  @media (min-width: 80rem) {
+    grid-template-columns: 22.5rem minmax(0, 1fr);
+    & :is(.fx-book-detail-by, .fx-book-detail-text, .fx-book-detail-genres) {
+      font-size: 1.5rem;
+    }
   }
 }
 .fx-book-detail-by {
@@ -81,20 +133,45 @@
 /* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
    measure, with rules between them. */
 .fx-book-detail-notes {
-  max-width: 65ch;
-
   & details[open] > summary {
     margin-block-end: var(--space-2);
   }
   & details > .article-prose {
+    max-width: 65ch;
     padding-block-end: var(--space-5);
   }
 }
 /* Where to buy the book: each shop a row of its block, its arrow at the edge. */
 .fx-block.fx-buys {
   gap: 0;
+  /* Each row's words start on the block's own edge, where the note under them starts; the hover fill runs past it. */
   & > .cap-btn {
     justify-content: space-between;
     min-block-size: 3rem;
+    margin-inline: -0.75rem;
+  }
+}
+
+/* A box stretched to its neighbor's foot shows the tail tip in the corner left empty, in the tone of the ground beside
+   it. The tip is whole or absent: with under 5rem to spare it has no size. */
+@media (min-width: 64rem) {
+  .fx-book-detail-grid > .cap-stack > .fx-block:last-child {
+    &::after {
+      content: "";
+      flex: 1 1 0;
+      margin-block-start: calc(var(--space-4) * -1);
+      background: var(--sunken);
+      mask: url("/brand/tail-tip.svg") no-repeat right bottom / auto
+        clamp(0px, calc((100% - 5rem) * 999), 4rem);
+    }
+    &[data-tone="quiet"]::after {
+      background: var(--surface);
+    }
+    /* Its words stand at the top of the box, so the tip has the foot to itself. */
+    &.fx-aside {
+      flex-flow: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
   }
 }

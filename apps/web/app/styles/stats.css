@@ -87,15 +87,50 @@
   color: var(--muted);
 }
 
+/* The last tile of a short last row runs to the edge, so the tiles leave no hole at any width. */
 .fx-stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  @media (min-width: 40rem) {
+  @media (max-width: 39.99rem) {
+    & > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 40rem) and (max-width: 63.99rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    & > :last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+    & > :last-child:nth-child(3n + 2) {
+      grid-column: 2 / -1;
+    }
   }
   @media (min-width: 64rem) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    & > :last-child:nth-child(4n + 1) {
+      grid-column: 1 / -1;
+    }
+    & > :last-child:nth-child(4n + 2) {
+      grid-column: 2 / -1;
+    }
+    & > :last-child:nth-child(4n + 3) {
+      grid-column: 3 / -1;
+    }
+  }
+}
+/* Beside the shelves, the goals box starts level with the shelf's own box, and the last box runs to the foot of the column. */
+@media (min-width: 64rem) {
+  .fx-library-grid > aside {
+    & > section:first-child {
+      gap: calc(var(--space-6) + var(--space-2));
+      & > .cap-spread {
+        min-block-size: 1.875rem;
+      }
+    }
+    & > :last-child {
+      flex: 1 0 auto;
+    }
   }
 }
 .fx-stats-card {
@@ -258,4 +293,20 @@
   font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
+}
+
+/* The tail tip stands in the corner the list box always leaves empty, beside the shelves, where the box is wide enough to hold it whole. */
+@media (min-width: 64rem) {
+  .fx-library-grid > div > section.fx-block {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto var(--space-5-5) var(--space-5-5) auto;
+      inline-size: 9rem;
+      aspect-ratio: 188 / 126;
+      background: var(--sunken);
+      mask: url("/brand/tail-tip.svg") center / contain no-repeat;
+    }
+  }
 }

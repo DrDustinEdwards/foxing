@@ -33,9 +33,6 @@
   object-fit: cover;
 }
 
-.fx-journal-tag-grid {
-  --grid-gap: var(--space-6);
-}
 .fx-journal-tag-grid > li {
   display: grid;
 }
@@ -52,61 +49,89 @@
   }
 }
 
-.fx-journal-grid {
-  --grid-gap: var(--space-7);
-}
-.fx-journal-card {
-  gap: var(--space-6);
-  --pad-card: var(--space-5-5);
-  @media (min-width: 40rem) {
-    --pad-card: var(--space-7);
+/* The index reads as a magazine's contents: one story set large, then the rest as a plain list, each with its picture. */
+.fx-journal-story {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+  border-radius: var(--radius-m);
+  color: var(--text);
+  text-decoration: none;
+  & > picture,
+  & > img,
+  & > picture > img {
+    display: block;
+    aspect-ratio: 2 / 3;
+    width: 100%;
+    border-radius: var(--radius-s);
+    object-fit: cover;
   }
-  @media (min-width: 48rem) {
-    align-items: center;
-    &:has(.fx-journal-box) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* A story with no picture keeps its text on the list's text edge. */
+  & > div:only-child {
+    grid-column: 2;
+  }
+  & > div {
+    display: grid;
+    gap: var(--space-2);
+    & > :is(h2, h3) {
+      font-family: var(--display);
+      font-size: var(--title-5);
+      line-height: var(--leading-snug);
+    }
+    & > p {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      font-size: 0.9375rem;
+      color: var(--muted);
+    }
+    & > small {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+  }
+  &:is(:hover, :focus-visible) :is(h2, h3) {
+    color: var(--accent-text);
+  }
+  &[data-lead] {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    & > div {
+      gap: var(--space-4);
+      & > h2 {
+        font-size: var(--title-4);
+        line-height: var(--leading-tight-5);
+      }
+      & > p {
+        -webkit-line-clamp: 4;
+        line-clamp: 4;
+        font-size: 1.0625rem;
+      }
+    }
+    @media (min-width: 48rem) {
+      grid-template-columns: 15rem minmax(0, 40rem);
+      align-items: center;
+      gap: var(--space-7-5);
+      & > div > h2 {
+        font-size: var(--title-1);
+      }
+      & > div > p {
+        font-size: var(--fs-h3);
+        line-height: var(--line-box-7);
+      }
     }
   }
 }
-.fx-journal-box {
-  overflow: hidden;
-  border-radius: var(--radius-l);
-}
-.fx-journal-img {
-  aspect-ratio: 16 / 10;
-  width: 100%;
-  object-fit: cover;
-}
-.fx-journal-title {
-  font-family: var(--display);
-  font-size: var(--title-2);
-  line-height: var(--leading-tight-5);
-  color: var(--text);
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
-  }
-}
-.fx-journal-text-2 {
-  font-size: var(--fs-h3);
-  line-height: var(--line-box-7);
-  color: var(--muted);
-}
-.fx-journal-card-2 {
-  --pad-card: var(--space-5);
-}
-.fx-journal-img-2 {
-  aspect-ratio: 16 / 10;
-  width: 100%;
-  border-radius: var(--radius-m);
-  object-fit: cover;
-}
-.fx-journal-title-2 {
-  font-family: var(--display);
-  font-size: var(--title-4);
-  line-height: var(--leading-snug-5);
-  color: var(--text);
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
+.fx-journal-list {
+  display: grid;
+  gap: var(--space-7) var(--space-7-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .fx-journal-row-2 {

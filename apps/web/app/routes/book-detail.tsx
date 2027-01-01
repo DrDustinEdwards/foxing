@@ -23,7 +23,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
-import { Fragment, lazy, Suspense } from "react";
+import { type CSSProperties, Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
 import { buyPing, commissionNote } from "~/lib/buy-ping";
@@ -146,7 +146,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
           title: "Reading order",
           html: seriesText(book) ? readingOrder : null,
         },
-        { id: "similar", title: "If you like this", html: similarBooks },
+        // The shelf of books like this one says it in covers; the written note stands in only where there is no shelf.
+        {
+          id: "similar",
+          title: "If you like this",
+          html: related.length > 0 ? null : similarBooks,
+        },
       ].filter((n): n is { id: string; title: string; html: string } => n.html !== null),
       book: {
         slug: book.slug,
@@ -155,6 +160,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         authorSlug: book.authorSlug,
         description: descriptionHtml ? htmlToText(descriptionHtml) : null,
         coverUrl: book.coverUrl,
+        coverHue: book.coverHue,
         publicationYear: book.publicationYear,
         yearLabel: book.yearLabel,
         series: seriesText(book),
@@ -203,7 +209,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. */
+/** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. No fact breaks across lines. */
 function facts(chapters: number, minutes: number | null, words: number | null) {
   const total = minutes ?? (words ? Math.round(words / WORDS_PER_MINUTE) : null);
   return [
@@ -211,7 +217,7 @@ function facts(chapters: number, minutes: number | null, words: number | null) {
     total ? capitalize(readingTime(total)) : null,
   ]
     .filter(Boolean)
-    .map((part) => `${part}.`)
+    .map((part) => `${part}.`.replaceAll(" ", "\u00a0"))
     .join(" ");
 }
 
@@ -224,6 +230,29 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const year = bookDate(book);
   const note = commissionNote(buys);
 
+  // The book's prizes, last of the boxes that stand beside the book for a visitor.
+  const prizes =
+    awards.length > 0 ? (
+      <div className="fx-block">
+        <ul className="cap-stack" data-gap="3">
+          {awards.map((a) => (
+            <li
+              key={`${a.awardSlug}-${a.year}`}
+              className="cap-text"
+              data-size="small"
+              data-face="ui"
+            >
+              <Link to={`/awards/${a.awardSlug}`} className="link">
+                {a.awardName}
+              </Link>
+              <span className="cap-text" data-tone="dim">
+                {a.year ? `, ${a.year}` : ""} · {a.distinction}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
   // Where to buy the book and its talk: beside the book for a visitor, whose side column holds nothing else, and
   // under the description for a reader, whose side column holds the shelf.
   const links = (
@@ -256,11 +285,18 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
           Join the talk
         </Button>
       </div>
+      {prizes}
     </>
   );
   return (
     <PageShell>
-      <section className="fx-ink fx-book-hero">
+      {/* A cover with one clear color lends it to the header; any other stays on the ink. */}
+      <section
+        className="fx-ink fx-book-hero"
+        style={
+          book.coverHue == null ? undefined : ({ "--fx-cover-hue": book.coverHue } as CSSProperties)
+        }
+      >
         <div className="fx-wrap">
           <div className="fx-book-detail-head">
             {/* The LCP image. */}
@@ -269,7 +305,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               alt={`Cover of ${book.title} by ${book.author}`}
               fallbackLabel={book.title}
               priority
-              sizes="(min-width: 64rem) 260px, 40vw"
+              sizes="(min-width: 80rem) 360px, (min-width: 64rem) 260px, 40vw"
             />
             <div className="cap-stack" data-gap="3">
               <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
@@ -372,7 +408,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               )}
             </div>
 
-            <div className="cap-stack" data-gap="7">
+            <div className="cap-stack" data-gap="4">
               {times.length > 1 ? (
                 <div className="cap-stack fx-block" data-gap="3">
                   <h2 className="fx-head" data-size="block">
@@ -431,30 +467,8 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
 
               {signedIn ? links : null}
 
-              {awards.length > 0 ? (
-                <div className="cap-card">
-                  <ul className="cap-stack" data-gap="3">
-                    {awards.map((a) => (
-                      <li
-                        key={`${a.awardSlug}-${a.year}`}
-                        className="cap-text"
-                        data-size="small"
-                        data-face="ui"
-                      >
-                        <Link to={`/awards/${a.awardSlug}`} className="link">
-                          {a.awardName}
-                        </Link>
-                        <span className="cap-text" data-tone="dim">
-                          {a.year ? `, ${a.year}` : ""} · {a.distinction}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
               {notes.length > 0 ? (
-                <div className="fx-book-detail-notes">
+                <div className="fx-block fx-book-detail-notes">
                   {notes.map((n) => (
                     <details key={n.id}>
                       <summary className="fx-summary">{n.title}</summary>

@@ -47,6 +47,8 @@
   a {
     color: inherit;
     text-decoration: none;
+    /* A followed link keeps its color. */
+    --accent-visited: currentColor;
   }
   a:hover {
     color: inherit;
@@ -71,11 +73,15 @@
   inline-size: 100%;
   max-inline-size: 90rem;
   margin-inline: auto;
-  padding-inline: var(--space-5);
+  padding-inline: var(--fx-pad);
 }
-@media (min-width: 40rem) {
-  .fx-wrap {
-    padding-inline: var(--space-8);
+/* The page's one left and right edge: the header's wordmark, a band's side, and the text in a wrap all stand on it, on a
+   screen wider than the wrap too. */
+:root {
+  --fx-pad: var(--space-5);
+  --fx-edge: max(var(--fx-pad), calc((100% - 90rem) / 2 + var(--fx-pad)));
+  @media (min-width: 40rem) {
+    --fx-pad: var(--space-8);
   }
 }
 

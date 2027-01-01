@@ -53,6 +53,7 @@ import {
 } from "./reader-panels";
 import { ReaderTopBar } from "./reader-top-bar";
 import { useReaderEngine } from "./use-reader-engine";
+import { ReaderOpening } from "./reader-opening";
 
 // What opens over a passage comes with the first one picked or tapped, not with the page.
 const popovers = () => import("./reader-popovers");
@@ -325,9 +326,7 @@ export function ReaderView(props: ReaderViewProps) {
             </div>
           </div>
         ) : engine ? null : (
-          <div className="fx-reader-view-grid" role="status">
-            Opening book...
-          </div>
+          <ReaderOpening title={book.title} coverUrl={props.coverUrl} />
         )}
 
         <PageEdges engine={engine} onTurn={leavePage} />

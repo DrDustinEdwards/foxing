@@ -373,6 +373,42 @@ describe("journal tags + archive", () => {
     ]);
   });
 
+  it("finds the book a post is about from the first book its text links to", async () => {
+    await seed();
+    const linked =
+      "A [shop](/bookshop) first. Start with [the book](/book/the-brothers-karamazov-dostoyevsky), then [another](/books/none).";
+    await db()
+      .update(schema.journalPosts)
+      .set({ content: linked })
+      .where(eq(schema.journalPosts.slug, "on-dostoyevsky"));
+    // A post that links no book, and one whose first link is to no book in the catalog (none held, or a reader's own upload), show no painting.
+    await db()
+      .update(schema.books)
+      .set({ sourceType: "upload", coverUrl: "https://covers.foxing.app/private.jpg" })
+      .where(eq(schema.books.slug, "pride-and-prejudice-austen"));
+    const post = (slug: string, book: string) => ({
+      title: slug,
+      slug,
+      content: `See [it](/books/${book}).`,
+      isPublished: true,
+    });
+    await db()
+      .insert(schema.journalPosts)
+      .values([post("gone", "none"), post("private", "pride-and-prejudice-austen")]);
+    const books = await catalogRepo.postBooks(db(), [
+      "on-dostoyevsky",
+      "austens-wit",
+      "gone",
+      "private",
+    ]);
+    expect([...books]).toEqual([
+      [
+        "on-dostoyevsky",
+        { title: "The Brothers Karamazov", coverUrl: "https://covers.foxing.app/karamazov.jpg" },
+      ],
+    ]);
+  });
+
   it("counts tags across published posts only", async () => {
     const tags = await catalogRepo.listTags(db());
     expect(tags).toEqual(
