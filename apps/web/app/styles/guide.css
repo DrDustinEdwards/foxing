@@ -117,6 +117,11 @@
     }
     & dt {
       font-size: var(--title-5);
+      /* Each label keeps to one line on a phone, so the four tiles weigh the same. */
+      @media (max-width: 30rem) {
+        font-size: var(--fs-detail);
+        white-space: nowrap;
+      }
     }
   }
   & .fx-home-page > p:last-child {
@@ -128,6 +133,17 @@
     & > * {
       background: var(--surface);
     }
+  }
+}
+/* On the dark ground the mount and a card on it are nearly one tone, so the cards take a step up and the highlight
+   a step down. */
+:root[data-theme="dark"] .fx-tab-show {
+  --surface: color-mix(in srgb, var(--ground), var(--text) 13%);
+  & .cap-card {
+    background: var(--surface);
+  }
+  & mark {
+    background: color-mix(in srgb, var(--fx-butter), #1b1b1d 28%);
   }
 }
 /* A page of the reader: its bar, the text, and how much of the chapter is left over the line of progress. */
@@ -150,6 +166,8 @@
     & > div {
       block-size: round(down, 100cqb, 1lh);
       overflow: hidden;
+      /* The last line thins out, so a page that stops inside a sentence reads as going on. */
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5lh), transparent);
     }
     & p + p {
       text-indent: 1.5em;
@@ -164,7 +182,7 @@
     border-radius: 1rem;
     background: linear-gradient(
       to right,
-      var(--primary) 4%,
+      var(--primary) 20%,
       color-mix(in srgb, var(--text), transparent 85%) 0
     );
   }
@@ -247,6 +265,10 @@
   }
   :root[data-theme="dark"] &[data-tint="4"] {
     --tint: #ccb8e8 14%;
+  }
+  /* The teal is the darkest of the four, so on the dark ground it takes a step more. */
+  :root[data-theme="dark"] &[data-tint="3"] {
+    --tint: var(--fx-teal) 24%;
   }
 }
 /* The tab's way in, a clear step under its boxes. */

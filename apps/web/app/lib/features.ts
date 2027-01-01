@@ -80,7 +80,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Find your next one",
     items: [
       {
-        text: "Search by title, author, character, or ISBN and find it with the author misspelled",
+        text: "Search by title, author, character, or ISBN even when a name is misspelled",
         group: "Search",
         pages: ["search"],
       },
