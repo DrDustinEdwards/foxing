@@ -85,6 +85,8 @@ export interface AuthorPage {
 }
 
 interface BookDetail extends BookCard {
+  /** The hue of the cover's one clear color, for the book page's header. */
+  coverHue: number | null;
   description: string | null;
   language: string;
   wordCount: number | null;

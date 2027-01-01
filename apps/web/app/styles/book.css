@@ -9,6 +9,10 @@
     margin-inline: var(--space-6);
   }
 
+  /* Deep enough in every hue for white words and the fox button, in both themes. */
+  :root &.fx-ink[style*="--fx-cover-hue"] {
+    background: oklch(0.3 0.06 var(--fx-cover-hue));
+  }
   & .fx-book-detail-by,
   & .fx-book-detail-by a {
     color: var(--text);

@@ -24,6 +24,8 @@ export const books = sqliteTable(
     slug: text("slug").notNull().unique(),
     description: text("description"),
     coverUrl: text("cover_url"),
+    /** The hue (OKLCH, 0 to 359) of the cover's one clear color, for the book page's header; none for a brown or gray cover. */
+    coverHue: integer("cover_hue"),
     epubUrl: text("epub_url"),
     source: text("source").notNull(),
     sourceType: text("source_type").notNull(), // catalog | community | upload | release

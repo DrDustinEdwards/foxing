@@ -23,7 +23,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { minutesFrom } from "~/lib/tonight";
 import { bodyBars } from "~/lib/tonight.server";
-import { Fragment, lazy, Suspense } from "react";
+import { type CSSProperties, Fragment, lazy, Suspense } from "react";
 import { data } from "react-router";
 import { readPath } from "~/lib/book-href";
 import { buyPing, commissionNote } from "~/lib/buy-ping";
@@ -155,6 +155,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
         authorSlug: book.authorSlug,
         description: descriptionHtml ? htmlToText(descriptionHtml) : null,
         coverUrl: book.coverUrl,
+        coverHue: book.coverHue,
         publicationYear: book.publicationYear,
         yearLabel: book.yearLabel,
         series: seriesText(book),
@@ -260,7 +261,13 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
   );
   return (
     <PageShell>
-      <section className="fx-ink fx-book-hero">
+      {/* A cover with one clear color lends it to the header; any other stays on the ink. */}
+      <section
+        className="fx-ink fx-book-hero"
+        style={
+          book.coverHue == null ? undefined : ({ "--fx-cover-hue": book.coverHue } as CSSProperties)
+        }
+      >
         <div className="fx-wrap">
           <div className="fx-book-detail-head">
             {/* The LCP image. */}
@@ -269,7 +276,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
               alt={`Cover of ${book.title} by ${book.author}`}
               fallbackLabel={book.title}
               priority
-              sizes="(min-width: 64rem) 260px, 40vw"
+              sizes="(min-width: 80rem) 360px, (min-width: 64rem) 260px, 40vw"
             />
             <div className="cap-stack" data-gap="3">
               <h1 className="fx-book-detail-title" data-word={wordFit(book.title)}>
