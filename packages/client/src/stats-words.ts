@@ -17,6 +17,7 @@ export const statsTiles = ({ streak, year, finishedThisYear }: ReadingStats): St
   tile(`finished in ${year}`, finishedThisYear),
   tile("pages read", streak.totalPagesRead),
   tile("highlights", streak.totalHighlights),
+  tile("notes", streak.totalNotes),
   tile("words looked up", streak.totalWordsLookedUp),
 ];
 

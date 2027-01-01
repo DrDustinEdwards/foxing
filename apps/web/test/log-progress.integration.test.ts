@@ -176,3 +176,14 @@ describe("progress said by hand", () => {
     expect(await pages()).toEqual([]);
   });
 });
+
+it("counts a reader's own notes and highlights apart on their stats", async () => {
+  const rows = [
+    { userId: "lp_a", type: "note", body: "a" },
+    { userId: "lp_a", type: "note", body: "b" },
+    { userId: "lp_a", type: "highlight", selectedText: "c" },
+    { userId: "lp_b", type: "note", body: "d" },
+  ];
+  await db().insert(schema.annotations).values(rows);
+  expect((await stats()).streak).toMatchObject({ totalNotes: 2, totalHighlights: 1 });
+});

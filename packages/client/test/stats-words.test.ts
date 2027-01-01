@@ -8,13 +8,14 @@ test("counts one day, one book, and thousands as they are written", () => {
     longestStreak: 1204,
     totalBooksFinished: 3,
     totalHighlights: 0,
+    totalNotes: 4,
     totalPagesRead: 0,
     totalWordsLookedUp: 0,
     lastReadDate: null,
   };
   expect(
     statsTiles({ streak, year: 2026, finishedThisYear: 2 } as ReadingStats).map(([, v]) => v),
-  ).toEqual(["1 day", "1,204 days", "3", "2", "0", "0", "0"]);
+  ).toEqual(["1 day", "1,204 days", "3", "2", "0", "0", "4", "0"]);
   expect(goalWords({ target: 1, periodType: "week" }, 0).spoken).toBe(
     "0 of 1 book finished this week",
   );

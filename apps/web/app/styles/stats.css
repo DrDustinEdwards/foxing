@@ -294,3 +294,19 @@
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
+
+/* The tail tip stands in the corner the list box always leaves empty, beside the shelves, where the box is wide enough to hold it whole. */
+@media (min-width: 64rem) {
+  .fx-library-grid > div > section.fx-block {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto var(--space-5-5) var(--space-5-5) auto;
+      inline-size: 9rem;
+      aspect-ratio: 188 / 126;
+      background: var(--sunken);
+      mask: url("/brand/tail-tip.svg") center / contain no-repeat;
+    }
+  }
+}
