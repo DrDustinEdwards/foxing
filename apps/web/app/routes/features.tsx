@@ -42,10 +42,34 @@ const grouped = (items: { text: string; group?: string }[]) =>
     return groups;
   }, []);
 
+/**
+ * Where a tab's groups divide on a wide screen: the first ones stand left and the rest under the picture at the right, at the
+ * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines.
+ */
+function cut(groups: { items: string[] }[]) {
+  const weight = (from: number, to: number) =>
+    groups.slice(from, to).reduce((sum, g) => sum + g.items.length * 1.4 + 2.5, 0);
+  const uneven = (k: number) => Math.abs(weight(0, k) - 12 - weight(k, groups.length));
+  return groups.reduce((best, _, i) => (uneven(i + 1) < uneven(best) ? i + 1 : best), 1);
+}
+
 const TABS = [
   ...FEATURE_SECTIONS.map((s) => ({ ...s, groups: grouped(s.items) })),
   { ...PLUS, groups: grouped(PLUS.items.map((text) => ({ text }))) },
-];
+].map((s) => ({ ...s, cut: cut(s.groups) }));
+
+/** One group of like lines under its name, on the tint of its place in the tab. */
+const group = (g: { name?: string; items: string[] }, n: number) => (
+  <div
+    key={g.items[0]}
+    className="cap-stack fx-tab-group"
+    data-gap="3"
+    data-tint={g.name ? n + 1 : undefined}
+  >
+    {g.name ? <h3>{g.name}</h3> : null}
+    <FeatureList items={g.items} />
+  </div>
+);
 
 /**
  * One section at a time, chosen by its tab. The tabs are links to the sections and the open one is the page's target, so
@@ -62,26 +86,24 @@ export default function Features() {
             </a>
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
-              {s.groups.map((g) => (
-                <div key={g.items[0]} className="cap-stack fx-tab-group" data-gap="3">
-                  {g.name ? <h3>{g.name}</h3> : null}
-                  <FeatureList items={g.items} />
-                </div>
-              ))}
-              <picture className="fx-tab-picture">
-                {i === 0 ? (
-                  <source media="(max-width: 39.99rem)" srcSet="/features/read-phone.avif" />
-                ) : null}
-                <img
-                  src={`/features/${s.id}.avif`}
-                  alt={PICTURES[s.id] ?? ""}
-                  width={1200}
-                  height={900}
-                  // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
-                  loading="lazy"
-                  decoding="async"
-                />
-              </picture>
+              <div className="fx-tab-side">{s.groups.slice(0, s.cut).map(group)}</div>
+              <div className="fx-tab-side">
+                <picture className="fx-tab-picture">
+                  {i === 0 ? (
+                    <source media="(max-width: 39.99rem)" srcSet="/features/read-phone.avif" />
+                  ) : null}
+                  <img
+                    src={`/features/${s.id}.avif`}
+                    alt={PICTURES[s.id] ?? ""}
+                    width={1200}
+                    height={900}
+                    // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+                {s.groups.slice(s.cut).map((g, n) => group(g, s.cut + n))}
+              </div>
               {s.id === PLUS.id ? (
                 <Prose>
                   It knows only what you have read.{" "}
