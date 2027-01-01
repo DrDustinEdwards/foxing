@@ -212,25 +212,38 @@
   & .fx-row-main > small {
     font-size: 0.875rem;
   }
+  /* The line that says the club is an example: small, and as easy to read as the notes' own labels. */
+  & > figcaption {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
   /* The first and last chapters' faces are wider than their bars. */
   & .fx-bars {
     overflow: visible;
-    /* The faces stand in a row of their own over the bars, small enough on a phone to stay apart. */
+    /* The faces stand in a row of their own over the bars, each with a ring of the field so two that meet stay two. */
     & > span > i {
       margin-block-start: auto;
     }
+    & .cap-avatar {
+      --cap-avatar-box: 2rem;
+      box-shadow: 0 0 0 2px var(--ground);
+      font-size: 0.875rem;
+      font-weight: var(--weight-heavy);
+    }
+    /* "You" is a word, so its face is a pill wide enough to read, in front of a friend's it meets. */
+    & [data-reader="You"] {
+      z-index: 1;
+      & > .cap-avatar {
+        inline-size: auto;
+        & > .cap-avatar-fallback {
+          padding-inline: 0.625rem;
+        }
+      }
+    }
     @media (max-width: 39.99rem) {
       & .cap-avatar {
-        --cap-avatar-box: 1.375rem;
-        font-size: 0.5rem;
-      }
-      /* "You" is a word, so its face is a pill wide enough to read. */
-      & [data-reader="You"] > .cap-avatar {
-        inline-size: auto;
-        font-size: 0.6875rem;
-        & > .cap-avatar-fallback {
-          padding-inline: 0.5rem;
-        }
+        --cap-avatar-box: 1.625rem;
+        font-size: 0.75rem;
       }
     }
   }

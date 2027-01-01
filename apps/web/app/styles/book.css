@@ -67,6 +67,12 @@
   @media (min-width: 64rem) {
     grid-template-columns: 16.25rem minmax(0, 1fr);
     gap: var(--space-10);
+  } /* On a wide screen the cover and the lines under the title grow, so the header's text reaches across the band. */
+  @media (min-width: 80rem) {
+    grid-template-columns: 22.5rem minmax(0, 1fr);
+    & :is(.fx-book-detail-by, .fx-book-detail-text, .fx-book-detail-genres) {
+      font-size: 1.5rem;
+    }
   }
 }
 .fx-book-detail-by {
