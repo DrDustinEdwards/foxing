@@ -220,8 +220,10 @@
         color: #1b1b1d;
       }
     }
+    /* The note keeps to the foot of the page, as the shorter lines leave room above it. */
     & > p:last-child {
       display: grid;
+      margin-block-start: auto;
       gap: var(--space-1);
       border-inline-start: 3px solid var(--primary);
       padding-inline-start: var(--space-4);

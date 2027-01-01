@@ -105,7 +105,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 ))}
               </div>
             </div>
-            <figcaption className="fx-small-dim">An example evening.</figcaption>
           </figure>
         ) : null}
       </section>
