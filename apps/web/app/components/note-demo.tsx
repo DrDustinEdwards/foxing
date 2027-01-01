@@ -31,7 +31,7 @@ const NOTES = [
     chapter: 7,
     who: "Priya",
     line: [
-      "“Henrietta asked him what he thought of you, when they went away, and he said, ",
+      "“Captain Wentworth is not very gallant by you, Anne, though he was so attentive to me. Henrietta asked him what he thought of you, when they went away, and he said, ",
       "‘You were so altered he should not have known you again.’",
       "”",
     ],
@@ -41,9 +41,9 @@ const NOTES = [
     chapter: 9,
     who: "Maya",
     line: [
-      "his little sturdy hands were unfastened from around her neck, and ",
+      "someone was taking him from her, though he had bent down her head so much, that his little sturdy hands were unfastened from around her neck, and ",
       "he was resolutely borne away, before she knew that Captain Wentworth had done it.",
-      "",
+      " Her sensations on the discovery made her perfectly speechless.",
     ],
     said: "He lifts the kid off her back and does not say one word. I had to put my phone down.",
   },
@@ -51,7 +51,7 @@ const NOTES = [
     chapter: 10,
     who: "Priya",
     line: [
-      "Anne found a nice seat for her, on a dry sunny bank, ",
+      "She turned through the same gate, but could not see them. Anne found a nice seat for her, on a dry sunny bank, ",
       "under the hedgerow, in which she had no doubt of their still being,",
       " in some spot or other.",
     ],
@@ -61,9 +61,9 @@ const NOTES = [
     chapter: 12,
     who: "Priya",
     line: [
-      "she was too precipitate by half a second, ",
+      "He advised her against it, thought the jar too great; but no, he reasoned and talked in vain, she smiled and said, “I am determined I will:” he put out his hands; she was too precipitate by half a second, ",
       "she fell on the pavement on the Lower Cobb, and was taken up lifeless!",
-      "",
+      " There was no wound, no blood, no visible bruise;",
     ],
     said: "Louisa. The steps. I gasped on the train.",
   },
@@ -110,7 +110,7 @@ export function NoteDemo() {
               {n.line[2]}
             </blockquote>
             <p>
-              <small>{n.who}, in the margin</small>
+              <small>{n.who}</small>
               {n.said}
             </p>
           </article>

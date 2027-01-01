@@ -107,19 +107,27 @@ export async function postBooks(
 ): Promise<Map<string, { title: string; coverUrl: string }>> {
   const out = new Map<string, { title: string; coverUrl: string }>();
   if (slugs.length === 0) return out;
+  // A post writes a book link as /book/<slug> or /books/<slug>: where each first stands, and the slug's text after it.
+  const first = (path: string) => ({
+    at: sql<number>`instr(${journalPosts.content}, ${path})`,
+    text: sql<string>`substr(${journalPosts.content}, instr(${journalPosts.content}, ${path}) + ${path.length}, 120)`,
+  });
+  const [one, many] = [first("](/book/"), first("](/books/")];
   const linked = await db
     .select({
       slug: journalPosts.slug,
-      // The text from the first book link on, enough to hold a book's slug.
-      link: sql<
-        string | null
-      >`CASE WHEN instr(${journalPosts.content}, '/books/') > 0 THEN substr(${journalPosts.content}, instr(${journalPosts.content}, '/books/') + 7, 120) END`,
+      at: one.at,
+      text: one.text,
+      atMany: many.at,
+      textMany: many.text,
     })
     .from(journalPosts)
     .where(inArray(journalPosts.slug, slugs));
   const bookOf = new Map<string, string>();
-  for (const { slug, link } of linked) {
-    const book = link?.match(/^[a-z0-9-]+/)?.[0];
+  for (const { slug, at, text, atMany, textMany } of linked) {
+    // The earlier of the two is the post's first book.
+    const link = at && (!atMany || at < atMany) ? text : atMany ? textMany : "";
+    const book = link.match(/^[a-z0-9-]+/)?.[0];
     if (book) bookOf.set(slug, book);
   }
   if (bookOf.size === 0) return out;
