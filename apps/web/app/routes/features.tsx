@@ -54,17 +54,17 @@ const PICTURES: Record<string, { alt: string; width: number; height: number }> =
   together: {
     alt: "A passage from chapter 7 of Persuasion with one sentence highlighted, and a friend's note about it underneath.",
     width: 1188,
-    height: 1232,
+    height: 1074,
   },
   account: {
-    alt: "Notification settings: an alert switch and an email switch for each kind of message.",
+    alt: "Notification settings: an alert switch and an email switch for your reads, club replies, and club meetings.",
     width: 1200,
-    height: 1222,
+    height: 735,
   },
   plus: {
     alt: "A hard sentence from Pride and Prejudice, and the same sentence in plain English under it.",
     width: 1200,
-    height: 972,
+    height: 1004,
   },
 };
 /** A tab's lines in their groups of like things: a line that names a group starts it. */
@@ -77,13 +77,12 @@ const grouped = (items: { text: string; group?: string }[]) =>
 
 /**
  * Where a tab's groups divide on a wide screen: the first ones stand left and the rest under the picture at the right, at the
- * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines;
- * the buttons under the left groups, about three.
+ * cut that leaves the two columns nearest one height. A group weighs its lines and its name; the picture, about twelve lines.
  */
 function cut(groups: { items: string[] }[]) {
   const weight = (from: number, to: number) =>
     groups.slice(from, to).reduce((sum, g) => sum + g.items.length * 1.4 + 2.5, 0);
-  const uneven = (k: number) => Math.abs(weight(0, k) + 3 - 12 - weight(k, groups.length));
+  const uneven = (k: number) => Math.abs(weight(0, k) - 12 - weight(k, groups.length));
   return groups.reduce((best, _, i) => (uneven(i + 1) < uneven(best) ? i + 1 : best), 1);
 }
 
@@ -92,8 +91,16 @@ const TABS = [
   { ...PLUS, groups: grouped(PLUS.items) },
 ].map((s) => ({ ...s, cut: cut(s.groups) }));
 
-/** One group of like lines under its name, on the tint of its place in the tab. */
-const group = (g: { name?: string; items: string[] }, n: number) => (
+/** How a tab ends: its own step, and on Plus the promise first. */
+const ending = (id: string) => (
+  <>
+    {id === PLUS.id ? <Prose>It knows only what you have read.</Prose> : null}
+    <GuideFooter {...NEXT[id]} />
+  </>
+);
+
+/** One group of like lines under its name, on the tint of its place in the tab. The tab's last group ends with its way in. */
+const group = (g: { name?: string; items: string[] }, n: number, end?: React.ReactNode) => (
   <div
     key={g.items[0]}
     className="cap-stack fx-tab-group"
@@ -102,6 +109,7 @@ const group = (g: { name?: string; items: string[] }, n: number) => (
   >
     {g.name ? <h3>{g.name}</h3> : null}
     <FeatureList items={g.items} />
+    {end}
   </div>
 );
 
@@ -121,9 +129,9 @@ export default function Features() {
             <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
               <div className="fx-tab-side">
-                {s.groups.slice(0, s.cut).map(group)}
-                {s.id === PLUS.id ? <Prose>It knows only what you have read.</Prose> : null}
-                <GuideFooter {...NEXT[s.id]} />
+                {s.groups
+                  .slice(0, s.cut)
+                  .map((g, n) => group(g, n, n === s.groups.length - 1 ? ending(s.id) : null))}
               </div>
               <div className="fx-tab-side">
                 <picture className="fx-tab-picture">
@@ -139,7 +147,11 @@ export default function Features() {
                     decoding="async"
                   />
                 </picture>
-                {s.groups.slice(s.cut).map((g, n) => group(g, s.cut + n))}
+                {s.groups
+                  .slice(s.cut)
+                  .map((g, n) =>
+                    group(g, s.cut + n, s.cut + n === s.groups.length - 1 ? ending(s.id) : null),
+                  )}
               </div>
             </section>
           </Fragment>

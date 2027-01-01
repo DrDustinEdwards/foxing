@@ -128,10 +128,10 @@
     --tint: #ccb8e8 38%;
   }
 }
-/* The tab's way in comes last, after the groups of both sides. */
-.fx-tab-side > .fx-guide-end {
-  order: 2;
-  margin-block-start: var(--space-5);
+/* The tab's way in closes its last box. */
+.fx-tab-group > .fx-guide-end {
+  margin-block-start: auto;
+  padding-block-start: var(--space-3);
 }
 /* On a phone the two sides are one column, the picture first. */
 .fx-tab-side {
@@ -158,18 +158,18 @@
   .fx-tab-picture {
     order: 0;
     padding: var(--space-5);
-    /* A picture about as tall as it is wide is kept to the size it was taken at. */
-    & img:not([height="900"], [height="972"]) {
-      max-inline-size: 26rem;
-      margin-inline: auto;
-    }
   }
-  /* The right side's last group reaches the foot of the row; at the left, the way in stands on it. */
-  .fx-tab-side > .fx-tab-picture ~ .fx-tab-group:last-child {
+  /* Both sides end on one line: the last box of each reaches the foot of the row, its lines spread down it, and
+     a side that is only the picture grows its mount. */
+  .fx-tab-side > :last-child {
     flex: 1 0 auto;
   }
-  .fx-tab-side > .fx-guide-end {
-    margin-block-start: auto;
-    padding-block-start: var(--space-5);
+  .fx-tab-group:last-child > ul {
+    flex: 1 0 auto;
+    justify-content: space-between;
+  }
+  .fx-tab-picture {
+    display: grid;
+    place-items: center;
   }
 }
