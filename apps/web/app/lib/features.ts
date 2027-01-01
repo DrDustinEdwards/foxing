@@ -85,7 +85,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["search"],
       },
       { text: "Search also finds books Foxing does not carry", pages: ["search"] },
-      { text: "Shelve any result with one tap", pages: [] },
+      { text: "Put those books on a shelf without leaving the search", pages: [] },
       {
         text: "Browse by genre, era, length, or author",
         group: "Browse",
