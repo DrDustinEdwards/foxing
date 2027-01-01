@@ -40,7 +40,7 @@ export function ThreadsSection({
   return (
     <View style={{ marginTop: 24 }}>
       <View className="flex-row items-center justify-between" style={{ marginBottom: 10, gap: 12 }}>
-        <Title size={32} style={{ flexShrink: 1 }}>
+        <Title size={24} style={{ flexShrink: 1 }}>
           Discussions
         </Title>
         {canWrite ? <Button label="New thread" quiet onPress={() => setWriting(true)} /> : null}

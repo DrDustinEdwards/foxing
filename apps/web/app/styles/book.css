@@ -1,0 +1,100 @@
+/* The book page alone: its dark header, its two columns, its notes and where to buy. */
+/* The book's header: a dark field edge to edge, the cover standing on its foot with the title set large beside it. */
+.fx-book-hero {
+  margin-inline: var(--space-4);
+  margin-block-end: var(--space-8);
+  border-radius: var(--radius-xl);
+  padding-block: var(--space-8);
+  @media (min-width: 64rem) {
+    margin-inline: var(--space-6);
+  }
+
+  & .fx-book-detail-by,
+  & .fx-book-detail-by a {
+    color: var(--text);
+  }
+  & .fx-book-hero-go,
+  & .fx-book-hero-track {
+    min-block-size: 3.5rem;
+    margin-block-start: var(--space-4);
+    padding-inline: var(--space-7);
+    font-size: var(--fs-h3);
+    /* On a phone the two actions are one width, stacked. */
+    @media (max-width: 39.99rem) {
+      flex: 1 1 100%;
+    }
+  }
+  /* The second action on the dark field: an outline, so it reads as a button and not as an empty box. */
+  & .fx-book-hero-track {
+    --cap-btn-bg: transparent;
+    --cap-btn-fg: #ffffff;
+    --cap-btn-hover: color-mix(in srgb, #ffffff 14%, transparent);
+    --cap-btn-line: color-mix(in srgb, #ffffff 55%, transparent);
+    border: 1.5px solid var(--cap-btn-line);
+  }
+}
+.fx-book-detail-grid {
+  display: grid;
+  gap: var(--space-7-5);
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    gap: var(--space-10);
+  }
+}
+/* What the reader does with the book: first on a phone, the side column on a wide screen. */
+.fx-book-detail-box {
+  @media (min-width: 64rem) {
+    position: sticky;
+    top: var(--space-10);
+    order: 1;
+    align-self: flex-start;
+  }
+}
+/* On a phone the cover stands over the title, so a long title has the whole width. */
+.fx-book-detail-head {
+  display: grid;
+  gap: var(--space-5);
+  align-items: end;
+  & > :first-child {
+    max-inline-size: 11rem;
+  }
+  @media (min-width: 40rem) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    & > :first-child {
+      max-inline-size: none;
+    }
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+}
+.fx-book-detail-by {
+  font-size: var(--fs-h3);
+  font-weight: var(--weight-semibold);
+}
+.fx-book-detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+/* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
+   measure, with rules between them. */
+.fx-book-detail-notes {
+  max-width: 65ch;
+
+  & details[open] > summary {
+    margin-block-end: var(--space-2);
+  }
+  & details > .article-prose {
+    padding-block-end: var(--space-5);
+  }
+}
+/* Where to buy the book: each shop a row of its block, its arrow at the edge. */
+.fx-block.fx-buys {
+  gap: 0;
+  & > .cap-btn {
+    justify-content: space-between;
+    min-block-size: 3rem;
+  }
+}

@@ -1,13 +1,20 @@
 // Shelf state and custom shelves, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
-import { books, customShelfBooks, customShelves, readThroughs, userBooks } from "../schema";
+import {
+  activityEvents,
+  books,
+  customShelfBooks,
+  customShelves,
+  readThroughs,
+  userBooks,
+} from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 import { UPLOAD_COLUMNS, visibleTo } from "./catalog/books";
-import { recordReadThrough } from "./read-throughs";
+import { moveOpenTrip, recordReadThrough } from "./read-throughs";
 
 const bookRef = {
   title: books.title,
@@ -54,30 +61,32 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
+type Copy = Partial<Pick<UserBook, "pageCountOverride" | "format" | "audioMinutes">>;
+
 /** What a reader says of their own copy of a book: only the values given change. */
-export async function setCopy(
-  db: Db,
-  id: string,
-  copy: Partial<Pick<UserBook, "pageCountOverride" | "format" | "audioMinutes">>,
-): Promise<void> {
+export async function setCopy(db: Db, id: string, copy: Copy): Promise<void> {
   await db.update(userBooks).set(copy).where(eq(userBooks.id, id));
 }
 
 /**
  * First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade
- * status. A place said by hand, in a book with no text, has no locator.
+ * status. A place said by hand, in a book with no text, has no locator; what they said of their copy is saved with it. The shelf row
+ * and the open trip move together, so whoever reads one after the other never finds the trip behind. With `from`, they move only if
+ * the shelf row is still that one, and null says another write came first.
  */
 export async function upsertProgress(
   db: Db,
   userId: string,
   input: Omit<SaveProgressInput, "locator"> & { locator: SaveProgressInput["locator"] | null },
-): Promise<UserBook> {
+  { copy, from }: { copy?: Copy; from?: UserBook } = {},
+): Promise<UserBook | null> {
   const now = new Date();
-  const place = { progress: input.locator, progressPct: input.progressPct };
+  const { bookId, progressPct } = input;
+  const place = { progress: input.locator, progressPct, ...copy };
   const wanted = sql`${userBooks.status} = 'want'`;
-  const [row] = await db
+  const shelf = db
     .insert(userBooks)
-    .values({ userId, bookId: input.bookId, status: "reading", startedAt: now, ...place })
+    .values({ userId, bookId, status: "reading", startedAt: now, ...place })
     .onConflictDoUpdate({
       target: [userBooks.userId, userBooks.bookId],
       set: {
@@ -86,12 +95,19 @@ export async function upsertProgress(
         startedAt: sql`CASE WHEN ${wanted} THEN coalesce(${userBooks.startedAt}, ${now.getTime()}) ELSE ${userBooks.startedAt} END`,
         updatedAt: now,
       },
+      setWhere:
+        from &&
+        and(eq(userBooks.updatedAt, from.updatedAt), eq(userBooks.progressPct, from.progressPct)),
     })
     .returning();
-  if (row.status === "reading") {
-    await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
+  const [[row], trips] = await db.batch([
+    shelf,
+    moveOpenTrip(db, userId, bookId, now, progressPct),
+  ]);
+  if (row?.status === "reading" && trips.length === 0) {
+    await recordReadThrough(db, userId, bookId, "reading", now, progressPct);
   }
-  return row;
+  return row ?? null;
 }
 
 /** The dates a status sets. One that moves on takes the last one's date with it: a book being read again is not a finished one. */
@@ -131,11 +147,20 @@ export async function upsertStatus(
 
 /** An upload stays: off the shelf its file would be out of reach, so only removing the upload takes it away. */
 export async function removeFromLibrary(db: Db, userId: string, bookId: string): Promise<boolean> {
-  const notUpload = visibleTo(userBooks.bookId, null);
-  const rows = await db
-    .delete(userBooks)
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId), notUpload))
-    .returning({ id: userBooks.id });
+  const theirs = (t: typeof userBooks | typeof readThroughs | typeof activityEvents) =>
+    and(eq(t.userId, userId), eq(t.bookId, bookId), visibleTo(t.bookId, null));
+  const [rows] = await db.batch([
+    db.delete(userBooks).where(theirs(userBooks)).returning({ id: userBooks.id }),
+    db.delete(readThroughs).where(theirs(readThroughs)),
+    db
+      .delete(activityEvents)
+      .where(
+        and(
+          theirs(activityEvents),
+          inArray(activityEvents.type, ["started_book", "finished_book"]),
+        ),
+      ),
+  ]);
   return rows.length > 0;
 }
 
@@ -170,6 +195,16 @@ export async function listLibrary(
     .orderBy(LIBRARY_ORDER[sort], userBooks.bookId)
     .limit(limit)
     .offset(offset);
+}
+
+/** Every book on the reader's shelves by its title, to find the one they name. */
+export function shelfTitles(db: Db, userId: string) {
+  return db
+    .select({ id: books.id, title: books.title, author: books.author, status: userBooks.status })
+    .from(userBooks)
+    .innerJoin(books, eq(userBooks.bookId, books.id))
+    .where(shelved(userId, userId))
+    .orderBy(desc(userBooks.updatedAt));
 }
 
 /** The status of every book in the reader's library, by book. */

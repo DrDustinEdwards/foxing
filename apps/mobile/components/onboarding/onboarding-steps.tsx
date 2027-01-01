@@ -3,11 +3,13 @@ import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-nativ
 import { DeleteAccountSheet } from "@/components/settings/account-sheets";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
+import { Slogan } from "@/components/ui/slogan";
+import { TailBookmark } from "@/components/ui/tail";
 import { Heading as PageHeading, Line, TextField } from "@/components/ui/form-parts";
 import { signOut } from "@/lib/sign-out";
 import { Check } from "phosphor-react-native";
 import { USERNAME_HINT, type UsernameStatus, type useOnboarding } from "@foxing/client";
-import { Colors, useColors } from "@/constants/colors";
+import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Radius } from "@/constants/shape";
 import { CoverBox } from "@/components/book/cover-box";
@@ -18,39 +20,37 @@ export function isValidGoal(value: string): boolean {
   return Number.isFinite(n) && n >= 1 && n <= 200;
 }
 
-const C = Colors.dark;
-
+/** The first screen: the fox field, the slogan, and the tail as a bookmark hanging from the top edge. */
 export function Welcome({ onStart }: { onStart: () => void }) {
+  const colors = useColors();
   const [deleting, setDeleting] = useState(false);
   return (
-    <View style={{ flex: 1, backgroundColor: C.bgBase }}>
-      <Screen style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
-        <Text
-          style={{
-            fontFamily: Fonts.wordmark,
-            fontSize: 56,
-            color: C.brandUi,
-            marginBottom: 12,
-            letterSpacing: -1,
-          }}
-        >
-          Foxing
-        </Text>
-        <Text
-          style={{
-            fontFamily: Fonts.bookItalic,
-            fontSize: 18,
-            color: C.textPrimary,
-            marginBottom: 48,
-            textAlign: "center",
-          }}
-        >
-          reading, together.
-        </Text>
-        <View style={{ gap: 24 }}>
-          <View className="flex-row justify-center">
-            <Button label="Start" onPress={onStart} />
-          </View>
+    <View style={{ flex: 1, backgroundColor: colors.field }}>
+      <TailBookmark />
+      <Screen
+        style={{
+          backgroundColor: "transparent",
+          justifyContent: "flex-end",
+          paddingHorizontal: 24,
+          paddingBottom: 24,
+          gap: 32,
+        }}
+      >
+        <View style={{ gap: 14 }}>
+          <Slogan size={52} white />
+          <Text
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 18,
+              lineHeight: 26,
+              color: colors.textOnField,
+            }}
+          >
+            Classics, your own ebooks, and a book club that reads at your speed.
+          </Text>
+        </View>
+        <View style={{ gap: 16 }}>
+          <Button wide tone="white" label="Start reading" onPress={onStart} />
           {/* Nothing else opens until there is a profile, so the wrong account is left, or deleted, from here. */}
           <View className="flex-row" style={{ gap: 8 }}>
             <Button onDark label="Sign out" onPress={() => void signOut()} />

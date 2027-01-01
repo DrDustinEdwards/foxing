@@ -15,6 +15,7 @@ import {
   clubs,
   leaderAccounts,
   orderPayments,
+  leftBilling,
   orders,
   readChapters,
   notifications,
@@ -27,11 +28,6 @@ export type Stmt = BatchItem<"sqlite">;
 
 /** The order status of a subscription that has ended, spelled as the stored rows and the contract spell it. */
 export const CANCELED = "cancelled"; // codespell:ignore
-
-/** Runs the statements as one transaction; nothing is written when any of them fails. */
-export async function runBatch(db: Db, stmts: Stmt[]): Promise<void> {
-  if (stmts.length > 0) await db.batch(stmts as [Stmt, ...Stmt[]]);
-}
 
 export async function eventSeen(db: Db, eventId: string): Promise<boolean> {
   const rows = await db
@@ -79,11 +75,20 @@ export function statusOf(status: string): "paid" | "past_due" | typeof CANCELED 
 }
 
 export async function listOrdersForUser(db: Db, userId: string): Promise<Order[]> {
-  return db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.userId, userId), sql`${orders.status} NOT IN ('pending', 'expired')`))
-    .orderBy(desc(orders.createdAt));
+  return (
+    db
+      .select()
+      .from(orders)
+      // An expired one a store took money for is listed too: its buyer is told there to ask the store for it back.
+      .where(
+        and(
+          eq(orders.userId, userId),
+          sql`(${orders.status} NOT IN ('pending', 'expired')
+          OR (${orders.status} = 'expired' AND ${orders.provider} != 'stripe' AND ${orders.providerRef} IS NOT NULL))`,
+        ),
+      )
+      .orderBy(desc(orders.createdAt))
+  );
 }
 
 /** Every order of the buyer's that can still take money: an open checkout, or a subscription that may still be charging. */
@@ -99,6 +104,20 @@ export async function listChargeableOrders(db: Db, userId: string): Promise<Orde
       ),
     );
 }
+
+/** A subscription or customer Stripe would not end as its owner left (schema/billing.ts leftBilling). */
+export const leaveToEnd = (db: Db, stripeId: string, now = new Date()) =>
+  db.insert(leftBilling).values({ stripeId, leftAt: now }).onConflictDoNothing();
+/** The longest untried first; a row tried goes to the back, so 50 that Stripe keeps refusing never hold up the rest. */
+export async function listLeftToEnd(db: Db, now = new Date()) {
+  const rows = await db.select().from(leftBilling).orderBy(leftBilling.leftAt).limit(50);
+  const ids = rows.map((row) => row.stripeId);
+  if (ids.length > 0)
+    await db.update(leftBilling).set({ leftAt: now }).where(inArray(leftBilling.stripeId, ids));
+  return rows;
+}
+export const endedAtStripe = (db: Db, stripeId: string) =>
+  db.delete(leftBilling).where(eq(leftBilling.stripeId, stripeId));
 
 /** A person's tickets and shares for a club's or read's meetings, paid or with a checkout still open. */
 export async function listTickets(db: Db, clubId: string, userId: string): Promise<Order[]> {
@@ -264,7 +283,10 @@ export async function getPaymentByIntent(db: Db, paymentIntentId: string) {
   return row ?? null;
 }
 
-/** A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing. */
+/**
+ * A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing: both are
+ * read as the row is written, so a hand-over between reading `order` and here cannot pair the new leader with the old terms.
+ */
 export function insertPaymentStmt(
   db: Db,
   order: Order,
@@ -277,13 +299,20 @@ export function insertPaymentStmt(
       orderId: order.id,
       leaderId:
         order.transfer === "leader" && order.clubId
-          ? sql`(SELECT creator_id FROM clubs WHERE id = ${order.clubId})`
+          ? sql`(SELECT c.creator_id FROM clubs c JOIN orders o ON o.club_id = c.id WHERE o.id = ${order.id} AND o.transfer = 'leader')`
           : null,
     })
     .onConflictDoNothing({ target: orderPayments.stripePaymentIntentId });
 }
 
 // Seats
+
+/** A club has room for this person: no limit, or fewer other people seated or holding a place than it allows. */
+const roomFor = (clubId: string, userId: string, now: Date) => sql`(
+  (SELECT max_members FROM clubs WHERE id = ${clubId}) IS NULL
+  OR (SELECT count(*) FROM club_members
+       WHERE club_id = ${clubId} AND user_id != ${userId} AND ${takesSeat(clubMembers, now)})
+     < (SELECT max_members FROM clubs WHERE id = ${clubId}))`;
 
 /**
  * Holds a seat for someone on their way to pay: one statement, so the last seat cannot go to two people. False when the read is full
@@ -304,10 +333,7 @@ export async function holdSeat(
   const rows = await db.all<{ status: string }>(sql`
     INSERT INTO club_members (club_id, user_id, status, role, pay_by, own_copy, share_email, share_email_at)
     SELECT ${seat.clubId}, ${seat.userId}, 'pending_payment', 'member', ${payBy}, ${seat.ownCopy}, ${seat.shareEmail}, ${sharedAt}
-    WHERE (SELECT max_members FROM clubs WHERE id = ${seat.clubId}) IS NULL
-       OR (SELECT count(*) FROM club_members
-            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND ${takesSeat(clubMembers, new Date())})
-          < (SELECT max_members FROM clubs WHERE id = ${seat.clubId})
+    WHERE ${roomFor(seat.clubId, seat.userId, new Date())}
     ON CONFLICT (club_id, user_id) DO UPDATE SET
       status = 'pending_payment',
       pay_by = max(coalesce(club_members.pay_by, 0), excluded.pay_by),
@@ -319,7 +345,11 @@ export async function holdSeat(
   return rows.length > 0;
 }
 
-/** Gives the buyer of a still-pending order their seat. A removed person stays removed. */
+/**
+ * Gives the buyer of a still-pending order their seat. A removed person stays removed, and so does one whose held place lapsed and
+ * was taken before the payment was heard of: the row holdSeat left is never seated past the limit, and the money goes back
+ * (unseated refund).
+ */
 function seatPaidStmt(db: Db, order: Order & { clubId: string; userId: string }, now: Date): Stmt {
   return db
     .insert(clubMembers)
@@ -332,7 +362,8 @@ function seatPaidStmt(db: Db, order: Order & { clubId: string; userId: string },
         joinedAt: sql`coalesce(${clubMembers.joinedAt}, excluded.joined_at)`,
       },
       setWhere: sql`${clubMembers.status} NOT IN ('banned', 'active')
-        AND EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')`,
+        AND EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')
+        AND ${roomFor(order.clubId, order.userId, now)}`,
     });
 }
 
@@ -344,17 +375,20 @@ export function setSeatStmt(
   from: string[],
   when?: SQL,
 ): Stmt {
-  return db
-    .update(clubMembers)
-    .set({ status: to, payBy: null })
-    .where(
-      and(
-        eq(clubMembers.clubId, clubId),
-        eq(clubMembers.userId, userId),
-        inArray(clubMembers.status, from),
-        when,
-      ),
-    );
+  return (
+    db
+      .update(clubMembers)
+      // An ended seat gives up the leader's leave to see the money, as one left or banned does: coming back is not that leave.
+      .set({ status: to, payBy: null, ...(to === "ended" && { seesMoney: false }) })
+      .where(
+        and(
+          eq(clubMembers.clubId, clubId),
+          eq(clubMembers.userId, userId),
+          inArray(clubMembers.status, from),
+          when,
+        ),
+      )
+  );
 }
 
 /**

@@ -5,8 +5,9 @@ import { ReportSheet } from "@/components/safety/report-sheet";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-// A reply that broke off, or earlier chapters still being summarized; any other code is a refusal asking again will not change.
-const RETRYABLE = new Set(["companion", "preparing"]);
+// A reply that broke off, a request that never arrived, or earlier chapters still being summarized; any other code is a refusal
+// asking again will not change.
+const RETRYABLE = new Set(["companion", "preparing", "network"]);
 
 /**
  * What stands under an AI answer on every sheet that asks for one: the one-time step naming Anthropic,

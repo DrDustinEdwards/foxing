@@ -3,6 +3,7 @@ node_modules/
 
 # Build outputs
 dist/
+dist-firefox/
 build/
 
 # Expo
@@ -51,3 +52,4 @@ apps/web/e2e/.auth/
 
 # Written by every build (site-runtime-headers) from the site registry, so never committed.
 apps/web/public/_headers
+.cloudflare/

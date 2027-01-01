@@ -2,7 +2,7 @@ import { CARD } from "@/components/ui/card";
 import { useBookStatuses, useSearch, useSetBookStatus } from "@foxing/client";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
-import { type Href, useRouter } from "expo-router";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { MagnifyingGlass, X as XIcon } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
@@ -38,9 +38,12 @@ const MAX_RECENT = 10;
 function useRecent() {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
-    void AsyncStorage.getItem(readerKey("searches"))
-      .then((raw) => raw && setRecent(JSON.parse(raw) as string[]))
-      .catch(Sentry.captureException);
+    const load = async () => {
+      // Throws when signed out, and what was kept may not be a list.
+      const kept: unknown = JSON.parse((await AsyncStorage.getItem(readerKey("searches"))) ?? "[]");
+      if (Array.isArray(kept)) setRecent(kept as string[]);
+    };
+    void load().catch(Sentry.captureException);
   }, []);
   const save = (next: string[]) => {
     setRecent(next);
@@ -62,7 +65,7 @@ export default function SearchScreen() {
   const colors = useColors();
   const router = useRouter();
   const setBookStatus = useSetBookStatus();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(useLocalSearchParams<{ q?: string }>().q ?? "");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const { recent, remember, forget } = useRecent();
   const search = useSearch(query);
@@ -75,7 +78,8 @@ export default function SearchScreen() {
   const people = shown("people");
   const clubs = shown("clubs");
   const found = books.length + authors.length + people.length + clubs.length;
-  const statuses = useBookStatuses().data ?? {};
+  // Until the shelves are known, adding could move a book off the one it is on.
+  const statuses = useBookStatuses().data;
 
   const open = (name: string, href: Href) => {
     remember(name);
@@ -156,9 +160,11 @@ export default function SearchScreen() {
               <BookResult
                 key={b.id}
                 hit={b}
-                shelf={SHELF_LABELS[statuses[b.id]]}
+                shelf={statuses && SHELF_LABELS[statuses[b.id]]}
                 onPress={() => open(b.title, `/book/${b.slug}`)}
-                onAdd={() => setBookStatus.fire({ bookId: b.id, status: "want", book: b })}
+                onAdd={
+                  statuses && (() => setBookStatus.fire({ bookId: b.id, status: "want", book: b }))
+                }
               />
             ))}
           </SectionBlock>

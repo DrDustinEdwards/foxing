@@ -32,16 +32,30 @@ function readingNow(chapter: W.ReaderChapter, later: W.ReaderChapter[] = []): bo
   return !!chapter.reachedAt && !chapter.finishedAt && later.every((c) => !c.reachedAt);
 }
 
+/** The read the link named, when the reader holds a seat in it, else the first they hold: the web reader picks the same way. */
+export function readFor<R extends { id: string }>(seats: R[] | undefined, asked?: string) {
+  return seats?.find((r) => r.id === asked) ?? seats?.[0] ?? null;
+}
+
+/** The reader's address: the book, the chapter to open at, and the read the reader came from. */
+export function readerHref(bookId: string, at: { chapter?: string; read?: string } = {}): Href {
+  const query = Object.entries(at)
+    .flatMap(([name, value]) => (value ? [`${name}=${encodeURIComponent(value)}`] : []))
+    .join("&");
+  return `/reader/${bookId}${query && `?${query}`}` as Href;
+}
+
 /** The reader, at the saved place when it is already in this chapter and at the chapter's first line when not. */
 export function readerPath(
   bookId: string,
+  readId: string,
   chapter: W.ReaderChapter,
   later?: W.ReaderChapter[],
 ): Href {
-  const path = `/reader/${bookId}` as const;
-  return readingNow(chapter, later)
-    ? path
-    : `${path}?chapter=${encodeURIComponent(chapter.chapterId)}`;
+  return readerHref(bookId, {
+    chapter: readingNow(chapter, later) ? undefined : chapter.chapterId,
+    read: readId,
+  });
 }
 
 /**

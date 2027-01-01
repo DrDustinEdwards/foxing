@@ -1,7 +1,9 @@
 // What a payment provider's event does to Foxing's copy. Stripe is the record: an event is read, any Stripe lookups it needs are
 // made, and then its event id and every change it causes are written in ONE batch, each change conditional on the state it expects.
-// Whatever must then be done at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone
-// (sweepPayments), which repeats it until it has happened, and compareWithStripe reads Stripe again every night.
+// Moving money at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone (sweepPayments),
+// which repeats it until it has happened, and compareWithStripe reads Stripe again every night. The one thing an event does
+// at Stripe itself is end a subscription nobody owns any longer.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
   type BillingEventLite,
@@ -23,7 +25,7 @@ import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { moneyBackNotice, noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
 
 import { disputeStmts, fraudWarningStmts } from "./disputes";
-import type { Money } from "./orders";
+import { endLeftBilling, type Money } from "./orders";
 import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep } from "./settle";
 
 /**
@@ -44,16 +46,29 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
       const sub = await m.client.getSubscription(id);
       if (ordersRepo.statusOf(sub.status) === "past_due") {
         const over = ordersRepo.graceOver(seconds(sub.currentPeriodEnd), order.priceKind, now);
-        if (!over && (paid || (await m.client.hasPaid(id)))) return;
+        if (!over && (paid || (await m.client.hasPaid(id)))) {
+          // Looked at, it goes to the back of the line: 200 still inside their grace cannot hold up the rest.
+          await ordersRepo.setOrder(m.db, order.id, {}, "past_due");
+          return;
+        }
         await m.client.endSubscription(id, "now");
       }
-      await ordersRepo.runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
+      await runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
     },
   );
+  // Last: a backlog Stripe keeps refusing must not use up the run before the overdue are ended.
+  await endLeftBilling(m);
   return swept;
 }
 
 const seconds = (unix: number | null) => (unix ? new Date(unix * 1000) : null);
+
+/** How much of the time an invoice was for had passed when its subscription ended. */
+function servedOf(period: { start: number; end: number } | null, endedAt: number | null) {
+  if (!period || !endedAt) return "unknown";
+  if (period.start >= endedAt) return "none";
+  return period.end <= endedAt ? "all" : "part";
+}
 
 /** Plus: the customer's current Plus subscription decides, whichever subscription the event was about. */
 async function plusStmts(
@@ -211,6 +226,17 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         // The reader deleted their account with the checkout still open and then paid: nobody is left to have Plus.
         if (!order.userId && intent.subscriptionId) {
           await m.client.endSubscription(intent.subscriptionId, "now");
+          // Its first invoice, when that was heard of before this and written down as paid, goes back: one heard of after
+          // finds the subscription ended, and goes back there.
+          for (const payment of await ordersRepo.listPayments(db, [order.id])) {
+            const back = await refundAtStripe(
+              m,
+              payment,
+              payment.amountCents - payment.refundedCents,
+            );
+            if (payment.stripePaymentIntentId)
+              await applyRefund(db, payment.stripePaymentIntentId, back, now);
+          }
           logEvent("billing_ownerless_plus", { orderId: order.id }, { level: "error" });
         }
         if (!order.userId || !intent.customerId || !intent.subscriptionId) return stmts;
@@ -258,12 +284,17 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       const paymentIntentId = await m.client.getInvoicePayment(intent.invoiceId);
       // Nothing was charged at Stripe.
       if (!paymentIntentId || intent.amountCents === 0) return [];
-      // A month's invoice paid after its subscription had ended, and the seat or Plus with it, buys nothing: it goes straight back.
-      // Stripe's word on the subscription decides, so one paid in the moment it was being ended goes back too.
-      const ended =
-        ordersRepo.statusOf((await m.client.getSubscription(intent.subscriptionId)).status) ===
-        ordersRepo.CANCELED;
-      if (ended) {
+      // An invoice of a subscription Stripe says has ended is settled by the time it was for: one wholly past the end, or for an
+      // order that never opened, bought nothing and goes straight back. One for time that was used, all or part of it or with no
+      // telling, is written down, and what of it is owed back, if any, is a person's to decide.
+      const sub = await m.client.getSubscription(intent.subscriptionId);
+      const ended = ordersRepo.statusOf(sub.status) === ordersRepo.CANCELED;
+      const opened = order.status !== "pending" && order.status !== "expired";
+      const served = servedOf(intent.period, sub.endedAt);
+      const kept = ended && opened && served !== "none";
+      if (kept)
+        logEvent("billing_late_event_kept", { orderId: order.id, served }, { level: "error" });
+      else if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
         const late = {
           id: paymentIntentId,
@@ -292,11 +323,13 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         stripePaymentIntentId: paymentIntentId,
         amountCents: intent.amountCents - intent.taxCents,
         taxCents: intent.taxCents,
-        paidAt: now,
+        // Stripe's own time for it: an event that comes late is not a payment made late.
+        paidAt: intent.paidAt ? new Date(intent.paidAt * 1000) : now,
         // Paid after its card had failed: by Stripe's retry, by the reader's new card, or by whoever chases failed payments. The
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
         recovered: order.status === "past_due" || intent.retried,
       });
+      if (kept) return [payment];
       if (plus) return [payment, ...(await plus())];
       return [
         payment,
@@ -358,7 +391,7 @@ export async function handleStripeEvent(
   if (await ordersRepo.eventSeen(m.db, event.id)) return "duplicate";
   const stmts = await intentStmts(m, interpretStripeEvent(event), now);
   try {
-    await ordersRepo.runBatch(m.db, [ordersRepo.recordEvent(m.db, event.id, event.type), ...stmts]);
+    await runBatch(m.db, [ordersRepo.recordEvent(m.db, event.id, event.type), ...stmts]);
   } catch (err) {
     // The same event, delivered twice at once: the other delivery's batch holds the id.
     if (await ordersRepo.eventSeen(m.db, event.id)) return "duplicate";
@@ -394,9 +427,15 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     async (order) => {
       if (!order.stripeSubscriptionId) return;
       const sub = await client.getSubscription(order.stripeSubscriptionId);
-      if (ordersRepo.statusOf(sub.status) === order.status) return;
+      // All three an event would have brought: whether it runs, to when, and whether it stops there.
+      const same =
+        ordersRepo.statusOf(sub.status) === order.status &&
+        sub.cancelAtPeriodEnd === order.endsAtPeriodEnd &&
+        seconds(sub.currentPeriodEnd)?.getTime() === order.periodEnd?.getTime();
+      if (same) return;
+      // Counted once it is written: a correction that failed is tried again, not reported as made.
+      await runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
       fixed({ orderId: order.id, stripe: sub.status });
-      await ordersRepo.runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
     },
   );
   const legacy = await listPlusWithoutOrder(db, COMPARE_LIMIT);
@@ -408,7 +447,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
       if (!reader.customerId) return;
       const sub = await client.getCurrentSubscription(reader.customerId);
       if (sub && tierForStatus(sub.status) === "plus")
-        await ordersRepo.runBatch(db, await plusStmts(m, reader.id, reader.customerId, sub));
+        await runBatch(db, await plusStmts(m, reader.id, reader.customerId, sub));
     },
   );
   const lapsed = await plusRepo.listLapsedStoreOrders(
@@ -421,7 +460,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     (o) => o.id,
     async (order) => {
       fixed({ orderId: order.id, store: "lapsed" });
-      await ordersRepo.runBatch(db, [
+      await runBatch(db, [
         ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, [
           "paid",
           "past_due",
@@ -450,7 +489,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     "compare_leader",
     leaders,
     (l) => l.userId,
-    async (row) => ordersRepo.runBatch(db, await leaderAccountStmts(m, row)),
+    async (row) => runBatch(db, await leaderAccountStmts(m, row)),
   );
   return { subscriptions: subscriptions.length, payments: payments.length, corrected };
 }

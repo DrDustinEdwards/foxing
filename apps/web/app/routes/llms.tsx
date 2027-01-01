@@ -33,6 +33,30 @@ const HUBS = [
     title: "Where can I get books?",
     description: "Shops with ebooks you can read in Foxing, and how to add your own.",
   },
+  {
+    path: "/extension",
+    title: "Foxing for Chrome",
+    description:
+      "A free extension that reads your own ebooks and saves books and quotes to Foxing.",
+  },
+  {
+    path: "/foxing-reader",
+    title: "Foxing Reader for Grok",
+    description:
+      "A free Grok bot that helps you finish any book a little each day without spoilers.",
+  },
+  {
+    path: "/connector",
+    title: "Foxing for Claude, ChatGPT, and Grok",
+    description:
+      "Foxing as a connector (MCP server) at https://foxing.app/mcp: a reader's place, shelves, and notes in the AI app they use.",
+  },
+  {
+    path: "/integrations",
+    title: "Integrations",
+    description:
+      "Every place Foxing works outside its own pages: Chrome, AI apps, and the Grok bot.",
+  },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {
     path: "/compare",

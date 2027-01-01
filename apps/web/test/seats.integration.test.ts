@@ -68,7 +68,7 @@ describe("a seat", () => {
       stripePaymentIntentId: `pi_${orderId}`,
       transfer: "leader",
     });
-    expect((await profileOf("reader")).stripeCustomerId).toBe(`cus_${orderId}`);
+    expect((await profileOf("reader")).stripeCustomerId).toBe("cus_1");
     expect(await db().select().from(schema.notifications)).toMatchObject([
       { userId: "reader", type: "seat_confirmed" },
     ]);
@@ -145,15 +145,30 @@ describe("a seat", () => {
     await pricedRead("full", { maxMembers: 1 });
     await adult("a");
     await adult("b");
-    await startSeat(f, "full", "a");
+    const first = await startSeat(f, "full", "a");
     expect((await post(f, "/reads/full/checkout", "b")).status).toBe(409);
     // The sweep has not yet taken the lapsed hold back; it takes no seat all the same.
     await db()
       .update(schema.clubMembers)
       .set({ payBy: new Date(Date.now() - 1000) })
       .where(eq(schema.clubMembers.userId, "a"));
-    await startSeat(f, "full", "b");
+    const second = await startSeat(f, "full", "b");
     expect(await seatOf("full", "b")).toMatchObject({ status: "pending_payment" });
+    // Stripe's word of the first payment comes after the place went: it seats nobody past the limit.
+    await paid(f, second);
+    await paid(f, first);
+    expect((await seatOf("full", "b"))?.status).toBe("active");
+    expect((await seatOf("full", "a"))?.status).toBe("pending_payment");
+  });
+
+  it("is not asked for, and no place is held, while Stripe is not set up", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await adult("ann");
+    f.m.client.notConfigured = true;
+    expect((await post(f, "/reads/r1/checkout", "ann")).status).toBe(503);
+    expect(await seatOf("r1", "ann")).toBeUndefined();
+    expect(await db().select().from(schema.orders)).toHaveLength(0);
   });
 
   it("is not sold when the read is full, unapproved, private or not selling", async () => {
@@ -294,6 +309,21 @@ describe("a refund", () => {
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 
+  it("is written as Stripe has it: nothing when Stripe refuses, and all of it when it went back there already", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 3);
+    const orderId = await buySeat(f, "r1", "reader");
+    f.set.refuseRefund = true;
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(500);
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 0 });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+    // Refunded in Stripe's dashboard, and its event not yet heard: asking again finds it there.
+    f.set.refunded.set(`pi_${orderId}`, 1000);
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+  });
+
   it("counts a chapter still a draft on its day as not opened", async () => {
     const f = fakeStripe();
     await pricedRead("r1");
@@ -418,9 +448,12 @@ describe("a monthly seat", () => {
       stripeSubscriptionId: "sub_seat",
     });
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await invoice(f, "in_2", { orderId });
+    // Heard of an hour late, it was still paid when Stripe says.
+    const paidAt = Math.floor(Date.now() / 1000) - 3600;
+    await invoice(f, "in_2", { orderId, status_transitions: { paid_at: paidAt } });
     await sweep(f);
     expect(await paymentsOf(orderId)).toHaveLength(2);
+    expect((await paymentsOf(orderId)).map((p) => p.paidAt.getTime())).toContain(paidAt * 1000);
     expect(f.asked.transfers).toHaveLength(2);
     await f.send("customer.subscription.updated", {
       id: "sub_seat",
@@ -446,7 +479,8 @@ describe("a monthly seat", () => {
       .update(schema.profiles)
       .set({ stripeCustomerId: "cus_1" })
       .where(eq(schema.profiles.id, "reader"));
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    const pay = await post(f, "/billing/pay-due", "reader", { amountCents: 799 });
+    expect(await json(pay)).toEqual({ paid: 1, owed: 0 });
     expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
     await invoice(f, "in_2", { orderId });

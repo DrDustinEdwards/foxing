@@ -103,15 +103,17 @@ function measure(source: string, wanted: ReadonlySet<string>): Measured {
       ontext(chunk) {
         if (hidden) return;
         const flat = chunk.replace(/\s+/g, " ");
-        text += flat.startsWith(" ") && (!text || text.endsWith(" ")) ? flat.slice(1) : flat;
+        text +=
+          flat.startsWith(" ") && (!text || /\s$/.test(text.slice(-1))) ? flat.slice(1) : flat;
       },
       onclosetag(name) {
         const tag = localName(name);
         if (isHidden(tag)) hidden--;
-        // The end of a paragraph, a heading or a line separates the words on either side of it.
-        if (!hidden && !INLINE.has(tag) && text && !text.endsWith(" ")) text += " ";
+        // The end of a paragraph, a heading or a line separates the words on either side of it, with a line break in place of the space.
+        if (!hidden && !INLINE.has(tag) && text)
+          text = `${/\s$/.test(text.slice(-1)) ? text.slice(0, -1) : text}\n`;
         if (tag === headingTag) {
-          heading = text.slice(headingStart).trim() || null;
+          heading = text.slice(headingStart).replace(/\s+/g, " ").trim() || null;
           headingTag = null;
         }
       },

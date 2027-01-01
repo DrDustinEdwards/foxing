@@ -60,7 +60,7 @@ export async function listBooksAdmin(
         q ? or(likeContains(books.title, q), likeContains(books.author, q)) : undefined,
       ),
     )
-    .orderBy(desc(books.updatedAt))
+    .orderBy(desc(books.updatedAt), books.id)
     .limit(limit)
     .offset(opts.offset ?? 0);
 }
@@ -154,10 +154,15 @@ export async function updateBookAdmin(db: Db, id: string, patch: BookMetaPatch):
   return changed(
     db
       .update(books)
-      // A hand-set year replaces the label that described the old one.
+      // A hand-set year replaces the label that described the old one. The edit form sends the year it was shown
+      // with every save, so the same year keeps its label.
       .set({
         ...patch,
-        ...(patch.publicationYear === undefined ? {} : { yearLabel: null }),
+        ...(patch.publicationYear === undefined
+          ? {}
+          : {
+              yearLabel: sql`case when ${books.publicationYear} is ${patch.publicationYear} then ${books.yearLabel} end`,
+            }),
         updatedAt: new Date(),
       })
       .where(and(eq(books.id, id), inCatalog))
@@ -423,7 +428,7 @@ export async function listClubsAdmin(
     })
     .from(clubs)
     .where(and(clubOrRead, q ? likeContains(clubs.name, q) : undefined))
-    .orderBy(desc(clubs.createdAt))
+    .orderBy(desc(clubs.createdAt), clubs.id)
     .limit(limit)
     .offset(opts.offset ?? 0);
 }
@@ -436,7 +441,8 @@ export async function setClubVerified(db: Db, id: string, on: boolean): Promise<
         isVerified: on,
         updatedAt: new Date(),
       })
-      .where(eq(clubs.id, id))
+      // Only what the admin list shows: never a writer's page or another row that shares the table.
+      .where(and(eq(clubs.id, id), clubOrRead))
       .returning({ id: clubs.id }),
   );
 }

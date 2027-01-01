@@ -1,6 +1,6 @@
 // Nav identity for the signed-in shell, resolved in the root loader. Safe to SSR because the Worker bypasses the edge
 // cache whenever a better-auth cookie is present. Reads run in-process via core (loaders never self-fetch /api/v1).
-import { createDb, goalsRepo, localYear, views, vocabularyRepo } from "@foxing/core";
+import { createDb, goalsRepo, localYear, views } from "@foxing/core";
 import { readerOf } from "./profile.server";
 
 export interface NavUser {
@@ -14,7 +14,6 @@ export interface NavUser {
     dayStreak: number;
     highlights: number;
   };
-  vocabularyToMaster: number;
 }
 
 /** The signed-in nav identity, or null for anonymous or not-yet-onboarded users (page loaders route those to /onboarding). */
@@ -25,10 +24,9 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
   const db = createDb(env.DB);
 
   const year = localYear(Date.now(), profile.timezone);
-  const [streak, booksThisYear, vocabularyToMaster] = await Promise.all([
+  const [streak, booksThisYear] = await Promise.all([
     views.streak(db, user.id),
     goalsRepo.countFinishedInPeriod(db, user.id, { periodType: "year", year }),
-    vocabularyRepo.countSavedWords(db, user.id, false),
   ]);
 
   return {
@@ -42,6 +40,5 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
       dayStreak: streak.currentStreak,
       highlights: streak.totalHighlights,
     },
-    vocabularyToMaster,
   };
 }

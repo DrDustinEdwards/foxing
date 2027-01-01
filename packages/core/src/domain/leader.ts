@@ -1,11 +1,11 @@
 // A leader's side of the money: their Stripe account (Stripe's own form collects the tax and bank details; Foxing stores neither),
 // what their reads have earned, and the payout job.
 import type * as W from "@foxing/types";
-import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
+import { decodeCursor, encodeCursor, runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { LEFT_PAYOUT_DAYS, MIN_PAYOUT_CENTS, PAYOUT_AT_LEAST_DAYS } from "../billing";
 import { DAY_MS } from "../time";
-import { leftLeadersRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
+import { leftLeadersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
 import { seesMoney } from "./club-money";
 import { domainErrors } from "./errors";
@@ -30,7 +30,7 @@ export async function getLeaderAccount(m: Money, userId: string): Promise<W.Lead
   let row = await paymentsRepo.getLeaderAccount(m.db, userId);
   if (!row) return NONE;
   if (row.status !== "enabled") {
-    await ordersRepo.runBatch(m.db, await leaderAccountStmts(m, row));
+    await runBatch(m.db, await leaderAccountStmts(m, row));
     row = (await paymentsRepo.getLeaderAccount(m.db, userId)) ?? row;
   }
   return {

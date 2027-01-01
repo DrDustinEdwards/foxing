@@ -106,7 +106,8 @@ export function Pay({
           onPress={() => void start()}
         />
       )}
-      {pay.waiting ? null : otherWay}
+      {/* Not offered while the store order is being made: paying both ways would pay twice. */}
+      {pay.waiting || starting || pay.busy ? null : otherWay}
       {pay.paid && thanks ? <Line size={14}>{thanks}</Line> : null}
       <Problem
         error={

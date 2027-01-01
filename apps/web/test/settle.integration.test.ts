@@ -15,6 +15,7 @@ import {
   adult,
   buySeat,
   fakeStripe,
+  covers,
   invoice,
   orderOf,
   paid,
@@ -177,6 +178,27 @@ describe("a leader's share", () => {
     await sweep(f);
     expect(f.asked.transfers).toHaveLength(3);
   });
+
+  it("is not settled without its leader's Stripe account, and is sent once the deletion has named it", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    const orderId = await pay(f, "r1", "one");
+    // The leader's account goes while the job is at Stripe with their payment, between its two reads.
+    const read = f.client.getPayment;
+    f.client.getPayment = async (intent) => {
+      await db().delete(schema.leaderAccounts);
+      return read(intent);
+    };
+    await sweep(f);
+    f.client.getPayment = read;
+    expect(f.asked.transfers).toEqual([]);
+    expect((await paymentsOf(orderId))[0].settledAt).toBeNull();
+
+    await db().update(schema.orderPayments).set({ leaderId: null, leaderAccount: "acct_gone" });
+    await sweep(f);
+    expect(f.asked.transfers).toMatchObject([{ accountId: "acct_gone", orderId }]);
+    expect((await paymentsOf(orderId))[0].settledAt).not.toBeNull();
+  });
 });
 
 describe("a payment that bought nothing", () => {
@@ -234,20 +256,27 @@ describe("a payment that bought nothing", () => {
 });
 
 describe("a refund asked for twice", () => {
-  it("stops a monthly seat on the second ask when the first could only give the money back", async () => {
+  it("stops a monthly seat from the five-minute job when Stripe would only give the money back, and never refunds twice", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
     await invoice(f, "in_1", { orderId });
     const end = f.client.endSubscription;
+    let leftWhenAsked: unknown[] = [];
     f.client.endSubscription = async () => {
+      leftWhenAsked = await db().select().from(schema.leftBilling);
       throw new Error("Stripe is down");
     };
-    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(500);
-    // The money went back first, so a subscription that could not be stopped never leaves the buyer charged and unrefunded.
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
+    // The money went back first, and the subscription is written down to be stopped before Stripe is asked: a run that dies
+    // there leaves it for the five-minute job.
+    expect(leftWhenAsked).toMatchObject([{ stripeId: "sub_seat" }]);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+    expect(await db().select().from(schema.leftBilling)).toMatchObject([{ stripeId: "sub_seat" }]);
     f.client.endSubscription = end;
-    await post(f, `/orders/${orderId}/refund`, "reader");
+    await sweep(f);
     expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
+    expect(await db().select().from(schema.leftBilling)).toEqual([]);
+    await post(f, `/orders/${orderId}/refund`, "reader");
     expect(f.asked.refunds).toHaveLength(1);
   });
 
@@ -300,15 +329,16 @@ describe("a monthly seat whose card keeps failing", () => {
     const again = await startSeat(f, "r1", "reader");
     await paid(f, again, { subscription: "sub_again", payment_intent: null });
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    f.set.subs.set("sub_seat", { status: "canceled" });
+    const endedAt = Math.floor(Date.now() / 1000);
+    f.set.subs.set("sub_seat", { status: "canceled", endedAt });
     await changed();
     expect(await orderOf(again)).toMatchObject({ status: "paid" });
     expect((await seatOf("r1", "reader")).status).toBe("active");
 
-    // The old subscription's last invoice, paid after all, buys nothing: it goes straight back and no share is sent for it.
+    // An invoice of the old subscription for the month after its end, paid after all, buys nothing: it goes straight back and no share is sent for it.
     const transfers = f.asked.transfers.length;
     const payments = (await paymentsOf(old)).length;
-    await invoice(f, "in_late");
+    await invoice(f, "in_late", covers(endedAt, endedAt + 30 * 86400));
     await sweep(f);
     expect(f.asked.refunds.at(-1)).toMatchObject({
       paymentIntentId: "pi_in_late",

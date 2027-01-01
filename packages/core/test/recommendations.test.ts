@@ -49,7 +49,6 @@ describe("rankCandidates - tier 1 (taste) and baseline", () => {
     ];
     const ranked = rankCandidates(candidates, signals, new Set());
     expect(ranked[0].candidate.id).toBe("gothic");
-    // Reason uses the book's own subject label (case preserved), not the typed genre.
     expect(ranked[0].reason).toBe("Popular in gothic");
   });
 
@@ -110,5 +109,12 @@ describe("rankCandidates - tier 2 (behavior) boosting", () => {
     const signals: RankSignals = { ...NO_SIGNALS, behaviorGenres: ["Gothic"] };
     const ranked = rankCandidates([cand({ id: "g", subjects: ["Gothic"] })], signals, new Set());
     expect(ranked[0].reason).toBe("More Gothic, which you read");
+    const slugs = { ...NO_SIGNALS, behaviorGenres: ["literary-fiction"] };
+    const [named] = rankCandidates(
+      [cand({ id: "l", subjects: ["literary-fiction"] })],
+      slugs,
+      new Set(),
+    );
+    expect(named.reason).toBe("More Literary fiction, which you read");
   });
 });

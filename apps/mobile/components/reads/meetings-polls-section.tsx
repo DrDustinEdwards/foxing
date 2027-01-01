@@ -39,7 +39,7 @@ function Section<T extends { id: string }>({
   if (now.length + before.length === 0 && !none && !add) return null;
   return (
     <View style={{ marginTop: 24, gap: 8 }}>
-      <Title size={32}>{title}</Title>
+      <Title size={24}>{title}</Title>
       {now.length === 0 && none ? <Line tone="dim">{none}</Line> : null}
       {now.map((item) => row(item, false))}
       {add ? <Button quiet label={add.label} onPress={add.onPress} /> : null}

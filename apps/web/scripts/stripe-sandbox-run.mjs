@@ -280,7 +280,9 @@ const scenarios = {
       await stripe("POST", `customers/${customer}`, {
         invoice_settings: { default_payment_method: good.id },
       });
-      const due = await must("bob", "POST", "/billing/pay-due");
+      const shown = await must("bob", "GET", "/billing/due");
+      check("what is owed is shown first", shown.amountCents > 0, JSON.stringify(shown));
+      const due = await must("bob", "POST", "/billing/pay-due", shown);
       check(
         "the new card pays the open invoice",
         due.paid === 1 && due.owed === 0,

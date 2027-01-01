@@ -44,6 +44,10 @@ export type BillingIntent =
       taxCents: number;
       /** Stripe had to try the card again before it paid (https://docs.stripe.com/api/invoices/object: attempt_count). */
       retried: boolean;
+      /** When Stripe says it was paid, in seconds (status_transitions.paid_at); null when it does not say. */
+      paidAt: number | null;
+      /** The time the invoice's money buys, in seconds; null when its lines do not say. */
+      period: { start: number; end: number } | null;
     }
   | { op: "refund"; paymentIntentId: string; refundedCents: number }
   | {
@@ -71,6 +75,21 @@ function obj(v: unknown): Record<string, unknown> {
 }
 
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+
+/**
+ * The time an invoice's charged lines cover. It is each line's own period: an invoice's `period_start` and `period_end` are not the
+ * time it sells (https://docs.stripe.com/api/invoices/object, https://docs.stripe.com/api/invoice-line-item/object).
+ */
+function periodOf(lines: unknown): { start: number; end: number } | null {
+  const data = obj(lines).data;
+  const periods = (Array.isArray(data) ? data : [])
+    .filter((line) => num(obj(line).amount) > 0)
+    .map((line) => obj(obj(line).period));
+  const starts = periods.map((p) => num(p.start));
+  const ends = periods.map((p) => num(p.end));
+  if (periods.length === 0 || starts.includes(0) || ends.includes(0)) return null;
+  return { start: Math.min(...starts), end: Math.max(...ends) };
+}
 
 export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
   const o = event.object;
@@ -128,6 +147,8 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
         retried:
           (typeof o.attempt_count === "number" && o.attempt_count > 1) ||
           obj(o.metadata).recovered === "1",
+        paidAt: num(obj(o.status_transitions).paid_at) || null,
+        period: periodOf(o.lines),
       };
     }
     case "charge.refunded": {

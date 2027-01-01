@@ -62,6 +62,8 @@ type Variables = {
   db: Db;
   session: SessionUser | null;
   viaOperator: boolean;
+  /** Set when the caller is an app the reader connected (middleware/connection.ts). */
+  connectionId?: string;
   profile: SignedInProfile | null;
   streamCompanion: CompanionCaller;
   structuredCompanion: StructuredCaller | null;

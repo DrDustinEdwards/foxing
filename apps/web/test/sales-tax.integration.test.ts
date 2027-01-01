@@ -56,6 +56,11 @@ describe("a payment with sales tax", () => {
     expect(f.set.refunded.get(`pi_${orderId}`)).toBe(1083);
     expect((await paymentsOf(orderId))[0].refundedCents).toBe(1000);
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+    // The buyer is shown what went back to the card, tax and all.
+    const seen = await json<{ order: { refundedCents: number } }>(
+      await call(f, "GET", `/orders/${orderId}`, "ann"),
+    );
+    expect(seen.order.refundedCents).toBe(1083);
     expect((await seatOf("r1", "ann")).status).toBe("ended");
     await sweep(f);
     expect(f.asked.reversals[0]).toMatchObject({ amountCents: 846 });

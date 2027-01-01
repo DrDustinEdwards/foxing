@@ -490,6 +490,23 @@ describe("a read's money", () => {
     expect(months.map((p) => p.leaderId).sort()).toEqual(["co", "leader"]);
   });
 
+  it("writes a payment under the order's terms as they are now, not as they were when the order was read", async () => {
+    const f = await monthlyRead();
+    const orderId = await buySeat(f, "r1", "reader");
+    const read = await ordersRepo.getOrder(db(), orderId);
+    if (!read) throw new Error("no order");
+    await db().update(schema.orders).set({ transfer: "none" }).where(eq(schema.orders.id, orderId));
+    await db().batch([
+      ordersRepo.insertPaymentStmt(db(), read, {
+        stripePaymentIntentId: "pi_late",
+        amountCents: 1000,
+        paidAt: new Date(),
+      }),
+    ]);
+    const late = (await paymentsOf(orderId)).find((p) => p.stripePaymentIntentId === "pi_late");
+    expect(late).toMatchObject({ leaderId: null });
+  });
+
   it("moves a read's coming payments to Foxing when an administrator takes it over", async () => {
     const f = await monthlyRead();
     const orderId = await buySeat(f, "r1", "reader");

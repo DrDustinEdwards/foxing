@@ -13,7 +13,7 @@
 }
 a.fx-tag:hover {
   color: var(--accent-text);
-  background: color-mix(in srgb, var(--text) 18%, transparent);
+  background: color-mix(in srgb, var(--text) 24%, transparent);
 }
 .fx-chip {
   gap: var(--space-2-5);
@@ -35,21 +35,73 @@ a:hover > .fx-entity {
   }
 }
 
-/* Nothing yet is a white block like any other, not a dashed outline. */
-.fx-empty {
+/* Nothing yet, and a missing page, are a white block like any other: no dashed outline, and no red for a page that is only missing. */
+.fx-empty,
+.cap-error-page .cap-empty {
   border-style: none;
   border-radius: var(--radius-l);
   background: var(--surface);
   padding: var(--space-9) var(--space-6);
+  color: var(--text);
 }
 .fx-empty .cap-empty-title,
 .cap-error-page .cap-empty-title {
   font-family: var(--display);
   font-size: var(--title-4);
   font-weight: var(--weight-semibold);
-}
-.fx-empty .cap-empty-title {
   color: var(--text);
+}
+.cap-error-page .cap-empty-title {
+  font-size: var(--title-2);
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.035em;
+}
+/* A missing page under the site's header: the title on a fox field with the tail's tip, then what to do next. */
+.cap-error-page:has(> .fx-error-hero) {
+  display: grid;
+  gap: var(--space-6);
+  max-inline-size: 60rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+  & .cap-error-page-body {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+    max-inline-size: none;
+    padding-inline: var(--space-6);
+  }
+  & .cap-empty-content {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+    & > .cap-btn {
+      min-block-size: 3rem;
+      min-inline-size: 11rem;
+      @media (max-width: 39.99rem) {
+        flex: 1 1 100%;
+      }
+    }
+  }
+}
+.fx-error-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-6);
+  /* On a wide screen the field is taller, with the title and the tip centered in it. */
+  @media (min-width: 64rem) {
+    align-items: center;
+    min-block-size: 16rem;
+  }
+  & > .fx-tail-tip {
+    flex: none;
+    inline-size: min(11.875rem, 34%);
+    block-size: auto;
+  }
 }
 .fx-empty .cap-empty-text,
 .cap-error-page .cap-empty-text {
@@ -169,6 +221,13 @@ label:has(> .fx-tick) {
   font-weight: var(--weight-semibold);
   color: var(--text);
   cursor: pointer;
+}
+/* The filters' summary is a control of its own: a white pill. */
+.fx-filters > summary {
+  inline-size: fit-content;
+  border-radius: 999px;
+  background: var(--surface);
+  padding-inline: var(--space-5);
 }
 /* Filters (ui.tsx): the ones that are on are named beside the summary's own words. */
 .fx-filters > summary > span {

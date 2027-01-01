@@ -3,7 +3,7 @@ import type * as W from "@foxing/types";
 import { useQuery } from "@tanstack/react-query";
 import { useDebounced } from "capsomer/react/form-hooks";
 import { useEffect, useRef } from "react";
-import { qs } from "./http";
+import { path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
@@ -99,11 +99,28 @@ export function useChangeUsername() {
   });
 }
 
+/** Makes the key the reader gives an assistant. */
+export function useStartConnection() {
+  const api = useApi();
+  return useWrite<{ app: W.ConnectionApp }, { key: string }>({
+    write: (input) => api.post("/connections", input),
+  });
+}
+
+export function useEndConnection() {
+  const api = useApi();
+  return useWrite<{ id: string }>({
+    write: ({ id }) => api.delete(path`/connections/${id}`),
+  });
+}
+
 export function useSetVisibility() {
   const api = useApi();
-  return useWrite<Required<W.MyProfile["visibility"]>>({
-    write: (prefs) => api.patch("/me/visibility", prefs),
-    optimistic: (visibility) => [patchMe((p) => ({ ...p, visibility }))],
+  return useWrite<Partial<W.MyProfile["visibility"]>>({
+    write: (change) => api.patch("/me/visibility", change),
+    optimistic: (change) => [
+      patchMe((p) => ({ ...p, visibility: { ...p.visibility, ...change } })),
+    ],
     invalidates: () => [keys.me, keys.profiles],
   });
 }
@@ -157,7 +174,7 @@ export function useCheckout() {
   });
 }
 
-/** Stripe's billing pages. `card` opens the one step that saves a new card, and comes back to Settings to pay what is owed with it. */
+/** Stripe's billing pages. `card` opens the one step that saves a new card, and comes back to Settings, which offers to pay what is owed with it. */
 export function useBillingPortal() {
   const api = useApi();
   return useWrite<{ card: boolean } | void, { url: string }>({
@@ -165,11 +182,21 @@ export function useBillingPortal() {
   });
 }
 
-/** Back from saving a new card: pays what the reader's failed subscriptions owe with it. */
+/** What the reader's failed subscriptions owe, in cents, read from Stripe. */
+export function useAmountDue(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.amountDue,
+    queryFn: () => api.get<{ amountCents: number }>("/billing/due").then((r) => r.amountCents),
+    enabled,
+  });
+}
+
+/** Pays it with the new card. The total is the one the reader was shown. */
 export function usePayDue() {
   const api = useApi();
-  return useWrite<void, { paid: number; owed: number }>({
-    write: () => api.post("/billing/pay-due"),
+  return useWrite<{ amountCents: number }, { paid: number; owed: number }>({
+    write: (input) => api.post("/billing/pay-due", input),
   });
 }
 
@@ -177,6 +204,8 @@ export function useAccountClubs() {
   const api = useApi();
   return useQuery({
     queryKey: keys.accountClubs,
+    // Asked afresh each time: who can take a club over is chosen from this list.
+    refetchOnMount: "always",
     queryFn: () => api.get<{ clubs: W.ClubHandover[] }>("/account/clubs").then((r) => r.clubs),
   });
 }

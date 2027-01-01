@@ -15,6 +15,7 @@
   }
   & > :is(h2, h3) {
     font-family: var(--display);
+    min-block-size: 2lh;
     line-height: var(--leading-snug);
     color: var(--text);
   }
@@ -54,6 +55,15 @@ a:hover > .fx-book > :is(h2, h3) {
   overflow: hidden;
   border-radius: var(--radius-m);
   background-color: var(--sunken);
+  /* A book or a club with no picture wears the fox field, its title in white. */
+  &:has(> .cover-img-fallback) {
+    --text: #ffffff;
+    background-color: var(--fx-fox);
+  }
+}
+/* A dark cover keeps its edge on a dark page. */
+:root[data-theme="dark"] .cover-img {
+  outline: 1px solid #fff2;
 }
 .cover-img-photo {
   inline-size: 100%;
@@ -125,8 +135,10 @@ a:hover > .fx-book > :is(h2, h3) {
   color: var(--text);
 }
 
+/* A title that is a link's own words: it takes the link's color as the link is pointed at. */
 .fx-awards-title,
-.fx-picks-title {
+.fx-picks-title,
+.fx-item-title {
   font-family: var(--display);
   font-size: var(--title-4);
   line-height: var(--line-box-7);
@@ -138,36 +150,6 @@ a:hover > .fx-book > :is(h2, h3) {
   }
 }
 
-.fx-book-detail-grid {
-  display: grid;
-  gap: var(--space-7-5);
-  @media (min-width: 64rem) {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-  }
-}
-.fx-book-detail-box {
-  @media (min-width: 64rem) {
-    position: sticky;
-    top: var(--space-10);
-    align-self: flex-start;
-  }
-}
-/* The cover beside what the book is, its words sitting on the cover's foot. */
-.fx-book-detail-head {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: var(--space-5);
-  align-items: end;
-}
-.fx-book-detail-by {
-  font-size: var(--fs-h3);
-  font-weight: var(--weight-semibold);
-}
-.fx-book-detail-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3-5);
-}
 .fx-book-detail-text,
 .fx-botm-text,
 .fx-u-profile-title {
@@ -183,18 +165,6 @@ a:hover > .fx-book > :is(h2, h3) {
   font-size: var(--fs-h3);
   line-height: var(--leading-relaxed-5);
   color: var(--muted);
-}
-/* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
-   measure, with rules between them. */
-.fx-book-detail-notes {
-  max-width: 65ch;
-
-  & details[open] > summary {
-    margin-block-end: var(--space-2);
-  }
-  & details > .article-prose {
-    padding-block-end: var(--space-5);
-  }
 }
 .fx-botm-title-2 {
   font-family: var(--display);
@@ -268,15 +238,8 @@ a:hover > .fx-book > :is(h2, h3) {
   padding-inline: var(--space-1);
 }
 .fx-item-title {
-  font-family: var(--display);
   font-size: var(--title-6);
   line-height: var(--leading-snug-5);
-  color: var(--text);
-  transition-property: color, background-color, border-color;
-  transition-duration: var(--dur-quick);
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
-  }
 }
 .fx-ui-small {
   font-family: var(--ui);
@@ -314,6 +277,9 @@ a:hover > .fx-book > :is(h2, h3) {
     background: var(--surface);
     color: var(--text);
     font-weight: var(--weight-semibold);
+    &:hover {
+      background: var(--fx-hover);
+    }
 
     @media (forced-colors: none) {
       &:has(input:checked) {
@@ -332,14 +298,21 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-book-detail-genres a:hover {
   text-decoration: underline;
 }
+/* A book's own title is set in the book face, as on its cards. */
 .fx-book-detail-head .fx-book-detail-title {
-  font-size: clamp(2.25rem, 1.5rem + 3vw, 3rem);
+  font-family: var(--prose);
+  font-weight: var(--weight-semibold);
+  font-size: clamp(2.25rem, 1rem + 6vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   overflow-wrap: break-word;
+  text-wrap: balance;
 
   &[data-word="long"] {
-    font-size: 2rem;
+    font-size: clamp(2rem, 1rem + 4.5vw, 5.5rem);
   }
   &[data-word="longest"] {
-    font-size: 1.5rem;
+    font-size: clamp(1.5rem, 0.75rem + 3.5vw, 4rem);
   }
 }

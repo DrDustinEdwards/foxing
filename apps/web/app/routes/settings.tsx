@@ -9,7 +9,7 @@ import {
   securityHistory,
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
-import { billing, plusRepo, views } from "@foxing/core";
+import { billing, connectionsDomain, plusRepo, views } from "@foxing/core";
 import { formatDate, knownZone, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
@@ -36,6 +36,7 @@ import {
   AppearanceSection,
   BillingSection,
   CloseFriendsSection,
+  ConnectedAppsSection,
   NotificationsSection,
   VisibilitySection,
 } from "~/components/settings/preference-sections";
@@ -46,16 +47,18 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, db, user, profile } = await requireProfile(context, request);
   const isPlus = profile.subscriptionTier === "plus";
   const auth = await getAuth(env);
-  const [closeFriends, plus, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
-    views.people(db, user.id, "close"),
-    plusRepo.plusOrder(db, user.id),
-    auth.api.listPasskeys({ headers: request.headers }),
-    passkeyLastUsed(env.DB, user.id),
-    auth.api.listUserAccounts({ headers: request.headers }),
-    // Listing sessions needs a sign-in from the last 10 minutes; past that it is null and the section asks for one.
-    accountSessions(auth, request),
-    securityHistory(env.DB, user.id, 10),
-  ]);
+  const [closeFriends, plus, passkeys, lastUsed, accounts, sessions, history, connected] =
+    await Promise.all([
+      views.people(db, user.id, "close"),
+      plusRepo.plusOrder(db, user.id),
+      auth.api.listPasskeys({ headers: request.headers }),
+      passkeyLastUsed(env.DB, user.id),
+      auth.api.listUserAccounts({ headers: request.headers }),
+      // Listing sessions needs a sign-in from the last 10 minutes; past that it is null and the section asks for one.
+      accountSessions(auth, request),
+      securityHistory(env.DB, user.id, 10),
+      connectionsDomain.listConnections(db, user.id),
+    ]);
   const methods = signInMethods(env, { social: true });
   const linked = new Map(accounts.map((a) => [a.providerId, a.id]));
   const { visibility, notificationPrefs, plusFrom } = views.myProfile(
@@ -80,6 +83,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd, { zone }),
     visibility: visibility as Required<typeof visibility>,
     closeFriends,
+    connected: connected.map((one) => ({
+      id: one.id,
+      name: one.name,
+      canWrite: one.canWrite,
+      since: formatDate(one.createdAt, { zone }) ?? UNREADABLE,
+      lastUsed: formatDate(one.lastUsedAt, { zone }),
+    })),
     notifications: notificationPrefs,
     signIn: {
       passkeys: passkeyRows(passkeys, lastUsed).map((p) => ({
@@ -162,6 +172,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <NotificationsSection initial={loaderData.notifications} />
           <AppearanceSection />
           <CloseFriendsSection first={loaderData.closeFriends} />
+          <ConnectedAppsSection connected={loaderData.connected} />
           <SignInSection initial={loaderData.signIn} who={loaderData} />
           <SessionsSection sessions={loaderData.sessions} />
           <SecurityHistorySection activity={loaderData.activity} />

@@ -10,29 +10,31 @@
 }
 
 /* Discover's rows. */
-.fx-discover-top {
-  max-inline-size: 40rem;
-}
 .fx-discover-reads {
   display: grid;
   gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
+/* Short books: a row to swipe on a phone, six across the page on a wide screen. Titles take two lines, so the hours line up. */
 .fx-discover-short {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 12rem));
+  display: flex;
   gap: var(--space-4);
-  @media (max-width: 63.999rem) {
-    & li:nth-child(n + 4) {
-      display: none;
-    }
-  }
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
   @media (min-width: 64rem) {
-    grid-template-columns: repeat(6, minmax(0, 12rem));
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-
+  & > li {
+    flex: 0 0 9.375rem;
+    scroll-snap-align: start;
+  }
   & a {
     text-decoration: none;
+  }
+  & strong {
+    min-block-size: 2lh;
   }
 }
 .fx-row > .cover-img {

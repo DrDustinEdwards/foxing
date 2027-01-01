@@ -18,10 +18,12 @@ const sentFields = ({ reference, at }: Sent) => ({
 const person = (
   id: SQL,
 ) => sql`json((SELECT json_object('id', u.id, 'username', p.username, 'name', p.display_name,
-    'email', u.email, 'ip', (SELECT ip_address FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1))
+    'email', u.email, 'ip', (SELECT ip_address FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1),
+    'ipAt', (SELECT updated_at FROM session WHERE user_id = u.id ORDER BY updated_at DESC LIMIT 1))
   FROM user u LEFT JOIN profiles p ON p.id = u.id WHERE u.id = ${id}))`;
 
 type Fields = Partial<ReturnType<typeof sentFields>>;
+const kept = (db: Db) => db.select({ id: keptRecords.id }).from(keptRecords);
 
 /** Copies the reports `where` picks, each with the people in it as they are now. */
 function copyReports(db: Db, where: SQL | undefined, f: Fields = {}) {
@@ -47,11 +49,9 @@ export function keepBeforeErasure(db: Db, userId: string) {
     copyReports(db, theirs),
     db.delete(reports).where(theirs),
     // One sent to NCMEC has its copy already, under the same id.
-    copyReports(
-      db,
-      and(involved, inArray(reports.id, db.select({ id: keptRecords.id }).from(keptRecords))),
-      { keepUntil: new Date() },
-    ).onConflictDoNothing(),
+    copyReports(db, and(involved, inArray(reports.id, kept(db))), {
+      keepUntil: new Date(),
+    }).onConflictDoNothing(),
     db.delete(reports).where(and(ne(reports.status, "open"), about)),
   ] as const;
 }
@@ -71,11 +71,12 @@ export async function sendReport(
       and(eq(reports.id, id), eq(reports.status, "open")),
       sentFields(sent),
     ).onConflictDoUpdate({ target: reportCopies.id, set: sentFields(sent) }),
+    // Taken down before the report closes: each statement runs only while it is open (safety.ts stillOpen).
+    ...down,
     db
       .update(reports)
       .set({ status: "actioned", handledAt: sent.at })
       .where(and(eq(reports.id, id), eq(reports.status, "open"))),
-    ...down,
   ]);
 }
 
@@ -93,16 +94,28 @@ export async function sendCopy(db: Db, id: string, reference: string): Promise<b
   return rows.length > 0;
 }
 
-/** An admin found nothing to send in a waiting copy, so nothing is kept. */
+/**
+ * An admin found nothing to send in a waiting copy, so nothing is kept, unless an admin keeps it: that one is answered
+ * and due at once, so the hold alone keeps it.
+ */
 export async function dropCopy(db: Db, id: string): Promise<boolean> {
-  const rows = await db.delete(reportCopies).where(waiting(id)).returning({ id: reportCopies.id });
-  return rows.length > 0;
+  const [held, dropped] = await db.batch([
+    db
+      .update(reportCopies)
+      .set({ keepUntil: new Date() })
+      .where(and(waiting(id), inArray(reportCopies.id, kept(db))))
+      .returning({ id: reportCopies.id }),
+    db.delete(reportCopies).where(waiting(id)).returning({ id: reportCopies.id }),
+  ]);
+  return held.length + dropped.length > 0;
 }
 
 /** Those still waiting for an answer first, then the newest sent. */
-export async function listCopies(db: Db) {
+/** The copies still waiting first, then the newest sent: at most `limit`, so years of sent ones never load at once. */
+export async function listCopies(db: Db, limit = 100) {
   return db
     .select()
     .from(reportCopies)
-    .orderBy(desc(sql`${unanswered}`), desc(reportCopies.sentAt));
+    .orderBy(desc(sql`${unanswered}`), desc(reportCopies.sentAt))
+    .limit(limit);
 }

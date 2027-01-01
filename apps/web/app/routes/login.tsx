@@ -1,12 +1,10 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
-import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
 import { useSearchParams } from "react-router";
 import { AuthDivider, AuthLink, AuthShell, signInErrorMessage } from "~/components/auth-shell";
 import { MagicLinkForm } from "~/components/email-sign-in";
 import { PasskeyButton, SocialButtons } from "~/components/sign-in-buttons";
-import { cloudflareContext } from "~/context";
 import type { Route } from "./+types/login";
-import { nextFrom } from "~/lib/sign-in-path";
+import { signInPage } from "~/lib/sign-in-page.server";
 import { noindexPageMeta } from "~/lib/seo";
 
 export const headers = () => PRIVATE_PAGE_HEADERS;
@@ -15,13 +13,10 @@ export function meta() {
   return noindexPageMeta("Sign in to Foxing");
 }
 
-export function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  return { methods: signInMethods(env, { social: true }), next: nextFrom(request) };
-}
+export const loader = (args: Route.LoaderArgs) => signInPage(args);
 
 export default function Login({ loaderData }: Route.ComponentProps) {
-  const { methods, next } = loaderData;
+  const { methods, next, via } = loaderData;
   const [params] = useSearchParams();
   const error = signInErrorMessage(params.get("error"));
 
@@ -49,7 +44,11 @@ export default function Login({ loaderData }: Route.ComponentProps) {
           <PasskeyButton redirectTo={next ?? undefined} />
           <SocialButtons methods={methods} next={next ?? undefined} />
           <AuthDivider />
-          <MagicLinkForm turnstileSiteKey={methods.turnstileSiteKey} next={next ?? undefined} />
+          <MagicLinkForm
+            turnstileSiteKey={methods.turnstileSiteKey}
+            next={next ?? undefined}
+            via={via}
+          />
         </div>
       </div>
     </AuthShell>

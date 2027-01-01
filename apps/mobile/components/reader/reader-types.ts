@@ -44,8 +44,8 @@ export interface ReaderRef {
   setPopularHighlights: (spots: string[], color: string) => void;
   highlightSentence: (sentence: string | null) => void;
   getChapterText: () => Promise<ChapterText>;
-  /** Turns to the next chapter with words in it; null at the end of the book. */
-  nextChapterText: () => Promise<ChapterText | null>;
+  /** Turns to the next chapter with words in it; null at the end of the book, or once it is no longer `wanted`. */
+  nextChapterText: (wanted: () => boolean) => Promise<ChapterText | null>;
   getToc: () => TocItem[];
 }
 

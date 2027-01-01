@@ -2,12 +2,14 @@
 // phone uses (a link would open in the phone's browser), held to three a minute; the Expo plugin hands a Google or
 // Apple sign-in back through foxing://.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { expo } from "@better-auth/expo";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ClubSuccessors,
   createDb,
   eraseAccountData,
+  recommendationKeys,
   uploadFilesOf,
   schema,
   type SeatBilling,
@@ -32,7 +34,7 @@ import {
   sendVerificationEmail,
 } from "./email.server";
 import { SITE_ORIGIN } from "./origins";
-import { recommendationKeys } from "./recommendations.server";
+import { sourceAtSignup } from "./signup-source.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 
@@ -87,7 +89,21 @@ async function buildAuth(env: Env) {
         await sendVerificationEmail(env, user.email, emailConfirmURL(url));
       },
     },
+    databaseHooks: {
+      ...signIn.databaseHooks,
+      user: {
+        create: {
+          before: async (_user, context) =>
+            context?.request
+              ? { data: { signupSource: sourceAtSignup(context.request) } }
+              : undefined,
+        },
+      },
+    },
     user: {
+      additionalFields: {
+        signupSource: { type: "string", required: false, input: false, returned: false },
+      },
       // Changing the email takes two links (current address approves, then the new one confirms), so a stolen session alone cannot move the account.
       changeEmail: {
         enabled: true,
@@ -112,8 +128,20 @@ async function buildAuth(env: Env) {
           if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, left.successors, left.billing, adminEmails(env));
-          await removeFiles();
-          await Promise.all(recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)));
+          // The data is gone by now, so storage failing here must not stop the sign-in rows going too: that would leave
+          // an empty account still signed in. Files left behind go in the daily look for folders with no book
+          // (sweepOrphanFiles) and the cached picks expire on their own; the failure is logged too.
+          const stored = await Promise.allSettled([
+            removeFiles(),
+            ...recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)),
+          ]);
+          for (const { status, reason } of stored as PromiseRejectedResult[])
+            if (status === "rejected")
+              logEvent(
+                "account_files_left",
+                { userId: user.id, error: String(reason) },
+                { level: "error" },
+              );
         },
       },
     },

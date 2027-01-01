@@ -48,13 +48,13 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(page.getByRole("status").filter({ hasText: "Opening book" })).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
 
-    // The book's pages are set in Literata, and the page's policy lets the file in.
+    // The book's pages are set in Source Serif 4, and the page's policy lets the file in.
     const faces = () =>
       inBook(
         page,
         () =>
-          getComputedStyle(document.body).fontFamily.startsWith("Literata") &&
-          document.fonts.check("1em Literata"),
+          getComputedStyle(document.body).fontFamily.includes("Source Serif 4") &&
+          document.fonts.check('1em "Source Serif 4"'),
       );
     await expect.poll(async () => (await faces()).includes(true)).toBe(true);
 
@@ -71,6 +71,23 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(toc).toHaveCount(0);
     await expect.poll(() => readerPosition(page)).not.toBe(turned);
     await waitForRenderedText(page);
+  });
+
+  test("without an account, opens again at the page left", async ({ page }) => {
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    await page.getByRole("button", { name: "Contents" }).click();
+    const toc = page.getByRole("navigation", { name: /table of contents/i });
+    await toc.getByRole("button").nth(8).click();
+    await expect.poll(() => readerPosition(page)).toMatch(/@0$/);
+    const top = await readerPosition(page);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect.poll(() => readerPosition(page)).not.toBe(top);
+    const left = await readerPosition(page);
+    await page.goto("/");
+    await page.goto(`/read/${SLUG}`);
+    await waitForRenderedText(page);
+    await expect.poll(() => readerPosition(page)).toBe(left);
   });
 
   test("opens dark on a dark device, and in the theme a reader saved", async ({ page }) => {
@@ -119,5 +136,20 @@ test.describe("reader", { tag: "@live" }, () => {
     await waitForRenderedText(page);
     // Scan our chrome only; the book content iframe is publisher HTML we do not own.
     await expectNoSeriousViolations(page, '[data-testid="reader-container"]');
+  });
+
+  test("the top bar takes no tap until its scripts have run", async ({ page }) => {
+    let release = () => {};
+    const scripts = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\.js(\?|$)/, async (route) => {
+      await scripts;
+      await route.continue();
+    });
+    await page.goto(`/read/${SLUG}`, { waitUntil: "commit" });
+    const ask = page.getByRole("button", { name: "Ask about this book" });
+    await expect(ask).toBeDisabled();
+    release();
+    await ask.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });

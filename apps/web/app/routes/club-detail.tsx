@@ -221,8 +221,9 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             owner={seat.role === "owner"}
           />
           <ClubRecord clubId={club.id} />
-          {seat.role === "owner" || !page.takesMoney || !MONEY_OPEN ? null : (
+          {seat.role === "owner" || !MONEY_OPEN ? null : (
             <GiveSection
+              takesMoney={page.takesMoney}
               readId={club.id}
               price={club.price}
               origin={origin}

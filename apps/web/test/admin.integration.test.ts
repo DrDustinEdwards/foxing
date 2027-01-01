@@ -1,6 +1,6 @@
 import type * as W from "@foxing/types";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { schema } from "@foxing/core";
+import { adminRepo, schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
@@ -85,6 +85,13 @@ describe("admin write surface gate + audit log", () => {
     expect(await withdrawn()).toBeNull();
     const body = (await preview.json()) as Preview;
     expect(body.preview.summary).toContain("The Salt Road");
+    // A token is for the reason it was previewed with, since the audit log keeps the reason.
+    const other = (await (
+      await post("/admin/releases/rel/withdraw", "admin", { reason: "Another." })
+    ).json()) as Preview;
+    const swapped = { reason, confirm: other.confirm.token };
+    expect((await post("/admin/releases/rel/withdraw", "admin", swapped)).status).toBe(403);
+    expect(await withdrawn()).toBeNull();
     const res = await post("/admin/releases/rel/withdraw", "admin", {
       reason,
       confirm: body.confirm.token,
@@ -122,6 +129,17 @@ describe("admin write surface gate + audit log", () => {
     expect(audit.actor).toBe("admin");
   });
 
+  it("reports a change that was made when only the audit row could not be written", async () => {
+    await env.DB.exec(
+      "CREATE TRIGGER no_audit BEFORE INSERT ON admin_audit_log BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    const res = await post("/admin/announcements", "admin", { title: "Kept", body: "Once." });
+    await env.DB.exec("DROP TRIGGER no_audit");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ audited: false });
+    expect(await db().select().from(schema.announcements)).toHaveLength(1);
+  });
+
   it("shows readers the newest active announcement of each placement, inside its dates", async () => {
     const day = 86_400_000;
     const make = (title: string, extra: object) =>
@@ -139,6 +157,10 @@ describe("admin write surface gate + audit log", () => {
       startsAt: Date.now() - day,
       endsAt: Date.now() + day,
     });
+    // The admin's list has the ones switched on first, so one still showing is never past its end.
+    const listed = (await adminRepo.listAnnouncements(db())).map((a) => a.isActive);
+    expect(listed).toEqual([...listed].sort((a, b) => Number(b) - Number(a)));
+    expect(listed.at(-1)).toBe(false);
     const shown = (await (await callApi(api, "/announcements")).json()) as W.Announcement[];
     expect(shown.map((a) => [a.placement, a.title]).sort()).toEqual([
       ["banner", "New banner"],
@@ -154,13 +176,21 @@ describe("admin write surface gate + audit log", () => {
     expect((await send("PATCH", "gone", { title: "x" })).status).toBe(404);
     expect((await send("DELETE", "gone")).status).toBe(404);
     expect((await send("PATCH", id, {})).status).toBe(422);
+    // A blank title, or an end before the start, is refused.
+    expect((await send("PATCH", id, { title: "  " })).status).toBe(422);
+    const now = Date.now();
+    expect((await send("PATCH", id, { startsAt: now, endsAt: now - 1 })).status).toBe(422);
+    // So is one date sent alone that falls on the wrong side of the stored one.
+    expect((await send("PATCH", id, { startsAt: now })).status).toBe(200);
+    expect((await send("PATCH", id, { endsAt: now - 1 })).status).toBe(422);
+    expect((await send("PATCH", id, { endsAt: now + 1 })).status).toBe(200);
     expect((await send("PATCH", id, { title: "Tomorrow" })).status).toBe(200);
     expect(await db().select().from(schema.announcements)).toMatchObject([
       { title: "Tomorrow", body: "Offline." },
     ]);
     expect((await send("DELETE", id)).status).toBe(200);
     expect(await db().select().from(schema.announcements)).toEqual([]);
-    expect(await auditRows("announcement.update")).toHaveLength(1);
+    expect(await auditRows("announcement.update")).toHaveLength(3);
     expect(await auditRows("announcement.delete")).toHaveLength(1);
   });
 
@@ -201,6 +231,7 @@ describe("admin write surface gate + audit log", () => {
     expect(((await listed.json()) as Page<{ id: string }>).items.map((c) => c.id)).toEqual(["c1"]);
     expect((await post("/admin/clubs/c1/verify", "reader", { on: true })).status).toBe(403);
     expect((await post("/admin/clubs/gone/verify", "admin", { on: true })).status).toBe(404);
+    expect((await post("/admin/clubs/f1/verify", "admin", { on: true })).status).toBe(404);
     expect(await verified()).toBe(false);
     expect((await post("/admin/clubs/c1/verify", "admin", { on: true })).status).toBe(200);
     expect(await verified()).toBe(true);
@@ -339,8 +370,18 @@ describe("admin 404 report and catalog health", () => {
 
     expect((await patch({ publisher: "Penguin" })).status).toBe(200);
     expect(await label()).toBe("c. 380 BC");
+    // The edit form sends the year it was shown with every save: the same year is no new year.
+    expect((await patch({ publisher: "Oxford", publicationYear: -380 })).status).toBe(200);
+    expect(await label()).toBe("c. 380 BC");
     expect((await patch({ publicationYear: 1813 })).status).toBe(200);
     expect(await label()).toBeNull();
+    // No year stored and none sent is the same year too.
+    await db()
+      .update(schema.books)
+      .set({ publicationYear: null, yearLabel: "undated" })
+      .where(eq(schema.books.id, "old"));
+    expect((await patch({ publisher: "Penguin", publicationYear: null })).status).toBe(200);
+    expect(await label()).toBe("undated");
   });
 
   it("finds the catalog's problems: counts for every check, findings for the one asked", async () => {
@@ -595,6 +636,12 @@ describe("admin operator bearer", () => {
       month: 2,
     });
     expect(taken.status).toBe(409);
+    // A retailer link goes to that retailer.
+    const linked = (amazonUrl: string) =>
+      post("/admin/botm", "admin", { bookId: "botm-book", year: 2027, month: 3, amazonUrl });
+    expect((await linked("https://amazon.com.evil.example/dp/1")).status).toBe(422);
+    expect((await linked("https://amazon.online/dp/1")).status).toBe(422);
+    expect((await linked("https://www.amazon.com/dp/1")).status).toBe(201);
   });
 
   it("lets only an admin delete a Book of the Month, and writes it to the audit log", async () => {
@@ -694,4 +741,15 @@ describe("admin idle sign-out", () => {
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe("admin_idle");
   });
+});
+
+it("counts the shop buttons pressed over the last 30 days, and only for the two shops", async () => {
+  await wipe();
+  const press = async (shop: string) =>
+    (await callApi(api, `/buy-clicks/${shop}`, { method: "POST" })).status;
+  expect(await Promise.all(["bookshop", "amazon", "amazon", "library"].map(press))).toEqual([
+    204, 204, 204, 404,
+  ]);
+  await db().insert(schema.buyClicks).values({ day: "2020-01-01", retailer: "amazon", clicks: 9 });
+  expect((await adminRepo.getAdminStats(db())).shopClicks).toEqual({ bookshop: 1, amazon: 2 });
 });

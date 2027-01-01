@@ -99,7 +99,7 @@ export async function clubReadSeatStmts(
     ),
     db
       .update(clubMembers)
-      .set({ status: "ended" })
+      .set({ status: "ended", seesMoney: false })
       .where(
         and(
           eq(clubMembers.userId, userId),
@@ -189,7 +189,7 @@ export function endStmts(db: Db, order: Order): Stmt[] {
     endSeatStmt(db, { ...order, userId }),
     db
       .update(clubMembers)
-      .set({ status: "ended", payBy: null })
+      .set({ status: "ended", payBy: null, seesMoney: false })
       .where(
         and(
           eq(clubMembers.userId, userId),

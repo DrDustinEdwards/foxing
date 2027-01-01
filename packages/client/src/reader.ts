@@ -101,7 +101,17 @@ function draftNote(a: W.SaveNoteInput, you: W.ProfileSummary | null): W.ReadNote
 export function useSaveNote() {
   const api = useApi();
   return useWrite<W.SaveNoteInput & { you?: W.ProfileSummary }, W.SaveNoteResult>({
-    write: ({ you: _you, ...input }) => api.post("/annotations", input),
+    write: async ({ you: _you, ...input }) => {
+      const saved = await api.post<W.SaveNoteResult>("/annotations", input);
+      // Sent again after an answer that got lost, the server answers with the note as first saved: what changed since goes on.
+      const body = input.body ?? null;
+      const color = input.color ?? saved.note.color;
+      if (saved.note.body === body && saved.note.color === color) return saved;
+      return api.patch<W.SaveNoteResult>(path`/annotations/${input.id}`, {
+        body,
+        ...(color ? { color } : {}),
+      });
+    },
     optimistic: ({ you, ...a }) =>
       a.bookId
         ? [

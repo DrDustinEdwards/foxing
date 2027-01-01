@@ -13,6 +13,7 @@ test.each([
     "https://foxing.app/api/v1/push/token",
   ],
   ["https://foxing.app/api/v1/library", "https://foxing.app/api/v1/library"],
+  ["https://foxing.app/api/v1/join/SECRET1", "https://foxing.app/api/v1/join/code"],
 ])("a request to %s is kept as %s", (url, kept) => {
   const crumb = safeBreadcrumb({
     category: "http",
@@ -42,6 +43,23 @@ test.each(["error", "transaction"])(
     });
   },
 );
+
+test("a trace's spans lose an invite's code and a request's query", () => {
+  const sent = safeEvent({
+    spans: [
+      {
+        description: "GET https://foxing.app/api/v1/join/SECRET1",
+        data: { url: "https://foxing.app/api/v1/search?q=secret", "http.query": "q=secret" },
+      },
+    ],
+  });
+  expect(sent.spans).toEqual([
+    {
+      description: "GET https://foxing.app/api/v1/join/code",
+      data: { url: "https://foxing.app/api/v1/search" },
+    },
+  ]);
+});
 
 test("Sentry cleans errors and traces: beforeSend alone never sees a trace", () => {
   const layout = readFileSync(new URL("../app/_layout.tsx", import.meta.url), "utf8");

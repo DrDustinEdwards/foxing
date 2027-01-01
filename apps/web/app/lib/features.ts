@@ -37,6 +37,18 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["own-books"],
       },
       {
+        text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
+        pages: ["extension"],
+      },
+      {
+        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
+        pages: ["foxing-reader"],
+      },
+      {
+        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
+        pages: ["connector", "integrations"],
+      },
+      {
         text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
         pages: ["search"],
       },
@@ -44,9 +56,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Your page, percent, or time listened in those books, updated by hand and counted in your streak",
         pages: ["books/:slug"],
       },
+      { text: "Your page in a book, kept even without an account", pages: [] },
       { text: "Definitions for any word you select, no account needed", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
-      { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },
+      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
     ],
   },
   {
@@ -101,6 +114,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         text: "Goals, streaks, stats, and your year in books",
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
+      },
+      {
+        text: "Connect Foxing to Grok, so your page, your shelves, and your notes are the same in both",
+        pages: ["connect"],
       },
       { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
@@ -185,6 +202,7 @@ export const PLUS_FEATURES = [
 export const NOT_FEATURES = [
   "login",
   "sign-in/confirm",
+  "oauth/authorize",
   "email/confirm",
   "email/unsubscribe",
   "onboarding",
@@ -205,6 +223,7 @@ export const NOT_FEATURES = [
   "og/recap/:username/:year",
   "sitemap.xml",
   "llms.txt",
+  "foxing-reader/skill.md",
   "health",
   "*",
   "demos/stats",

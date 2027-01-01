@@ -1,65 +1,177 @@
-/* The home page: the poster, then one full-width band for each thing Foxing does. */
-.fx-home-poster {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-  padding-block: var(--space-5) var(--space-8);
+/* The home page: the fox field with the slogan, then one part for each thing Foxing does. */
+.fx-home-hero {
+  position: relative;
+  overflow: hidden;
+  margin-inline: var(--space-4);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-5) 11rem;
+
+  @media (min-width: 64rem) {
+    margin-inline: var(--space-6);
+    padding: 7rem var(--space-9) 9rem;
+  }
+  & .fx-head[data-size="poster"] {
+    font-size: clamp(3rem, 1.4rem + 6vw, 6rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+    text-wrap: wrap;
+  }
+  /* The wordmark stands in the line as a word: as tall as the type, on its baseline. */
+  & .fx-wordmark {
+    --fx-wordmark-h: 1em;
+    margin-block-end: -0.194em;
+  }
+  /* On the fox field the main action is white and the other one is drawn in a white line. */
+  & .cap-btn {
+    --cap-btn-h: 3.5rem;
+    padding-inline: var(--space-6);
+    font-size: var(--text-lead);
+  }
+  & .cap-btn[data-variant="primary"] {
+    --cap-btn-bg: #ffffff;
+    --cap-btn-fg: var(--fx-ink);
+    --cap-btn-hover: #f3f3f1;
+    --cap-btn-line: #ffffff;
+  }
+  &.fx-fox .cap-btn:not([data-variant="primary"]) {
+    --cap-btn-bg: transparent;
+    --cap-btn-fg: #ffffff;
+    --cap-btn-hover: color-mix(in srgb, #ffffff 14%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, #ffffff 50%, transparent);
+  }
 }
-.fx-home-poster .fx-head[data-size="poster"] {
-  font-size: clamp(4rem, 15vw, 13.5rem);
-  line-height: 0.86;
+/* On a phone the hero's two actions are one width. */
+@media (max-width: 39.99rem) {
+  .fx-home-lead .cap-btn {
+    flex: 1 1 100%;
+  }
 }
 .fx-home-lead {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   align-items: flex-start;
+  max-inline-size: 40rem;
 
   & > p {
-    max-inline-size: 38rem;
+    max-inline-size: 29rem;
     font-size: var(--fs-h3);
+    font-weight: var(--weight-medium);
+    line-height: 1.4;
   }
 }
-/* The covers stand at different heights, three across on a phone. */
-.fx-home-covers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  align-items: start;
-
-  & li:nth-child(3n + 1) {
-    padding-block-start: var(--space-7);
+.fx-home-part {
+  padding-block-start: clamp(4rem, 2rem + 6vw, 7.5rem);
+}
+.fx-home-part h2.fx-head,
+.fx-home-club h2.fx-head {
+  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+/* Beside the tall demo, the club's headline is the larger of the page's. */
+.fx-home-club h2.fx-head {
+  @media (min-width: 64rem) {
+    font-size: clamp(4.5rem, 1rem + 4.4vw, 5.5rem);
   }
-  & li:nth-child(3n) {
-    padding-block-start: var(--space-9);
+}
+.fx-home-say {
+  max-inline-size: 30rem;
+  font-size: var(--fs-h3);
+}
+/* An example evening: the cover, the chapter and its minutes, and the book as its chapters. */
+.fx-block.fx-home-evening {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  margin: 0;
+  border-radius: 1.25rem;
+
+  @media (min-width: 40rem) {
+    grid-template-columns: 9.375rem minmax(0, 1fr);
+    padding: var(--space-6);
+  }
+  & > figcaption {
+    grid-column: 1 / -1;
+  }
+}
+/* A figure set large with its measure under it: the example chapter and its minutes, a plan and its price. */
+.fx-home-evening-now,
+.fx-plan-price {
+  font-family: var(--display);
+  font-size: clamp(1.75rem, 1.25rem + 2vw, 2.75rem);
+  font-weight: var(--weight-heavy);
+  line-height: 1;
+  letter-spacing: -0.035em;
+
+  & > span {
+    display: block;
+    margin-block-start: var(--space-2);
+    font-family: var(--ui);
+    font-size: var(--fs-h3);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+}
+/* The one near-black block of the page: the example club beside what it shows. */
+.fx-home-club {
+  display: grid;
+  gap: var(--space-7);
+  align-items: center;
+  margin: clamp(4rem, 2rem + 6vw, 7.5rem) var(--space-4) 0;
+  border-radius: var(--radius-xl);
+  padding: var(--space-7) var(--space-5);
+
+  /* On a phone the words come first, then the example they describe. */
+  & > :first-child {
+    order: 1;
   }
   @media (min-width: 64rem) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    & li:nth-child(4) {
-      padding-block-start: var(--space-5);
+    grid-template-columns: minmax(0, 32.5rem) minmax(0, 1fr);
+    gap: var(--space-9);
+    margin-inline: var(--space-6);
+    padding: var(--space-9);
+    & > :first-child {
+      order: 0;
     }
   }
 }
-.fx-band {
-  padding-block: var(--space-10);
+/* Six covers in a row, two across on a phone and three on a tablet, each with its title in the book face. */
+.fx-home-covers {
+  --across: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
 
-  &[data-tone="surface"] {
-    background: var(--surface);
+  @media (min-width: 40rem) {
+    --across: 3;
   }
-  &.fx-fox,
-  &.fx-ink {
-    border-radius: 0;
-    padding-inline: 0;
+  @media (min-width: 64rem) {
+    --across: 6;
   }
-  /* The fox field stands in a frame of page, so the two dark bands do not run into one wall. */
-  &.fx-fox {
-    margin: var(--space-6) var(--space-4);
-    border-radius: var(--radius-l);
+}
+.fx-home-passage {
+  margin: 0;
+  font-family: var(--prose);
+  font-size: clamp(1.3125rem, 1.1rem + 0.6vw, 1.5625rem);
+  line-height: 1.5;
+
+  & > p + p {
+    margin-block-start: var(--space-4);
   }
-  & .fx-head[data-size="poster"],
-  & h2.fx-head,
-  & h3.fx-head {
-    font-size: clamp(2.5rem, 6vw, 5.25rem);
+  & mark {
+    background: var(--fx-butter);
+    color: #1b1b1d;
+  }
+  /* On a phone the question comes first, then the passage it asks about. */
+  @media (max-width: 63.99rem) {
+    order: 1;
   }
 }
 .fx-home-split {
@@ -85,16 +197,42 @@
   }
 }
 .fx-home-demo {
-  background: var(--ground);
   margin: 0;
+  /* On the dark field the demo stands on the field itself, not in a second rounded panel inside it. */
+  .fx-home-club > & {
+    background: transparent;
+    padding: 0;
+  }
 
   & .fx-rows {
     list-style: none;
     padding: 0;
   }
+  /* Who wrote the note and where: a label a step under the note, not the browser's small. */
+  & .fx-row-main > small {
+    font-size: 0.875rem;
+  }
   /* The first and last chapters' faces are wider than their bars. */
   & .fx-bars {
     overflow: visible;
+    /* The faces stand in a row of their own over the bars, small enough on a phone to stay apart. */
+    & > span > i {
+      margin-block-start: auto;
+    }
+    @media (max-width: 39.99rem) {
+      & .cap-avatar {
+        --cap-avatar-box: 1.375rem;
+        font-size: 0.5rem;
+      }
+      /* "You" is a word, so its face is a pill wide enough to read. */
+      & [data-reader="You"] > .cap-avatar {
+        inline-size: auto;
+        font-size: 0.6875rem;
+        & > .cap-avatar-fallback {
+          padding-inline: 0.5rem;
+        }
+      }
+    }
   }
   & .cap-avatar-fallback {
     display: grid;
@@ -146,9 +284,6 @@
   accent-color: var(--primary);
   cursor: pointer;
 }
-.fx-home-after {
-  padding-block: var(--space-8);
-}
 
 .fx-guide-row {
   color: var(--accent-text);
@@ -163,6 +298,29 @@
   padding-block: var(--space-1);
   &:hover {
     text-decoration-line: underline;
+  }
+}
+/* The Journal's newest posts, side by side on a wide screen. */
+.fx-home-journal {
+  display: grid;
+  gap: var(--space-4);
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  & > a {
+    text-decoration: none;
+    &:hover {
+      background: var(--fx-hover);
+    }
+  }
+  & strong {
+    font-family: var(--display);
+    font-size: var(--title-5);
+    line-height: var(--leading-snug);
+  }
+  & span {
+    font-size: 0.9375rem;
+    color: var(--muted);
   }
 }
 .fx-guide-section {
@@ -220,14 +378,102 @@
   }
 }
 
-/* The page's lead holds Start reading, so the header's twin of it steps aside. */
-@media (min-width: 64rem) {
-  body:has(.fx-home-lead) .cap-site-header-cta {
-    display: none;
-  }
-}
-
 .fx-steps {
   padding-inline-start: var(--space-5);
   list-style: decimal;
+}
+
+/* Pricing: what is free beside the one paid plan, each with its price set large and its own button. */
+.fx-plans {
+  display: grid;
+  gap: var(--space-5);
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & > .fx-block {
+    align-content: start;
+    padding: var(--space-7);
+  }
+}
+.fx-plan-price {
+  font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
+
+  & > span {
+    font-size: var(--fs-body);
+  }
+}
+/* On a dark page the paid plan wears a fox edge, so it still stands apart from the free one. */
+:root[data-theme="dark"] .fx-plan-plus {
+  box-shadow: inset 0 0 0 2px var(--fx-fox);
+}
+/* A plan's points are ticked. */
+.fx-plans .fx-mark {
+  font-size: 0;
+  &::before {
+    content: "\2713";
+    font-size: 1rem;
+    font-weight: var(--weight-heavy);
+    color: var(--accent-text);
+  }
+}
+/* The line under the ticked points starts where their words do. */
+.fx-plan-note {
+  padding-inline-start: 1.375rem;
+}
+/* Pricing: one hard sentence and one question, each with the answer Plus gives. */
+.fx-plus-example {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-7);
+  & > div {
+    display: grid;
+    gap: var(--space-7);
+    margin-block-start: var(--space-4);
+    @media (min-width: 48rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  & figure {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  & blockquote {
+    margin: 0;
+    font-family: var(--prose);
+    font-size: var(--text-lead);
+    line-height: 1.45;
+  }
+  & figcaption {
+    border-radius: var(--radius-l);
+    background: var(--ground);
+    padding: var(--space-5);
+    & > strong {
+      display: block;
+      margin-block-end: var(--space-1);
+    }
+  }
+}
+.fx-plan-go {
+  align-self: stretch;
+  justify-self: stretch;
+  min-block-size: 3rem;
+  margin-block-start: auto;
+  /* The free plan's button is an outline, so the paid one is the plain next step. */
+  .fx-plans &:not([data-variant]) {
+    --cap-btn-bg: transparent;
+    --cap-btn-hover: var(--ground);
+    border: 1.5px solid currentColor;
+  }
+}
+
+/* An address to copy whole: one tap selects all of it. */
+.fx-select-all {
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  padding-block: 0.75rem;
+  line-height: 1.5;
+  user-select: all;
 }

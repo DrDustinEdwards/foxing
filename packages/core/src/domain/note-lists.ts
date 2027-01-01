@@ -2,7 +2,7 @@
 // their own notes everywhere. Saving and changing notes is read-notes.ts.
 import type * as W from "@foxing/types";
 import { decodeCursor, encodeCursor, olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { inList, type Db } from "../db";
 import type * as catalogRepo from "../repositories/catalog";
 import type { Annotation } from "../repositories/annotations";
@@ -359,7 +359,14 @@ export async function allMyNotes(db: Db, userId: string, types: W.NoteType[]) {
 export async function myNotes(
   db: Db,
   userId: string,
-  query: { types?: W.NoteType[]; cursor?: string; limit?: number },
+  query: {
+    types?: W.NoteType[];
+    bookId?: string;
+    /** Every word is in the note, its passage, or the title it came from. */
+    words?: string[];
+    cursor?: string;
+    limit?: number;
+  },
 ): Promise<W.MyNotesPage> {
   // A page is 50 for the apps.
   const size = Math.min(query.limit ?? PAGE, 500);
@@ -373,6 +380,11 @@ export async function myNotes(
       and(
         eq(annotations.userId, userId),
         query.types?.length ? inArray(annotations.type, query.types) : undefined,
+        query.bookId ? eq(annotations.bookId, query.bookId) : undefined,
+        ...(query.words ?? []).map(
+          (word) =>
+            sql`instr(lower(coalesce(${annotations.body}, '') || ' ' || coalesce(${annotations.selectedText}, '') || ' ' || coalesce(${annotations.sourceTitle}, '') || ' ' || coalesce(${books.title}, '')), ${word.toLowerCase()}) > 0`,
+        ),
         after
           ? olderThan(annotations.createdAt, annotations.id, new Date(after.at), after.id)
           : undefined,

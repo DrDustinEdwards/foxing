@@ -1,5 +1,6 @@
 // Buying: a seat in a read, or Plus. An order is opened here and paid by Stripe's event (order-events.ts);
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
@@ -8,13 +9,13 @@ import {
   type BillingPriceConfig,
   PLUS_PRICING,
   SEAT_HOLD_MS,
+  StripeError,
   priceIdForPlan,
   recurs,
-  refundAsk,
+  beforeTax,
   refundTerms,
   taxCode,
   tierForStatus,
-  withTax,
 } from "../billing";
 import type { Db } from "../db";
 import {
@@ -28,7 +29,7 @@ import {
 import { askStoreNotice } from "../repositories/money-notices";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
-import { domainErrors } from "./errors";
+import { domainErrors, paymentsUnavailable } from "./errors";
 import { owesAsks, requireRoom } from "./seats";
 import {
   type Buyer,
@@ -44,7 +45,7 @@ import {
   sellsFor,
 } from "./checkout";
 import { orderViews } from "./order-views";
-import { applyRefund } from "./settle";
+import { applyRefund, each, refundAtStripe } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
@@ -92,7 +93,7 @@ export async function startPlusCheckout(
     new Date(),
   );
   return openCheckout(m, order, buyer, {
-    line: { priceId: priceIdForPlan(plan, prices) },
+    line: { priceId: priceIdForPlan(plan, prices), amountCents: order.amountCents },
     successUrl: `${origin}/settings?billing=success`,
     cancelUrl: `${origin}/settings?billing=canceled`,
     refunds: refundTerms(order),
@@ -159,6 +160,8 @@ export async function startSeatCheckout(
   if (!again && owesAsks(club, seat))
     throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
   if (!again) await requireRoom(m.db, club, seat, now);
+  // Refused before the order and the seat are held: with no Stripe to open a page, the hold would keep a place for half an hour.
+  if (order.provider === "stripe" && m.client.notConfigured) throw paymentsUnavailable();
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!again) {
     const held = await ordersRepo.holdSeat(m.db, {
@@ -226,7 +229,7 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
       leftLeadersRepo.noLeaderStmt(m.db, payment.id),
       ...boughtRepo.endStmts(m.db, order),
     ];
-    await ordersRepo.runBatch(m.db, [
+    await runBatch(m.db, [
       ...(stays ? [] : end()),
       ...(order.userId ? [askStoreNotice(m.db, order, order.userId)] : []),
     ]);
@@ -234,20 +237,37 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   }
   if (cents > 0 && payment?.stripePaymentIntentId) {
     const total = payment.refundedCents + cents;
-    await m.client.createRefund({
-      paymentIntentId: payment.stripePaymentIntentId,
-      amountCents: refundAsk(payment, total),
-      // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
-      // with another amount, which Stripe would refuse.
-      idempotencyKey: `refund:${payment.id}:${total}:${cents}`,
-    });
-    await applyRefund(m.db, payment.stripePaymentIntentId, withTax(payment, total), now);
+    // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
+    // with another amount, which Stripe would refuse.
+    const key = `${payment.id}:${total}:${cents}`;
+    // What Stripe says went back is what is written down, not what was asked for.
+    const back = await refundAtStripe(m, payment, cents, key);
+    await applyRefund(m.db, payment.stripePaymentIntentId, back, now);
+    if (beforeTax(payment, back) < total) {
+      logEvent("billing_refund_failed", { orderId: order.id, cents }, { level: "error" });
+      throw new Error(`Stripe would not refund ${payment.stripePaymentIntentId}.`);
+    }
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
-  if (order.stripeSubscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
-    await m.client.endSubscription(order.stripeSubscriptionId, "now");
+  const subscriptionId = order.stripeSubscriptionId;
+  if (subscriptionId && (cents > 0 || (by !== "buyer" && by !== "leader") || refunded))
+    await endOrLeave(m, subscriptionId, { orderId: order.id });
   return payment?.stripePaymentIntentId ? cents : 0;
+}
+
+/**
+ * Ends a subscription whose money is back or whose owner is leaving. Written down to be ended before Stripe is asked, so neither
+ * Stripe failing nor this run dying leaves the next month to be charged: the five-minute job goes on trying.
+ */
+async function endOrLeave(m: Money, stripeId: string, about: Record<string, string>) {
+  await ordersRepo.leaveToEnd(m.db, stripeId);
+  try {
+    await m.client.endSubscription(stripeId, "now");
+    await ordersRepo.endedAtStripe(m.db, stripeId);
+  } catch (err) {
+    logEvent("billing_end_failed", { ...about, stripeId, error: String(err) }, { level: "error" });
+  }
 }
 
 /** POST /orders/:id/refund: the buyer by the rule, or the read's leader for any order in it. */
@@ -328,25 +348,15 @@ export async function closeReadBilling(
 
 /** Before an account is deleted: nothing may go on charging a card whose owner is gone. */
 export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
-  // A subscription Stripe will not stop must not keep someone from deleting their account; it is logged for a person to stop.
-  const end = (id: string) =>
-    m.client.endSubscription(id, "now").catch((err) => {
-      logEvent(
-        "billing_end_failed",
-        { userId, subscriptionId: id, error: String(err) },
-        { level: "error" },
-      );
-    });
+  // A subscription Stripe will not stop must not keep someone from deleting their account. The log names no reader: they are leaving.
+  const end = (id: string) => endOrLeave(m, id, {});
   // Plus by the customer, which also finds a subscription from before orders existed.
   const profile = await profilesRepo.getProfileById(m.db, userId);
   const customerId = profile?.stripeCustomerId;
   const plus = customerId
-    ? await m.client.getCurrentSubscription(customerId).catch((err) => {
-        logEvent(
-          "billing_end_failed",
-          { userId, customerId, error: String(err) },
-          { level: "error" },
-        );
+    ? // Deleting the customer below ends whatever they subscribe to, and is what is tried again if that fails too.
+      await m.client.getCurrentSubscription(customerId).catch((err) => {
+        logEvent("billing_end_failed", { customerId, error: String(err) }, { level: "error" });
         return null;
       })
     : null;
@@ -361,30 +371,66 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
   if (customerId)
     await m.client
       .deleteCustomer(customerId)
-      .then(() => profilesRepo.unlinkStripeCustomer(m.db, userId, customerId))
-      .catch((err) => {
-        logEvent(
-          "billing_end_failed",
-          { userId, customerId, error: String(err) },
-          { level: "error" },
-        );
+      .then(() => profilesRepo.unlinkStripeCustomer(m.db, customerId))
+      .catch(async (err) => {
+        logEvent("billing_end_failed", { customerId, error: String(err) }, { level: "error" });
+        await ordersRepo.leaveToEnd(m.db, customerId);
       });
+}
+
+/** The five-minute job's part: what Stripe would not end when its owner left is ended once Stripe will. */
+export async function endLeftBilling(m: Money): Promise<void> {
+  await each(
+    "end_left",
+    await ordersRepo.listLeftToEnd(m.db),
+    (row) => row.stripeId,
+    async ({ stripeId }) => {
+      // Deleting a customer cancels their subscriptions (https://docs.stripe.com/api/customers/delete).
+      // Should the account's deletion have failed after all, it must not go on naming a customer Stripe no longer has.
+      if (stripeId.startsWith("cus_")) {
+        await m.client.deleteCustomer(stripeId);
+        await profilesRepo.unlinkStripeCustomer(m.db, stripeId);
+      } else await m.client.endSubscription(stripeId, "now");
+      await ordersRepo.endedAtStripe(m.db, stripeId);
+    },
+  );
+}
+
+/** The open invoices of the reader's subscriptions whose payment failed, and their total. */
+async function whatIsDue(m: Money, userId: string) {
+  const customerId = (await profilesRepo.getProfileById(m.db, userId))?.stripeCustomerId ?? null;
+  const failed = (await ordersRepo.listChargeableOrders(m.db, userId)).flatMap((order) =>
+    order.status === "past_due" && order.stripeSubscriptionId ? [order.stripeSubscriptionId] : [],
+  );
+  const invoices = customerId && failed.length > 0 ? await m.client.listDue(failed) : [];
+  return {
+    customerId,
+    invoices,
+    amountCents: invoices.reduce((sum, invoice) => sum + invoice.amountCents, 0),
+  };
+}
+
+/** GET /billing/due: what the reader is told they owe before they pay it, tax included. */
+export async function amountDue(m: Money, userId: string) {
+  return { amountCents: (await whatIsDue(m, userId)).amountCents };
 }
 
 /**
  * The reader has saved a new card in Stripe's portal: it becomes the card of each subscription of theirs whose payment failed, and
- * what they owe is paid with it now. Stripe's events write the result down. Returns how many invoices were paid, and how many are
- * still owed.
+ * what they owe is paid with it now. `amountCents` is the total they were shown: nothing is charged when it is no longer what they
+ * owe. Stripe's events write the result down. Returns how many invoices were paid, and how many are still owed.
  */
-export async function payWithNewCard(m: Money, userId: string) {
-  const profile = await profilesRepo.getProfileById(m.db, userId);
-  if (!profile?.stripeCustomerId) return { paid: 0, owed: 0 };
-  const due = (await ordersRepo.listChargeableOrders(m.db, userId)).flatMap((order) =>
-    order.status === "past_due" && order.stripeSubscriptionId ? [order.stripeSubscriptionId] : [],
-  );
-  return due.length > 0
-    ? m.client.payWhatIsDue(profile.stripeCustomerId, due)
-    : { paid: 0, owed: 0 };
+export async function payWithNewCard(m: Money, userId: string, amountCents: number) {
+  const due = await whatIsDue(m, userId);
+  if (due.amountCents !== amountCents)
+    throw domainErrors.conflict("What you owe has changed. Check the new total.");
+  if (!due.customerId || due.invoices.length === 0) return { paid: 0, owed: 0 };
+  return m.client.payWhatIsDue(due.customerId, due.invoices).catch((err) => {
+    // Stripe answers 409 while the first request with this key is still running.
+    if (err instanceof StripeError && err.httpStatus === 409)
+      throw domainErrors.conflict("This payment is already being made. Check again in a minute.");
+    throw err;
+  });
 }
 
 /** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */

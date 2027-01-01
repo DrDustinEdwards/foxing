@@ -148,8 +148,9 @@ export function useSetBookStatus() {
   const queued = useStatusWriter();
   return useWrite<SetStatusVars>({
     write: ({ bookId, status }) =>
+      // Something comes back on success, so `run`'s undefined means only that the write failed.
       queued
-        ? queued({ bookId, status })
+        ? queued({ bookId, status }).then(() => true)
         : status === null
           ? api.delete(path`/library/${bookId}`)
           : api.put(path`/library/${bookId}`, { status }),

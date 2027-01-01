@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
@@ -241,6 +242,13 @@ describe("seat moves", () => {
       "lead read.emails.read",
     ]);
     expect((await post(`/reads/${id}/emails/export`, "co")).status).toBe(403);
+    // With no record to be had, no addresses leave.
+    await env.DB.exec(
+      "CREATE TRIGGER no_audit BEFORE INSERT ON admin_audit_log BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    const unrecorded = await post(`/reads/${id}/emails/export`, "lead");
+    await env.DB.exec("DROP TRIGGER no_audit");
+    expect(unrecorded.status).toBe(503);
 
     // The reader unticks it, or leaves: the address is gone from the leader's list at once.
     const seat = await api<{ seat: W.MySeat }>(`/reads/${id}/seats/me`, {

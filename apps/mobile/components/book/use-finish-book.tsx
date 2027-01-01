@@ -3,6 +3,7 @@ import { useBookNotes, useMyBook, useSetBookStatus } from "@foxing/client";
 import type { BookRef } from "@foxing/types";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
+import { Alert } from "react-native";
 import { DiarySheet } from "@/components/diary/diary-sheet";
 import { haptic } from "@/lib/haptics";
 
@@ -42,9 +43,11 @@ export function useFinishBook(
   };
 
   return {
-    finish() {
+    async finish() {
       if (!book) return;
-      setStatus.fire({ bookId: book.id, status: "finished", book });
+      // Nothing is celebrated that the phone or the server could not keep.
+      if (!(await setStatus.run({ bookId: book.id, status: "finished", book })))
+        return Alert.alert("Not saved", "Your finished book could not be saved. Try again.");
       haptic.success();
       setAsking(true);
     },

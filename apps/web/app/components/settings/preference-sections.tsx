@@ -1,26 +1,28 @@
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
+  useAmountDue,
+  useEndConnection,
   usePayDue,
   usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
-import { personName } from "@foxing/client/read-words";
+import { money, personName } from "@foxing/client/read-words";
 import {
   AUDIENCE_LABELS,
   type MyProfile,
   type PeoplePage,
   type ReadNotificationPrefs,
 } from "@foxing/types";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { UpdateCard, usePortal } from "~/components/update-card";
 import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
 import { NativeSelect } from "capsomer/react/select-native";
 import { ThemeSwitch } from "capsomer/react/theme-switch";
 import { THEME_PREF_KEY } from "~/lib/theme";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { Avatar, FormError, ShowMore } from "~/components/ui";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import "~/styles/account.css";
@@ -45,23 +47,21 @@ export function BillingSection({
   const portal = usePortal();
   const isPlus = tier === "plus";
   const failed = status === "past_due" || status === "unpaid";
-  // Back from saving a new card at Stripe: what is owed is paid with it, once.
-  const [params, setParams] = useSearchParams();
+  // Back from saving a new card at Stripe. What is owed is shown, and charged only on the reader's press: anyone can write this address.
+  const [params] = useSearchParams();
   const backWithCard = params.get("billing") === "card";
+  const due = useAmountDue(backWithCard);
+  const total = money(due.data ?? 0, "usd");
   const payDue = usePayDue();
   const { revalidate } = useRevalidator();
   const [owed, setOwed] = useState<number | null>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!backWithCard || asked.current) return;
-    asked.current = true;
-    setParams({}, { replace: true });
-    void payDue.run().then((r) => {
-      if (!r) return;
-      setOwed(r.owed);
-      void revalidate();
-    });
-  }, [backWithCard, payDue, revalidate, setParams]);
+  async function pay(amountCents: number) {
+    const result = await payDue.run({ amountCents });
+    // Refused, the total may be another by now.
+    if (!result) return void due.refetch();
+    setOwed(result.owed);
+    void revalidate();
+  }
 
   return (
     <Card title="Plan">
@@ -114,14 +114,34 @@ export function BillingSection({
             ) : null}
           </>
         )}
-        {owed === null ? null : (
+        {due.data && owed === null ? (
+          <>
+            <p className="cap-text" data-size="small">
+              You owe {total}. It will be charged to your new card.
+            </p>
+            <button
+              type="button"
+              onClick={() => void pay(due.data)}
+              disabled={payDue.pending}
+              className="cap-btn self-start"
+              data-variant="primary"
+            >
+              {payDue.pending ? "Paying..." : `Pay ${total}`}
+            </button>
+          </>
+        ) : null}
+        {owed === null && due.data !== 0 ? null : (
           <p className="cap-text" data-size="small" role="status">
-            {owed === 0
-              ? "Your new card is saved."
-              : "Your card was not charged. Try another card."}
+            {owed ? "Your card was not charged. Try another card." : "Nothing more is owed."}
           </p>
         )}
-        <FormError error={portal.error ?? payDue.error} />
+        <FormError
+          error={
+            portal.error ??
+            payDue.error ??
+            (due.isError ? "What you owe could not be read. Reload the page." : null)
+          }
+        />
       </div>
     </Card>
   );
@@ -351,6 +371,64 @@ export function CloseFriendsSection({ first }: { first: PeoplePage }) {
         </ul>
       )}
       <ShowMore list={list} />
+    </Card>
+  );
+}
+
+/** An app the reader connected, on /connect or by signing in from it. */
+interface ConnectedApp {
+  id: string;
+  name: string;
+  canWrite: boolean;
+  since: string;
+  lastUsed: string | null;
+}
+
+export function ConnectedAppsSection({ connected }: { connected: ConnectedApp[] }) {
+  const end = useEndConnection();
+  const { revalidate } = useRevalidator();
+  return (
+    <Card title="Connected apps">
+      {connected.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Nothing is connected.
+        </p>
+      ) : (
+        <ul className="cap-stack" data-gap="4">
+          {connected.map((app) => (
+            <li key={app.id} className="cap-cluster" data-gap="4">
+              <span
+                className="cap-text cap-grow"
+                data-size="small"
+                data-tone="muted"
+                data-face="ui"
+              >
+                <span className="cap-text" data-tone="ink" data-weight="strong">
+                  {app.name}
+                </span>
+                <span className="cap-text block" data-size="small" data-tone="dim">
+                  Connected {app.since}
+                  {app.lastUsed ? `, last used ${app.lastUsed}` : ""}.
+                  {app.canWrite ? "" : " It can only read."}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="cap-btn"
+                data-size="sm"
+                disabled={end.pending}
+                onClick={() => void end.run({ id: app.id }).then(() => revalidate())}
+              >
+                Turn off<span className="cap-sr-only"> {app.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormError error={end.error} />
+      <div>
+        <ButtonLink to="/connector">Connect an app</ButtonLink>
+      </div>
     </Card>
   );
 }

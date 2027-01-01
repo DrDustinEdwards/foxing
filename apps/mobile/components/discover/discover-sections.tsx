@@ -52,7 +52,7 @@ export function ClubBlock({ read, onPress }: { read: ReadCard; onPress: () => vo
     >
       <CoverBox uri={read.coverUrl ?? read.book?.coverUrl} width={124} radius={0} />
       <View style={{ flex: 1, padding: 16, gap: 6, justifyContent: "center" }}>
-        <Title size={32} color={colors.textOnDark} accessibilityRole="text" numberOfLines={4}>
+        <Title size={24} color={colors.textOnDark} accessibilityRole="text" numberOfLines={4}>
           {read.title}
         </Title>
         <Text style={{ fontFamily: Fonts.ui, fontSize: 16, color: colors.textOnDark }}>

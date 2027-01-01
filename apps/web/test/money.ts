@@ -22,6 +22,8 @@ export function fakeStripe() {
     portals: [] as Parameters<BillingClient["createPortalSession"]>[0][],
     paidDue: [] as string[][],
     disputesClosed: [] as string[],
+    /** The keys customers were asked for with. */
+    customers: new Set<string>(),
     customersDeleted: [] as string[],
     ended: [] as { id: string; when: string }[],
     refunds: [] as Call[],
@@ -45,12 +47,16 @@ export function fakeStripe() {
     refuseRefund: false,
     /** The new card is declined for what is owed. */
     cardRefused: false,
+    /** What each failed subscription owes. */
+    dueCents: 799,
     /** Subscriptions Stripe says have been paid money, whatever Foxing wrote down. */
     paidBefore: new Set<string>(),
     /** Stripe is failing: a refund or stopping a subscription throws, as a timeout or a 500 does. */
     down: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
     checkoutError: null as Error | null,
+    /** What making a customer throws. */
+    customerError: null as Error | null,
     leaderReady: true,
     balanceCents: 0,
     /** A leader's money still on its way from charges that have not settled. */
@@ -63,15 +69,18 @@ export function fakeStripe() {
       arrivesAt: number;
     }[],
   };
+  // Once for the suite's run: read twice, a subscription ends its month at the same second.
+  const periodEnd = Math.floor((Date.now() + 30 * DAY) / 1000);
   const sub = (
     id: string,
     over: Partial<BillingSubscriptionLite> = {},
   ): BillingSubscriptionLite => ({
     id,
     status: "active",
-    currentPeriodEnd: Math.floor((Date.now() + 30 * DAY) / 1000),
+    currentPeriodEnd: periodEnd,
     customerId: "cus_1",
     cancelAtPeriodEnd: false,
+    endedAt: null,
     orderId: null,
     plusPlan: null,
     ...over,
@@ -85,6 +94,12 @@ export function fakeStripe() {
     return row ? row.amountCents + row.taxCents : 0;
   };
   const client: BillingClient = {
+    // As Stripe does, the same key gets the same customer.
+    async createCustomer(a) {
+      if (set.customerError) throw set.customerError;
+      asked.customers.add(a.idempotencyKey);
+      return "cus_1";
+    },
     async createCheckoutSession(a) {
       if (set.checkoutError) throw set.checkoutError;
       asked.sessions.push(a);
@@ -203,11 +218,17 @@ export function fakeStripe() {
     async createLeaderPayout(a) {
       asked.payouts.push(a);
     },
-    async payWhatIsDue(_customerId, subscriptionIds) {
-      asked.paidDue.push(subscriptionIds);
-      return set.cardRefused
-        ? { paid: 0, owed: subscriptionIds.length }
-        : { paid: subscriptionIds.length, owed: 0 };
+    // Each owes one invoice.
+    async listDue(subscriptionIds) {
+      return subscriptionIds.map((id) => ({
+        id: `in_${id}`,
+        subscriptionId: id,
+        amountCents: set.dueCents,
+      }));
+    },
+    async payWhatIsDue(_customerId, due) {
+      asked.paidDue.push(due.map((invoice) => invoice.subscriptionId));
+      return set.cardRefused ? { paid: 0, owed: due.length } : { paid: due.length, owed: 0 };
     },
     async hasPaid(id) {
       return set.paidBefore.has(id);
@@ -355,6 +376,10 @@ export const invoice = (
     },
     ...extra,
   });
+/** The one line of an invoice for the time from `start` to `end`, in seconds. */
+export const covers = (start: number, end: number) => ({
+  lines: { data: [{ amount: 1000, period: { start, end } }] },
+});
 type InvoiceOf = { type?: string; sub?: string; orderId?: string };
 
 let clock = Date.now();

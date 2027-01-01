@@ -40,17 +40,18 @@ export async function closeStore(): Promise<void> {
   await Purchases.logOut();
 }
 
-/** The country of the store account on this phone, by the store's own code; null until the store has said. */
-export function useStoreCountry(): string | null {
+function useStorefront() {
   const userId = useMe().data?.user.id;
-  const country = useQuery({
+  return useQuery({
     queryKey: ["store", "country", userId],
     enabled: storeSells && !!userId,
     staleTime: Number.POSITIVE_INFINITY,
     queryFn: async () => (await (await openStore(userId!)).getStorefront())?.countryCode ?? null,
   });
-  return country.data ?? null;
 }
+
+/** The country of the store account on this phone, by the store's own code; null until the store has said. */
+export const useStoreCountry = (): string | null => useStorefront().data ?? null;
 
 /** Whether the read's page on the website, where a seat is paid for by card, may be linked to from this phone. */
 export function useSeatLink(): boolean {
@@ -59,13 +60,23 @@ export function useSeatLink(): boolean {
   return !!country && !!regions?.[OS].includes(country);
 }
 
-/** Plus's two products in this store, where it is sold in the app; null anywhere else. */
-export function usePlusProducts(): { monthly: string; yearly: string } | null {
+/**
+ * Plus's two products in this store, where it is sold in the app; null anywhere else. While the store has not said where the phone
+ * is, that is not yet known: `asking`, or `failed` with `retry`.
+ */
+export function usePlusProducts() {
   const profile = useMe().data?.profile;
-  const country = useStoreCountry();
-  return profile && country && profile.plusInAppRegions.includes(country)
-    ? profile.plusProducts[OS]
-    : null;
+  const storefront = useStorefront();
+  const country = storefront.data;
+  return {
+    plans:
+      profile && country && profile.plusInAppRegions.includes(country)
+        ? profile.plusProducts[OS]
+        : null,
+    asking: storefront.isLoading,
+    failed: storefront.isError,
+    retry: () => void storefront.refetch(),
+  };
 }
 
 /** What this app sells a seat at, in cents: more than the website, since the store keeps a part. Null for what it does not sell. */

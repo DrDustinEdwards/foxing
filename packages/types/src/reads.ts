@@ -371,6 +371,9 @@ export interface JoinReadInput {
   answers?: string[];
   /** Ticked on the join page when the read or club has rules. */
   agreeRules?: boolean;
+  /** The questions answered and the rules agreed to, as shown: refused when either has changed since. */
+  questions?: string[];
+  rules?: string;
 }
 
 /** GET /reads/:id/joining: what joining asks of a person, and, to a person with a seat, the leader's welcome. */

@@ -181,25 +181,30 @@ export function GiveSection({
   readId,
   price,
   origin,
+  takesMoney,
   ...p
 }: {
   readId: string;
+  /** Whether anything can be paid here now. Gifts already paid for keep their links either way. */
+  takesMoney: boolean;
   price: ReadPrice | null;
   origin: string;
   memberApproval: boolean;
 }) {
   const underAge = useUnderAge();
-  const sells = !!price;
+  const sells = takesMoney && !!price;
   const gift = useCheckoutLeave(useGiftCheckout(readId));
-  const gifts = useGifts(readId, sells);
+  const gifts = useGifts(readId);
+  // Where nothing can be paid, only links already paid for bring the section up: a failed load there says nothing to anyone.
+  if (!takesMoney && !gifts.data?.length) return null;
 
   return (
     <section className="cap-stack" data-gap="4">
       <h2 className="cap-title" data-size="4">
         Give
       </h2>
-      {underAge ? <AdultStep why={TO_PAY} /> : null}
-      {sells ? (
+      {underAge && takesMoney ? <AdultStep why={TO_PAY} /> : null}
+      {sells && price ? (
         <div className="cap-stack" data-gap="3" data-align="start">
           {underAge || p.memberApproval ? null : (
             <button
@@ -216,19 +221,20 @@ export function GiveSection({
               Pays for one {price.kind === "yearly" ? "year" : "month"}. It does not renew.
             </p>
           )}
-          {(gifts.data ?? []).map((g) =>
-            g.code ? (
-              <GiftLink key={g.order.id} link={`${origin}/gifts/${g.code}`} />
-            ) : (
-              <p key={g.order.id} className="cap-text" data-size="small" data-face="ui">
-                Your gift was claimed.
-              </p>
-            ),
-          )}
           <FormError error={gift.error} />
         </div>
       ) : null}
-      {underAge ? null : <GiveForm readId={readId} label="Give to the club" />}
+      {(gifts.data ?? []).map((g) =>
+        g.code ? (
+          <GiftLink key={g.order.id} link={`${origin}/gifts/${g.code}`} />
+        ) : (
+          <p key={g.order.id} className="cap-text" data-size="small" data-face="ui">
+            Your gift was claimed.
+          </p>
+        ),
+      )}
+      <FormError error={gifts.isError ? "Your gifts did not load. Reload the page." : null} />
+      {underAge || !takesMoney ? null : <GiveForm readId={readId} label="Give to the club" />}
     </section>
   );
 }

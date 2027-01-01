@@ -5,7 +5,7 @@ import { fakeStripe, orderOf, subscribe } from "./money";
 import { ageSessions, signInHarness, userByEmail } from "./sign-in-harness";
 import { callApi, db, fetchApi, json, testApi, wipe } from "./test-api";
 
-// Downloading your data and deleting your account need a sign-in from the last 10 minutes.
+// Downloading your data, connecting an app, and deleting your account need a sign-in from the last 10 minutes.
 beforeEach(wipe);
 
 const refusal = async (res: Response) => {
@@ -29,6 +29,15 @@ describe("an old sign-in, as the API sees it", () => {
     const res = await callApi(apiOf(f, true), "/account/export", { user: "reader" });
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("foxing-export-reader.json");
+  });
+
+  it("is refused a key", async () => {
+    const f = fakeStripe();
+    await subscribe(f);
+    const ask = { method: "POST", user: "reader", body: { app: "grok" } };
+    await refusal(await callApi(apiOf(f, false), "/connections", ask));
+    expect(await db().select().from(schema.connections)).toEqual([]);
+    expect((await callApi(apiOf(f, true), "/connections", ask)).status).toBe(201);
   });
 
   it("is refused the deletion, and nothing is stopped at Stripe or erased", async () => {
@@ -90,6 +99,29 @@ describe("a real session", () => {
     await ageSessions(user.id, 0);
     expect((await call("/account", "DELETE")).status).toBe(204);
     expect(await userByEmail(email)).toBeUndefined();
+  });
+
+  it("is deleted, sign-in rows and all, when storage fails after the data has gone", async () => {
+    const email = "storage-down@example.com";
+    const { call, testEnv, user } = await signedIn("test-secret-value-for-storage-down", email);
+    // An upload of theirs, so there are files to remove, and both stores refuse.
+    await db().insert(schema.books).values({
+      id: "up-down",
+      slug: "u_abcdefghijklmn",
+      title: "Mine",
+      author: "Me",
+      language: "en",
+      source: "upload",
+      sourceType: "upload",
+      addedBy: user.id,
+    });
+    const down = async () => {
+      throw new Error("storage is down");
+    };
+    Object.assign(testEnv, { APP_KV: { delete: down }, MEDIA: { list: down, delete: down } });
+    expect((await call("/account", "DELETE")).status).toBe(204);
+    expect(await userByEmail(email)).toBeUndefined();
+    expect(await db().select().from(schema.books)).toEqual([]);
   });
 
   it("is not fresh for a caller with no session at all", async () => {

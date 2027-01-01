@@ -7,6 +7,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { confirmAct, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { SectionLabel } from "@/components/ui/section-label";
 import { shareFromApi } from "@/lib/share-file";
 
@@ -85,7 +86,10 @@ function Bought(held: ReturnType<typeof boughtBooks>[number]) {
 
 /** In the library, whatever shelf is open. */
 export function BoughtBooks() {
-  const held = boughtBooks(useOrders().data ?? []);
+  const orders = useOrders();
+  // A lookup that failed is said, or a bought book would look gone.
+  if (orders.isError && !orders.data) return <ErrorState query={orders} />;
+  const held = boughtBooks(orders.data ?? []);
   if (held.length === 0) return null;
   return (
     <View style={{ gap: 16, marginTop: 24 }}>

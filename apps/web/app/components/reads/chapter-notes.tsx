@@ -8,6 +8,7 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useState } from "react";
 import { LikeButton } from "~/components/like-button";
 import { SafetyActions } from "~/components/social/safety-actions";
+import { Swap } from "~/components/swap";
 import { FormError, Waiting } from "~/components/ui";
 import { personName } from "@foxing/client/read-words";
 import { must } from "~/lib/read-form";
@@ -34,6 +35,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
   // One id per answer being written: sending it again after a failure the server did not have saves it once.
   const [answerId, setAnswerId] = useState(() => newId());
   const own = note.author?.id === viewerId;
+  const [revealed, setRevealed] = useState(false);
 
   async function answer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,7 +59,20 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
   return (
     <li className={`cap-card cap-stack${note.parentId ? " fx-reply" : ""}`} data-gap="3">
       {note.quote ? <blockquote className="fx-chapter-quote">{note.quote}</blockquote> : null}
-      {note.body ? <p className="fx-club-thread-text">{note.body}</p> : null}
+      {note.body ? (
+        // The revealed note takes the focus its button had.
+        <Swap step={revealed}>
+          {note.containsSpoilers && !own && !revealed ? (
+            <button type="button" className="cap-btn" onClick={() => setRevealed(true)}>
+              Contains spoilers. Tap to reveal.
+            </button>
+          ) : (
+            <p className="fx-club-thread-text" tabIndex={note.containsSpoilers ? -1 : undefined}>
+              {note.body}
+            </p>
+          )}
+        </Swap>
+      ) : null}
       <Waiting held={note.held} />
       <p className="fx-small-dim">
         {note.isPinned ? "Pinned · " : ""}
@@ -103,6 +118,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
             name="body"
             rows={2}
             required
+            maxLength={20_000}
             aria-label="Your answer"
             className="cap-input py-2 fx-full"
           />

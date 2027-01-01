@@ -80,6 +80,10 @@ app.use("/api/v1/*", async (c, next) => refuseCrossSite(c.req.raw) ?? next());
 
 app.route("/api/v1", api);
 
+/** The API from inside the Worker, for the connector's tools (mcp-step.ts): the same checks as any caller of it. */
+export const foxingApi = (request: Request, env: Env, ctx: ExecutionContext) =>
+  app.fetch(request, env, ctx);
+
 /** The edge keeps a book's files for a year: raise this when a fault in the files it already holds must go. */
 const STORED_ASSETS = 2;
 

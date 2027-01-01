@@ -1,3 +1,4 @@
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { STORE_ORDER_ATTRIBUTE } from "@foxing/types";
 import { sql } from "drizzle-orm";
@@ -87,7 +88,7 @@ export async function handleRevenueCatEvent(
         : await saleStmts(db, event, now);
   if (!stmts) return "ignored";
   try {
-    await ordersRepo.runBatch(db, [
+    await runBatch(db, [
       ordersRepo.recordEvent(db, event.id, `revenuecat.${event.type}`),
       ...stmts,
     ]);
@@ -143,9 +144,10 @@ async function orderStmts(db: Db, event: RevenueCatEvent, now: Date) {
 function transferStmts(db: Db, event: RevenueCatEvent) {
   const from = event.transferred_from ?? [];
   const to = event.transferred_to?.[0];
-  if (from.length === 0 || !to) return null;
+  const provider = STORES[event.store ?? ""];
+  if (from.length === 0 || !to || !provider) return null;
   return [
-    plusRepo.moveStoreOrdersStmt(db, from, to),
+    plusRepo.moveStoreOrdersStmt(db, from, to, provider),
     ...[...from, to].map((userId) => plusRepo.plusTierStatusStmt(db, userId)),
   ];
 }
@@ -169,6 +171,8 @@ async function saleClosed(db: Db, order: Order, soldAt: Date): Promise<boolean> 
     if (!meeting || meeting.cancelledAt || meeting.meetingDate <= soldAt) return true;
     if (!isActiveMember(seat?.status)) return true;
   }
+  // Its price taken away since the checkout opened, a seat is no longer sold.
+  if (order.kind === "seat" && !club.priceCents) return true;
   if (order.kind === "seat" || order.kind === "gift") {
     const open = await requireOpenTo(db, club, userId, soldAt).then(
       () => true,
@@ -290,7 +294,7 @@ export async function endPaidTime(db: Db, now = new Date()): Promise<number> {
     over,
     (order) => order.id,
     (order) =>
-      ordersRepo.runBatch(db, [
+      runBatch(db, [
         ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
         ...boughtRepo.endStmts(db, order),
       ]),

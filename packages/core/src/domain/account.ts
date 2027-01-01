@@ -25,6 +25,7 @@ import {
   bookRights,
   books,
   closeFriends,
+  connections,
   clubMeetingRsvps,
   clubMeetings,
   clubMembers,
@@ -242,6 +243,21 @@ const REGISTRY: Entry[] = [
   byColumn("activityEvents", activityEvents, activityEvents.userId),
   byColumn("notifications", notifications, notifications.userId),
   byColumn("pushTokens", pushTokens, pushTokens.userId),
+  // Which assistants they connected, never the key.
+  {
+    ...byColumn("connections", connections, connections.userId),
+    select: (db, userId) =>
+      db
+        .select({
+          app: connections.app,
+          name: connections.name,
+          canWrite: connections.canWrite,
+          createdAt: connections.createdAt,
+          lastUsedAt: connections.lastUsedAt,
+        })
+        .from(connections)
+        .where(eq(connections.userId, userId)),
+  },
   byColumn("companionThreads", companionThreads, companionThreads.userId),
   byColumn("companionUsage", companionUsage, companionUsage.userId),
   byColumn("leaderAccounts", leaderAccounts, leaderAccounts.userId),

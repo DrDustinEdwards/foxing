@@ -46,7 +46,8 @@ export default defineConfig(({ command }) => ({
   // runs. A page that hydrates (`handle = { hydrate: true }`, or a signed-in reader; root.tsx) gets React instead.
   plugins: [
     nativeBuiltins(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    // Local state stays where wrangler's `--local` D1 commands (the seed and the browser specs) keep theirs.
+    cloudflare({ viteEnvironment: { name: "ssr" }, persistState: { path: ".wrangler/state" } }),
     reactRouter(),
     siteScript({ toolbar: false }),
   ],

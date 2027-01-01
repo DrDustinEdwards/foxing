@@ -10,7 +10,7 @@ import {
   isNotNull,
   isNull,
   lt,
-  not,
+  notExists,
   or,
   sql,
   type SQL,
@@ -191,8 +191,8 @@ type JournalRow = typeof journalPosts.$inferSelect;
 
 /**
  * Writes a post and keeps it whole as it stood before, in one batch, so a save never loses the text it replaced. False, writing nothing, when the
- * guard is stale: the last statement takes the kept version away again where the write did not land. savedBy is null outside a user
- * session (Carrel).
+ * guard is stale: the kept version is taken away again before the write, and `landed` reads that version, which only this write can
+ * hold (two writes in one millisecond stamp the same updated_at). savedBy is null outside a user session (Carrel).
  */
 async function writeAndKeep(
   db: Db,
@@ -208,7 +208,8 @@ async function writeAndKeep(
 ): Promise<boolean> {
   const stamp = nextUpdatedAt(before.updatedAt);
   const versionId = nanoid();
-  const landed = sql`EXISTS (SELECT 1 FROM journal_posts WHERE id = ${before.id} AND updated_at = ${stamp.getTime()})`;
+  const row = journalRow(before.id, { expectedUpdatedAt: before.updatedAt, ...opts.guard });
+  const landed = sql`EXISTS (SELECT 1 FROM journal_post_versions WHERE id = ${versionId})`;
   const kept = db.insert(journalPostVersions).values({
     id: versionId,
     postId: before.id,
@@ -235,15 +236,22 @@ async function writeAndKeep(
       noindex: before.noindex,
     },
   });
-  const [updated] = await db.batch([
+  const [, , updated] = await db.batch([
+    kept,
+    db
+      .delete(journalPostVersions)
+      .where(
+        and(
+          eq(journalPostVersions.id, versionId),
+          notExists(db.select({ id: journalPosts.id }).from(journalPosts).where(row)),
+        ),
+      ),
     db
       .update(journalPosts)
       .set({ ...values, updatedAt: stamp })
-      .where(journalRow(before.id, { expectedUpdatedAt: before.updatedAt, ...opts.guard }))
+      .where(row)
       .returning({ id: journalPosts.id }),
-    kept,
     ...(opts.also?.(landed) ?? []),
-    db.delete(journalPostVersions).where(and(eq(journalPostVersions.id, versionId), not(landed))),
   ]);
   return updated.length > 0;
 }

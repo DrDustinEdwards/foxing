@@ -1,9 +1,11 @@
 import type { ReadPerson } from "@foxing/types";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
+import { useAnswers } from "../src/book-clubs";
 import { keys } from "../src/keys";
 import { type LeaderPage, useLeadPeople, useScheduleDraft } from "../src/lead";
 import { MONEY_OPEN } from "../src/not-open";
+import { useSaveNote } from "../src/reader";
 import {
   useCreateRead,
   useDeleteRead,
@@ -11,7 +13,7 @@ import {
   usePublishRead,
   useSetSchedule,
 } from "../src/reads";
-import { renderHookInApp } from "./render-hook";
+import { renderHook, renderHookInApp } from "./render-hook";
 
 const due = { cents: 500, inApp: false };
 const moved = { chapters: [{ chapterId: "moved" }] };
@@ -190,5 +192,39 @@ describe("the schedule a leader edits", () => {
     expect(draft({ finishedAt: 5 }, chapters).over).toBe(true);
     expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
     expect(draft({}, chapters).over).toBe(false);
+  });
+});
+
+describe("saving a note again", () => {
+  it("sends on what changed since an answer that got lost", async () => {
+    const stored = { note: { body: "first words", color: "amber" } };
+    const patched: unknown[] = [];
+    const { now } = renderHookInApp(useSaveNote, {
+      post: async () => stored,
+      patch: async (_path: string, body: unknown) => (patched.push(body), stored),
+    });
+    const note = { id: "n1", type: "note", bookId: "b", color: "amber" } as const;
+    await act(async () => {
+      await now.run({ ...note, body: "first words" });
+    });
+    expect(patched).toEqual([]);
+    await act(async () => {
+      await now.run({ ...note, body: "second thoughts" });
+    });
+    expect(patched).toEqual([{ body: "second thoughts", color: "amber" }]);
+  });
+});
+
+describe("what was entered for the joining asks", () => {
+  it("stays with its own question, and goes when the words it was given to change", () => {
+    let data = { rules: "Be kind.", questions: ["Why?", "Why?"] };
+    const hook = renderHook(() => useAnswers({ data }));
+    act(() => hook.now.setAgree(true));
+    act(() => hook.now.answer(0, "one"));
+    act(() => hook.now.answer(1, "two"));
+    expect(hook.now.answers).toEqual(["one", "two"]);
+    data = { rules: "Be quiet.", questions: ["Why?", "Who?"] };
+    hook.rerender();
+    expect(hook.now.input).toMatchObject({ answers: ["one", ""], agreeRules: false });
   });
 });

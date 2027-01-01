@@ -1,3 +1,4 @@
+import { readerHref } from "@/lib/chapter-start";
 import { webPage } from "@/lib/web-url";
 import { keys, useReadLive, useReadPage } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
@@ -57,7 +58,7 @@ export default function ReadScreen() {
         const { read } = page;
         return (
           <>
-            <Title size={48} style={{ marginBottom: 8 }}>
+            <Title size={34} style={{ marginBottom: 8 }}>
               {read.title}
             </Title>
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
@@ -201,7 +202,7 @@ function SeatChapters({ page }: { page: W.ReadSeatPage }) {
         className="flex-row items-center justify-between"
         style={{ marginTop: 24, marginBottom: 10 }}
       >
-        <Title size={32}>Chapters</Title>
+        <Title size={24}>Chapters</Title>
         {page.streak ? <Text style={small}>{page.streak} in a row on time</Text> : null}
       </View>
       {chapters.length === 0 ? <Text style={small}>No chapters are set yet.</Text> : null}
@@ -246,7 +247,10 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
       <Muted until={mutedUntil} />
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
-          <Button label="Open the book" onPress={() => router.push(`/reader/${read.book!.id}`)} />
+          <Button
+            label="Open the book"
+            onPress={() => router.push(readerHref(read.book!.id, { read: read.id }))}
+          />
         ) : null}
         {read.book ? (
           <Button

@@ -87,7 +87,7 @@ interface ReadiumReaderProps {
 
 export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
   function ReadiumReader(props, ref) {
-    const { bookKey, initialSpot, initialSettings } = props;
+    const { bookKey, initialSpot, initialSettings, onTap } = props;
     // Read through a ref: the callbacks change every render, and an effect that ran again for them would remount ReadiumView at
     // initialLocation (chapter 1 with no saved position).
     const host = useRef(props);
@@ -258,12 +258,16 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
       };
     }, [bookKey]);
 
-    // Safety net: surface the canvas 10s after the file is local even if no ready event fired, rather than lock on the loading overlay.
+    // A book that has reported nothing by now is said to be stuck, with the way back, rather than shown as open. A later report
+    // still clears this.
     useEffect(() => {
       if (!localUri) return;
-      const t = setTimeout(fireReadyOnce, 10_000);
+      const t = setTimeout(() => {
+        if (!readyFiredRef.current)
+          host.current.onError("The book is taking too long to open. Go back and try again.");
+      }, 30_000);
       return () => clearTimeout(t);
-    }, [fireReadyOnce, localUri]);
+    }, [localUri]);
 
     const handleSelectionChange = useCallback((event: SelectionEvent) => {
       const text = event.selectedText?.trim();
@@ -320,14 +324,17 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
           const text = await getChapterText(bookKey, at.href);
           return { text, progression: at.locations?.progression ?? 0 };
         },
-        nextChapterText: async () => {
+        nextChapterText: async (wanted) => {
           const positions = positionsRef.current;
           const here = currentLocatorRef.current?.href;
           const files = [...new Set(positions.map((p) => p.href))];
-          for (const href of here ? files.slice(files.indexOf(here) + 1) : []) {
+          // The page and the positions can write one file's name differently.
+          const at = here ? files.findIndex((f) => sameFile(f, here)) : -1;
+          for (const href of at < 0 ? [] : files.slice(at + 1)) {
             const text = await getChapterText(bookKey, href);
             const start = positions.find((p) => p.href === href);
             if (!text || !start) continue;
+            if (!wanted()) return null;
             viewRef.current?.goTo(start);
             // The sentence marked next is in this chapter, though the page has yet to turn to it.
             handleLocationChange(start);
@@ -346,10 +353,10 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
           .maxDuration(250)
           .maxDistance(10)
           .onEnd((_e, success) => {
-            if (success) host.current.onTap();
+            if (success) onTap();
           })
           .runOnJS(true),
-      [],
+      [onTap],
     );
 
     // A new `file` would reload the publication at initialLocation.

@@ -1,6 +1,7 @@
 // What is done at Stripe after a payment, all of it by the five-minute job: a payment that bought nothing is refunded, each payment's
 // split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
 // twice at once, and still happen once.
+import { runBatch } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
   StripeError,
@@ -74,7 +75,7 @@ export async function applyRefund(
   stripeCents: number,
   now: Date,
 ): Promise<void> {
-  await ordersRepo.runBatch(db, await refundStmts(db, paymentIntentId, stripeCents, now));
+  await runBatch(db, await refundStmts(db, paymentIntentId, stripeCents, now));
 }
 
 /** Runs `run` for each row. One row's failure is logged and never stops the rest, so one bad row cannot hold up the others. */
@@ -176,7 +177,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
     // Stripe has not written the charge to the balance yet; the next run reads it.
     if (paid.cardFeeCents === null) return;
     const shared = payment.leaderId !== null || payment.leaderAccount !== null;
-    await ordersRepo.runBatch(
+    await runBatch(
       db,
       paymentsRepo.splitStmts(
         db,
@@ -198,25 +199,27 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
     // A leader who has deleted their Foxing account is still sent what was theirs, at the Stripe account that outlives it.
     const accountId = account?.stripeAccountId ?? split.leaderAccount;
     if (!accountId) {
+      // Their account went between this payment's read and theirs: the deletion marks the payment with the Stripe account
+      // that outlives it, so the next run sends the share there. Settled now, it would stay with Foxing.
       logEvent(
         "billing_leader_gone",
         { paymentId: split.id, cents: split.transferCents },
         { level: "error" },
       );
-    } else {
-      const transfer = await client.createTransfer({
-        group: paid.transferGroup,
-        accountId,
-        amountCents: split.transferCents,
-        currency: order.currency,
-        chargeId: paid.chargeId,
-        orderId: order.id,
-        // Stripe answers a repeated key with its first answer, a refusal for want of balance included, so a store sale's key
-        // changes each day; its group finds the transfer already made.
-        idempotencyKey: `transfer:${split.id}${paid.chargeId ? "" : `:${Math.floor(now.getTime() / (24 * HOUR_MS))}`}`,
-      });
-      transferId = transfer.id;
+      return;
     }
+    const transfer = await client.createTransfer({
+      group: paid.transferGroup,
+      accountId,
+      amountCents: split.transferCents,
+      currency: order.currency,
+      chargeId: paid.chargeId,
+      orderId: order.id,
+      // Stripe answers a repeated key with its first answer, a refusal for want of balance included, so a store sale's key
+      // changes each day; its group finds the transfer already made.
+      idempotencyKey: `transfer:${split.id}${paid.chargeId ? "" : `:${Math.floor(now.getTime() / (24 * HOUR_MS))}`}`,
+    });
+    transferId = transfer.id;
   }
   await paymentsRepo.setSettled(db, split.id, transferId, now);
 }

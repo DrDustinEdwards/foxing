@@ -4,9 +4,10 @@ import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
 import { NoteDemo } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
+import { TailBookmark } from "~/components/tail";
 import { Button } from "~/components/ui";
+import { Wordmark } from "~/components/wordmark";
 import { sessionUserFromRequest } from "~/lib/auth.server";
-import { isOpen } from "@foxing/client/not-open";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
@@ -39,17 +40,23 @@ export function meta({ location }: Route.MetaArgs) {
   ];
 }
 
+/** An example evening on the home page: chapter 9 of 24, the eight before it read. No reader's own. */
+const EVENING = { chapters: 24, read: 8 };
+
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { pick, books, posts } = loaderData;
+  const { pick, books, posts, total } = loaderData;
   const covers = [...(pick ? [pick.book] : []), ...books.filter((b) => b.slug !== pick?.book.slug)];
+  const tonight = covers[0];
+  // The catalog's size to the hundred below, so the line stays true as books are added.
+  const hundreds = Math.floor(total / 100) * 100;
 
   return (
     <PageShell>
-      <section className="fx-wrap fx-home-poster">
-        <h1 className="fx-head" data-size="poster">
-          Just Finish the Foxing Book
-        </h1>
+      <section className="fx-fox fx-home-hero">
         <div className="fx-home-lead">
+          <h1 className="fx-head" data-size="poster">
+            Just finish the <Wordmark tone="white" label="Foxing" fetchPriority="high" /> book.
+          </h1>
           <p>Classics, your own ebooks, and a book club that reads at your speed.</p>
           <div className="cap-cluster" data-gap="3">
             <Button to="/books">Start reading</Button>
@@ -58,114 +65,139 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </Button>
           </div>
         </div>
+        <TailBookmark />
+      </section>
+
+      <section className="fx-wrap fx-home-split fx-home-part">
+        <div className="cap-stack" data-gap="5">
+          <h2 className="fx-head">Your next chapter takes 14 minutes</h2>
+          <p className="fx-home-say">
+            Foxing opens on your next chapter and tells you how long it runs. A long book turns into
+            short evenings.
+          </p>
+        </div>
+        {tonight ? (
+          <figure className="fx-block fx-home-evening">
+            <CoverImage
+              src={tonight.coverUrl}
+              alt=""
+              fallbackLabel={tonight.title}
+              use="coverThumb"
+              sizes="150px"
+              eager
+            />
+            <div className="cap-stack" data-gap="3">
+              <p className="fx-home-evening-now">
+                Chapter {EVENING.read + 1}
+                <span>14 minutes</span>
+              </p>
+              <p className="fx-book-title">{tonight.title}</p>
+              <div
+                className="fx-strip"
+                role="img"
+                aria-label={`${EVENING.read} of ${EVENING.chapters} chapters read`}
+              >
+                {Array.from({ length: EVENING.chapters }, (_, i) => (
+                  <i
+                    key={i}
+                    data-state={i < EVENING.read ? "read" : i === EVENING.read ? "now" : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+            <figcaption className="fx-small-dim">An example evening.</figcaption>
+          </figure>
+        ) : null}
+      </section>
+
+      <section className="fx-ink fx-home-club">
+        <NoteDemo />
+        <div className="cap-stack" data-gap="5" data-align="start">
+          <h2 className="fx-head">Nobody spoils chapter 12</h2>
+          <p className="fx-home-say">
+            Friends write in the margins as they read. Each note stays shut until you finish its
+            chapter, so the group chat is safe to open.
+          </p>
+          <Button to="/reads">Start a book club</Button>
+        </div>
+      </section>
+
+      <section className="fx-wrap cap-stack fx-home-part" data-gap="7">
+        <div className="cap-spread" data-align="end">
+          <h2 className="fx-head">
+            {hundreds ? `Over ${hundreds.toLocaleString("en-US")} classics` : "Classics"}, and your
+            own ebooks too
+          </h2>
+          <Button to="/books" variant="secondary">
+            Browse the books
+          </Button>
+        </div>
         <ul className="fx-home-covers">
-          {covers.slice(0, 6).map((b, i) => (
+          {covers.slice(0, 6).map((b) => (
             <li key={b.slug}>
-              <Link to={`/books/${b.slug}`}>
+              <Link to={`/books/${b.slug}`} className="cap-stack" data-gap="2">
                 <CoverImage
                   src={b.coverUrl}
-                  alt={`${b.title} by ${b.author}`}
+                  alt=""
                   fallbackLabel={b.title}
-                  priority={i === 0}
-                  eager
-                  sizes="(min-width: 64rem) 220px, 30vw"
+                  sizes="(min-width: 64rem) 190px, (min-width: 40rem) 30vw, 45vw"
                 />
+                <span className="fx-book-title">{b.title}</span>
+                <span className="fx-small-dim">{b.author}</span>
               </Link>
             </li>
           ))}
         </ul>
-        {pick?.source === "botm" && isOpen("book-of-the-month") ? (
-          <p className="fx-small-dim">
-            Book of the Month: {pick.book.title}.{" "}
-            <Link to="/book-of-the-month" className="link">
-              Why this book
-            </Link>
+        <div className="fx-home-split" data-align="start">
+          <div className="cap-stack" data-gap="2">
+            <h3 className="cap-title" data-size="4">
+              Add an ebook you own
+            </h3>
+            <p>EPUB and Kindle files without locks open in Foxing. They stay private to you.</p>
+          </div>
+          <div className="cap-stack" data-gap="2">
+            <h3 className="cap-title" data-size="4">
+              Bring your list with you
+            </h3>
+            <p>Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="fx-wrap fx-home-split fx-home-part">
+        <blockquote className="fx-home-passage">
+          <p>
+            Vanity and pride are different things, though the words are often used synonymously.
           </p>
-        ) : null}
-      </section>
-
-      <section className="fx-band" data-tone="surface">
-        <div className="fx-wrap fx-home-split" data-align="start">
-          <div className="cap-stack" data-gap="5">
-            <h2 className="fx-head">Nobody spoils chapter 12.</h2>
-            <p>
-              Your friends write in the margins as they read. Each note stays shut until you reach
-              its chapter, so the group chat is finally safe to open.
-            </p>
-            <p className="cap-muted">Go on, drag yourself to chapter 12 and see what Priya said.</p>
-          </div>
-          <NoteDemo />
+          <p>
+            <mark>A person may be proud without being vain.</mark> Pride relates more to our opinion
+            of ourselves, vanity to what we would have others think of us.
+          </p>
+        </blockquote>
+        <div className="cap-stack" data-gap="5">
+          <h2 className="fx-head">Which line kept you up?</h2>
+          <p className="fx-home-say">
+            Highlight it, look up a word, and keep it in your commonplace book. Bring it to book
+            club when you are ready.
+          </p>
         </div>
       </section>
 
-      <section className="fx-band fx-fox">
-        <div className="fx-wrap fx-home-split">
-          <img
-            src="/home/harvest.webp"
-            srcSet="/home/harvest-400.webp 400w, /home/harvest.webp 600w"
-            sizes="(min-width: 64rem) 600px, 92vw"
-            alt="Bruegel's harvesters resting under a tree"
-            width={600}
-            height={442}
-            loading="lazy"
-            decoding="async"
-          />
-          <div className="cap-stack" data-gap="5" data-align="start">
-            <h2 className="fx-head">Nobody finishes Middlemarch alone.</h2>
-            <p>Start a club with a few friends, or join one that is starting.</p>
-            <Button to="/reads" variant="secondary">
-              See what is starting
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {isOpen("write") ? (
-        <section className="fx-band fx-ink">
-          <div className="fx-wrap fx-home-split">
-            <div className="cap-stack" data-gap="5" data-align="start">
-              <h2 className="fx-head">Just write the foxing chapter.</h2>
-              <p>
-                Writers release a book one chapter at a time, to readers who are waiting for it.
-              </p>
-              <Button to="/write">Open a writer's desk</Button>
-            </div>
-            <img
-              src="/home/flowers.webp"
-              srcSet="/home/flowers-400.webp 400w, /home/flowers.webp 600w"
-              sizes="(min-width: 64rem) 600px, 92vw"
-              alt="Degas: a woman sitting beside a large vase of flowers"
-              width={600}
-              height={488}
-              loading="lazy"
-              decoding="async"
-            />
+      {posts.length > 0 ? (
+        <section className="fx-wrap cap-stack fx-home-part" data-gap="4">
+          <h2 className="fx-head" data-size="block">
+            From the Journal
+          </h2>
+          <div className="fx-home-journal">
+            {posts.map((p) => (
+              <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-block">
+                <strong>{p.title}</strong>
+                {p.excerpt ? <span>{p.excerpt}</span> : null}
+              </Link>
+            ))}
           </div>
         </section>
       ) : null}
-
-      <div className="fx-wrap cap-stack fx-home-after" data-gap="6">
-        {posts.length > 0 ? (
-          <section className="cap-stack" data-gap="4">
-            <h2 className="fx-head" data-size="block">
-              From the Journal
-            </h2>
-            <div className="fx-rows">
-              {posts.map((p) => (
-                <Link key={p.slug} to={`/journal/${p.slug}`} className="fx-row">
-                  <span className="fx-row-main">
-                    <strong>{p.title}</strong>
-                    {p.excerpt ? <small>{p.excerpt}</small> : null}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ) : null}
-        <p className="fx-small-dim">
-          Paintings on this page are public domain, from The Metropolitan Museum of Art.
-        </p>
-      </div>
     </PageShell>
   );
 }

@@ -7,7 +7,8 @@ import { requireProfile } from "./profile.server";
 /** What every /admin loader starts from, once the gate has let them in. */
 export async function requireAdmin(context: Readonly<RouterContextProvider>, request: Request) {
   const base = await requireProfile(context, request);
-  if (!base.profile.isAdmin) throw redirect("/today");
+  // A suspended admin is no admin: the API refuses their writes, and the pages are closed to them too.
+  if (!base.profile.isAdmin || base.profile.isSuspended) throw redirect("/today");
   // Access must have signed this request for the admin's own email, so an Access session never stands in for another account.
   if (!(await accessAdmin(request, base.env, { admins: [base.user.email] }))) {
     throw new Response("Sign in through Cloudflare Access.", { status: 403 });

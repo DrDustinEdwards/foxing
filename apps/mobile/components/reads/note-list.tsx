@@ -69,7 +69,8 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
       visibility: "read",
       readId: place.readId,
     });
-    if (saved) setAnswer(null);
+    // What was typed while this one was on its way stays.
+    if (saved) setAnswer((now) => (now === answer ? null : now));
   };
 
   return (

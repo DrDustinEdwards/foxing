@@ -9,9 +9,10 @@ import { staticPageHeaders } from "~/lib/loader.server";
 import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
+import { VIA_COOKIE } from "~/lib/signup-source";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-26";
+const UPDATED = "2026-12-31";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -79,6 +80,15 @@ const policy = privacyPolicy({
       ],
     },
     {
+      id: "connected",
+      title: "Apps you connect",
+      blocks: [
+        "You can connect an AI app, such as Claude, ChatGPT, or Grok, to your account. It can then see your shelves, your place in each book, your ratings and reviews, your notes, your goals, and your reading record. It can also add to them, move a book to another shelf, and move your place, unless you allow it only to look when you connect it. Notes and ratings it adds are private to you, and your shelves follow your own privacy settings, as when you change them yourself. It cannot delete anything, or see your email address, messages, payments, or the text of a book you uploaded.",
+        "An app you connect by signing in to Foxing can also see the names of your clubs and reads, the book and the chapter that is due, and when the next meeting is. It never sees the other members or what they write. An app you connect with a key you copy cannot see your clubs.",
+        "What the app does with what it sees is up to the company that runs it, under its own privacy policy. Foxing sends it nothing until you connect it. Turn it off in Settings at any time and it stops at once. A connection nobody has used for 180 days ends by itself.",
+      ],
+    },
+    {
       id: "phone",
       title: "The phone app",
       blocks: [
@@ -87,7 +97,7 @@ const policy = privacyPolicy({
     },
     {
       id: "chrome",
-      title: "The Chrome extension",
+      title: "The browser extension",
       blocks: [
         "Your ebooks, highlights, and notes stay on your computer. The extension never tracks the sites you visit or sees your password. We only receive what you save (book details, quotes with the page title, and Kindle highlights with your notes) and any word you look up. Book tags on Amazon, Goodreads, and Bookshop are optional and checked on your computer.",
       ],
@@ -101,21 +111,35 @@ const policy = privacyPolicy({
       lasts: "30 days for the session and up to 400 days for the device",
     },
     {
+      name: VIA_COOKIE,
+      kind: "cookie",
+      does: "which listing brought you here, saved with your account if you sign up; set only when a link from one of our listings says so",
+      lasts: "30 days",
+    },
+    {
       name: THEME_PREF_KEY,
       kind: "local storage",
       does: "your light or dark choice",
       lasts: "until you clear your browser's data",
     },
     ...[
-      ["foxing:recent-searches", "your last few searches"],
+      [
+        "foxing:recent-searches",
+        "your last few searches",
+        "until you sign out or clear your browser's data",
+      ],
       ["foxing.reader.settings", "your text size, colors, and page layout in the reader"],
       ["foxing.reader.layers", "which notes you choose to see in the reader"],
+      [
+        "foxing.reader.place. and the book's id",
+        "your place in a book you read without an account",
+      ],
       ["foxing:welcome: and the read's id", "that you closed a read's welcome card"],
-    ].map(([name, does]) => ({
+    ].map(([name, does, lasts = "until you clear your browser's data"]) => ({
       name,
       kind: "local storage" as const,
       does,
-      lasts: "until you clear your browser's data",
+      lasts,
     })),
   ],
   recipients: [

@@ -157,6 +157,16 @@ describe("child safety reports", () => {
     expect(await (await picture("admin")).text()).toBe("picture");
     expect((await picture("admin", "nothing")).status).toBe(404);
     expect((await adminAnswers(id, { status: "sent" })).status).toBe(422);
+    const seen = new Date(1_800_000_000_000);
+    await db().insert(schema.session).values({
+      id: "s-bob",
+      token: "t-bob",
+      userId: "bob",
+      ipAddress: "198.51.100.7",
+      expiresAt: seen,
+      createdAt: seen,
+      updatedAt: seen,
+    });
     expect((await adminAnswers(id, { status: "sent", reference: " 12345 " })).status).toBe(200);
     expect((await adminAnswers(id, { status: "sent", reference: "12345" })).status).toBe(404);
     expect((await post("p1")).isRemoved).toBe(true);
@@ -180,6 +190,7 @@ describe("child safety reports", () => {
       },
     });
     expect(copy.record.reported?.email).toContain("bob");
+    expect(copy.record.reported).toMatchObject({ ip: "198.51.100.7", ipAt: seen.getTime() });
     const yearOn = new Date(copy.sentAt as Date);
     yearOn.setUTCFullYear(yearOn.getUTCFullYear() + 1);
     expect(copy.keepUntil).toEqual(yearOn);

@@ -1,4 +1,5 @@
-// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then Foxing's Hono app
+// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then the connector
+// (mcp-step.ts) and Foxing's Hono app
 // (/api/auth, /api/v1, reader assets, pictures); anything it has no route for passes to the page (React Router).
 // aislop-ignore-next-line ai-slop/hallucinated-import -- a Workers built-in, not an npm package
 import { exports as workerExports, WorkerEntrypoint } from "cloudflare:workers";
@@ -23,6 +24,7 @@ import {
 } from "@dustinedwards/site-runtime/worker";
 import {
   billing,
+  connectionsDomain,
   createDb,
   adminRepo,
   endPaidTime,
@@ -61,6 +63,8 @@ import {
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
 import { NO_PREFETCH } from "../app/lib/prefetch";
+import { VIA_COOKIE } from "../app/lib/signup-source";
+import { listingVia } from "../app/lib/signup-source.server";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
 import { problemResponse } from "@dustinedwards/site-runtime/http-errors";
 import {
@@ -71,6 +75,7 @@ import {
 } from "./companion-jobs";
 import { runPushSweep, runSteps } from "./sweeps";
 import { hono, under } from "./hono-step";
+import { mcp } from "./mcp-step";
 import { withSecurityHeaders } from "./security-headers";
 
 // Public surfaces: an anonymous GET goes to the Renderer, whose shared responses the Workers cache stores. Writers' cards follow
@@ -108,6 +113,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
       activity: () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
       "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
       "old records": () => keptRecordsRepo.sweepRecords(createDb(env.DB)),
+      connections: () => connectionsDomain.sweepConnections(createDb(env.DB)),
       "journal versions": () => adminRepo.pruneJournalVersions(createDb(env.DB)),
     }),
   "sweep-withdrawn-releases": (env) =>
@@ -274,8 +280,9 @@ const site = defineSite<Env>({
   }),
   speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),
-  steps: [carrelKeyOffPrefix, carrelStep, hono],
+  steps: [carrelKeyOffPrefix, carrelStep, mcp, hono],
   cacheable: (_request, url) => isPublicPath(url.pathname),
+  publicCookies: [VIA_COOKIE],
   preloads: [...FONT_PRELOADS],
   // A Journal post Carrel deleted or trashed answers 410 (gone_paths); an API's 404 stays one.
   onNotFound: (response, request, env) => {
@@ -296,7 +303,9 @@ const site = defineSite<Env>({
         );
       return pathname === ADMIN_LIST_PATH
         ? adminList(request, env)
-        : withAdminIdleSignOut(request, env, () => copies(request, env, ctx));
+        : withAdminIdleSignOut(request, env, async () =>
+            listingVia.remember(request, await copies(request, env, ctx)),
+          );
     };
   },
   cron: (env) => cronLists(env),

@@ -100,6 +100,22 @@ describe("profiles API (web -> api -> core -> D1)", () => {
       progress: "public",
       defaultAnnotation: "friends",
     });
+
+    // One switch changed elsewhere is not put back by a change to another.
+    await callApi(api, "/me/visibility", {
+      method: "PATCH",
+      user: "u_vis",
+      body: { progress: "private" },
+    });
+    const [merged] = await db()
+      .select({ visibility: schema.profiles.visibility })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.id, "u_vis"));
+    expect(merged.visibility).toEqual({
+      profile: "private",
+      progress: "private",
+      defaultAnnotation: "friends",
+    });
   });
 
   it("rejects an invalid visibility value", async () => {

@@ -1,7 +1,7 @@
 // Better Auth tables. Property names MUST match Better Auth's field names: the Drizzle adapter maps by property, not SQL column. Better Auth
 // supplies ids and timestamps; the app never writes these tables directly.
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { cascadeFk } from "./_helpers";
+import { bool, cascadeFk, createdAt, idPk, ts } from "./_helpers";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -9,6 +9,8 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
+  /** Which listing sent the sign-up (the web app's signup-source.ts), or null. */
+  signupSource: text("signup_source"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
@@ -95,6 +97,22 @@ export const passkey = sqliteTable(
     index("passkey_user_id_idx").on(t.userId),
     index("passkey_credential_id_idx").on(t.credentialID),
   ],
+);
+
+// An assistant outside Foxing a reader connected (domain/connections.ts). Its key is kept as a hash.
+export const connections = sqliteTable(
+  "connections",
+  {
+    id: idPk(),
+    userId: cascadeFk("user_id", () => user.id),
+    app: text("app").notNull(), // enums.ts connectionApp, or "mcp" for an app that signed in at foxing.app/mcp
+    name: text("name"), // what that app calls itself
+    canWrite: bool("can_write").notNull().default(true),
+    keyHash: text("key_hash").notNull().unique(),
+    lastUsedAt: ts("last_used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("connections_user_idx").on(t.userId)],
 );
 
 // The sign-in event log (site-runtime ./sign-in `eventsDb`), site-runtime's own Drizzle mirror of

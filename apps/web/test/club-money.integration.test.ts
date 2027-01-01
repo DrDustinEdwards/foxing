@@ -5,6 +5,7 @@ import {
   clubMoneyDomain,
   endPaidTime,
   eraseAccountData,
+  ordersRepo,
   paymentsRepo,
   schema,
   seatBilling,
@@ -761,6 +762,13 @@ describe("what goes with a seat, and who may call a meeting off", () => {
     ).toBe(200);
     expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBe(200);
     expect((await seatOf("c1", "ann"))?.seesMoney).toBe(false);
+    // A seat that ends (its order refunded or lapsed) drops it the same way.
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "active", seesMoney: true })
+      .where(eq(schema.clubMembers.userId, "ann"));
+    await db().batch([ordersRepo.setSeatStmt(db(), "c1", "ann", "ended", ["active"])]);
+    expect(await seatOf("c1", "ann")).toMatchObject({ status: "ended", seesMoney: false });
   });
 
   it("leaves a meeting that has begun to the leaders", async () => {

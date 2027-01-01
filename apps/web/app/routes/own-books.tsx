@@ -1,7 +1,5 @@
 import { Link } from "capsomer/react/link";
-import { PageShell } from "~/components/page-shell";
-import { GuideFooter, GuideNav, Prose, Section } from "~/components/guide-page";
-import { Container, PageHeader } from "~/components/ui";
+import { GuidePage, Prose, Section } from "~/components/guide-page";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/own-books";
@@ -45,9 +43,9 @@ const SHOPS = [
 
 export default function OwnBooks() {
   return (
-    <PageShell>
-      <Container className="measure-prose cap-stack" data-gap="8">
-        <PageHeader title="Where can I get books?" />
+    <GuidePage
+      title="Where can I get books?"
+      intro={
         <Prose>
           The classics in{" "}
           <Link to="/books" className="link">
@@ -56,75 +54,80 @@ export default function OwnBooks() {
           are free and open in one tap. You can also add your own ebooks, as long as they have no
           copy lock (DRM). A locked book opens only in the app of the shop or library it came from.
         </Prose>
-        <GuideNav anchors={NAV_ANCHORS} />
+      }
+      anchors={NAV_ANCHORS}
+    >
+      <Section id="shops" heading="Shops with unlocked books">
+        <ul className="cap-stack" data-gap="3">
+          {SHOPS.map((shop) => (
+            <li key={shop.name} className="fx-guide-text-2">
+              <a href={shop.href} className="link">
+                {shop.name}
+              </a>{" "}
+              {shop.text}
+            </li>
+          ))}
+        </ul>
+        <Prose>Choose EPUB when a shop offers more than one kind of file.</Prose>
+      </Section>
 
-        <Section id="shops" heading="Shops with unlocked books">
-          <ul className="cap-stack" data-gap="3">
-            {SHOPS.map((shop) => (
-              <li key={shop.name} className="fx-guide-text-2">
-                <a href={shop.href} className="link">
-                  {shop.name}
-                </a>{" "}
-                {shop.text}
-              </li>
-            ))}
-          </ul>
-          <Prose>Choose EPUB when a shop offers more than one kind of file.</Prose>
-        </Section>
+      <Section id="amazon" heading="Books you bought on Amazon">
+        <Prose>
+          Some Kindle books can be downloaded, when the author or publisher allows it. Most from the
+          largest publishers cannot, and neither can Kindle Unlimited loans.
+        </Prose>
+        <Steps
+          steps={[
+            "On Amazon's website, open Manage Your Content and Devices.",
+            "Find the book and look for a choice to download it as an EPUB. If there is none, the book is locked.",
+            "Download the EPUB, then add it to Foxing.",
+          ]}
+        />
+      </Section>
 
-        <Section id="amazon" heading="Books you bought on Amazon">
-          <Prose>
-            Some Kindle books can be downloaded, when the author or publisher allows it. Most from
-            the largest publishers cannot, and neither can Kindle Unlimited loans.
-          </Prose>
-          <Steps
-            steps={[
-              "On Amazon's website, open Manage Your Content and Devices.",
-              "Find the book and look for a choice to download it as an EPUB. If there is none, the book is locked.",
-              "Download the EPUB, then add it to Foxing.",
-            ]}
-          />
-        </Section>
+      <Section id="kobo" heading="Books you bought on Kobo">
+        <Steps
+          steps={[
+            "On kobo.com, open My Account, then My Books.",
+            "Open the Actions menu beside the book, and choose Download.",
+            "If you get an EPUB, add it to Foxing. A file ending in .acsm means the book is locked.",
+          ]}
+        />
+      </Section>
 
-        <Section id="kobo" heading="Books you bought on Kobo">
-          <Steps
-            steps={[
-              "On kobo.com, open My Account, then My Books.",
-              "Open the Actions menu beside the book, and choose Download.",
-              "If you get an EPUB, add it to Foxing. A file ending in .acsm means the book is locked.",
-            ]}
-          />
-        </Section>
+      <Section id="library" heading="Books from your library">
+        <Prose>
+          Most library ebooks are locked, so keep reading those in Libby. If your library's
+          OverDrive site lists a book as Open EPUB, you can download it and add it here. Remove it
+          when your loan ends.
+        </Prose>
+      </Section>
 
-        <Section id="library" heading="Books from your library">
-          <Prose>
-            Most library ebooks are locked, so keep reading those in Libby. If your library's
-            OverDrive site lists a book as Open EPUB, you can download it and add it here. Remove it
-            when your loan ends.
-          </Prose>
-        </Section>
-
-        <Section id="add" heading="Add the book to Foxing">
-          <Steps
-            steps={[
-              "Open your library on Foxing.",
-              "Choose Add your own book, and pick the file, or several at once. On a computer, you can drop them on the page.",
-              "Start reading. The book is private to you.",
-            ]}
-          />
-          <Prose>
-            Foxing takes EPUB and Kindle files (MOBI or AZW3) up to 40 MB. It does not take PDFs.
-          </Prose>
-          <p>
-            <Link to="/library" className="link">
-              Go to your library
-            </Link>
-          </p>
-        </Section>
-
-        <GuideFooter />
-      </Container>
-    </PageShell>
+      <Section id="add" heading="Add the book to Foxing">
+        <Steps
+          steps={[
+            "Open your library on Foxing.",
+            "Choose Add your own book, and pick the file, or several at once. On a computer, you can drop them on the page.",
+            "Start reading. The book is private to you.",
+          ]}
+        />
+        <Prose>
+          Foxing takes EPUB and Kindle files (MOBI or AZW3) up to 40 MB. It does not take PDFs.
+        </Prose>
+        <p>
+          <Link to="/library" className="link">
+            Go to your library
+          </Link>
+        </p>
+        <Prose>
+          To read a file without an account, use{" "}
+          <Link to="/extension" className="link">
+            Foxing for Chrome
+          </Link>
+          .
+        </Prose>
+      </Section>
+    </GuidePage>
   );
 }
 

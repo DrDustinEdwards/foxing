@@ -4,18 +4,30 @@ import { useUpdateBookClub } from "@foxing/client/book-clubs";
 import { CLUB_LINKS } from "@foxing/client/club-form";
 import type { BuyLink, BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
 import { Fragment, useState } from "react";
+import { buyPing, commissionNote } from "~/lib/buy-ping";
 import { SubmitRow } from "../settings/settings-card";
 
 /** The shops and a library search that have a book, in a line. */
-export const BuyLinks = ({ links }: { links: BuyLink[] }) =>
-  links.map((b, i) => (
-    <Fragment key={b.url}>
-      {i > 0 ? " · " : ""}
-      <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
-        {b.label}
-      </a>
-    </Fragment>
-  ));
+export function BuyLinks({ links }: { links: BuyLink[] }) {
+  const note = commissionNote(links);
+  return (
+    <>
+      {links.map((b, i) => (
+        <Fragment key={b.url}>
+          {i > 0 ? " · " : ""}
+          <a
+            href={b.url}
+            ping={buyPing(b.retailer)}
+            rel={b.sponsored ? "sponsored noopener" : "noopener"}
+          >
+            {b.label}
+          </a>
+        </Fragment>
+      ))}
+      {note ? `. ${note}` : null}
+    </>
+  );
+}
 
 /** One line a book: the club's shop first, then the shops and a library search. */
 export function GetTheBook({ page }: { page: BookClubPage }) {

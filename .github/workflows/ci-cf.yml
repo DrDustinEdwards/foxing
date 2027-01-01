@@ -44,15 +44,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # wrangler.jsonc is gitignored; typegen + vitest-pool need a config present.
-      # Placeholder IDs are fine for local D1 (miniflare) and typegen.
-      - name: Stage wrangler config
-        run: cp apps/web/wrangler.jsonc.example apps/web/wrangler.jsonc
       # Every workspace and scripts/. The web app's part writes the Worker types the packages and the lint read.
       - name: Type check
         run: npm run type-check
@@ -87,15 +83,16 @@ jobs:
   # refused with the command to run it by hand), so a build that fails leaves the live database alone, deploys with DEPLOY_SHA set to this commit, waits for /health to
   # report it, checks the home page answers, and rolls the deploy back if it does not. A rollback never
   # undoes a migration; the bookmark in the run's summary does. Dormant until CF_DEPLOY is 'true'.
-  # The staged wrangler.jsonc carries the real IDs and BETTER_AUTH_URL, which the build bakes in.
+  # The build reads the D1 and KV ids from the environment (apps/web/cloudflare.config.ts) and this commit for DEPLOY_SHA.
   deploy:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_DEPLOY == 'true'
     concurrency:
       group: deploy
       cancel-in-progress: false
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@d4e5cd35a5978e7a86d5d26d77a8c4111a4b08d1 # v1.1.0
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@35b18b7800c99147a75f1fe35deb9c3339426415 # v1.1.2
     with:
+      cf: true
       worker-name: foxing
       # Minted once by the deploy and never shown (devkit "generated-secrets"): site-runtime withAdminIdle's key, and the key that
       # signs the unsubscribe links in notification emails.
@@ -107,22 +104,19 @@ jobs:
         --page / --page /books --page /books/sailing-alone-around-the-world-slocum
         --page /read/sailing-alone-around-the-world-slocum --page "/api/v1/books?limit=1"
       working-directory: apps/web
-      keep-assets: build/client
+      keep-assets: .cloudflare/output/v1/workers/default/assets
       pre-deploy: >-
-        sed -e "s|<D1_DATABASE_ID>|${{ vars.D1_DATABASE_ID }}|"
-        -e "s|<KV_NAMESPACE_ID>|${{ vars.KV_NAMESPACE_ID }}|"
-        -e "s|https://<your-worker>.workers.dev|${{ vars.BETTER_AUTH_URL }}|"
-        wrangler.jsonc.example > wrangler.jsonc &&
+        bash ../../scripts/refuse-older-deploy.sh https://foxing.app/health &&
+        test -n '${{ vars.D1_DATABASE_ID }}' && test -n '${{ vars.KV_NAMESPACE_ID }}' &&
+        FOXING_D1_DATABASE_ID='${{ vars.D1_DATABASE_ID }}' FOXING_KV_NAMESPACE_ID='${{ vars.KV_NAMESPACE_ID }}'
         npm run build &&
-        npx devkit-migrations ../../packages/core/migrations --apply foxing
-      sha-var: DEPLOY_SHA
+        npx devkit-migrations ../../packages/core/migrations --apply foxing --cf
       d1-database: foxing
-      # Gradual rollout (D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
-      # takes all traffic; a refused one is rolled back to the version it shared traffic with. A deploy that adds a
-      # Durable Object migration (wrangler.jsonc) sets gradual-percent to 0 for that deploy.
-      gradual-percent: 10
-      # No preview per pull request (D6): Cloudflare makes no preview URL for a Worker that has a Durable Object, and
-      # foxing has one (ClubRoom, RateLimiter). Stated, so it is not mistaken for forgotten.
+      # No gradual rollout (devkit D4): Cloudflare does not offer it for a Worker that declares Durable Objects in
+      # `exports` (cloudflare.config.ts), so the new version takes all traffic at once, the live gate judges it, and a
+      # refused one is rolled back to the version it replaced.
+      gradual-percent: 0
+      # No preview per pull request (D6): Cloudflare makes no preview URL for a Worker that has a Durable Object.
       preview: false
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -148,7 +142,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -193,8 +187,9 @@ jobs:
     # One e2e run at a time. Two pushes to main in a row deploy one after the other (the deploy
     # group above) but their e2e jobs used to overlap, and both drive the same live site with the
     # same persistent test accounts (the social specs share accounts A, B and C), so each run
-    # could fail on the other's posts. A run waiting its turn is replaced by a newer one, so main's
-    # newest commit is always the one tested.
+    # could fail on the other's posts. A run waiting its turn is replaced by a newer one. An older
+    # commit is never deployed over a newer one (scripts/refuse-older-deploy.sh), so the one tested
+    # is the newest deployed.
     concurrency:
       group: e2e
       cancel-in-progress: false
@@ -204,7 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -227,8 +222,8 @@ jobs:
         run: >-
           npm exec -w web -- playwright test
           --project=public --project=authed --project=authed-plus --project=authed-social
-      # Blank what a test account typed or shows (a text box's value, any email address) in the error contexts, in
-      # place: the artifact below is downloadable from a public repo, so it gets the redacted files, not the raw ones.
+      # Blank what a test account typed or shows (a field's value, an invite's code, any email address) in the error
+      # contexts, in place: the artifact below is downloadable from a public repo, so it gets the redacted files, not the raw ones.
       # Then print them into the log, which a session can read when the artifact's storage host is out of its reach.
       - name: Redact and print e2e error context
         id: redact
@@ -236,7 +231,7 @@ jobs:
         working-directory: apps/web
         run: |
           find test-results -name error-context.md -print0 |
-            xargs -0 -r sed -i -E -e 's/^(\s*- textbox [^:]*): .*/\1: [redacted]/' -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g'
+            xargs -0 -r sed -i -E -e 's/^(\s*- (textbox|searchbox|combobox|spinbutton)( "[^"]*")?[^:]*): .*/\1: [redacted]/' -e 's#(/join/|[?&](code|token)=)[A-Za-z0-9_-]+#\1[redacted]#g' -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g'
           find test-results -name error-context.md -print0 |
             xargs -0 -r -I{} sh -c 'echo "{}"; cat "{}"' || true
       # Keep each failing test's error context (the page's accessibility snapshot at the
@@ -251,7 +246,7 @@ jobs:
           retention-days: 7
 
   # What the live specs make and no page can remove: a closed test club's finished reads and the free account's unpaid Plus
-  # checkout. A job of its own, so the Cloudflare key never sits beside the browser.
+  # checkout, once it is older than the 30 minutes Stripe's page stays open, so a run beside this one keeps its own. A job of its own, so the Cloudflare key never sits beside the browser.
   e2e-sweep:
     needs: [deploy, e2e]
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
@@ -261,7 +256,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -278,4 +273,5 @@ jobs:
             DELETE FROM clubs WHERE club_id IN (SELECT id FROM clubs WHERE name LIKE 'Browser test club %' AND deleted_at IS NOT NULL
               AND creator_id = (SELECT id FROM user WHERE email = '$E2E_EMAIL'));
             DELETE FROM orders WHERE kind = 'plus' AND status = 'pending' AND user_id = (SELECT id FROM user WHERE email = '$E2E_EMAIL')
+              AND created_at < (unixepoch() - 1800) * 1000
               AND NOT EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = orders.id);"

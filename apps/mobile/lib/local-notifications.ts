@@ -92,10 +92,20 @@ export async function readReminders(): Promise<ReminderPrefs> {
   return { ...DEFAULT_REMINDERS, ...(raw ? (JSON.parse(raw) as Partial<ReminderPrefs>) : {}) };
 }
 
+// One change to the reminders at a time: two that crossed could leave the phone with the earlier choice.
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(change: () => Promise<T>): Promise<T> {
+  const done = turn.then(change, change);
+  turn = done.catch(() => undefined);
+  return done;
+}
+
 /** Keeps the reader's choice and sets the reminders by it; answers as `setReminders` does. */
-export async function saveReminders(prefs: ReminderPrefs, streak: Streak | undefined) {
-  await AsyncStorage.setItem(readerKey("reminders"), JSON.stringify(prefs));
-  return setReminders(streak);
+export function saveReminders(prefs: ReminderPrefs, streak: Streak | undefined) {
+  return inTurn(async () => {
+    await AsyncStorage.setItem(readerKey("reminders"), JSON.stringify(prefs));
+    return schedule(streak);
+  });
 }
 
 /** Cancels the app's local reminders (sign-out: the next account on this device starts with none). */
@@ -121,7 +131,9 @@ function streakRiskAt(
  * Sets the reader's reminders again, from their choice and their streak: at sign-in, when either changes, and after a day's reading,
  * which moves the streak's to the next evening. False when a reminder is wanted and the phone does not allow notifications.
  */
-export async function setReminders(streak: Streak | undefined): Promise<boolean> {
+export const setReminders = (streak: Streak | undefined) => inTurn(() => schedule(streak));
+
+async function schedule(streak: Streak | undefined): Promise<boolean> {
   const prefs = await readReminders();
   await cancelReminders();
   // No prompt for a reader who has not opted in: the permission is asked only when a reminder is wanted.

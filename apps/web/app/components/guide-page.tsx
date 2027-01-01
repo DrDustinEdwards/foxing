@@ -1,7 +1,34 @@
 import { Link } from "capsomer/react/link";
+import { PageShell } from "~/components/page-shell";
+import { Container, PageHeader } from "~/components/ui";
 import "~/styles/marketing.css";
 
-export function GuideNav({ anchors }: { anchors: { href: string; label: string }[] }) {
+/** The frame of the guide pages: the title, a line or two under it, links to the sections, and the way in at the end. */
+export function GuidePage({
+  title,
+  intro,
+  anchors,
+  children,
+}: {
+  title: string;
+  intro?: React.ReactNode;
+  anchors: { href: string; label: string }[];
+  children: React.ReactNode;
+}) {
+  return (
+    <PageShell>
+      <Container className="measure-prose cap-stack" data-gap="8">
+        <PageHeader title={title} />
+        {intro}
+        <GuideNav anchors={anchors} />
+        {children}
+        <GuideFooter />
+      </Container>
+    </PageShell>
+  );
+}
+
+function GuideNav({ anchors }: { anchors: { href: string; label: string }[] }) {
   return (
     <nav aria-label="Sections" className="fx-ui fx-guide-row">
       {anchors.map((a) => (

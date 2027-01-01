@@ -3,6 +3,7 @@ import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { adminRepo, webUrl } from "@foxing/core";
 import { Hono } from "hono";
 import { z } from "zod";
+import { errors } from "../error";
 import { parseJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -27,8 +28,7 @@ adminNoticeRoutes.post("/admin/users/:id/notify", rateLimit("write"), async (c) 
   const id = c.req.param("id");
   const input = await parseJson(c, noticeInput);
   found((await adminRepo.sendNotice(c.get("db"), { type: "system", ...input }, id)) > 0);
-  await audit(c, "user.notify", { id, title: input.title });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "user.notify", { id, title: input.title })) });
 });
 
 adminNoticeRoutes.post("/admin/notifications/broadcast", rateLimit("write"), async (c) => {
@@ -53,8 +53,8 @@ adminNoticeRoutes.post("/admin/notifications/broadcast", rateLimit("write"), asy
 });
 
 const announcementInput = z.object({
-  title: z.string().min(1).max(200),
-  body: z.string().min(1).max(5000),
+  title: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(5000),
   placement: z.enum(["banner", "home", "journal"]).optional(),
   linkUrl: webUrl(1000).nullable().optional(),
   linkLabel: z.string().max(120).nullable().optional(),
@@ -63,27 +63,37 @@ const announcementInput = z.object({
   endsAt: z.coerce.date().nullable().optional(),
 });
 
+/** An announcement that ends before it starts would never show, and say nothing about why. */
+function inOrder<T extends { startsAt?: Date | null; endsAt?: Date | null }>(input: T): T {
+  if (input.startsAt && input.endsAt && input.endsAt <= input.startsAt)
+    throw errors.validation([{ path: "endsAt", message: "An announcement ends after it starts." }]);
+  return input;
+}
+
 adminNoticeRoutes.post("/admin/announcements", rateLimit("write"), async (c) => {
   const admin = requireAdmin(c);
-  const input = await parseJson(c, announcementInput);
+  const input = inOrder(await parseJson(c, announcementInput));
   const id = await adminRepo.createAnnouncement(c.get("db"), input, admin.id);
-  await audit(c, "announcement.create", { id, title: input.title });
-  return c.json({ id }, 201);
+  return c.json(
+    { id, ...(await audit(c, "announcement.create", { id, title: input.title })) },
+    201,
+  );
 });
 
 adminNoticeRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
   const input = await parseJson(c, somethingIn(announcementInput.partial()));
+  // A date sent alone is weighed against the one already there.
+  if ("startsAt" in input || "endsAt" in input)
+    inOrder({ ...(await adminRepo.announcementDates(c.get("db"), id)), ...input });
   found(await adminRepo.updateAnnouncement(c.get("db"), id, input));
-  await audit(c, "announcement.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "announcement.update", { id })) });
 });
 
 adminNoticeRoutes.delete("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
   found(await adminRepo.deleteAnnouncement(c.get("db"), id));
-  await audit(c, "announcement.delete", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "announcement.delete", { id })) });
 });

@@ -4,13 +4,14 @@ import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { type BillingPlan, type BillingPriceConfig, TERMS_LINE } from "./config";
 import { type ConnectClient, connectCalls } from "./connect";
-import { DomainError, domainErrors } from "../domain/errors";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { domainErrors, paymentsUnavailable } from "../domain/errors";
 import { StripeError, id, stripeCaller } from "./stripe-call";
 import { pickCurrentSubscription } from "./webhook";
 
 /** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
 type CheckoutLine =
-  | { priceId: string }
+  | { priceId: string; amountCents: number }
   | {
       name: string;
       taxCode: string;
@@ -53,10 +54,15 @@ export type BillingSubscriptionLite = {
   currentPeriodEnd: number | null;
   customerId: string;
   cancelAtPeriodEnd: boolean;
+  /** When it ended, in seconds; null while it has not. */
+  endedAt: number | null;
   orderId: string | null;
   /** Which Plus price it bills, or null for a subscription that is not Plus (a monthly seat). */
   plusPlan: BillingPlan | null;
 };
+
+/** An open invoice of a subscription, and what is left to pay of it, tax included. */
+export type DueInvoice = { id: string; subscriptionId: string; amountCents: number };
 
 type BillingPayment = {
   chargeId: string;
@@ -71,6 +77,10 @@ type BillingPayment = {
 };
 
 export interface BillingClient extends ConnectClient {
+  /** True only on the stand-in for a Stripe that is not set up, so a checkout can refuse before it holds anything. */
+  notConfigured?: true;
+  /** A new customer for a reader who has none; asked for again with this key, the same one. */
+  createCustomer(args: { userId: string; email: string; idempotencyKey: string }): Promise<string>;
   createCheckoutSession(args: BillingCheckoutArgs): Promise<{ id: string; url: string }>;
   /** Closes a session nobody should pay any more. One already paid or expired is left as it is. */
   expireCheckoutSession(sessionId: string): Promise<void>;
@@ -81,11 +91,10 @@ export interface BillingClient extends ConnectClient {
   getCurrentSubscription(customerId: string): Promise<BillingSubscriptionLite | null>;
   /** "now" first cancels the subscription's open invoices, so that nothing more can be paid for what has ended. */
   endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
-  /** Makes a newly saved card each subscription's card and pays what each owes; an invoice it is refused for stays open, as `owed`. */
-  payWhatIsDue(
-    customerId: string,
-    subscriptionIds: string[],
-  ): Promise<{ paid: number; owed: number }>;
+  /** The subscriptions' open invoices. */
+  listDue(subscriptionIds: string[]): Promise<DueInvoice[]>;
+  /** Makes a newly saved card the card of each invoice's subscription and pays the invoice; one it is refused for stays open, as `owed`. */
+  payWhatIsDue(customerId: string, due: DueInvoice[]): Promise<{ paid: number; owed: number }>;
   /** Whether the subscription has ever been paid any money: a free first invoice (a store's or an old trial's) is not that. */
   hasPaid(subscriptionId: string): Promise<boolean>;
   /** Accepts a dispute as lost, with no evidence sent. It cannot be undone. One already closed is left as it is. */
@@ -114,9 +123,11 @@ export type StripeBillingConfig = {
 /** Stand-in used when Stripe secrets are absent: every method throws, and the API answers 503. */
 export function notConfiguredBilling(): BillingClient {
   const fail = async (): Promise<never> => {
-    throw new DomainError("unavailable", "Payments are not available right now.", 503);
+    throw paymentsUnavailable();
   };
-  return new Proxy({} as BillingClient, { get: () => fail });
+  return new Proxy({} as BillingClient, {
+    get: (_, key) => (key === "notConfigured" ? true : fail),
+  });
 }
 
 type StripeSubscription = {
@@ -124,6 +135,7 @@ type StripeSubscription = {
   status: string;
   customer: string | { id: string };
   cancel_at_period_end?: boolean;
+  ended_at?: number | null;
   metadata?: Record<string, string>;
   current_period_end?: number;
   items?: { data?: { current_period_end?: number; price?: { id: string } }[] };
@@ -138,6 +150,7 @@ function lite(sub: StripeSubscription, prices: BillingPriceConfig): BillingSubsc
     currentPeriodEnd: typeof end === "number" ? end : null,
     customerId: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
     cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+    endedAt: sub.ended_at ?? null,
     orderId: sub.metadata?.order_id ?? null,
     plusPlan: items.some((i) => i.price?.id === prices.annual)
       ? "annual"
@@ -149,12 +162,19 @@ function lite(sub: StripeSubscription, prices: BillingPriceConfig): BillingSubsc
 
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 
+/** The statuses Stripe gives a subscription, a checkout, an invoice or a dispute that nothing more can come of. */
+const OVER = new Set(
+  "canceled incomplete_expired complete expired paid void won lost prevented warning_closed".split(
+    " ",
+  ),
+);
+
 export function createStripeBilling(config: StripeBillingConfig): BillingClient {
   const call = stripeCaller(config.secretKey);
   const automaticTax = config.tax ? { automatic_tax: { enabled: true } } : {};
   /**
-   * A request Stripe may plainly refuse because the thing is already gone, paid or closed: false then, and the work goes on. A
-   * request Foxing wrote wrongly says nothing about the thing, so it throws (https://docs.stripe.com/error-codes).
+   * A card or a payment Stripe may plainly refuse: false then, and the work goes on. A request Foxing wrote wrongly says nothing
+   * about the card, so it throws (https://docs.stripe.com/error-codes).
    */
   const unlessRefused = async (request: Promise<unknown>): Promise<boolean> => {
     try {
@@ -166,28 +186,59 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       return false;
     }
   };
-  /** A request that can only be refused because Stripe does not know the thing. */
-  const unlessMissing = (request: Promise<unknown>) =>
+  /** Null when Stripe does not know the thing; any other refusal throws. */
+  const unlessMissing = <T>(request: Promise<T>): Promise<T | null> =>
     request.catch((err) => {
       if (!(err instanceof StripeError && err.stripeCode === "resource_missing")) throw err;
+      return null;
     });
+  const isOver = async (path: string) => {
+    const thing = await unlessMissing(call<{ status: string }>("GET", path));
+    return !thing || OVER.has(thing.status);
+  };
+  /**
+   * A request that ends the thing at `path`. Stripe's docs name no error code for one already ended
+   * (https://docs.stripe.com/error-codes), so a refusal is settled by reading it: one that is over, or that Stripe does not know,
+   * needs nothing more, and for one that is not the refusal throws.
+   */
+  const unlessOver = async (path: string, request: Promise<unknown>): Promise<void> => {
+    try {
+      await unlessMissing(request);
+    } catch (err) {
+      if (!(err instanceof StripeError && err.refused) || !(await isOver(path))) throw err;
+    }
+  };
   /** A subscription's invoices in one state (https://docs.stripe.com/api/invoices/list); none when Stripe no longer knows it. */
   const invoices = async (subscriptionId: string, status: "open" | "paid") => {
-    let found: { id: string; amount_paid: number }[] = [];
-    await unlessMissing(
-      call<{ data: typeof found }>("GET", "invoices", {
-        subscription: subscriptionId,
-        status,
-        limit: 100,
-      }).then((list) => (found = list.data ?? [])),
+    const list = await unlessMissing(
+      call<{ data?: { id: string; amount_paid: number; amount_remaining: number }[] }>(
+        "GET",
+        "invoices",
+        {
+          subscription: subscriptionId,
+          status,
+          limit: 100,
+        },
+      ),
     );
-    return found;
+    return list?.data ?? [];
   };
   return {
+    // https://docs.stripe.com/api/customers/create
+    async createCustomer(a) {
+      const customer = await call<{ id: string }>(
+        "POST",
+        "customers",
+        { email: a.email, metadata: { user_id: a.userId } },
+        { idempotencyKey: a.idempotencyKey },
+      );
+      return customer.id;
+    },
+
     async createCheckoutSession(a) {
       const recurring = "priceId" in a.line || a.line.interval !== null;
       const metadata = { order_id: a.orderId };
-      const session = await call<{ id: string; url?: string }>(
+      const session = await call<{ id: string; url?: string; amount_subtotal?: number }>(
         "POST",
         "checkout/sessions",
         {
@@ -232,11 +283,22 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         { idempotencyKey: a.idempotencyKey },
       );
       if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+      // Plus's price is kept at Stripe and shown by Foxing: the two must say the same. Stripe's page shows the buyer its own.
+      if (
+        "priceId" in a.line &&
+        (session.amount_subtotal ?? a.line.amountCents) !== a.line.amountCents
+      )
+        logEvent(
+          "billing_price_mismatch",
+          { ...a.line, stripeCents: session.amount_subtotal },
+          { level: "error" },
+        );
       return { id: session.id, url: session.url };
     },
 
     async expireCheckoutSession(sessionId) {
-      await unlessRefused(call("POST", `checkout/sessions/${id(sessionId)}/expire`));
+      const path = `checkout/sessions/${id(sessionId)}`;
+      await unlessOver(path, call("POST", `${path}/expire`));
     },
 
     async createPortalSession(a) {
@@ -307,42 +369,54 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
     // Already ended at Stripe: there is nothing left to stop.
     async endSubscription(subscriptionId, when) {
-      if (when === "period_end") {
-        await unlessRefused(
-          call("POST", `subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: true }),
-        );
-        return;
-      }
-      await unlessRefused(call("DELETE", `subscriptions/${id(subscriptionId)}`));
+      const path = `subscriptions/${id(subscriptionId)}`;
+      if (when === "period_end")
+        return unlessOver(path, call("POST", path, { cancel_at_period_end: true }));
+      await unlessOver(path, call("DELETE", path));
       // Canceling stops Stripe collecting an open invoice, but its link could still be paid
       // (https://docs.stripe.com/billing/subscriptions/cancel), so it is voided (https://docs.stripe.com/api/invoices/void); one
       // already paid or void is left as it is. Canceled first: a subscription must never be left alive with nothing owed.
-      for (const invoice of await invoices(subscriptionId, "open"))
-        await unlessRefused(call("POST", `invoices/${id(invoice.id)}/void`));
+      for (const invoice of await invoices(subscriptionId, "open")) {
+        const owed = `invoices/${id(invoice.id)}`;
+        await unlessOver(owed, call("POST", `${owed}/void`));
+      }
+    },
+
+    async listDue(subscriptionIds) {
+      const due: DueInvoice[] = [];
+      for (const subscriptionId of subscriptionIds)
+        for (const invoice of await invoices(subscriptionId, "open"))
+          due.push({ id: invoice.id, subscriptionId, amountCents: invoice.amount_remaining });
+      return due;
     },
 
     // The portal saves a new card on the customer; a subscription Checkout made keeps its own card, so it is set there too
     // (https://docs.stripe.com/api/subscriptions/update), and each open invoice is paid with it (https://docs.stripe.com/api/invoices/pay).
-    async payWhatIsDue(customerId, subscriptionIds) {
+    async payWhatIsDue(customerId, due) {
       const customer = await call<{
         invoice_settings?: { default_payment_method?: string | null };
       }>("GET", `customers/${id(customerId)}`);
       const card = customer.invoice_settings?.default_payment_method;
       let paid = 0;
       let owed = 0;
-      for (const subscriptionId of subscriptionIds) {
+      for (const subscriptionId of new Set(due.map((invoice) => invoice.subscriptionId))) {
         // One that has just ended, or is not theirs, does not keep the others from being paid.
         const theirs =
           !!card &&
           (await unlessRefused(
             call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
           ));
-        for (const invoice of await invoices(subscriptionId, "open")) {
+        for (const invoice of due.filter((i) => i.subscriptionId === subscriptionId)) {
+          const path = `invoices/${id(invoice.id)}`;
           const pay = async () => {
-            await call("POST", `invoices/${id(invoice.id)}`, { metadata: { recovered: "1" } });
-            return call("POST", `invoices/${id(invoice.id)}/pay`, { payment_method: card });
+            await call("POST", path, { metadata: { recovered: "1" } });
+            // A second press or tab gets the first one's answer. The key lasts a minute, because Stripe repeats a declined card's
+            // answer for as long as its key is used (https://docs.stripe.com/api/idempotent_requests).
+            const idempotencyKey = `pay:${invoice.id}:${card}:${Math.floor(Date.now() / 60_000)}`;
+            return call("POST", `${path}/pay`, { payment_method: card }, { idempotencyKey });
           };
-          if (theirs && (await unlessRefused(pay()))) paid += 1;
+          // Not paid here, it may have been paid a moment before by Stripe's own retry, or voided with its subscription.
+          if ((theirs && (await unlessRefused(pay()))) || (await isOver(path))) paid += 1;
           else owed += 1;
         }
       }
@@ -355,7 +429,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
     // https://docs.stripe.com/api/disputes/close
     async closeDispute(disputeId) {
-      await unlessRefused(call("POST", `disputes/${id(disputeId)}/close`));
+      const path = `disputes/${id(disputeId)}`;
+      await unlessOver(path, call("POST", `${path}/close`));
     },
 
     // https://docs.stripe.com/api/customers/delete

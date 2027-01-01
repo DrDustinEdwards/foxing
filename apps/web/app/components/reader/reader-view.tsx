@@ -1,5 +1,5 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
-// catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
+// catalog pages or during SSR). Writes go to /api/v1 from the browser; all but the reading log, which is tried again, show a failure.
 import { WRITERS_OPEN } from "@foxing/client/not-open";
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
@@ -17,7 +17,13 @@ import {
 } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
-import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
+import {
+  enrichSelectionLocator,
+  type Locator,
+  onPage,
+  openingPlace,
+  placeKey,
+} from "~/lib/reader/locator";
 import {
   LAYERS_KEY,
   layerCounts,
@@ -40,12 +46,12 @@ import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import type { NoteDraft } from "./reader-popovers";
 import {
   ContentsList,
-  ReaderTopBar,
   SidePanel,
   SignInPrompt,
   TypographyControls,
   WriteStatus,
 } from "./reader-panels";
+import { ReaderTopBar } from "./reader-top-bar";
 import { useReaderEngine } from "./use-reader-engine";
 
 // What opens over a passage comes with the first one picked or tapped, not with the page.
@@ -143,6 +149,10 @@ export function ReaderView(props: ReaderViewProps) {
   const [chapterEnd, setChapterEnd] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const openNow = useRef(open);
+  const unsavedRef = useRef(false);
+  /** Words not yet saved, which a turned page or a new pick leaves open. */
+  const holdsWords = (o: Open | null) =>
+    o?.kind === "draft" || (o?.kind === "mark" && unsavedRef.current);
   useLayoutEffect(() => {
     openNow.current = open;
   });
@@ -159,6 +169,8 @@ export function ReaderView(props: ReaderViewProps) {
   useCanvas(settings.theme, siteTheme);
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
+  // Signed out, the place is kept here too; the first visit after signing in opens at it and saves it to the account.
+  const [keptPlace, keepPlace] = useRemembered(placeKey(bookId));
   const marks = useReaderLayers(bookId, readId, props.layers);
   const { annotations, others, replies, talk, popular } = marks;
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
@@ -183,7 +195,7 @@ export function ReaderView(props: ReaderViewProps) {
 
   const { engine, failed, retry } = useReaderEngine(
     containerRef,
-    { manifestUrl, drawTitles, files, initialLocator },
+    { manifestUrl, drawTitles, files, initialLocator: openingPlace(keptPlace, initialLocator) },
     marks,
     layers,
     settings,
@@ -197,14 +209,21 @@ export function ReaderView(props: ReaderViewProps) {
         setPlace(at);
         setPageEnd(end);
         setPct(annotationPct(at) ?? 0);
-        // The page moved from under what was open on it. A note being written stays, with its own passage, and so does a mark opened
-        // from the Contents, whose page has yet to land.
-        setOpen((o) => (o?.kind === "draft" || (o?.kind === "mark" && !o.anchor) ? o : null));
-        if (signedIn) onPlace(at);
+        // The page moved from under what was open on it. A note being written or changed stays, and so does a mark opened from the
+        // Contents, whose page has yet to land.
+        setOpen((o) => {
+          if (o?.kind === "draft" || (o?.kind === "mark" && !o.anchor)) return o;
+          // Its mark is off the page now, so it floats at the bottom.
+          return o?.kind === "mark" && unsavedRef.current ? { ...o, anchor: null } : null;
+        });
+        if (signedIn) {
+          onPlace(at);
+          if (keptPlace) keepPlace(null);
+        } else keepPlace(JSON.stringify(at));
       },
       onSelection: ({ text, locator, context }) =>
         setOpen((o) =>
-          o?.kind === "draft"
+          holdsWords(o)
             ? o
             : {
                 kind: "passage",
@@ -214,7 +233,7 @@ export function ReaderView(props: ReaderViewProps) {
               },
         ),
       onDecorationActivated: (id, anchor) =>
-        setOpen((o) => (o?.kind === "draft" ? o : { kind: "mark", id, anchor })),
+        setOpen((o) => (holdsWords(o) ? o : { kind: "mark", id, anchor })),
       onChapterEnd: setChapterEnd,
     },
   );
@@ -265,7 +284,7 @@ export function ReaderView(props: ReaderViewProps) {
     else void persistAnnotation({ id: newId(), type: "bookmark", locator: place });
   };
 
-  const leavePage = () => setOpen((o) => (o?.kind === "draft" ? o : null));
+  const leavePage = () => setOpen((o) => (holdsWords(o) ? o : null));
   const goTo = (locator: Locator | null) => {
     setPanel(null);
     leavePage();
@@ -373,6 +392,8 @@ export function ReaderView(props: ReaderViewProps) {
         {/* Selection toolbar (bottom-center; robust across paginated/scroll) */}
         {open?.kind === "passage" ? (
           <SelectionToolbar
+            // Sharing is asked for each passage, never carried to the next.
+            key={open.id}
             canShare={canShare}
             saving={writes.savingNote}
             onColor={(color, share) => void saveMark(open, { color, text: "", share })}
@@ -406,12 +427,11 @@ export function ReaderView(props: ReaderViewProps) {
             key={editing.id}
             annotation={editing}
             anchor={mark!.anchor}
+            unsavedRef={unsavedRef}
             onColor={(c) => patchAnnotation(editing.id, { color: c })}
             onSaveNote={(body) => patchAnnotation(editing.id, { body: body || null })}
-            onDelete={() => {
-              removeAnnotation(editing.id);
-              close();
-            }}
+            // Gone from the page at once; a refused delete brings it back, still open, with the error.
+            onDelete={() => removeAnnotation(editing.id)}
             onClose={close}
           />
         ) : null}
@@ -428,7 +448,7 @@ export function ReaderView(props: ReaderViewProps) {
             talk={talk}
             onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
             onToggleLike={() => writes.toggleLike(attribution)}
-            onReply={(body) => writes.postReply(attribution, body)}
+            onReply={(id, body) => writes.postReply(attribution, id, body)}
             // Also called once a block of its writer is saved.
             onClose={() => closeIfOpen("mark", attribution.id)}
           />

@@ -1,6 +1,7 @@
 // Opening a checkout: the order is claimed here and its Stripe session opened. What is bought is the caller's (orders.ts for a seat
 // or Plus, club-money.ts for a ticket, a shared cost, a gift or a donation).
 import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import type * as W from "@foxing/types";
 import {
   type BillingClient,
@@ -100,6 +101,30 @@ export function priceFor(buyer: Buyer, webCents: number, card = false): number {
 }
 
 /**
+ * The buyer's Stripe customer, made before their first checkout: two first checkouts, each left to make its own, would leave their
+ * cards and subscriptions on two. The key is the same for two at once, and another once the customer has been unlinked. Null when
+ * Stripe would not make one, and the checkout then makes it.
+ */
+async function customerOf(m: Money, buyer: Buyer): Promise<string | null> {
+  const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
+  if (!profile || profile.stripeCustomerId) return profile?.stripeCustomerId ?? null;
+  try {
+    const made = await m.client.createCustomer({
+      userId: buyer.userId,
+      email: buyer.email,
+      idempotencyKey: `customer:${buyer.userId}:${profile.updatedAt.getTime()}`,
+    });
+    await profilesRepo.linkStripeCustomerStmt(m.db, buyer.userId, made);
+  } catch (err) {
+    // The other checkout is having it made at this moment.
+    if (err instanceof StripeError && err.httpStatus === 409)
+      throw domainErrors.conflict("Another checkout is starting. Try again.");
+    logEvent("billing_customer_failed", { error: String(err) }, { level: "error" });
+  }
+  return (await profilesRepo.getProfileById(m.db, buyer.userId))?.stripeCustomerId ?? null;
+}
+
+/**
  * Opens the order's Stripe checkout. The order id is the idempotency key, so a second click, a second tab or a retried request gets
  * the same session back and never a second one. Only Stripe's plain no frees the claim: after a timeout or a fault at Stripe the
  * session may exist and be paid, so the order stays open for it.
@@ -119,14 +144,14 @@ export async function openCheckout(
     await ordersRepo.setOrder(m.db, order.id, {}, "pending");
     return { orderId: order.id, productId: storeProduct(order.amountCents) };
   }
-  const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
+  const existingCustomerId = await customerOf(m, buyer);
   try {
     const opened = await m.client.createCheckoutSession({
       ...session,
       orderId: order.id,
       customerEmail: buyer.email,
       clientReferenceId: buyer.userId,
-      existingCustomerId: profile?.stripeCustomerId ?? null,
+      existingCustomerId,
       idempotencyKey: `checkout:${order.id}`,
       expiresAt: Math.floor((order.createdAt.getTime() + CHECKOUT_MS) / 1000),
     });

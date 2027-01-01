@@ -54,7 +54,10 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
   const createPasskey = async () => {
     setPending(true);
     setError(null);
-    const res = await authClient.passkey.addPasskey();
+    // A browser that throws (the prompt dismissed, no authenticator) must not leave both buttons disabled.
+    const res = await authClient.passkey
+      .addPasskey()
+      .catch(() => ({ error: { message: "The passkey was not saved." } }));
     if (signInAgainIfStale(res?.error)) return;
     setPending(false);
     if (res?.error) {

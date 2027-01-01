@@ -21,8 +21,8 @@ without `--ignore-scripts`: the git dependencies build themselves on install.
 export SCRATCH=<scratchpad>/foxing && mkdir -p $SCRATCH/out
 npm ci
 cd apps/web
-cp wrangler.jsonc.example wrangler.jsonc    # gitignored, never committed
-printf 'BETTER_AUTH_SECRET=local-dev-secret-0123456789abcdef0123456789\nBETTER_AUTH_URL=http://localhost:5173\nGOOGLE_CLIENT_ID=local\nGOOGLE_CLIENT_SECRET=local\nTURNSTILE_SITE_KEY=2x00000000000000000000AB\nTURNSTILE_SECRET_KEY=2x0000000000000000000000000000000AA\n' > .dev.vars   # gitignored; the Turnstile pair is Cloudflare's test pair that always refuses
+[ -f wrangler.jsonc ] || cp wrangler.jsonc.example wrangler.jsonc    # gitignored, never committed; one already there is kept
+[ -f .dev.vars ] || printf 'BETTER_AUTH_SECRET=local-dev-secret-0123456789abcdef0123456789\nBETTER_AUTH_URL=http://localhost:5173\nGOOGLE_CLIENT_ID=local\nGOOGLE_CLIENT_SECRET=local\nTURNSTILE_SITE_KEY=2x00000000000000000000AB\nTURNSTILE_SECRET_KEY=2x0000000000000000000000000000000AA\n' > .dev.vars   # gitignored; the Turnstile pair is Cloudflare's test pair that always refuses
 npx wrangler types
 npx wrangler d1 migrations apply foxing --local
 npm run seed                                # fake books into the local D1 (scripts/seed.sql)

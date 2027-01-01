@@ -2,6 +2,7 @@
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
 // deleting a reader or a club, closing a release or a writer's page, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -9,6 +10,7 @@ import {
   catalogRepo,
   clubsRepo,
   deleteAccount,
+  recommendationKeys,
   diaryDomain,
   diaryRepo,
   releasesDomain,
@@ -229,12 +231,13 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
     from: "account",
     to: "deleted",
     target: { id, username, displayName },
-    summary: `The account @${username} and all of its data are erased. This cannot be undone.`,
+    summary: `The account @${username} and its data are erased, except the safety reports and held records Foxing must keep. This cannot be undone.`,
     auditAction: "user.delete",
     async apply() {
       const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
       await deleteAccount(c.get("db"), id, {}, readBilling(c), adminEmails(c.env));
       await removeFiles();
+      await Promise.all(recommendationKeys(id).map((key) => c.env.APP_KV?.delete(key)));
       return { id };
     },
   });
@@ -255,8 +258,10 @@ adminRoutes.patch("/admin/books/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const patch = await parseJson(c, somethingIn(bookMetaInput));
   found(await adminRepo.updateBookAdmin(c.get("db"), id, patch));
-  await audit(c, "book.update", { id, fields: Object.keys(patch) });
-  return c.json({ ok: true });
+  return c.json({
+    ok: true,
+    ...(await audit(c, "book.update", { id, fields: Object.keys(patch) })),
+  });
 });
 
 adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) => {
@@ -267,9 +272,12 @@ adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) =>
     z.object({ on: z.boolean(), note: z.string().max(500).nullable().optional() }),
   );
   found(await adminRepo.setBookStaffPick(c.get("db"), id, on, note));
-  await audit(c, on ? "book.feature" : "book.unfeature", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "book.feature" : "book.unfeature", { id })) });
 });
+
+/** A retailer link goes to that retailer and nowhere else. */
+const shopUrl = (host: RegExp, shop: string) =>
+  webUrl(1000).refine((u) => host.test(new URL(u).hostname), `Paste a link to ${shop}.`);
 
 const botmInput = z.object({
   bookId: z.string().nullable().optional(),
@@ -277,8 +285,15 @@ const botmInput = z.object({
   month: z.number().int().min(1).max(12),
   category: z.string().max(200).nullable().optional(),
   curatorNote: z.string().max(5000).nullable().optional(),
-  amazonUrl: webUrl(1000).nullable().optional(),
-  bookshopUrl: webUrl(1000).nullable().optional(),
+  amazonUrl: shopUrl(
+    /(^|\.)(amazon\.(com|ca|co\.uk|de|fr|es|it|nl|se|pl|in|sg|ae|sa|eg|co\.jp|com\.(au|br|mx|tr|be))|amzn\.to|a\.co)$/,
+    "Amazon",
+  )
+    .nullable()
+    .optional(),
+  bookshopUrl: shopUrl(/(^|\.)bookshop\.org$/, "Bookshop.org")
+    .nullable()
+    .optional(),
   isPublished: z.boolean().optional(),
 });
 
@@ -295,8 +310,10 @@ adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
   await realBook(c, input.bookId);
   const id = await adminRepo.createBotm(c.get("db"), input);
   if (!id) throw monthTaken();
-  await audit(c, "botm.create", { id, year: input.year, month: input.month });
-  return c.json({ id }, 201);
+  return c.json(
+    { id, ...(await audit(c, "botm.create", { id, year: input.year, month: input.month })) },
+    201,
+  );
 });
 
 adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
@@ -309,8 +326,7 @@ adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
   const taken = await adminRepo.botmIn(c.get("db"), { ...row, ...input });
   if (taken && taken !== id) throw monthTaken();
   found(await adminRepo.updateBotm(c.get("db"), id, input));
-  await audit(c, "botm.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "botm.update", { id })) });
 });
 
 adminRoutes.post("/admin/botm/:id/publish", rateLimit("write"), async (c) => {
@@ -318,16 +334,14 @@ adminRoutes.post("/admin/botm/:id/publish", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setBotmPublished(c.get("db"), id, on));
-  await audit(c, on ? "botm.publish" : "botm.unpublish", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "botm.publish" : "botm.unpublish", { id })) });
 });
 
 adminRoutes.delete("/admin/botm/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
   found(await adminRepo.deleteBotm(c.get("db"), id));
-  await audit(c, "botm.delete", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "botm.delete", { id })) });
 });
 
 adminRoutes.post("/admin/picks/:id/publish", rateLimit("write"), async (c) => {
@@ -335,8 +349,7 @@ adminRoutes.post("/admin/picks/:id/publish", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setPickPublished(c.get("db"), id, on));
-  await audit(c, on ? "pick.publish" : "pick.unpublish", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "pick.publish" : "pick.unpublish", { id })) });
 });
 
 adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
@@ -353,8 +366,7 @@ adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
     ),
   );
   found(await adminRepo.updatePick(c.get("db"), id, patch));
-  await audit(c, "pick.update", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, "pick.update", { id })) });
 });
 
 adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
@@ -362,8 +374,7 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setClubVerified(c.get("db"), id, on));
-  await audit(c, on ? "club.verify" : "club.unverify", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "club.verify" : "club.unverify", { id })) });
 });
 
 // `sent` is a report the admin has made to NCMEC's CyberTipline, with the number it gave.
@@ -392,8 +403,7 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
-  await audit(c, `report.${status}`, { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, `report.${status}`, { id })) });
 });
 
 // What the nightly clean-up leaves alone while police, a court or an audit needs it (core repositories/kept-records.ts).
@@ -402,8 +412,7 @@ adminRoutes.put("/admin/kept/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { on } = await parseJson(c, onOff);
   found(await (on ? keptRecordsRepo.keep : keptRecordsRepo.letGo)(c.get("db"), id));
-  await audit(c, on ? "record.keep" : "record.let_go", { id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(await audit(c, on ? "record.keep" : "record.let_go", { id })) });
 });
 
 const releaseChange = z.object({ reason: z.string().max(500).optional(), confirm: confirmToken });
@@ -426,7 +435,8 @@ async function closeRelease(
   return previewOrPerform(c, confirm, {
     kind: change.kind,
     from: "open",
-    to: "closed",
+    // The token is for this reason too, so the audit log keeps the reason the preview was asked with.
+    to: reason ? `closed:${await sha256Hex(reason)}` : "closed",
     target: { id, name: title },
     summary: change.summary(title),
     auditAction: change.auditAction,
@@ -470,7 +480,8 @@ adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
     summary: `${name}, its talk, and its seats are erased, and its paid seats are refunded. This cannot be undone.`,
     auditAction: "club.delete",
     async apply() {
-      // Its paid seats are refunded and its monthly seats stopped before its rows go.
+      // Canceled first, so no checkout opens while its paid seats are refunded and its monthly seats stopped, before its rows go.
+      await clubsRepo.updateClub(c.get("db"), id, { cancelledAt: new Date() });
       await readBilling(c).closeReadBilling(id, "canceled");
       return (await clubsRepo.deleteClub(c.get("db"), id)) ? { id } : null;
     },

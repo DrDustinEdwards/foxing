@@ -135,6 +135,13 @@ export const leaderAccounts = sqliteTable("leader_accounts", {
   updatedAt: updatedAt(),
 });
 
+// A subscription being stopped because its owner deleted their Foxing account or its money went back, or a customer Stripe would
+// not delete: the five-minute job tries again until Stripe has let it go. `left_at` is when it was last tried.
+export const leftBilling = sqliteTable("left_billing", {
+  stripeId: text("stripe_id").primaryKey(),
+  leftAt: ts("left_at").notNull(),
+});
+
 // The Stripe account of a leader who deleted their Foxing account, kept until the payout job has paid out all that Stripe holds for them.
 export const leftLeaders = sqliteTable("left_leaders", {
   stripeAccountId: text("stripe_account_id").primaryKey(),

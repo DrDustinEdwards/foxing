@@ -56,3 +56,31 @@ test.describe("reading goals (signed in)", () => {
     await expect(page.getByRole("alert")).toContainText(/could not save/i);
   });
 });
+
+test("a saved note is on the Commonplace page and is removed there", async ({ page, baseURL }) => {
+  const id = crypto.randomUUID();
+  const words = `A note to remove ${id.slice(0, 8)}`;
+  const headers = { origin: baseURL ?? "" };
+  // The connector saves notes this way; no page writes one without a passage.
+  const saved = await page.request.post("/api/v1/annotations", {
+    headers,
+    data: { id, type: "commonplace", bookId: null, sourceTitle: "A paper book", quote: words },
+  });
+  expect(saved.ok(), "the note was not saved").toBe(true);
+  try {
+    await page.goto("/commonplace", { waitUntil: "networkidle" });
+    const row = page.locator("li", { hasText: words });
+    await expect(row).toBeVisible();
+    await removeAndWait(
+      page,
+      row.getByRole("button", { name: /^remove$/i }),
+      new RegExp(`^/api/v1/annotations/${id}$`),
+    );
+    await expect(row).toHaveCount(0);
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(row).toHaveCount(0);
+  } finally {
+    // Whatever failed, the note does not stay on the shared account; removing it twice answers not found.
+    await page.request.delete(`/api/v1/annotations/${id}`, { headers });
+  }
+});

@@ -29,21 +29,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # wrangler.jsonc is gitignored; the Cloudflare Vite plugin needs a config
-      # present to build. Placeholder ids are fine: nothing is deployed.
-      - name: Stage wrangler config
-        run: cp apps/web/wrangler.jsonc.example apps/web/wrangler.jsonc
       - name: Build web
         run: npm run build:web
       - name: Page weight
         run: npm run check:page-weight
       - name: Reading engine weight
         run: |
-          bytes=$(cat apps/web/build/client/assets/engine.client-*.js | gzip -9 | wc -c)
+          bytes=$(cat apps/web/.cloudflare/output/v1/workers/default/assets/assets/engine.client-*.js | gzip -9 | wc -c)
           echo "The reading engine is $bytes bytes (gzip); the limit is 105000."
           [ "$bytes" -gt 20000 ] && [ "$bytes" -le 105000 ]

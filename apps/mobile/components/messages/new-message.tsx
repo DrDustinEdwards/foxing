@@ -29,9 +29,9 @@ export function NewMessage({ to }: { to: string | null }) {
   const bar = asked.data?.bar ?? null;
   const list = people.data?.people ?? [];
   const chosen = list.find((p) => p.id === picked);
-  const matches = list.filter((p) =>
-    personName(p).toLowerCase().includes(find.trim().toLowerCase()),
-  );
+  // Two readers can share a display name, so each is named with their username too.
+  const named = (p: (typeof list)[number]) => `${personName(p)} @${p.username}`;
+  const matches = list.filter((p) => named(p).toLowerCase().includes(find.trim().toLowerCase()));
   // What was written for one reader does not follow the choice to another.
   const pick = (id: string) => {
     setPicked(id);
@@ -43,7 +43,8 @@ export function NewMessage({ to }: { to: string | null }) {
   async function send() {
     const sent = await start.run({ toUserId: picked, body: body.trim() });
     if (!sent) return;
-    setBody("");
+    // What was typed while this one was on its way stays.
+    setBody((now) => (now === body ? "" : now));
     router.push(`/messages/${sent.conversationId}`);
   }
 
@@ -59,7 +60,7 @@ export function NewMessage({ to }: { to: string | null }) {
       ) : chosen ? (
         // Once a reader is picked the list folds to their name, so the box to write in is next.
         <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <Line tone="strong">To {personName(chosen)}</Line>
+          <Line tone="strong">To {named(chosen)}</Line>
           <Button quiet label="Change" onPress={() => pick("")} />
         </View>
       ) : (
@@ -74,7 +75,7 @@ export function NewMessage({ to }: { to: string | null }) {
               label="To"
               value={picked}
               onChange={pick}
-              options={matches.map((p) => ({ value: p.id, label: personName(p) }))}
+              options={matches.map((p) => ({ value: p.id, label: named(p) }))}
             />
           )}
         </>

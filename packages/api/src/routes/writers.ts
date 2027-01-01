@@ -73,6 +73,8 @@ writerRoutes.get("/writers/:username", async (c) => {
 writerRoutes.patch("/follows/:userId", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { shareEmail } = await parseJson(c, shareEmailInput);
+  // Suspended, this route is open only as a way out: to stop sharing.
+  if (shareEmail && c.get("profile")?.isSuspended) throw errors.forbidden("Account suspended.");
   await writersDomain.shareFollowerEmail(
     c.get("db"),
     session.id,

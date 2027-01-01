@@ -80,7 +80,7 @@ export default function Discover() {
   return (
     <Screen>
       <PullScroll refresh={[keys.discover, keys.recommendations, keys.writersIndex]}>
-        <TabHead headline="Find the next one." />
+        <TabHead headline="Books" />
         <View className="px-4" style={{ gap: 10 }}>
           <Pressable
             onPress={() => router.push("/search")}
@@ -216,6 +216,10 @@ export default function Discover() {
         <AddBookSheet
           onClose={() => setAdding(false)}
           onBrowse={() => setAdding(false)}
+          onSearch={(title) => {
+            setAdding(false);
+            router.push({ pathname: "/search", params: { q: title } });
+          }}
           onUploaded={() => {
             setAdding(false);
             router.push("/(tabs)/library?shelf=reading");

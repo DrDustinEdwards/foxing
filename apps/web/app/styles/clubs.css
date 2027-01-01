@@ -37,8 +37,33 @@
   gap: var(--space-4);
   & > .cover-img {
     flex: none;
-    inline-size: 4rem;
+    inline-size: 5.5rem;
+    @media (min-width: 40rem) {
+      inline-size: 7rem;
+    }
   }
+}
+/* The way to begin one, under the clubs there are. */
+.fx-club-start {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 10rem;
+  padding: var(--space-7);
+  & > h2.fx-head {
+    font-size: 2rem;
+  }
+  & > .cap-btn {
+    --cap-btn-h: 3rem;
+    flex: 1 1 100%;
+    padding-inline: var(--space-6);
+    @media (min-width: 40rem) {
+      flex: none;
+    }
+  }
+}
+.fx-club-row .cap-title {
+  font-size: 1.25rem;
 }
 .fx-club-go {
   margin-inline-start: auto;
@@ -88,4 +113,14 @@
   color: var(--text);
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
+}
+
+/* On a phone the two links at the top share the row evenly. */
+@media (max-width: 39.99rem) {
+  .fx-clubs-top {
+    inline-size: 100%;
+    & > * {
+      flex: 1;
+    }
+  }
 }

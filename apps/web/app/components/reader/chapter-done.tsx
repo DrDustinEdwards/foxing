@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import type { ReaderChapterRow } from "./chapter-left";
 import { ChapterBars } from "~/components/chapter-bars";
 import { CoverImage } from "~/components/cover-image";
+import { TailTip } from "~/components/tail";
 import { FormError, noun } from "~/components/ui";
+import { Wordmark } from "~/components/wordmark";
 import { bookHref } from "~/lib/book-href";
 
 export function ChapterDone({
@@ -154,6 +156,7 @@ function FullDialog({
         </button>
         {children}
       </div>
+      <TailTip />
     </dialog>
   );
 }
@@ -181,7 +184,14 @@ function BookDone({
   const hours = Math.round(minutes / 60);
   async function share() {
     const url = `${window.location.origin}${bookHref(slug)}`;
-    if (navigator.share) return navigator.share({ title, url }).catch(() => {});
+    if (navigator.share) {
+      // Closed by the reader is done; a share that failed goes on to the copy.
+      const done = await navigator.share({ title, url }).then(
+        () => true,
+        (err: unknown) => (err as Error | undefined)?.name === "AbortError",
+      );
+      if (done) return;
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -192,7 +202,7 @@ function BookDone({
   return (
     <FullDialog labelledBy="book-done" onClose={onClose}>
       <h2 className="fx-head" data-size="poster" id="book-done">
-        You finished the foxing book.
+        You finished the <Wordmark tone="white" label="Foxing" /> book.
       </h2>
       <div className="fx-book-done-cover">
         <CoverImage src={coverUrl} alt={title} fallbackLabel={title} sizes="260px" />

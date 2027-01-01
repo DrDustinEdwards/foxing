@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { NOT_OPEN } from "../../../packages/client/src/not-open";
 import { expectNoSeriousViolations, expectHeaderClear } from "./helpers";
 
+/** The run after a deploy, against the site itself and its catalog. */
+const LIVE = !(process.env.PLAYWRIGHT_BASE_URL ?? "localhost").includes("localhost");
+
 // The anonymous app shell on Capsomer's site header. The signed-in side is
 // e2e/authed/shell.spec.ts. The header's own behavior (panels, the phone sheet,
 // Escape) is Capsomer's and tested there; these lock what Foxing puts in it.
@@ -25,6 +28,19 @@ test.describe("app shell", () => {
     await expect(slider).toHaveAttribute("aria-valuetext", "12 of 24 chapters read");
     await expect(last).toBeVisible();
     await expect(page.getByText("Every note is open.")).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test("the connector page copies the line that tells an AI app to check Foxing first", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    if (browserName === "chromium") await context.grantPermissions(["clipboard-write"]);
+    await page.goto("/connector", { waitUntil: "networkidle" });
+    const step = page.locator("#tell");
+    await step.getByRole("button", { name: "Copy the line" }).click();
+    await expect(step.getByRole("status")).toHaveText("Copied.");
     await expectNoSeriousViolations(page);
   });
 
@@ -56,15 +72,12 @@ test.describe("app shell", () => {
     await expect.poll(background).not.toBe(rest);
   });
 
-  test("anonymous header shows Sign in and Start reading, not the account button", async ({
-    page,
-  }) => {
-    // Not the home page, whose own lead holds the button.
+  test("anonymous header shows Sign in and Join free, not the account button", async ({ page }) => {
     await page.goto("/books");
-    // Scope to the header; "Sign in" also appears in the footer account column.
+    // Scope to the header, the one place that offers them.
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: /^sign in$/i })).toBeVisible();
-    await expect(header.getByRole("link", { name: /^start reading$/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /^join free$/i })).toBeVisible();
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 
@@ -78,7 +91,9 @@ test.describe("app shell", () => {
         .locator("a[href]")
         .evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))) {
         // Internal paths only; skip anchors, mailto, and external URLs.
-        if (href.startsWith("/") && !href.startsWith("//")) hrefs.add(href);
+        // The panel's one book is the live catalog's, which a test database may not hold: its page is opened on the live run.
+        if (href.startsWith("/") && !href.startsWith("//") && (LIVE || !href.startsWith("/books/")))
+          hrefs.add(href);
       }
     }
 
@@ -86,9 +101,9 @@ test.describe("app shell", () => {
     await header.getByRole("button", { name: /^books$/i }).click();
     const books = header.getByRole("group", { name: /^books$/i });
     await expect(books.getByRole("link", { name: /all books/i })).toBeVisible();
-    await expect(books.getByRole("link", { name: /before 1800/i })).toBeVisible();
+    await expect(books.getByRole("link", { name: /^romance$/i })).toBeVisible();
     await collect(books);
-    await expect(books.getByRole("link", { name: /celebrity picks/i })).toBeVisible();
+    await expect(books.getByRole("link", { name: /book club picks/i })).toBeVisible();
 
     expect(hrefs.size).toBeGreaterThan(0);
     for (const href of hrefs) {

@@ -105,6 +105,8 @@ type ReportedPerson = {
   name: string | null;
   email: string;
   ip: string | null;
+  /** When that address was last seen (the session's updated_at); absent on copies made before it was kept. */
+  ipAt?: number | null;
 };
 export type ReportRecord = {
   targetType: string;
@@ -191,7 +193,6 @@ export const activityEvents = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("activity_user_idx").on(t.userId),
     index("activity_events_user_created_idx").on(t.userId, t.createdAt),
     index("activity_created_idx").on(t.createdAt),
   ],

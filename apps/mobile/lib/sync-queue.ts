@@ -114,18 +114,19 @@ export async function shareAgain(key: string, ops: SyncOp[]): Promise<void> {
  * Sends the queue in batches. The server answers a batch op by op, in order; an answered op leaves the queue, whether it was applied
  * or refused. One pass at a time: the caller sees to that. `answered` counts the ops the server settled, `notDeleted` the
  * deletes it did not make because the thing was changed elsewhere later. A note deleted after it was kept private is not in
- * `keptPrivate`.
+ * `keptPrivate`. `stillTheirs` is asked before each batch: the queue is one reader's, and is not sent once another has signed in.
  */
 export async function flush(
   key: string,
   transport: SyncTransport,
+  stillTheirs: () => boolean = () => true,
 ): Promise<{ answered: number; keptPrivate: { why: string; op: SyncOp }[]; notDeleted: number }> {
   let answered = 0;
   let notDeleted = 0;
   const keptPrivate: { why: string; op: SyncOp }[] = [];
   for (;;) {
     const batch = (await exclusive(() => readQueue(key))).slice(0, MAX_BATCH);
-    if (batch.length === 0) break;
+    if (batch.length === 0 || !stillTheirs()) break;
     let res: Response;
     try {
       res = await transport("/api/v1/sync", {

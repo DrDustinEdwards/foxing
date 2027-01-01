@@ -10,11 +10,22 @@
   --fx-ink: #1b1b1d;
   --fx-ink-raised: #3a3a3d;
   --fx-ink-text: #f3f3f1;
+  /* A highlighted line, and nothing else. */
+  --fx-butter: #f5d58a;
+  /* A friend's place in a book; the reader's own is fox. */
+  --fx-teal: #246d69;
   accent-color: var(--on);
+}
+/* The main action is fox with white words in both themes, so a button looks the same on a dark page as on a dark block. */
+:root[data-theme="dark"] {
+  --primary: var(--fx-fox);
+  --primary-hover: var(--fx-fox-deep);
+  --primary-line: var(--fx-fox);
+  --primary-fg: #ffffff;
 }
 
 /* Element defaults, in Capsomer's base layer after its own, so every Capsomer component still
-   wins over them. Everything is Archivo; Literata is for book text alone (--prose). */
+   wins over them. Everything is Bricolage Grotesque; Source Serif 4 is for book text and book titles (--prose). */
 @layer cap.base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -68,8 +79,7 @@
   }
 }
 
-/* The headline: condensed heavy capitals. A page's h1 and its section heads wear it; titles of
-   cards and rows stay at normal width. */
+/* The headline: ExtraBold in sentence case, set tight. A page's h1 and its section heads wear it. */
 .fx-head,
 .fx-page-title,
 .fx-book-detail-title,
@@ -81,16 +91,21 @@
 .cap-legal .cap-legal-title {
   font-family: var(--display);
   font-weight: var(--weight-heavy);
-  font-stretch: var(--title-stretch);
-  text-transform: var(--title-case);
   line-height: var(--title-leading);
+  letter-spacing: -0.028em;
   font-size: var(--title-2);
   color: var(--text);
   text-wrap: balance;
 }
 .fx-head[data-size="poster"] {
-  font-size: clamp(3.5rem, 2rem + 7vw, 9rem);
-  line-height: 0.92;
+  font-size: clamp(2.375rem, 1.5rem + 3.6vw, 5.25rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+.fx-head[data-size="page"] {
+  font-size: clamp(2.5rem, 1.9rem + 2vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
 }
 .fx-page-title,
 .fx-title-1,
@@ -318,6 +333,8 @@ a.fx-row:hover {
 .cap-select[data-fill="ground"],
 .fx-input-ground {
   background: var(--ground);
+  /* Under 16px an iPhone zooms the page when the field is tapped. */
+  font-size: 1rem;
 }
 input[type="file"] {
   /* Its own width is wider than a phone. */
@@ -356,6 +373,36 @@ textarea.cap-input {
   --cap-btn-fg: var(--surface);
   --cap-btn-hover: var(--on-hover);
 }
+/* The fills in Foxing's files sit outside Capsomer's layer, so they outrank its hover and pressed states.
+   Said again here, above any of them, so every button answers the pointer. */
+.cap-btn.cap-btn.cap-btn.cap-btn:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
+  --cap-btn-bg: var(--cap-btn-hover);
+}
+/* What else takes a click answers too: a fold-out's line, a field, the header's mark, a cover. */
+summary:hover,
+a.cap-text:hover,
+label:has([type="checkbox"], [type="radio"]):hover,
+.cap-legal-contents a:hover {
+  color: var(--accent-text);
+}
+:is(.cap-input, .cap-select, .cap-input-group):hover {
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+a:hover > :is(.fx-book-title, strong) {
+  color: var(--accent-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  a .cover-img {
+    transition: translate 0.15s ease-out;
+  }
+  a:is(:hover, :focus-visible) .cover-img {
+    translate: 0 -3px;
+  }
+}
+/* The tick on a filled box, which is light in the dark theme. */
+.cap-check input:not(:disabled) {
+  color: var(--surface);
+}
 .fx-wide {
   inline-size: 100%;
   min-block-size: 3.25rem;
@@ -363,6 +410,8 @@ textarea.cap-input {
 :is(.cap-card, .fx-block, .fx-row, .fx-tonight, .fx-empty, dialog, [popover]) {
   & .cap-btn:not([data-variant]) {
     --cap-btn-bg: var(--ground);
+    /* The plain hover is the ground's own gray, so on a block the button darkens from the ground instead. */
+    --cap-btn-hover: color-mix(in srgb, var(--ground), var(--text) 9%);
   }
   & :is(.cap-input, .cap-select, .cap-input-group) {
     background: var(--ground);
@@ -419,6 +468,4 @@ textarea.cap-input {
 section > h2.cap-title[data-size="4"],
 section > .cap-spread > h2.cap-title[data-size="4"] {
   font-weight: var(--weight-heavy);
-  font-stretch: var(--title-stretch);
-  text-transform: var(--title-case);
 }

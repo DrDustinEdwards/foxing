@@ -81,3 +81,14 @@ test("an answer cut off on its way is an error, not an answer", async () => {
   await act(async () => expect(await hook.now.run(ask)).toBeNull());
   expect(hook.now.error).toBeTruthy();
 });
+
+test("a screen closed while agreeing asks nothing", async () => {
+  const hook = await stopped();
+  const consent = hook.now.consent;
+  let answer: Promise<string | null> | undefined;
+  await act(async () => void (answer = consent()));
+  hook.unmount();
+  await act(async () => agree());
+  expect(await answer).toBeNull();
+  expect(streams).toEqual([]);
+});

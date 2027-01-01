@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Not published. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension -w web`.
+Public since December 28, 2026: https://chromewebstore.google.com/detail/foxing/giahneiapfgjnicjhjfidfnaallloaka. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension -w web`.
 
 ## Store listing
 
@@ -8,7 +8,8 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 - **Category:** Tools
 - **Language:** English (United States)
 - **Summary:** Read DRM-free EPUB and Kindle (MOBI, AZW3) ebooks in Chrome, keep notes, and send books you find to your Foxing shelf or book club.
-- **Website:** https://foxing.app/extension
+- **Homepage:** https://foxing.app
+- **Support:** https://foxing.app/support
 
 **Description**
 
@@ -62,14 +63,19 @@ Foxing does not remove copy locks (DRM). Foxing is not made by Amazon, Goodreads
 - **Not sold, not used for anything but the reader's own shelf and notes, not used for credit decisions.**
 - **Policy URL:** https://foxing.app/privacy#chrome
 
-## Before the first submission
+## For the reviewer
 
-- A developer account for Foxing LLC, with its contact email verified.
-- At least one 1280 by 800 screenshot, and the 440 by 280 promotional tile.
-- The privacy page's Chrome extension section live.
-- A Foxing test account in the notes for the reviewer, so they can try the shelf, the club, quotes, and highlights.
-- A check by hand in Chrome of what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
+The Test instructions tab says how to try it: the ebook reader and the tags need no account, and saving takes a free Foxing account, made with any email and no password.
 
-## After it is public
+Before an upload, check by hand in Chrome what the tests cannot reach (`README.md`), including real pages on the three stores and Amazon's Kindle notebook.
 
-- Put the listing's address in `apps/web/app/routes/extension.tsx`, delete the extension's entry in `packages/client/src/not-open.ts`, and add its line to `apps/web/app/lib/features.ts`.
+## Firefox Add-ons
+
+Not submitted. It goes up under the Foxing LLC Mozilla account at https://addons.mozilla.org/developers/.
+
+- **File:** zip the contents of `extension/dist-firefox` after `npm run build:extension -w web -- --firefox`. It takes the same `version` rule.
+- **Source code:** Mozilla asks for it, because the build is bundled. Upload `git archive --format=zip HEAD`, and paste the build steps: "Node (the version in .nvmrc) and npm on Linux or macOS. Run `npm ci --allow-git=all` (some of our own packages come from our public GitHub repositories), then `npm run build:extension -w web -- --firefox`. The result is in apps/web/extension/dist-firefox."
+- **Name, summary, and description:** as above, with Firefox where they say Chrome.
+- **Website, support, and privacy policy:** as above.
+- **Data in the install prompt:** website content and browsing activity: the books, quotes, and highlights a reader saves to Foxing, and the title of the page a quote came from.
+- **Notes for the reviewer:** "The ebook reader needs no account. Press the Foxing button, choose My books, then Add a book, and pick any EPUB without DRM. Book tags are off until you press Turn on book tags, and Firefox then asks for access to three bookstores. Saving books and quotes takes a free account at foxing.app, made with any email address and no password. Requests go to foxing.app only. The innerHTML warnings are React's and Readium's own code. The import warning is the app loading its own bundled files."

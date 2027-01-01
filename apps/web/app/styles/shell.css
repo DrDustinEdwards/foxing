@@ -21,8 +21,8 @@
   display: none;
 }
 .cap-site-header-cta {
-  --header-cta: var(--on);
-  --header-cta-fg: var(--surface);
+  --header-cta: var(--primary);
+  --header-cta-fg: var(--primary-fg);
   font-weight: var(--weight-bold);
 }
 /* Seven centered links meet the tools on a narrow tablet: draw them closer there. */
@@ -46,6 +46,9 @@
     background: var(--surface);
     padding-inline: var(--space-5);
     color: var(--dim);
+    &:hover {
+      box-shadow: inset 0 0 0 1px var(--dim);
+    }
     &::after {
       /* The button's own name, so what is seen is what a voice command says. */
       content: attr(aria-label);
@@ -65,28 +68,217 @@
   }
 }
 
+/* The wordmark is the design system's drawing, never typed: ink letters on a light ground, light ones
+   on a dark ground, all white on the fox field. Its box is 680 by 242, the baseline 47 above the foot. */
 .fx-wordmark {
-  font-family: var(--display);
-  font-size: var(--title-3);
-  font-weight: 900;
-  line-height: var(--leading-tight);
+  display: inline-block;
+
+  & > img {
+    display: block;
+    inline-size: auto;
+    block-size: var(--fx-wordmark-h, 2.5rem);
+  }
+  & > img[data-theme-only="dark"] {
+    display: none;
+  }
+}
+:root[data-theme="dark"] .fx-wordmark > img[data-theme-only] {
+  display: none;
+  &[data-theme-only="dark"] {
+    display: block;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fx-wordmark > img[data-theme-only] {
+    display: none;
+    &[data-theme-only="dark"] {
+      display: block;
+    }
+  }
 }
 
+/* The header's mark is the same drawing by reference, colored here, so its ears can move: they lift while the
+   pointer or the keyboard is on the mark, and the right one flicks once. The letters never change. */
+@property --fx-ear-l {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --fx-ear-r {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --fx-ear-y {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.fx-wordmark-live {
+  display: block;
+  overflow: visible;
+  block-size: var(--fx-wordmark-h, 2.5rem);
+  aspect-ratio: 680 / 242;
+  :root[data-theme="dark"] & {
+    --fx-wm-ink: #ffffff;
+    --fx-wm-ear: #e07840;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      --fx-wm-ink: #ffffff;
+      --fx-wm-ear: #e07840;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-wordmark-live {
+    transition:
+      --fx-ear-l 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+      --fx-ear-r 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+      --fx-ear-y 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  /* Four moves, one picked by components/wordmark.tsx each time the pointer comes: 0 lifts both and flicks the right
+     (what the keyboard gets until a pointer has picked another), 1 only lifts, 2 flicks the right twice, 3 flicks the left and then the right. */
+  a:is(:hover, :focus-visible) > .fx-wordmark-live {
+    &:not([data-ear="2"], [data-ear="3"]) {
+      --fx-ear-l: -7deg;
+      --fx-ear-r: 7deg;
+      --fx-ear-y: -3px;
+    }
+    &:not([data-ear]),
+    &[data-ear="0"] {
+      animation: fx-ear-flick 0.6s ease-out;
+    }
+    &[data-ear="2"] {
+      animation: fx-ear-twitch 0.55s ease-in-out;
+    }
+    &[data-ear="3"] {
+      animation: fx-ear-wiggle 0.65s ease-in-out;
+    }
+  }
+}
+@keyframes fx-ear-flick {
+  0% {
+    --fx-ear-r: 0deg;
+  }
+  35% {
+    --fx-ear-r: 7deg;
+  }
+  55% {
+    --fx-ear-r: 16deg;
+  }
+  75%,
+  100% {
+    --fx-ear-r: 7deg;
+  }
+}
+@keyframes fx-ear-twitch {
+  20% {
+    --fx-ear-r: 14deg;
+  }
+  40% {
+    --fx-ear-r: -3deg;
+  }
+  60% {
+    --fx-ear-r: 11deg;
+  }
+  80% {
+    --fx-ear-r: 0deg;
+  }
+}
+@keyframes fx-ear-wiggle {
+  20% {
+    --fx-ear-l: -12deg;
+  }
+  40% {
+    --fx-ear-l: 3deg;
+    --fx-ear-r: 0deg;
+  }
+  60% {
+    --fx-ear-l: 0deg;
+    --fx-ear-r: 12deg;
+  }
+  80% {
+    --fx-ear-r: -3deg;
+  }
+}
+
+/* A signed-in reader's phone has the tab bar and the picture's panel, so the menu button and its long sheet stay away. */
+.cap-site-header:has(.cap-site-header-avatar) .cap-site-header-menu {
+  display: none;
+}
 .fx-panel {
   padding: var(--space-3);
 }
+.cap-site-header-panel:has(> .fx-panel-books) {
+  --header-panel-w: 46rem;
+}
 .fx-panel-books {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 11.5rem;
   gap: var(--space-5-5);
-  inline-size: 26rem;
-  max-inline-size: 100%;
+}
+/* A way to find a book: its name, and under it what it holds. */
+.fx-panel-books .cap-site-header-panel-list a {
+  display: grid;
+  gap: 0.125rem;
+  padding-block: var(--space-2-5);
+  & > strong {
+    font-weight: var(--weight-semibold);
+  }
+  & > span {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+}
+/* A group's name outweighs what is under it. */
+.fx-panel-books .cap-site-header-panel-label {
+  font-size: 1rem;
+  font-weight: var(--weight-heavy);
+  color: var(--text);
 }
 .fx-panel-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2-5);
   padding: 0 var(--space-4);
+  /* A chip a finger or a pointer lands on: 32px tall, in the panel's text size. */
+  & .fx-tag {
+    min-block-size: 2rem;
+    font-size: 0.875rem;
+  }
+  & + .cap-site-header-panel-label {
+    margin-block-start: var(--space-5);
+  }
+}
+/* The one cover: a real book to open, set apart on the page's ground. */
+.fx-panel-book {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  align-content: start;
+  padding: var(--space-4);
+  border-radius: var(--radius-block, 1rem);
+  background: var(--ground);
+  color: var(--muted);
+  font-size: 0.875rem;
+  & > .cover-img {
+    display: block;
+    inline-size: 7.5rem;
+    & > img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+  }
+  & > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+  & strong {
+    font-size: 1.125rem;
+    color: var(--text);
+  }
 }
 
 .cap-site-header-panel:has(> .fx-acct) {
@@ -118,56 +310,27 @@
   line-height: var(--leading-tight-5);
   color: var(--dim);
 }
-.fx-acct-group {
-  padding-block: var(--space-2);
+/* The reader's pages as named lists, two across. */
+.fx-acct-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  padding: var(--space-4) var(--space-5);
 }
-.fx-acct-link,
-.fx-acct-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3-5);
-  padding: var(--space-2-5) var(--space-5);
+.fx-acct-head {
+  margin-block-end: var(--space-1);
+  font-family: var(--ui);
+  font-weight: var(--weight-heavy);
+  color: var(--text);
+}
+.fx-acct-plain {
+  display: block;
+  padding-block: var(--space-1-5, 0.375rem);
+  font-family: var(--ui);
   color: var(--muted);
-}
-.fx-acct-row {
-  align-items: flex-start;
-}
-.fx-acct-link:hover,
-.fx-acct-link:focus-visible {
-  background: var(--fx-hover);
-  color: var(--accent-text);
-}
-.fx-acct-icon {
-  flex: none;
-  color: var(--dim);
-}
-.fx-acct-row .fx-acct-icon {
-  margin-block-start: var(--space-1);
-}
-.fx-acct-link:hover .fx-acct-icon {
-  color: var(--accent-text);
-}
-.fx-acct-label {
-  display: block;
-  font-size: var(--fs-body);
-}
-.fx-acct-sub {
-  display: block;
-  font-size: var(--fs-small);
-  color: var(--dim);
-}
-.fx-acct-inline {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-2-5);
-}
-.fx-acct-inline > span {
-  display: inline-flex;
-  gap: var(--space-2-5);
-}
-.fx-acct-inline a:hover,
-.fx-acct-inline a:focus-visible {
-  color: var(--accent-text);
+  &:hover {
+    color: var(--accent-text);
+  }
 }
 .fx-acct-foots {
   display: grid;
@@ -203,53 +366,102 @@
   }
 }
 
+/* The footer: the name and the slogan, three lists of about one length, then the company line with the legal pages. */
 .fx-footer {
   margin-block-start: var(--space-10);
-  background: var(--surface);
+  background: var(--sunken);
 }
 .fx-footer-cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-7);
-  padding-block: var(--space-8);
+  gap: var(--space-8) var(--space-6);
+  padding-block: var(--space-9) var(--space-8);
+  /* Beside the lists the name, the slogan, and the accounts stack at the left, and each list runs the height of all three. */
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    row-gap: var(--space-4);
+    & > nav:not(.fx-footer-social) {
+      grid-row: 1 / span 2;
+    }
+  }
+  & li + li {
+    margin-block-start: var(--space-2);
+  }
 }
 .fx-footer-brand {
-  grid-column: span 2;
-}
-@media (min-width: 64rem) {
-  .fx-footer-cols {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .fx-footer-brand {
-    grid-column: span 1;
+  display: grid;
+  gap: var(--space-4);
+  @media (max-width: 63.99rem) {
+    grid-column: 1 / -1;
   }
 }
 .fx-footer-motto {
+  font-size: var(--fs-h3);
   font-weight: var(--weight-heavy);
-  color: var(--text);
+  letter-spacing: -0.02em;
+}
+/* A list's name is heavier than the links under it, and no smaller. */
+.fx-footer-head {
+  margin-block-end: var(--space-3);
+  font-size: var(--fs-body);
+  font-weight: var(--weight-heavy);
 }
 .fx-footer-link {
   /* A target at least 24px tall. */
   display: inline-block;
   padding-block: var(--space-1);
   font-size: var(--fs-body);
-  font-weight: var(--weight-semibold);
-  color: var(--text);
+  color: var(--muted);
 }
 .fx-footer-link:hover {
   color: var(--accent-text);
 }
+/* The company line: the name and the legal links. */
 .fx-footer-base {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-block-end: var(--space-6);
-  font-size: var(--fs-small);
-  color: var(--dim);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-5) var(--space-6);
+  font-size: 0.875rem;
+  color: var(--muted);
+  & > nav {
+    display: flex;
+    gap: var(--space-6);
+  }
+  & .fx-footer-link {
+    font-size: inherit;
+  }
 }
-.fx-footer-giant {
-  font-size: clamp(5rem, 1rem + 22vw, 20rem);
-  line-height: 0.85;
+/* Foxing's accounts: under the slogan beside the lists, and in the open place beside the last list on a phone. */
+.fx-footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  /* Its name shows only where it stands as a list among the lists. */
+  & > p {
+    flex-basis: 100%;
+    margin-block-end: 0;
+  }
+  & > p + a {
+    margin-inline-start: -0.75rem;
+  }
+  @media (min-width: 64rem) {
+    grid-area: 2 / 1;
+    & > p {
+      display: none;
+    }
+  }
+  & > a {
+    padding: 0.75rem;
+    line-height: 0;
+  }
+  & svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    fill: currentColor;
+  }
 }
 
 .cap-cmd {

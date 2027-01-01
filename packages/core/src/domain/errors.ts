@@ -11,6 +11,10 @@ export class DomainError extends Error {
   }
 }
 
+/** What every payment route answers while Stripe is not set up. */
+export const paymentsUnavailable = () =>
+  new DomainError("unavailable", "Payments are not available right now.", 503);
+
 export const domainErrors = {
   notFound: (message = "Not found.") => new DomainError("not_found", message, 404),
   forbidden: (message = "Not allowed.") => new DomainError("forbidden", message, 403),

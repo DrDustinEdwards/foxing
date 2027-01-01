@@ -1,10 +1,11 @@
 import { endsWithAccount } from "@foxing/client/read-words";
-import { useAccountClubs, useDeleteAccount } from "@foxing/client";
+import { useAccountClubs, useDeleteAccount, useMe } from "@foxing/client";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 
 import { authClient } from "@/lib/api";
+import { webPage } from "@/lib/web-url";
 import { clearDevice, signOutAndClear } from "@/lib/sign-out";
 import { Choice, Line, Problem, TextField } from "@/components/ui/form-parts";
 import { FormSheet } from "@/components/ui/form-sheet";
@@ -130,6 +131,7 @@ const CONFIRM_PHRASE = "delete my account";
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const clubs = useAccountClubs();
   const del = useDeleteAccount();
+  const plusFrom = useMe().data?.profile?.plusFrom;
   const [confirm, setConfirm] = useState("");
   const [choice, setChoice] = useState<Record<string, string | null>>({});
   const owned = clubs.data ?? [];
@@ -155,15 +157,29 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       action="Delete"
       destructive
       // Without the clubs, nobody has been asked who takes each one over.
-      disabled={confirm.trim().toLowerCase() !== CONFIRM_PHRASE || !clubs.data}
+      disabled={confirm.trim().toLowerCase() !== CONFIRM_PHRASE || !clubs.data || clubs.isFetching}
       busy={del.pending}
       error={del.error}
       onClose={onClose}
       onSave={() => void submit()}
     >
       <Line size={14}>
-        This permanently removes your account and all of your data. It cannot be undone.
+        This permanently removes your account and what you kept in it. It cannot be undone.
       </Line>
+      <Line
+        tone="link"
+        size={14}
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(webPage("delete-account"))}
+      >
+        What is deleted and what is kept
+      </Line>
+      {plusFrom === "apple" || plusFrom === "google" ? (
+        <Line size={14}>
+          If you subscribed to Plus in this app, cancel it in your Apple or Google account first;
+          Foxing cannot do that for you.
+        </Line>
+      ) : null}
       {clubs.isPending ? <Line tone="dim">Loading your clubs…</Line> : null}
       {clubs.isError && !clubs.data ? <ErrorState query={clubs} /> : null}
       {owned.map((club) => {

@@ -101,7 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
         {/* The theme button repaints both once a reader chooses (capsomer theme-switch). */}
-        {themeColorTags(null, { light: "#e8e8e6", dark: "#131314" }).map((tag) => (
+        {themeColorTags(null, { light: "#eeeeec", dark: "#131314" }).map((tag) => (
           <meta key={tag.media} {...tag} />
         ))}
         {/* Raw HTML: static no-flash theme script. */}

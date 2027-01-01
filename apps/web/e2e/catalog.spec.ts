@@ -4,16 +4,16 @@ import { expectNoSeriousViolations } from "./helpers";
 test.describe("public catalog flows", () => {
   test("browse -> filter -> open a book page", async ({ page }) => {
     await page.goto("/books");
-    await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();
 
     // Apply a genre filter (first genre facet). URL gains ?subject and grid stays populated.
     await page.getByText("Filter and sort").click();
-    const firstGenre = page.locator('a[href*="subject="]').first();
+    const firstGenre = page.locator('main a[href*="subject="]').first();
     await firstGenre.click();
     await expect(page).toHaveURL(/[?&]subject=/);
 
     // Open the first book in the grid.
-    const firstBook = page.locator('a[href^="/books/"]').first();
+    const firstBook = page.locator('main a[href^="/books/"]').first();
     await firstBook.click();
     await expect(page).toHaveURL(/\/books\/[a-z0-9-]+$/);
     await expect(page.locator("h1")).toBeVisible();
@@ -40,7 +40,7 @@ test.describe("public catalog flows", () => {
 
   test("book page has no serious accessibility violations (WCAG AA)", async ({ page }) => {
     await page.goto("/books");
-    const firstBook = page.locator('a[href^="/books/"]').first();
+    const firstBook = page.locator('main a[href^="/books/"]').first();
     await firstBook.click();
     await expect(page.locator("h1")).toBeVisible();
 
@@ -57,7 +57,7 @@ test.describe("public catalog flows", () => {
 
   test("browse page has no serious accessibility violations (WCAG AA)", async ({ page }) => {
     await page.goto("/books");
-    await expect(page.getByRole("heading", { name: /find the next one/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();
     await expectNoSeriousViolations(page);
   });
 });

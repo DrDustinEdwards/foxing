@@ -322,6 +322,18 @@ export async function seatNextWaiting(
 const toCome = (now: Date) =>
   and(gt(clubMeetings.meetingDate, now), eq(clubMeetings.isCancelled, false));
 
+/** Each group's next meeting. */
+export async function nextMeetings(db: Db, clubIds: string[], now: Date) {
+  if (clubIds.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(clubMeetings)
+    .where(and(inList(clubMeetings.clubId, clubIds), toCome(now)))
+    .orderBy(clubMeetings.meetingDate);
+  const seen = new Set<string>();
+  return rows.filter((m) => !seen.has(m.clubId) && seen.add(m.clubId));
+}
+
 /** Whoever said they would or might come to a meeting ahead, or waits for a place, and has no seat in its club, is no longer coming. */
 export async function endRsvpsWithoutSeat(db: Db, now: Date): Promise<void> {
   const seated = db

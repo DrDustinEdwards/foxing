@@ -23,6 +23,7 @@ import {
 } from "@foxing/core";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
+import { forReaderAlone } from "../middleware/connection";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -56,18 +57,19 @@ libraryRoutes.put("/library/:bookId", rateLimit("write"), async (c) => {
   return c.json({ userBook });
 });
 
-// A place said by hand in a book Foxing holds no text for. The answer is the book's state, as GET /library/:bookId gives it.
+// A place said by hand: in a book Foxing holds no text for, or the chapter reached in one read here. The answer is the book's state, as GET /library/:bookId gives it.
 libraryRoutes.put("/library/:bookId/progress", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, logProgressInput);
   const actor = { userId: session.id, timezone: c.get("profile")?.timezone };
-  await logProgress(c.get("db"), actor, c.req.param("bookId"), input);
+  const fromApp = c.get("connectionId") !== undefined;
+  await logProgress(c.get("db"), actor, c.req.param("bookId"), input, c.env.MEDIA, fromApp);
   return c.json(await views.myBook(c.get("db"), session.id, c.req.param("bookId")));
 });
 
 libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const { rows, clubId } = await parseJson(c, importShelfInput);
+  const { rows, clubId } = forReaderAlone(c, await parseJson(c, importShelfInput));
   return c.json(await importShelf(c.get("db"), c.env, session.id, rows, clubId));
 });
 

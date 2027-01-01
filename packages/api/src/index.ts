@@ -21,6 +21,7 @@ import { chapterRoutes } from "./routes/chapters";
 import { readTalkRoutes } from "./routes/read-talk";
 import { readRoutes } from "./routes/reads";
 import { companionRoutes } from "./routes/companion";
+import { connectionRoutes } from "./routes/connections";
 import { diaryRoutes } from "./routes/diary";
 import { dictionaryRoutes } from "./routes/dictionary";
 import { leaderRoutes } from "./routes/leader";
@@ -88,6 +89,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", bookForumRoutes);
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
+  app.route("/", connectionRoutes);
   app.route("/", uploadRoutes);
   app.route("/", releaseRoutes);
   app.route("/", writerRoutes);

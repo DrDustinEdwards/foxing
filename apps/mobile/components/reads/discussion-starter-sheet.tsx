@@ -36,12 +36,15 @@ export function DiscussionStarterSheet({
   const { run } = companion;
   const fromChapterId = meeting?.fromChapterId;
 
+  // What the box held when the draft was asked for. What the leader writes meanwhile is not replaced by it.
+  const askedWith = useRef("");
   function take(answer: string | null) {
     if (!answer) return;
     setDraft(answer.trim());
-    setOpening(answer.trim());
+    setOpening((now) => (now === askedWith.current ? answer.trim() : now));
   }
-  const generate = async () =>
+  const generate = async () => {
+    askedWith.current = opening;
     take(
       await run({
         action: "discussion_starter",
@@ -51,6 +54,7 @@ export function DiscussionStarterSheet({
         fromChapterId,
       }),
     );
+  };
   const again = () =>
     opening.trim() === draft
       ? void generate()

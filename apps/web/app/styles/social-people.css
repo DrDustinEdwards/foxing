@@ -10,22 +10,33 @@
   font-weight: var(--weight-semibold);
   text-decoration: none;
 }
-/* On a wide screen the record's links sit three across. */
-@media (min-width: 64rem) {
-  .fx-rows.fx-me-rows {
-    display: grid;
+/* The reader's record as one flat list: each group under its head, its links as rows with a hairline between them. */
+.fx-me-rows {
+  display: grid;
+  gap: var(--space-7);
+  @media (min-width: 64rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-9);
+    padding: var(--space-7);
+  }
+  & a {
+    display: block;
+    border-block-start: 1px solid var(--line);
+    padding-block: var(--space-3);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+    color: var(--text);
+
+    &:hover {
+      color: var(--accent-text);
+    }
+  }
+  & h2 {
+    margin-block-end: var(--space-3);
   }
 }
-.fx-me-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-
-  & dd {
-    margin: 0;
-  }
+.fx-me-year {
+  font-size: var(--text-lead);
 }
 
 .fx-login-text-2,

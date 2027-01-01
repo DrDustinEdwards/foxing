@@ -7,6 +7,7 @@ import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd, thing } from "@drdustinedwards/site-helpers/schema";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { SITE_NAME, absoluteUrl, buildMeta } from "~/lib/seo";
+import { searchDescription } from "~/lib/search-description";
 import type { Route } from "./+types/author";
 import { listText } from "capsomer/behavior/hooks";
 
@@ -26,11 +27,16 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Author not found | Foxing" }];
   const { author } = data;
   const years = yearSpan(author.yearRange);
-  const titles = author.books.slice(0, 3).map((b) => b.title);
+  const count = `${author.name}: ${plural(author.bookCount, "public-domain book")} on Foxing${years ? ` (${years})` : ""}`;
+  // Three titles, else as many as a search result shows whole.
+  const naming = [3, 2, 1].map((shown) => {
+    const titles = listText(author.books.slice(0, shown).map((b) => b.title));
+    return `${count}${author.bookCount === 1 ? ":" : ", including"} ${titles}.`;
+  });
   return [
     ...buildMeta({
       title: author.name,
-      description: `${author.name}: ${plural(author.bookCount, "public-domain book")} on Foxing${years ? ` (${years})` : ""}${author.bookCount === 1 ? ":" : ", including"} ${listText(titles)}.`,
+      description: searchDescription(...naming, `${count}.`),
       pathname: location.pathname,
       type: "profile",
       pageType: "CollectionPage",

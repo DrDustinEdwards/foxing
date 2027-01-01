@@ -1,6 +1,6 @@
 import { linkOpen } from "@foxing/client/not-open";
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
-import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
+import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { Icon, iconBell, iconBook, iconLibrary, iconSearch, iconUser } from "capsomer/react/icons";
 import {
   type HeaderExtra,
@@ -19,10 +19,11 @@ import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
 import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container, FormError } from "./ui";
+import { Wordmark } from "./wordmark";
 
-// The five places of Foxing, the same in the header and in a phone's tab bar: Today, Discover, Library,
-// Clubs, and Me. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards,
-// and Book of the Month inside Discover. The footer alone links the Journal.
+// The places of Foxing: Today, Library, Books, and Clubs in the header, with the reader's picture for Me, and all five in a
+// phone's tab bar. Friends and the feed live under Me, paid reads beside the clubs, and picks, awards, and Book of the Month
+// inside Books. A visitor's header also names the Journal and Pricing.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
@@ -59,8 +60,8 @@ const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
 const TABS = [
   { ...TODAY, icon: <Icon d={iconBook} />, paths: [TODAY.href] },
-  { href: "/books", label: "Discover", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...LIBRARY, icon: <Icon d={iconLibrary} />, paths: LIBRARY_PATHS },
+  { href: "/books", label: "Books", icon: <Icon d={iconSearch} />, paths: BOOKS_PATHS },
   { ...CLUBS, icon: <Icon d={SPEECH_ICON} />, paths: CLUB_PATHS },
   { ...ME, icon: <Icon d={iconUser} /> },
 ];
@@ -76,22 +77,18 @@ function SiteNav() {
   ) => ({ ...section, current: inAny(pathname, paths) });
   const discover: HeaderSection = {
     id: "books",
-    label: user ? "Discover" : "Books",
+    label: "Books",
     current: inAny(pathname, BOOKS_PATHS),
     groups: booksGroups(Boolean(user)),
+    panelSize: "wide",
     panel: <BooksPanel signedIn={Boolean(user)} />,
   };
   const sections: HeaderSection[] = user
-    ? [
-        link(TODAY, [TODAY.href]),
-        discover,
-        link(LIBRARY, LIBRARY_PATHS),
-        link(CLUBS, CLUB_PATHS),
-        link(ME, mePaths(user.username)),
-      ]
+    ? [link(TODAY, [TODAY.href]), link(LIBRARY, LIBRARY_PATHS), discover, link(CLUBS, CLUB_PATHS)]
     : [
         discover,
         link(CLUBS, CLUB_PATHS),
+        link({ id: "journal", href: "/journal", label: "Journal" }, ["/journal"]),
         link({ id: "pricing", href: "/pricing", label: "Pricing" }, ["/pricing"]),
       ];
 
@@ -106,7 +103,7 @@ function SiteNav() {
     },
     user
       ? { id: "notifications", label: "Notifications", icon: BELL_ICON, href: "/notifications" }
-      : { id: "join", label: "Start reading", kind: "button", href: "/books" },
+      : { id: "join", label: "Join free", kind: "button", href: "/signup" },
   ];
 
   return (
@@ -115,11 +112,7 @@ function SiteNav() {
         logo={{
           href: user ? "/today" : "/",
           label: "Foxing",
-          wordmark: (
-            <span className="fx-wordmark" aria-hidden="true">
-              Foxing
-            </span>
-          ),
+          wordmark: <Wordmark live />,
         }}
         links="center"
         sections={sections}
@@ -143,106 +136,96 @@ function SiteNav() {
   );
 }
 
-function SiteFooter({ username }: { username: string | undefined }) {
+/** Foxing's own accounts; each name is its mark's id in /social-marks.svg. */
+const SOCIAL_LINKS = [
+  { to: "https://x.com/foxingapp", label: "X" },
+  { to: "https://bsky.app/profile/foxing.app", label: "Bluesky" },
+];
+
+const FOOTER_COLS: { title: string; links: [to: string, label: string][] }[] = [
+  {
+    title: "Books",
+    links: [
+      ["/books", "All books"],
+      ["/awards", "Award winners"],
+      ["/picks", "Book club picks"],
+      ["/own-books", "Where to get books"],
+      ["/journal", "The Journal"],
+    ],
+  },
+  {
+    title: "Foxing",
+    links: [
+      ["/features", "What Foxing does"],
+      ["/pricing", "Pricing"],
+      ["/clubs", CLUBS.label],
+      ["/integrations", "Integrations"],
+      ["/compare", "Compare reading apps"],
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      ["/guide", "How to use Foxing"],
+      ["/support", "Support"],
+      ["/about", "About"],
+      ["/accessibility", "Accessibility"],
+      ["/delete-account", "Delete your account"],
+    ],
+  },
+];
+
+function SiteFooter() {
   const [year] = useState(() => new Date().getFullYear());
   return (
     <footer className="fx-footer">
       <Container className="fx-footer-cols">
-        <div className="cap-stack fx-footer-brand" data-gap="4" data-align="start">
-          <p className="fx-footer-motto">Just Finish the Foxing Book</p>
-          <p className="cap-text measure-xs" data-size="small" data-tone="dim">
-            Some text on Foxing, such as book descriptions, may be written with AI help.
-          </p>
-          <Link to="/about" className="fx-footer-link">
-            About
-          </Link>
+        <div className="fx-footer-brand">
+          <Wordmark label="Foxing" decoding="async" />
+          <p className="fx-footer-motto">Just finish the Foxing book.</p>
         </div>
-        <FooterCol
-          title="Browse"
-          links={[
-            { to: "/books", label: "All books" },
-            { to: "/awards", label: "Award winners" },
-            { to: "/search", label: "Search" },
-          ]}
-        />
-        <FooterCol
-          title="Reading"
-          links={[
-            { to: "/picks", label: "Celebrity picks" },
-            { to: "/book-of-the-month", label: "Book of the Month" },
-            { to: "/journal", label: "The Journal" },
-          ]}
-        />
-        <FooterCol
-          title="Using Foxing"
-          links={[
-            { to: "/features", label: "What Foxing does" },
-            { to: "/pricing", label: "Pricing" },
-            { to: "/compare", label: "Compare apps" },
-            { to: "/guide", label: "Web guide" },
-            { to: "/app-guide", label: "App guide" },
-          ]}
-        />
-        <FooterCol
-          title="Account"
-          links={
-            username
-              ? [
-                  { to: `/u/${username}`, label: "Your profile" },
-                  { to: "/settings", label: "Settings" },
-                ]
-              : [
-                  { to: SIGN_IN_PATH, label: "Sign in" },
-                  { to: "/signup", label: "Create account" },
-                ]
-          }
-        />
-        <FooterCol
-          title="Legal"
-          links={[
-            { to: "/privacy", label: "Privacy" },
-            { to: "/terms", label: "Terms" },
-            { to: "/accessibility", label: "Accessibility" },
-            { to: "/support", label: "Support" },
-          ]}
-        />
+        {FOOTER_COLS.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <p className="fx-footer-head">{col.title}</p>
+            <ul>
+              {col.links
+                .filter(([to]) => linkOpen(to))
+                .map(([to, label]) => (
+                  <li key={to}>
+                    <Link to={to} className="fx-footer-link">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </nav>
+        ))}
+        <nav aria-label="Follow" className="fx-footer-social">
+          <p className="fx-footer-head">Follow</p>
+          {SOCIAL_LINKS.map((l) => (
+            <a key={l.to} href={l.to} rel="me" className="fx-footer-link">
+              <svg role="img" aria-label={`Foxing on ${l.label}`}>
+                <use href={`/social-marks.svg#${l.label}`} />
+              </svg>
+            </a>
+          ))}
+        </nav>
       </Container>
       <Container className="fx-footer-base">
         <p>
-          &copy; {year} {BUSINESS_NAME}. {BUSINESS_ADDRESS}
+          &copy; {year} {BUSINESS_NAME}
         </p>
-        {username ? null : (
-          <p className="fx-head fx-footer-giant" aria-hidden="true">
-            Foxing
-          </p>
-        )}
+        {/* A nav, like the lists above: outside one, a link takes the body text's tinted hover. */}
+        <nav aria-label="Legal">
+          <Link to="/privacy" className="fx-footer-link">
+            Privacy
+          </Link>
+          <Link to="/terms" className="fx-footer-link">
+            Terms
+          </Link>
+        </nav>
       </Container>
     </footer>
-  );
-}
-
-function FooterCol({
-  title,
-  links,
-}: {
-  title: string;
-  links: Array<{ to: string; label: string }>;
-}) {
-  return (
-    <div className="cap-stack" data-gap="4">
-      <p className="group-label">{title}</p>
-      <ul className="cap-stack" data-gap="3">
-        {links
-          .filter((l) => linkOpen(l.to))
-          .map((l) => (
-            <li key={l.to}>
-              <Link to={l.to} className="fx-footer-link">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-      </ul>
-    </div>
   );
 }
 
@@ -280,7 +263,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
         <Announcements />
         {children}
       </main>
-      <SiteFooter username={username} />
+      <SiteFooter />
       {username ? (
         <SiteTabs
           label="Your Foxing"

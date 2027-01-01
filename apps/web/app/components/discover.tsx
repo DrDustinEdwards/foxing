@@ -1,5 +1,5 @@
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { personName, startsOn } from "@foxing/client/read-words";
+import { personName, readingTime, startsOn } from "@foxing/client/read-words";
 import type { ReadCard, WriterRelease } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
@@ -12,11 +12,13 @@ export type ShortBook = {
   slug: string;
   title: string;
   coverUrl: string | null;
-  hours: number;
+  minutes: number;
 };
 
 const WAYS = [
   ["#books", "Everything"],
+  ["/awards", "Award winners"],
+  ["/picks", "Book club picks"],
   ["/clubs", "Clubs"],
 ] as const;
 
@@ -91,10 +93,10 @@ export function Discover({
                     eager={reads.length === 0}
                     alt=""
                     fallbackLabel={b.title}
-                    sizes="(min-width: 64rem) 200px, 30vw"
+                    sizes="(min-width: 64rem) 220px, 150px"
                   />
                   <strong>{b.title}</strong>
-                  <span className="fx-small-dim">{plural(b.hours, "hour")}</span>
+                  <span className="fx-small-dim">{readingTime(b.minutes).replace(/^a/, "A")}</span>
                 </Link>
               </li>
             ))}

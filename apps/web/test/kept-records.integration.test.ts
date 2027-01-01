@@ -90,6 +90,25 @@ describe("reports", () => {
     expect(waiting.reportedUserId).toBeNull();
   });
 
+  it("a child safety report an admin keeps is still there after its account is deleted and its copy dismissed", async () => {
+    await report({ id: "held", reason: "child_safety", note: "for the police" });
+    await report({ id: "not_held", reason: "child_safety" });
+    await keep("held", true);
+    await deleteAccount(db(), "bob", {}, noMoney(), []);
+    expect(await safetyRepo.closeReport(db(), "held", "dismissed", "admin")).toEqual({
+      released: null,
+    });
+    expect(await safetyRepo.closeReport(db(), "not_held", "dismissed", "admin")).toEqual({
+      released: null,
+    });
+    await keptRecordsRepo.sweepRecords(db(), new Date(Date.now() + 900 * DAY));
+    const copies = await reportCopiesRepo.listCopies(db());
+    expect(copies).toMatchObject([{ id: "held", record: { note: "for the police" } }]);
+    // Answered, so it is not offered again.
+    expect(copies[0].keepUntil).not.toBeNull();
+    expect(await reportCopiesRepo.dropCopy(db(), "held")).toBe(false);
+  });
+
   it("an admin keeps outlive the account that made them, until they are let go", async () => {
     await report({ id: "for_a_court", status: "actioned", handledAt: ago(1), note: "look" });
     await report({ id: "still_open" });

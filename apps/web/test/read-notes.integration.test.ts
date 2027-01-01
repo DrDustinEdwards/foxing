@@ -399,3 +399,32 @@ describe("the note calls (web -> api -> core -> D1)", () => {
     expect(mine.notes).toHaveLength(1);
   });
 });
+
+describe("changing a note's color", () => {
+  it("leaves words edited since the note was read", async () => {
+    const { note } = await save("reader", { locator: at(0, 0.4), body: "first words" });
+    const real = db();
+    const edit = () =>
+      db()
+        .update(schema.annotations)
+        .set({ body: "newer words" })
+        .where(eq(schema.annotations.id, note.id));
+    // The other edit lands after the color change has read the note and before it writes.
+    const update = real.update.bind(real);
+    type Write = { set: (v: object) => { where: (f: unknown) => { returning: () => unknown } } };
+    const racing = Object.assign(Object.create(real) as typeof real, {
+      update: (table: typeof schema.annotations) => ({
+        set: (values: object) => ({
+          where: (filter: unknown) => ({
+            returning: async () => {
+              await edit();
+              return (update(table) as unknown as Write).set(values).where(filter).returning();
+            },
+          }),
+        }),
+      }),
+    });
+    const changed = await updateNote(racing, "reader", note.id, { color: "sage" });
+    expect(changed!.note).toMatchObject({ color: "sage", body: "newer words" });
+  });
+});

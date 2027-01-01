@@ -1,5 +1,5 @@
 /* Foxing on Capsomer: the fox family under Capsomer's foxing site layer (grays, fox for the main
-   action, Archivo and Literata, one 8px corner), Capsomer's header, controls and notices. Foxing's own
+   action, Bricolage Grotesque and Source Serif 4, one 8px corner), Capsomer's header, controls and notices. Foxing's own
    classes are in ./styles, by area, unlayered, so they win over Capsomer's where they meet. Its reset is a
    sublayer of cap.reset, so it sits under every Capsomer layer whichever stylesheet names the layers first. */
 @layer cap;
@@ -8,9 +8,9 @@
 @import "capsomer/site-foxing.css";
 /* Size-matched local fallbacks for the stack site-foxing names second, so the swap to each webfont does not move text. */
 @import "capsomer/fallback-fonts.css";
-/* Archivo (one file, both widths) and Literata, from our own origin, font-display: optional. */
-@import "capsomer/fonts-archivo.css";
-@import "capsomer/fonts-literata.css";
+/* Bricolage Grotesque and Source Serif 4, from our own origin, font-display: optional. */
+@import "capsomer/fonts-bricolage-grotesque.css";
+@import "capsomer/fonts-source-serif-4.css";
 @import "capsomer/base.css";
 @import "capsomer/layout.css";
 @import "capsomer/text.css";

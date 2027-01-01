@@ -96,7 +96,21 @@ describe("interpretStripeEvent", () => {
       amountCents: 1000,
       taxCents: 0,
       retried: false,
+      paidAt: null,
+      period: null,
     });
+    // The time it is for is its charged lines', not a credit's, and not the invoice's own period.
+    const lines = {
+      data: [
+        { amount: -400, period: { start: 50, end: 100 } },
+        { amount: 1000, period: { start: 100, end: 200 } },
+      ],
+    };
+    expect(
+      event("invoice.paid", { ...invoice, lines, period_start: 1, period_end: 100 }),
+    ).toMatchObject({ period: { start: 100, end: 200 } });
+    const settled = { ...invoice, status_transitions: { paid_at: 1_800_000_000 } };
+    expect(event("invoice.paid", settled)).toMatchObject({ paidAt: 1_800_000_000 });
     expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
     expect(event("invoice.paid", { ...invoice, attempt_count: 3 })).toMatchObject({
       retried: true,

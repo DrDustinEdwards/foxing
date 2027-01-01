@@ -31,8 +31,14 @@ export function useCompanion() {
   const last = useRef<CompanionRequest | null>(null);
   const abort = useRef<AbortController | null>(null);
   const agreeing = useRef(false);
-  // Closing the screen stops an answer nobody will read.
-  useEffect(() => () => abort.current?.abort(), []);
+  // Closing the screen stops an answer nobody will read, and one waiting on the reader's agreement is not asked.
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      last.current = null;
+    },
+    [],
+  );
 
   const run = useCallback(
     async (req: CompanionRequest): Promise<string | null> => {

@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -84,7 +84,7 @@ jobs:
     concurrency:
       group: deploy-mcp
       cancel-in-progress: false
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@d4e5cd35a5978e7a86d5d26d77a8c4111a4b08d1 # v1.1.0
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@35b18b7800c99147a75f1fe35deb9c3339426415 # v1.1.2
     with:
       worker-name: foxing-admin-mcp
       # site-runtime audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
@@ -92,6 +92,7 @@ jobs:
       health-url: https://admin-mcp.foxing.app/health
       working-directory: mcp
       pre-deploy: >-
+        bash ../scripts/refuse-older-deploy.sh https://admin-mcp.foxing.app/health &&
         id=$(npx wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s.slice(s.indexOf("["))).find(k=>k.title==="foxing-admin-mcp-oauth");if(!n){console.error("::error::no KV namespace titled foxing-admin-mcp-oauth");process.exit(1)}process.stdout.write(n.id)})') &&
         sed -e "s|YOUR_OAUTH_KV_ID|$id|" wrangler.jsonc.example > wrangler.jsonc
       # The live door: the protected-resource metadata names /mcp, a foreign Origin is refused 403 before

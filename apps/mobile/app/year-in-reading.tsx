@@ -26,6 +26,7 @@ import {
 import { ErrorState } from "@/components/ui/error-state";
 import { Screen } from "@/components/ui/screen";
 import { Title } from "@/components/ui/title";
+import { Wordmark } from "@/components/ui/wordmark";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Radius } from "@/constants/shape";
@@ -43,7 +44,8 @@ export default function YearInReadingScreen() {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const recap = useRecap(year);
-  const longestStreak = useStreak().data?.longestStreak ?? 0;
+  // Unknown until it loads: never shown or shared as none.
+  const longestStreak = useStreak().data?.longestStreak;
   // The pace this phone has measured, once it has.
   const [pace, setPace] = useState(WORDS_PER_MINUTE);
   useEffect(() => {
@@ -84,7 +86,9 @@ export default function YearInReadingScreen() {
     setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
   const share = () =>
     shareText(
-      `My ${year} on Foxing: ${count(booksFinished, "book")}, about ${count(pages, "page")}, and a longest streak of ${count(longestStreak, "day")} (all time).`,
+      longestStreak === undefined
+        ? `My ${year} on Foxing: ${count(booksFinished, "book")} and about ${count(pages, "page")}.`
+        : `My ${year} on Foxing: ${count(booksFinished, "book")}, about ${count(pages, "page")}, and a longest streak of ${count(longestStreak, "day")} (all time).`,
     );
 
   return (
@@ -160,7 +164,7 @@ export default function YearInReadingScreen() {
 
         {/* Slide 3, top genre */}
         <Slide width={width}>
-          <HeroTitle>{topGenre ?? "No top genre yet."}</HeroTitle>
+          <HeroTitle>{topGenre ?? "No top genre yet"}</HeroTitle>
           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 }}>
             <Books color={C.brandUi} size={16} />
             <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: C.textSecondary }}>
@@ -172,7 +176,7 @@ export default function YearInReadingScreen() {
         {/* Slide 4, longest streak and the books finished each month */}
         <Slide width={width}>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-            <Text style={styles.heroNumber}>{longestStreak}</Text>
+            <Text style={styles.heroNumber}>{longestStreak ?? "…"}</Text>
             <Flame color={C.brandUi} size={28} weight="fill" />
           </View>
           <Text style={styles.heroLabel}>
@@ -216,7 +220,7 @@ export default function YearInReadingScreen() {
         <Slide width={width}>
           {mostHighlighted ? (
             <>
-              <HeroTitle size={34} numberOfLines={3}>
+              <HeroTitle size={26} numberOfLines={3}>
                 {mostHighlighted.title}
               </HeroTitle>
               <Text
@@ -245,34 +249,26 @@ export default function YearInReadingScreen() {
               </View>
             </>
           ) : (
-            <HeroTitle>No highlights this year.</HeroTitle>
+            <HeroTitle>No highlights this year</HeroTitle>
           )}
         </Slide>
 
         {/* Slide 6, outro */}
         <Slide width={width}>
           <Sparkle color={C.brandUi} size={24} weight="regular" />
+          <View style={{ marginTop: 16 }}>
+            <Wordmark height={64} tone="night" />
+          </View>
           <Text
             style={{
               fontFamily: Fonts.strong,
-              fontSize: 56,
-              color: C.brandUi,
-              letterSpacing: -1,
-              marginTop: 16,
-            }}
-          >
-            Foxing
-          </Text>
-          <Text
-            style={{
-              fontFamily: Fonts.bookItalic,
               fontSize: 18,
               color: C.textPrimary,
               marginTop: 12,
               textAlign: "center",
             }}
           >
-            reading, together.
+            Just finish the Foxing book.
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -331,7 +327,7 @@ const styles = {
 };
 
 const HeroTitle = ({
-  size = 48,
+  size = 34,
   ...text
 }: {
   size?: number;

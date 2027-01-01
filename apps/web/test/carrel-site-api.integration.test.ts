@@ -272,6 +272,21 @@ describe("refused: a stale expectedVersion", () => {
     expect(await auditRows()).toEqual([]);
   });
 
+  it("lands one of two saves made in the same millisecond, and keeps one earlier version", async () => {
+    const id = await adminRepo.createJournalPost(
+      db(),
+      { title: "T", slug: "same-ms", content: "c" },
+      null,
+    );
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    const saves = await Promise.all(
+      ["one", "two"].map((content) => adminRepo.updateJournalPost(db(), id, { content }, null)),
+    );
+    vi.restoreAllMocks();
+    expect(saves.filter(Boolean)).toHaveLength(1);
+    expect(await adminRepo.listJournalVersions(db(), id)).toHaveLength(1);
+  });
+
   it("refuses a version for an id that does not exist, with a null currentVersion", async () => {
     const res = await call(
       `${PREFIX}/content/no-such-post/publish`,

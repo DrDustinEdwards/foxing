@@ -12,6 +12,10 @@
   gap: var(--space-4);
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    /* With nothing for the side column, the lead takes the page. */
+    &:has(> .cap-stack:empty) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 .fx-library-grid {
@@ -234,4 +238,24 @@
 .fx-shelf-tabs [role="tab"][aria-selected="true"] .cap-tab-count {
   background: none;
   color: inherit;
+}
+
+/* Today with nothing open: one book to start, its cover standing beside the words. */
+.fx-tonight-empty {
+  display: grid;
+  gap: var(--space-6);
+  align-items: end;
+  @media (min-width: 40rem) {
+    grid-template-columns: 13.75rem minmax(0, 1fr);
+    padding: var(--space-7);
+  }
+}
+.fx-tonight-empty-art {
+  display: block;
+  max-inline-size: 13.75rem;
+}
+.fx-tonight-empty-title {
+  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }

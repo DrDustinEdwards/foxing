@@ -7,7 +7,7 @@ import type { Order } from "../repositories/orders";
 import { type RefundAsk, refundFacts, refundable } from "./refund-rule";
 import { bookRefs } from "./release-books";
 
-function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order {
+function view(order: Order, refunded: number, refundableNow: number, books: W.BookRef[]): W.Order {
   return {
     id: order.id,
     kind: order.kind as W.Order["kind"],
@@ -23,7 +23,7 @@ function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order 
       kind: order.priceKind as W.Order["price"]["kind"],
     },
     status: order.status as W.OrderStatus,
-    refundedCents: order.refundedCents,
+    refundedCents: refunded,
     refundableCents: refundableNow,
     periodEnd: order.periodEnd?.getTime() ?? null,
     endsAtPeriodEnd: order.endsAtPeriodEnd,
@@ -51,8 +51,16 @@ export async function orderViews(
       // A store's sale is the store's to give back.
       const cents =
         order.provider === "stripe" ? await refundable(db, order, payment, by, now, facts) : 0;
-      // With its tax: what goes back to the card.
-      return view(order, payment ? withTax(payment, cents) : cents, refs);
+      // Both with their tax: what went back to the card, and what would go back now.
+      const back = payments
+        .filter((p) => p.orderId === order.id)
+        .reduce((sum, p) => sum + withTax(p, p.refundedCents), 0);
+      return view(
+        order,
+        back || order.refundedCents,
+        payment ? withTax(payment, cents) : cents,
+        refs,
+      );
     }),
   );
 }
