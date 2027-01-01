@@ -209,7 +209,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. */
+/** "24 chapters. About 6 hours.": what there is to read, from the chapters, else from the word count. No fact breaks across lines. */
 function facts(chapters: number, minutes: number | null, words: number | null) {
   const total = minutes ?? (words ? Math.round(words / WORDS_PER_MINUTE) : null);
   return [
@@ -217,7 +217,7 @@ function facts(chapters: number, minutes: number | null, words: number | null) {
     total ? capitalize(readingTime(total)) : null,
   ]
     .filter(Boolean)
-    .map((part) => `${part}.`)
+    .map((part) => `${part}.`.replaceAll(" ", "\u00a0"))
     .join(" ");
 }
 
