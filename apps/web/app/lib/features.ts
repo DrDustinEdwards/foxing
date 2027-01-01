@@ -37,7 +37,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
-      { text: "Definitions for any word you select, no account needed", pages: [] },
+      { text: "Definitions for any word you select", pages: [] },
       { text: "Your page in a book, kept even without an account", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
@@ -161,7 +161,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "Spoilers stay covered until you reach that chapter", next: true, pages: [] },
       { text: "See which chapter everyone in a group read has reached", pages: [] },
       {
-        text: "Replies, reactions, and pictures in the talk, with a description for readers who cannot see them",
+        text: "Replies, reactions, and pictures in the chapter talk, with a description for readers who cannot see them",
         pages: [],
       },
       {
@@ -170,7 +170,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
-        text: "Keep a read's book with everyone's notes, and look back on your club's year",
+        text: "Keep the book with everyone's notes after a group read ends, and look back on your club's year",
         pages: ["reads/:slug/keepsake", "clubs/:slug/year/:year?"],
       },
       {
@@ -179,11 +179,11 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["people", "feed", "u/:username"],
       },
       {
-        text: "Private messages with adults in your club or read, off until you turn them on",
+        text: "Private messages with adults in your club or group read, off until you turn them on",
         pages: ["messages", "messages/:id"],
       },
       {
-        text: "Report anything that is off. A word filter catches the worst, and a person reviews every report",
+        text: "Report anything that is off. A word filter catches the worst, and a person checks anything doubtful",
         pages: [],
       },
     ],
