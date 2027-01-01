@@ -112,6 +112,13 @@ async function health(at?: Date) {
   };
 }
 
+/** One backup object as text: the table files are gzipped, the schema and markers are not. */
+async function backupText(key: string, body: { body: ReadableStream; text(): Promise<string> }) {
+  return key.endsWith(".gz")
+    ? new Response(body.body.pipeThrough(new DecompressionStream("gzip"))).text()
+    : body.text();
+}
+
 describe("nightly backup", () => {
   beforeEach(reset);
 
@@ -149,21 +156,21 @@ describe("nightly backup", () => {
       ]),
     );
     for (const t of [...dumped, "books_search", "books_words"]) {
-      expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
+      expect(written.some((k) => k.endsWith(`/${t}.json.gz`))).toBe(true);
     }
     for (const t of BACKUP_EXCLUDE) {
-      expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(false);
+      expect(written.some((k) => k.endsWith(`/${t}.json.gz`))).toBe(false);
     }
 
     expect(written.length).toBeGreaterThan(10);
     for (const k of written) {
       const file = await env.BACKUPS.get(k);
       expect(file, k).not.toBeNull();
-      const text = await file!.text();
+      const text = await backupText(k, file!);
       for (const secret of SECRETS) expect(text).not.toContain(secret);
     }
-    const journalKey = written.find((k) => k.endsWith("/journal_posts.json")) ?? "";
-    expect(await (await env.BACKUPS.get(journalKey))?.text()).toContain(
+    const journalKey = written.find((k) => k.endsWith("/journal_posts.json.gz")) ?? "";
+    expect(await backupText(journalKey, (await env.BACKUPS.get(journalKey))!)).toContain(
       "Prose that exists nowhere else.",
     );
 
