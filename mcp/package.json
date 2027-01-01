@@ -22,6 +22,7 @@
   "devDependencies": {
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.1.2",
     "@modelcontextprotocol/conformance": "0.2.0",
+    "@types/node": "26.6.12",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   },
