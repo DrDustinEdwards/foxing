@@ -28,26 +28,26 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics",
     items: [
       {
-        text: `More than ${CLASSICS} books in the public domain in the United States, open to anyone, no account needed`,
+        text: `More than ${CLASSICS} books in the United States public domain that anyone can read without an account`,
         group: "Reading in Foxing",
         pages: ["books/:slug", "read/:slug"],
       },
       {
-        text: "Light, sepia, and dark pages, your type size, pages or scrolling",
+        text: "Choose light, sepia, or dark pages, your type size, and pages or scrolling",
         pages: [],
       },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Definitions for any word you select", pages: [] },
-      { text: "Your page in a book, kept even without an account", pages: [] },
+      { text: "Your page in a book is kept even without an account", pages: [] },
       {
-        text: "Bookmarks, highlights, and notes, saved to your account",
+        text: "Bookmarks, highlights, and notes saved to your account",
         group: "Notes and highlights",
         pages: ["highlights"],
       },
       { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
       {
-        text: "Your own DRM-free EPUB and Kindle books, private to you and yours to download",
+        text: "Your own DRM-free EPUB and Kindle books stay private and yours to download",
         group: "Your own books",
         pages: ["own-books"],
       },
@@ -56,11 +56,11 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["extension"],
       },
       {
-        text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
+        text: "A shelf for the books you read on a Kindle, in a library app, or on paper",
         pages: ["search"],
       },
       {
-        text: "Your page, percent, or time listened in those books, updated by hand and counted in your streak",
+        text: "Update your page, percent, or time listened in those books and it counts in your streak",
         pages: ["books/:slug"],
       },
       {
@@ -80,15 +80,15 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Find your next one",
     items: [
       {
-        text: "Search by title, author, character, or ISBN, even with the author misspelled",
+        text: "Search by title, author, character, or ISBN and find it with the author misspelled",
         pages: ["search"],
       },
       {
-        text: "Search also finds books Foxing does not carry, covers included, and one tap shelves them",
+        text: "Search also finds books and covers Foxing does not carry and shelves one with a tap",
         pages: ["search"],
       },
       {
-        text: "Browse by genre, era, or length, or by author",
+        text: "Browse by genre, era, length, or author",
         pages: ["books", "authors/:slug"],
       },
       {
@@ -118,11 +118,11 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Keep the record",
     items: [
       {
-        text: "Want to read, reading, finished, paused, and abandoned, plus your own shelves",
+        text: "Want to read, reading, finished, paused, abandoned, and your own shelves",
         pages: ["library", "shelves/:id"],
       },
       {
-        text: "Bring your Goodreads or StoryGraph shelves with you, with covers, page counts, and series",
+        text: "Bring your Goodreads or StoryGraph shelves with their covers, page counts, and series",
         pages: ["import"],
       },
       {
@@ -143,12 +143,12 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read with people",
     items: [
       {
-        text: "Book clubs, public or by invitation, that read one book after another",
+        text: "Public or invitation book clubs that read one book after another",
         group: "Clubs and meetings",
         pages: ["clubs", "clubs/new", "clubs/:slug", "join/:code"],
       },
       {
-        text: "Group reads on a schedule, with talk for each chapter",
+        text: "Group reads on a schedule with talk for each chapter",
         pages: [
           "reads",
           "reads/new",
@@ -158,38 +158,39 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
           "reads/:slug/t/:threadId",
         ],
       },
-      { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
+      { text: "Ranked polls for the next book and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
       {
-        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
+        text: "A page for each meeting with the group's notes by chapter, who is ready, and whose turn it is to host",
         pages: ["meetings/:id"],
       },
       { text: "Spoilers stay covered until you reach that chapter", group: "The talk", pages: [] },
       { text: "See which chapter everyone in a group read has reached", pages: [] },
       {
-        text: "Replies, reactions, and pictures in the chapter talk, with a description for readers who cannot see them",
+        text: "Replies, reactions, and pictures with descriptions in the chapter talk",
         pages: [],
       },
       {
-        text: "A discussion page for every book, locked by chapter",
+        text: "A discussion page for every book that opens chapter by chapter",
         pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
-        text: "Keep the book with everyone's notes after a group read ends, and look back on your club's year",
-        pages: ["reads/:slug/keepsake", "clubs/:slug/year/:year?"],
+        text: "Keep the book with everyone's notes after a group read ends",
+        pages: ["reads/:slug/keepsake"],
       },
+      { text: "Look back on your club's year", pages: ["clubs/:slug/year/:year?"] },
       {
         text: "Follow readers, see what friends finish, and keep a close friends list",
         group: "People and safety",
         pages: ["people", "feed", "u/:username"],
       },
       {
-        text: "Private messages with adults in your club or group read, off until you turn them on",
+        text: "Private messages with adults in your club or group read stay off until you turn them on",
         pages: ["messages", "messages/:id"],
       },
       {
-        text: "Report anything that is off. A word filter catches the worst, and a person checks anything doubtful",
+        text: "Report anything that is off. A word filter catches the worst and a person checks anything doubtful",
         pages: [],
       },
     ],
@@ -199,13 +200,13 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     label: "Yours",
     heading: "Your account, your data",
     items: [
-      { text: "Sign in with a passkey, no password", pages: ["signup", "passkey"] },
+      { text: "Sign in with a passkey instead of a password", pages: ["signup", "passkey"] },
       {
-        text: "Choose what you hear about, and set quiet hours",
+        text: "Choose what you hear about and set quiet hours",
         pages: ["settings", "notifications"],
       },
       {
-        text: "Download your data, or delete your account for good",
+        text: "Download your data or delete your account for good",
         pages: ["delete-account"],
       },
     ],
@@ -214,8 +215,8 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
 
 /** What Foxing Plus adds. AI helps you through a book; it never writes or talks for you. */
 export const PLUS_FEATURES = [
-  "Any passage explained from what you have read, or put in plain English",
-  "The story so far and who's who, with no spoilers",
+  "Any passage explained from what you have read or put in plain English",
+  "The story so far and who's who without spoilers",
   "Your questions about the book answered",
   "Reasons behind your book suggestions",
 ];
