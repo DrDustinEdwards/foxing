@@ -61,7 +61,7 @@ export const elsewhere = async (ctx: ToolContext, q: string) =>
  * The book the reader means, by id, address, or title: on their shelves first, then in Foxing. With `shelve`, one Foxing does not
  * have is found on Open Library and put on that shelf, so a page of any book can be written down in one step.
  */
-export async function findBook(
+export async function findAskedBook(
   ctx: ToolContext,
   said: string,
   author?: string,

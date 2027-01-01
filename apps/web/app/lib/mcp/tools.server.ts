@@ -23,7 +23,7 @@ import {
   bookUrl,
   chapterNamed,
   elsewhere,
-  findBook,
+  findAskedBook,
   placeIn,
   placeWords,
   spoilerRule,
@@ -44,7 +44,8 @@ const getMyReading = tool({
   scope: "read",
   input: z.object({ book: book.optional(), author }),
   run: async (ctx, input) => {
-    if (input.book) return about(await placeIn(ctx, await findBook(ctx, input.book, input.author)));
+    if (input.book)
+      return about(await placeIn(ctx, await findAskedBook(ctx, input.book, input.author)));
     const [{ books, counts }, streak] = await Promise.all([
       views.library(ctx.db, ctx.userId, { status: "reading" }),
       views.streak(ctx.db, ctx.userId),
@@ -104,7 +105,7 @@ const talkAboutBook = tool({
   scope: "read",
   input: z.object({ book, author }),
   run: async (ctx, input) => {
-    const found = await findBook(ctx, input.book, input.author);
+    const found = await findAskedBook(ctx, input.book, input.author);
     const [place, entry] = await Promise.all([
       placeIn(ctx, found),
       diaryRepo.latestEntryForBook(ctx.db, ctx.userId, found.id),
@@ -157,7 +158,7 @@ const getChapterText = tool({
       ),
   }),
   run: async (ctx, input) => {
-    const found = await findBook(ctx, input.book, input.author);
+    const found = await findAskedBook(ctx, input.book, input.author);
     const place = await placeIn(ctx, found);
     const { chapters, next, done, kind } = place;
     if (kind === "upload" || kind === "release")
@@ -218,7 +219,7 @@ const searchNotes = tool({
     cursor: z.string().max(200).optional().describe("From the last answer, for older ones."),
   }),
   run: async (ctx, input) => {
-    const found = input.book ? await findBook(ctx, input.book, input.author) : null;
+    const found = input.book ? await findAskedBook(ctx, input.book, input.author) : null;
     const page = await myNotes(ctx.db, ctx.userId, {
       bookId: found?.id,
       words: input.words?.split(/\s+/).filter(Boolean).slice(0, 6),
@@ -326,7 +327,7 @@ const suggestBooks = tool({
   run: async (ctx, input) => {
     const [picks, liked] = await Promise.all([
       getRecommendations(ctx.db, ctx.userId, { caller: null, kv: null }),
-      input.like ? findBook(ctx, input.like, input.author).catch(() => null) : null,
+      input.like ? findAskedBook(ctx, input.like, input.author).catch(() => null) : null,
     ]);
     const [related, statuses] = await Promise.all([
       liked ? catalogRepo.getRelatedBooks(ctx.db, liked, 6) : [],
