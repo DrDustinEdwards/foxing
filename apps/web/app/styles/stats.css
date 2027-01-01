@@ -130,6 +130,15 @@
     }
     & > :last-child {
       flex: 1 0 auto;
+      /* The tail tip stands in the corner the stretch leaves empty, whole or absent: under 5rem to spare, no size. */
+      &::after {
+        content: "";
+        flex: 1 1 0;
+        margin-block-start: calc(var(--space-5) * -1);
+        background: var(--sunken);
+        mask: url("/brand/tail-tip.svg") no-repeat right bottom / auto
+          clamp(0px, calc((100% - 5rem) * 999), 4rem);
+      }
     }
   }
 }

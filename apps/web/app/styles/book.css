@@ -148,3 +148,27 @@
     margin-inline: -0.75rem;
   }
 }
+
+/* A box stretched to its neighbor's foot shows the tail tip in the corner left empty, in the tone of the ground beside
+   it. The tip is whole or absent: with under 5rem to spare it has no size. */
+@media (min-width: 64rem) {
+  .fx-book-detail-grid > .cap-stack > .fx-block:last-child {
+    &::after {
+      content: "";
+      flex: 1 1 0;
+      margin-block-start: calc(var(--space-4) * -1);
+      background: var(--sunken);
+      mask: url("/brand/tail-tip.svg") no-repeat right bottom / auto
+        clamp(0px, calc((100% - 5rem) * 999), 4rem);
+    }
+    &[data-tone="quiet"]::after {
+      background: var(--surface);
+    }
+    /* Its words stand at the top of the box, so the tip has the foot to itself. */
+    &.fx-aside {
+      flex-flow: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+  }
+}
