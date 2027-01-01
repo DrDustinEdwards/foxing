@@ -6,7 +6,7 @@ import {
   about,
   type Book,
   chapterNamed,
-  findBook,
+  findAskedBook,
   type Place,
   placeIn,
   placeWords,
@@ -74,7 +74,12 @@ export const logReading = tool({
     const moves = said > 0 || input.finished || !!input.minutes_read;
 
     const shelves = await libraryRepo.libraryStatuses(db, userId);
-    const found = await findBook(ctx, input.book, input.author, moves ? "reading" : "finished");
+    const found = await findAskedBook(
+      ctx,
+      input.book,
+      input.author,
+      moves ? "reading" : "finished",
+    );
     const before = await placeIn(ctx, found);
     const path = `/library/${encodeURIComponent(found.id)}`;
     const changed: string[] = [];
@@ -223,7 +228,7 @@ export const shelveBook = tool({
   input: z.object({ book, author, shelf }),
   run: async (ctx, input) => {
     const statuses = await libraryRepo.libraryStatuses(ctx.db, ctx.userId);
-    const found = await findBook(ctx, input.book, input.author, input.shelf);
+    const found = await findAskedBook(ctx, input.book, input.author, input.shelf);
     const was = statuses[found.id] ?? null;
     if (was !== input.shelf)
       await ctx.api("PUT", `/library/${encodeURIComponent(found.id)}`, { status: input.shelf });
@@ -268,7 +273,7 @@ export const saveNote = tool({
     if (!words && !passage) throw new ToolProblem("Ask the reader what to save.");
     if (!input.book && !passage) throw new ToolProblem("Ask the reader which book this is about.");
     const shelves = await libraryRepo.libraryStatuses(ctx.db, ctx.userId);
-    const found = input.book ? await findBook(ctx, input.book, input.author, "reading") : null;
+    const found = input.book ? await findAskedBook(ctx, input.book, input.author, "reading") : null;
     const place = found && (await placeIn(ctx, found));
     const at =
       place && input.chapter && place.chapters.length > 0
