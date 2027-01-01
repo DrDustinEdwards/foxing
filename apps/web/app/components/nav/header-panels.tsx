@@ -49,6 +49,9 @@ const FIRST_BOOK = {
   author: "Jane Austen",
 };
 const FIRST_BOOK_COVER = `/media/covers/art/${FIRST_BOOK.slug}.jpg`;
+/** The cover in the sizes the site keeps (lib/images.ts): the menu shows it 120 px wide. */
+const coverSizes = (format: "avif" | "webp") =>
+  [130, 260].map((w) => `${FIRST_BOOK_COVER}.${format}?w=${w} ${w}w`).join(", ");
 
 /** Finding your next book needs your shelf, so it shows signed in. */
 const browse = (signedIn: boolean) => (signedIn ? [FIND_NEXT, ...BROWSE] : BROWSE);
@@ -103,9 +106,11 @@ export function BooksPanel({ signedIn }: { signedIn: boolean }) {
       </div>
       <Link to={`/books/${FIRST_BOOK.slug}`} className="fx-panel-book">
         <picture className="cover-img">
-          <source type="image/avif" srcSet={`${FIRST_BOOK_COVER}.avif?w=240`} />
+          <source type="image/avif" srcSet={coverSizes("avif")} sizes="120px" />
           <img
-            src={`${FIRST_BOOK_COVER}.webp?w=240`}
+            src={`${FIRST_BOOK_COVER}.webp?w=130`}
+            srcSet={coverSizes("webp")}
+            sizes="120px"
             width="120"
             height="180"
             alt=""
