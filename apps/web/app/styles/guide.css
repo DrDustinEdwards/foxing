@@ -94,11 +94,21 @@
 .fx-tab-panel li + li {
   margin-block-start: var(--space-2);
 }
-/* Each group of like lines on its own soft ground. */
+/* Each group of like lines on its own soft ground: where a tab has several, each takes a tint of a brand color. */
 .fx-tab-groups > ul {
+  --tint: var(--text) 4%;
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-l);
-  background: color-mix(in srgb, var(--ground), var(--text) 4%);
+  background: color-mix(in srgb, var(--ground), var(--tint));
+  &:not(:only-child) {
+    --tint: var(--fx-fox) 13%;
+  }
+  &:nth-child(2) {
+    --tint: var(--fx-butter) 42%;
+  }
+  &:nth-child(3) {
+    --tint: var(--fx-teal) 14%;
+  }
 }
 .fx-tab-panel:target,
 .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
