@@ -16,6 +16,11 @@ describe("shelfBooks", () => {
     expect(second.map((b) => b.slug)).toEqual(["c1", "a1", "b1"]);
   });
 
+  it("puts a book with a cover before one without", () => {
+    const row = shelfBooks([book("bare", "Ann"), { ...book("drawn", "Bo"), coverUrl: "/c.jpg" }]);
+    expect(row.map((b) => b.slug)).toEqual(["drawn", "bare"]);
+  });
+
   it("keeps a row to six books", () => {
     const many = Array.from({ length: 9 }, (_, i) => book(`s${i}`, `Author ${i}`));
     expect(shelfBooks(many)).toHaveLength(6);
