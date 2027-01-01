@@ -129,8 +129,13 @@
   }
   /* The switch rows stand on the mount itself, each on the surface. */
   & .fx-show-rows {
-    align-content: center;
+    /* The rows share the mount's height, each switch centered in its own. */
+    display: grid;
+    grid-auto-rows: 1fr;
+    align-items: stretch;
     & > * {
+      align-content: center;
+      align-items: center;
       background: var(--fx-show-card, var(--surface));
     }
   }

@@ -202,11 +202,15 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     label: "Yours",
     heading: "Your account, your data",
     items: [
+      { text: "Keep your profile public or private", group: "Privacy", pages: [] },
+      { text: "Share your reading progress or keep it to yourself", pages: [] },
+      { text: "Choose who sees your highlights and notes", pages: [] },
       {
         text: "Sign in with a passkey instead of a password",
         group: "Your account",
         pages: ["signup", "passkey"],
       },
+      { text: "See every signed-in device and sign any of them out", pages: [] },
       {
         text: "Choose what you hear about and set quiet hours",
         pages: ["settings", "notifications"],

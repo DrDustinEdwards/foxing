@@ -95,19 +95,18 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
   },
   account: {
     label:
-      "Notification settings: alerts and email for your reads and club meetings, and quiet hours.",
+      "Settings switches: public profile off, share reading progress on, club meeting alerts on, and quiet hours on.",
     show: () => (
       <div className="cap-stack fx-show-rows" data-gap="3">
-        {["Your reads", "Club meetings"].map((label) => (
-          <ToggleRow
-            key={label}
-            label={label}
-            caption="Alert"
-            checked
-            onChange={still}
-            second={{ caption: "Email", checked: label === "Your reads", onChange: still }}
-          />
-        ))}
+        <ToggleRow label="Public profile" checked={false} onChange={still} />
+        <ToggleRow label="Share reading progress" checked onChange={still} />
+        <ToggleRow
+          label="Club meetings"
+          caption="Alert"
+          checked
+          onChange={still}
+          second={{ caption: "Email", checked: false, onChange: still }}
+        />
         <ToggleRow label="Quiet hours" checked onChange={still} />
       </div>
     ),
