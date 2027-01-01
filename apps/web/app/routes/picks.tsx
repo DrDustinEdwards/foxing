@@ -1,6 +1,8 @@
 import { catalogRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
-import { Container, EntityCard, PageHeader } from "~/components/ui";
+import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
+import { Container, PageHeader } from "~/components/ui";
+import "~/styles/books.css";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -11,7 +13,14 @@ import type { Route } from "./+types/picks";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
   const clubs = await catalogRepo.listExternalClubs(db);
-  return { clubs };
+  // Each club shows its newest picks as a row of covers; the club's own page lists them all.
+  const shelves = await Promise.all(
+    clubs.map(async (c) => {
+      const picks = (await catalogRepo.getClubBySlug(db, c.slug))?.picks ?? [];
+      return { ...c, books: shelfBooks(picks.map((p) => ({ ...p.book, year: p.pickYear }))) };
+    }),
+  );
+  return { clubs: shelves };
 }
 
 export const headers = staticPageHeaders;
@@ -42,20 +51,17 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Book club picks" />
-        <div className="fx-card-grid">
-          {clubs.map((c) => (
-            <EntityCard key={c.slug} to={`/picks/${c.slug}`}>
-              <h2 className="fx-picks-title">{c.name}</h2>
-              {c.curator ? (
-                <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                  {c.curator}
-                </p>
-              ) : null}
-              <p className="group-label">
-                {plural(c.pickCount, "pick")}
-                {c.focus ? ` · ${c.focus}` : ""}
-              </p>
-            </EntityCard>
+        <div className="cap-stack" data-gap="8">
+          {clubs.map((c, row) => (
+            <CoverShelf
+              key={c.slug}
+              to={`/picks/${c.slug}`}
+              name={c.name}
+              note={[c.curator, plural(c.pickCount, "pick")].filter(Boolean).join(" · ")}
+              count={c.pickCount}
+              books={c.books}
+              first={row === 0}
+            />
           ))}
         </div>
       </Container>

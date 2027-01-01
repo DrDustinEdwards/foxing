@@ -68,13 +68,20 @@
   display: grid;
   & a {
     display: grid;
-    grid-template-columns: clamp(5.5rem, 22vw, 11rem) minmax(0, 1fr);
+    grid-template-columns: clamp(5.5rem, 22vw, 7rem) minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--space-2) var(--space-6);
     border-radius: var(--radius-l);
     background: var(--surface);
     padding: var(--space-5);
     & > .cover-img {
       grid-row: 1 / span 2;
+    }
+    @media (max-width: 39.99rem) {
+      grid-template-columns: clamp(5.5rem, 22vw, 7rem) minmax(0, 1fr);
+      & > .cover-img {
+        grid-row: 1 / span 3;
+      }
     }
     & > strong {
       align-self: end;
@@ -86,6 +93,24 @@
       align-self: start;
       margin-block-start: 0;
       font-size: 1rem;
+    }
+    /* The year it won fills the box's far side, large and quiet. */
+    & > .fx-shelf-year {
+      grid-area: 1 / 3 / span 2;
+      font-family: var(--display);
+      font-size: clamp(1.75rem, 1rem + 3vw, 3.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: color-mix(in oklab, var(--text) 55%, transparent);
+      font-variant-numeric: tabular-nums;
+      /* A phone has no far side: the year sits under the author. */
+      @media (max-width: 39.99rem) {
+        grid-area: 3 / 2;
+        align-self: start;
+        font-size: 1rem;
+        letter-spacing: 0;
+        color: var(--dim);
+      }
     }
   }
 }
