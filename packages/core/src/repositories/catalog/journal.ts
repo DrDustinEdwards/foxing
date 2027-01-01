@@ -110,16 +110,16 @@ export async function postBooks(
   const linked = await db
     .select({
       slug: journalPosts.slug,
-      // The text from the first book link on, enough to hold a book's slug.
+      // The text from the first book link on, enough to hold a book's slug. A post writes the link as /book/ or /books/.
       link: sql<
         string | null
-      >`CASE WHEN instr(${journalPosts.content}, '/books/') > 0 THEN substr(${journalPosts.content}, instr(${journalPosts.content}, '/books/') + 7, 120) END`,
+      >`CASE WHEN instr(${journalPosts.content}, '](/book') > 0 THEN substr(${journalPosts.content}, instr(${journalPosts.content}, '](/book') + 2, 130) END`,
     })
     .from(journalPosts)
     .where(inArray(journalPosts.slug, slugs));
   const bookOf = new Map<string, string>();
   for (const { slug, link } of linked) {
-    const book = link?.match(/^[a-z0-9-]+/)?.[0];
+    const book = link?.match(/^\/books?\/([a-z0-9-]+)/)?.[1];
     if (book) bookOf.set(slug, book);
   }
   if (bookOf.size === 0) return out;
