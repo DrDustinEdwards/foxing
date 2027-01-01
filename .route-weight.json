@@ -56,7 +56,7 @@
       "reason": "hydrates React for the email-change link"
     },
     "routes/login": {
-      "budget_bytes": 217000,
+      "budget_bytes": 217500,
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {

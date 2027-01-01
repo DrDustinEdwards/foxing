@@ -3,6 +3,7 @@ import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
 import { Button } from "~/components/ui";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/books.css";
 
 /** The covers a shelf shows: one row on a wide screen. */
 const SHELF = 6;

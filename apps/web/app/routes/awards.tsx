@@ -2,7 +2,6 @@ import { catalogRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
 import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
 import { Container, PageHeader } from "~/components/ui";
-import "~/styles/books.css";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { awardBooks } from "~/lib/award-books";
