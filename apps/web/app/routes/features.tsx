@@ -70,8 +70,8 @@ export default function Features() {
                   alt={PICTURES[s.id] ?? ""}
                   width={1200}
                   height={900}
-                  // Only the open tab's picture is fetched: a closed panel is not drawn.
-                  loading={i === 0 ? "eager" : "lazy"}
+                  // Lazy on every tab, the first too: a picture in a closed panel is then never fetched.
+                  loading="lazy"
                   decoding="async"
                 />
               </picture>
