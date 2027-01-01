@@ -10,6 +10,7 @@ import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { awardBooks } from "~/lib/award-books";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
+import type { CSSProperties } from "react";
 import type { Route } from "./+types/awards";
 
 /** The covers a prize shows on this page: one row on a wide screen. */
@@ -82,7 +83,16 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
                   </Button>
                 ) : null}
               </div>
-              <ul className="fx-discover-short">
+              <ul
+                className="fx-discover-short"
+                // A prize with few books here still fills its row: its covers widen, and three or fewer become boxes.
+                data-boxes={a.books.length <= 3 || undefined}
+                style={
+                  a.books.length < SHELF
+                    ? ({ "--fx-shelf": a.books.length } as CSSProperties)
+                    : undefined
+                }
+              >
                 {a.books.map((b, i) => (
                   <li key={b.slug}>
                     <Link to={bookHref(b.slug)} className="cap-stack" data-gap="2">
