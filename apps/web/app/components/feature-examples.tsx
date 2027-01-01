@@ -14,11 +14,11 @@ const PAGE = [
   "“Do you not want to know who has taken it?” cried his wife impatiently.",
   "“You want to tell me, and I have no objection to hearing it.”",
 ];
-/** Three of the catalog's books by their cover paintings (lib/images.ts keeps a cover at 130 and 260 px). */
-const SHELF = [
-  { slug: "persuasion-austen", title: "Persuasion", author: "Jane Austen" },
-  { slug: "jane-eyre-bronte", title: "Jane Eyre", author: "Charlotte Brontë" },
-  { slug: "middlemarch-eliot", title: "Middlemarch", author: "George Eliot" },
+/** What a search for the author's name, misspelled, finds (lib/images.ts keeps a cover at 130 and 260 px). */
+const FOUND = [
+  { slug: "persuasion-austen", title: "Persuasion" },
+  { slug: "emma-austen", title: "Emma" },
+  { slug: "pride-and-prejudice-austen", title: "Pride and Prejudice" },
 ];
 const still = () => undefined;
 
@@ -50,25 +50,28 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
   },
   find: {
     label:
-      "Three books from the catalog as their cover paintings: Persuasion, Jane Eyre, and Middlemarch.",
+      "A search for jane austin, with the name misspelled, finds Persuasion, Emma, and Pride and Prejudice by Jane Austen.",
     show: () => (
-      <ul className="fx-show-shelf">
-        {SHELF.map((b) => (
-          <li key={b.slug}>
-            <img
-              className="cover-img"
-              src={`/media/covers/art/${b.slug}.jpg.avif?w=260`}
-              alt=""
-              width={260}
-              height={390}
-              loading="lazy"
-              decoding="async"
-            />
-            <strong>{b.title}</strong>
-            <span className="fx-small-dim">{b.author}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="fx-show-search">
+        <p className="fx-block">jane austin</p>
+        <ul>
+          {FOUND.map((b) => (
+            <li key={b.slug}>
+              <img
+                className="cover-img"
+                src={`/media/covers/art/${b.slug}.jpg.avif?w=260`}
+                alt=""
+                width={260}
+                height={390}
+                loading="lazy"
+                decoding="async"
+              />
+              <strong>{b.title}</strong>
+              <span className="fx-small-dim">Jane Austen</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     ),
   },
   track: {
@@ -94,7 +97,7 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
     label:
       "Notification settings: alerts and email for your reads and club meetings, and quiet hours.",
     show: () => (
-      <div className="cap-stack fx-block" data-gap="4">
+      <div className="cap-stack fx-show-rows" data-gap="3">
         {["Your reads", "Club meetings"].map((label) => (
           <ToggleRow
             key={label}

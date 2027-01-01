@@ -29,7 +29,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     items: [
       {
         text: `More than ${CLASSICS} books in the United States public domain that anyone can read without an account`,
-        group: "Reading in Foxing",
+        group: "The reader",
         pages: ["books/:slug", "read/:slug"],
       },
       {
@@ -84,10 +84,8 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         group: "Search",
         pages: ["search"],
       },
-      {
-        text: "Search also finds books and covers Foxing does not carry and shelves one with a tap",
-        pages: ["search"],
-      },
+      { text: "Search also finds books Foxing does not carry", pages: ["search"] },
+      { text: "Shelve any result with one tap", pages: [] },
       {
         text: "Browse by genre, era, length, or author",
         group: "Browse",
@@ -194,7 +192,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["messages", "messages/:id"],
       },
       {
-        text: "Report anything that is off. A word filter catches the worst and a person checks anything doubtful",
+        text: "Report anything wrong. A word filter catches the worst and a person checks anything doubtful",
         pages: [],
       },
     ],

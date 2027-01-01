@@ -91,7 +91,17 @@
   }
   /* Pricing sets the two answers side by side; here there is one. */
   & .fx-plus-example {
-    padding: var(--space-6);
+    padding: var(--space-5);
+    gap: var(--space-3);
+    & > div {
+      margin-block-start: 0;
+    }
+    & figure {
+      gap: var(--space-3);
+    }
+    & figcaption {
+      padding: var(--space-4);
+    }
     align-content: center;
     & > div {
       grid-template-columns: none;
@@ -103,20 +113,20 @@
     & > div {
       display: grid;
       align-content: center;
+      padding: var(--space-6);
+    }
+    & dt {
+      font-size: var(--title-5);
     }
   }
   & .fx-home-page > p:last-child {
     margin-block-start: auto;
   }
-  & > div > .cap-stack {
+  /* The switch rows stand on the mount itself, each on the surface. */
+  & .fx-show-rows {
     align-content: center;
-    padding: var(--space-6);
-  }
-  /* On a phone the mount is thinner, so a row of two switches keeps to one line. */
-  @media (max-width: 39.99rem) {
-    padding: var(--space-3);
-    & > div > .cap-stack {
-      padding: var(--space-3);
+    & > * {
+      background: var(--surface);
     }
   }
 }
@@ -159,17 +169,27 @@
     );
   }
 }
-/* Three covers, each over its title and its author. */
-.fx-show-shelf {
+/* A search and what it found: the words in the field, then a cover over each title and author. */
+.fx-show-search {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5);
   align-content: center;
-  .fx-tab-panel & > li {
+  & > p {
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-m);
+    font-weight: var(--weight-heading);
+  }
+  & > ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .fx-tab-panel & li {
     display: grid;
     gap: var(--space-1);
     min-inline-size: 0;
     margin: 0;
+    grid-template-rows: auto 1fr auto;
     font-size: var(--fs-detail);
     line-height: var(--leading-snug);
     & > img {
@@ -256,12 +276,8 @@
   .fx-tab-panel > .fx-guide-end {
     grid-column: 1 / -1;
   }
-  /* A tab with a few lines says them larger. */
-  .fx-tab-panel[data-few] li {
-    font-size: var(--title-3);
-    line-height: var(--leading-snug);
-  }
-  .fx-tab-panel[data-few] li + li {
-    margin-block-start: var(--space-4);
+  /* Where the example is the taller side, the last box at the left reaches down to it. */
+  .fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:last-child {
+    flex: 1 0 auto;
   }
 }

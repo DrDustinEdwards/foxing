@@ -86,12 +86,7 @@ export default function Features() {
             <a href={`#${s.id}`} className="fx-tab">
               {s.label}
             </a>
-            <section
-              id={s.id}
-              className="cap-stack fx-tab-panel"
-              data-gap="5"
-              data-few={s.items.length <= 5 || undefined}
-            >
+            <section id={s.id} className="cap-stack fx-tab-panel" data-gap="5">
               <h2 className="cap-sr-only">{s.heading}</h2>
               <div className="fx-tab-side">{s.groups.slice(0, s.cut).map(group)}</div>
               <div className="fx-tab-side">
