@@ -73,12 +73,12 @@ export default function Pricing() {
               </Link>
               .
             </p>
-            <Button to="/settings" variant="primary" className="fx-plan-go">
-              Get Plus
-            </Button>
             <Link to="/features#plus" className="link">
               What Plus does
             </Link>
+            <Button to="/settings" variant="primary" className="fx-plan-go">
+              Get Plus
+            </Button>
           </section>
         </div>
 

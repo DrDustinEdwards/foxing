@@ -47,6 +47,8 @@
   a {
     color: inherit;
     text-decoration: none;
+    /* A followed link keeps its color. */
+    --accent-visited: currentColor;
   }
   a:hover {
     color: inherit;
