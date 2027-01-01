@@ -126,7 +126,10 @@ export async function postBooks(
   const found = await db
     .select({ slug: books.slug, title: books.title, coverUrl: books.coverUrl })
     .from(books)
-    .where(inArray(books.slug, [...new Set(bookOf.values())]));
+    // Only a catalog book: a reader's own upload stays theirs.
+    .where(
+      and(inArray(books.slug, [...new Set(bookOf.values())]), eq(books.sourceType, "catalog")),
+    );
   for (const [slug, book] of bookOf) {
     const row = found.find((b) => b.slug === book);
     if (row?.coverUrl) out.set(slug, { title: row.title, coverUrl: row.coverUrl });

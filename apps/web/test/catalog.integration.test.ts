@@ -381,14 +381,26 @@ describe("journal tags + archive", () => {
       .update(schema.journalPosts)
       .set({ content: linked })
       .where(eq(schema.journalPosts.slug, "on-dostoyevsky"));
-    // A post that links no book, and one whose first link is to no book we hold, show no painting.
-    await db().insert(schema.journalPosts).values({
-      title: "Gone",
-      slug: "gone",
-      content: "See [it](/books/none).",
+    // A post that links no book, and one whose first link is to no book in the catalog (none held, or a reader's own upload), show no painting.
+    await db()
+      .update(schema.books)
+      .set({ sourceType: "upload", coverUrl: "https://covers.foxing.app/private.jpg" })
+      .where(eq(schema.books.slug, "pride-and-prejudice-austen"));
+    const post = (slug: string, book: string) => ({
+      title: slug,
+      slug,
+      content: `See [it](/books/${book}).`,
       isPublished: true,
     });
-    const books = await catalogRepo.postBooks(db(), ["on-dostoyevsky", "austens-wit", "gone"]);
+    await db()
+      .insert(schema.journalPosts)
+      .values([post("gone", "none"), post("private", "pride-and-prejudice-austen")]);
+    const books = await catalogRepo.postBooks(db(), [
+      "on-dostoyevsky",
+      "austens-wit",
+      "gone",
+      "private",
+    ]);
     expect([...books]).toEqual([
       [
         "on-dostoyevsky",
