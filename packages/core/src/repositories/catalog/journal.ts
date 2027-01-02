@@ -100,47 +100,43 @@ async function listPosts(
   return { posts, total, page, pageSize: perPage, pageCount };
 }
 
-/** The book each post is about (the first one its text links to), by post slug: the Journal's index shows that book's painting. */
+/**
+ * The book each post is about, by post slug: the Journal's index shows that book's painting. A post takes the first book
+ * its text links to that no post before it in `slugs` has taken, so one page never shows a painting twice; a post whose
+ * books are all taken has none.
+ */
 export async function postBooks(
   db: Db,
   slugs: string[],
 ): Promise<Map<string, { title: string; coverUrl: string }>> {
   const out = new Map<string, { title: string; coverUrl: string }>();
   if (slugs.length === 0) return out;
-  // A post writes a book link as /book/<slug> or /books/<slug>: where each first stands, and the slug's text after it.
-  const first = (path: string) => ({
-    at: sql<number>`instr(${journalPosts.content}, ${path})`,
-    text: sql<string>`substr(${journalPosts.content}, instr(${journalPosts.content}, ${path}) + ${path.length}, 120)`,
-  });
-  const [one, many] = [first("](/book/"), first("](/books/")];
-  const linked = await db
-    .select({
-      slug: journalPosts.slug,
-      at: one.at,
-      text: one.text,
-      atMany: many.at,
-      textMany: many.text,
-    })
+  const posts = await db
+    .select({ slug: journalPosts.slug, content: journalPosts.content })
     .from(journalPosts)
     .where(inArray(journalPosts.slug, slugs));
-  const bookOf = new Map<string, string>();
-  for (const { slug, at, text, atMany, textMany } of linked) {
-    // The earlier of the two is the post's first book.
-    const link = at && (!atMany || at < atMany) ? text : atMany ? textMany : "";
-    const book = link.match(/^[a-z0-9-]+/)?.[0];
-    if (book) bookOf.set(slug, book);
-  }
-  if (bookOf.size === 0) return out;
+  // A post writes a book link as /book/<slug> or /books/<slug>.
+  const linked = new Map(
+    posts.map((p) => [
+      p.slug,
+      [...p.content.matchAll(/\]\(\/books?\/([a-z0-9-]+)/g)].map((m) => m[1] ?? ""),
+    ]),
+  );
+  const wanted = [...new Set([...linked.values()].flat())];
+  if (wanted.length === 0) return out;
   const found = await db
     .select({ slug: books.slug, title: books.title, coverUrl: books.coverUrl })
     .from(books)
     // Only a catalog book: a reader's own upload stays theirs.
-    .where(
-      and(inArray(books.slug, [...new Set(bookOf.values())]), eq(books.sourceType, "catalog")),
-    );
-  for (const [slug, book] of bookOf) {
-    const row = found.find((b) => b.slug === book);
-    if (row?.coverUrl) out.set(slug, { title: row.title, coverUrl: row.coverUrl });
+    .where(and(inArray(books.slug, wanted), eq(books.sourceType, "catalog")));
+  const taken = new Set<string>();
+  for (const slug of slugs) {
+    const row = (linked.get(slug) ?? [])
+      .map((book) => found.find((b) => b.slug === book))
+      .find((b) => b?.coverUrl && !taken.has(b.slug));
+    if (!row?.coverUrl) continue;
+    taken.add(row.slug);
+    out.set(slug, { title: row.title, coverUrl: row.coverUrl });
   }
   return out;
 }
