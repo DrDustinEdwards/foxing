@@ -19,6 +19,8 @@ import type { Route } from "./+types/journal-post";
 import { markup } from "capsomer/behavior/trusted-html";
 import "~/styles/journal.css";
 import "~/styles/prose.css";
+import "capsomer/chart-frame.css";
+import "capsomer/enarratio.css";
 
 // A Carrel preview of a part not yet live joins at its part number, so the preview shows the nav the post will have.
 function seriesNav(
@@ -201,7 +203,11 @@ export default function JournalPost({ loaderData }: Route.ComponentProps) {
           ) : null}
 
           {/* Raw HTML: trusted CMS markdown. */}
-          <div className="article-prose e-content" dangerouslySetInnerHTML={markup(html)} />
+          <div
+            className="article-prose e-content"
+            data-island={html.includes("cap-chart") ? "charts" : undefined}
+            dangerouslySetInnerHTML={markup(html)}
+          />
         </article>
       </Container>
     </PageShell>

@@ -1,5 +1,6 @@
 // A Journal post's Markdown as HTML through Prelum's render (no math: `$` stays text). The output scan is on, so a body that renders outside the allowlist is refused. Shared by the journal route and Carrel's preview.
 import { render } from "@drdustinedwards/site-helpers/render/nomath";
+import { editorialPack } from "@drdustinedwards/site-helpers/render/packs";
 import type { catalogRepo, Db } from "@foxing/core";
 import type { JournalPost } from "@foxing/types";
 import { journalBodyImages, journalCovers } from "./journal-images.server";
@@ -11,7 +12,12 @@ export async function renderJournalBody(db: Db, slug: string, content: string): 
     file: `journal/${slug}`,
     body: content.replace(/([("])\/book\//g, "$1/books/"),
     resolveImage,
-    options: { media, assertSafe: true },
+    // `:::chart` is Prelum's editorial pack; a chart with no title or too many series is refused.
+    options: {
+      media,
+      assertSafe: true,
+      packs: [editorialPack({ assetPrefix: "fx-", strictCharts: true })],
+    },
   });
   return html;
 }
