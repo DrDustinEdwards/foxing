@@ -89,9 +89,13 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
   });
 }
 
-/** GET /clubs: public clubs, the one talked in most lately first, narrowed by words or a genre. */
+/** A club is listed once a second person is in it; until then its own address and its invitation are the ways in. */
+const LISTED_FROM = 2;
+
+/** GET /clubs: public clubs with company in them, the one talked in most lately first, narrowed by words or a genre. */
 export async function listedBookClubs(db: Db, query: FindQuery = {}): Promise<W.BookClubCard[]> {
-  return cards(db, await findClubs(db, query));
+  const found = await cards(db, await findClubs(db, query));
+  return found.filter((club) => club.memberCount >= LISTED_FROM);
 }
 
 /** GET /clubs/for-you: clubs reading a book on the reader's shelf, and clubs the people they follow are in. */

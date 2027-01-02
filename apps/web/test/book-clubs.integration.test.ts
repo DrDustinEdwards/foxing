@@ -38,6 +38,9 @@ describe("a book club", () => {
     expect(made.body.club).toMatchObject({ name: "Thursday readers", memberCount: 1, reading: [] });
     const id = made.body.club.id;
 
+    // A club of one is not listed yet: its own address and its invitation are the ways in.
+    expect((await api<{ clubs: W.BookClubCard[] }>("/clubs")).body.clubs).toEqual([]);
+    expect((await post(`/reads/${id}/join`, "ann")).status).toBe(201);
     expect((await api<{ clubs: W.BookClubCard[] }>("/clubs")).body.clubs.map((c) => c.id)).toEqual([
       id,
     ]);
