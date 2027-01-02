@@ -244,6 +244,15 @@ describe("catalog browse + detail", () => {
     expect(new Set((await Promise.all([1, 2, 3, 4, 5].map(on))).flat()).size).toBeGreaterThan(2);
   });
 
+  it("offers catalog books of any length when none is asked, never a community book", async () => {
+    const day = await catalogRepo.listDayBooks(db(), 1, 50);
+    expect(day.map((b) => b.slug)).toContain("pride-and-prejudice-austen");
+    expect(day.map((b) => b.slug)).not.toContain("a-modern-community-title");
+    expect(day.length).toBeGreaterThan(
+      (await catalogRepo.listDayBooks(db(), 1, 50, "short")).length,
+    );
+  });
+
   it("resolves a book by slug, including community books (noindex pages)", async () => {
     const community = await catalogRepo.getPublicBook(db(), "a-modern-community-title");
     expect(community?.sourceType).toBe("community");
