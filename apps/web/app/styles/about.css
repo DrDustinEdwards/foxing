@@ -13,3 +13,58 @@
   block-size: 0.86em;
   vertical-align: -0.14em;
 }
+
+/* A marked line from each of three books, each box a way into its book. Three across on a wide screen, each as tall as the tallest. */
+.fx-about-lines {
+  margin-block-start: var(--space-9);
+  & > ul {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    @media (min-width: 64rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  & a {
+    --tint: var(--fx-teal) 14%;
+    display: grid;
+    gap: var(--space-5);
+    block-size: 100%;
+    padding: var(--space-6);
+    border-radius: var(--radius-l);
+    background: color-mix(in srgb, var(--ground), var(--tint));
+    color: var(--text);
+    font-family: var(--ui);
+    text-decoration: none;
+    transition: translate 0.15s ease;
+    &[data-tint="1"] {
+      --tint: var(--fx-fox) 13%;
+    }
+    &[data-tint="4"] {
+      --tint: #ccb8e8 38%;
+    }
+    :root[data-theme="dark"] &[data-tint="4"] {
+      --tint: #ccb8e8 14%;
+    }
+    &:hover {
+      translate: 0 -2px;
+      & strong {
+        text-decoration: underline;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  /* The line is set as the home page's passage is, a size down. */
+  & blockquote {
+    order: 0;
+    font-size: 1.1875rem;
+    line-height: 1.6;
+  }
+  & .cap-spread {
+    align-self: end;
+  }
+}
