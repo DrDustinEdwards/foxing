@@ -152,11 +152,9 @@
   gap: var(--space-3);
 }
 
-/* A post's chart sits on a card. Its machine-written summary sentence is kept for screen readers only. */
-.article-prose .cap-chart {
-  background: var(--surface);
-  border-radius: 0.75rem;
-  padding: 0.75rem 0.5rem;
+/* A post's chart sits on the page. Its machine-written summary sentence is kept for screen readers only. */
+.article-prose .cap-chart .enarratio {
+  --enarratio-background: var(--bg);
 }
 .article-prose .enarratio-summary {
   position: absolute;
