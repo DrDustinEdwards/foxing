@@ -15,7 +15,7 @@
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.7.2",
     "@foxing/core": "*",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v3.3.1",
+    "capsomer": "github:DrDustinEdwards/capsomer#v3.3.2",
     "hono": "5.0.6",
     "zod": "4.6.7"
   },
