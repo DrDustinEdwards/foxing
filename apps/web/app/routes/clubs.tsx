@@ -15,6 +15,7 @@ import { data } from "react-router";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/clubs";
 import "~/styles/clubs.css";
+import "~/styles/integrations.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, userId, url } = await openPage(context, request);
@@ -65,6 +66,13 @@ const VOTE = [
   { title: "Jane Eyre", votes: 6 },
   { title: "Dracula", votes: 3 },
   { title: "Emma", votes: 2 },
+];
+
+/** What starting a club takes, in the order the site asks for it. */
+const START = [
+  { name: "Name your club", text: "Make it public or invite only." },
+  { name: "Pick the first book", text: "Read at your own speed or set dates." },
+  { name: "Invite your people", text: "Send them the link to join." },
 ];
 
 /** A short list needs no search: the box and the genres show once there are more clubs than this. */
@@ -180,7 +188,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           sample={
             <div className="cap-card cap-stack fx-clubs-vote" data-gap="4">
               <p className="fx-head" data-size="block">
-                The vote for the next book
+                Next book: Jane Eyre
               </p>
               <ul className="cap-stack" data-gap="3">
                 {VOTE.map((v) => (
@@ -193,12 +201,31 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
                   </li>
                 ))}
               </ul>
-              <p>Jane Eyre won with 6 of 11 votes.</p>
+              <p>It won with 6 of 11 votes.</p>
             </div>
           }
         >
           <ButtonLink to="/features#together">See all club features</ButtonLink>
         </HowBox>
+
+        <section className="cap-stack" data-gap="5">
+          <h2 className="fx-head" data-size="block">
+            Start your own
+          </h2>
+          <ol className="fx-integrations">
+            {START.map((step, n) => (
+              <li key={step.name} className="cap-stack fx-tab-group" data-gap="3" data-tint={n + 2}>
+                <h3>{step.name}</h3>
+                <p className="fx-guide-text-2">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p>
+            <ButtonLink to="/clubs/new" variant="primary">
+              Start a club
+            </ButtonLink>
+          </p>
+        </section>
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">

@@ -97,6 +97,9 @@
       flex: 1;
     }
   }
+  .fx-integrations + p > .cap-btn {
+    inline-size: 100%;
+  }
 }
 
 /* An invite: one centered column, the book it is reading in a box, and a button a thumb can't miss. */

@@ -3,7 +3,8 @@
 @media (min-width: 64rem) {
   .fx-wrap.measure-prose > .fx-guide-section {
     display: grid;
-    grid-template-columns: minmax(14rem, 24rem) minmax(0, 65ch);
+    /* The name holds the left edge and the words run to the right one, so neither side of the page stands empty. */
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 72ch);
     gap: var(--space-8);
     align-items: start;
     max-inline-size: none;
