@@ -330,6 +330,24 @@ describe("Carrel site API: the rate limit", () => {
 });
 
 describe("Carrel site API: the Journal adapter", () => {
+  it("refuses a chart the page cannot draw", async () => {
+    const chart = (label: string) =>
+      `:::chart{type="bar" x="book" y="n" alt="Counts" title="Counts"}\n\`\`\`csv\nbook,n\n${label},2\nDemons,1\n\`\`\`\n:::`;
+    const save = (label: string) =>
+      call(
+        `${PREFIX}/content/charted/draft`,
+        json("PUT", {
+          source: source("Charted", chart(label)),
+          expectedVersion: null,
+          changeId: `ch-${label.length}`,
+        }),
+      );
+    const refused = await save("The Brothers Karamazov, the whole long title of it");
+    expect(refused.status).toBe(422);
+    expect((await body(refused)).message).toContain("cannot be drawn");
+    expect((await save("Crime")).status).toBe(200);
+  });
+
   it("creates a draft, first-publishes it, and records Carrel's changeId", async () => {
     const bad = await call(
       `${PREFIX}/content/Bad_Slug/draft`,
