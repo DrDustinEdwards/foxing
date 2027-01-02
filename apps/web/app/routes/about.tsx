@@ -22,37 +22,25 @@ export function meta({ location }: Route.MetaArgs) {
   });
 }
 
-/** A line from each of three books, as each book has it: the words before the marked ones, the marked ones, and the rest. */
+/** A line from each of three books, as each book has it. */
 const LINES = [
   {
     slug: "jane-eyre-bronte",
     title: "Jane Eyre",
     chapter: "Chapter 23",
-    line: [
-      "",
-      "I am no bird; and no net ensnares me;",
-      " I am a free human being with an independent will, which I now exert to leave you.",
-    ],
+    line: "I am no bird; and no net ensnares me; I am a free human being",
   },
   {
     slug: "anne-of-green-gables-montgomery",
     title: "Anne of Green Gables",
     chapter: "Chapter 16",
-    line: [
-      "",
-      "I’m so glad I live in a world where there are Octobers.",
-      " It would be terrible if we just skipped from September to November, wouldn’t it?",
-    ],
+    line: "I’m so glad I live in a world where there are Octobers.",
   },
   {
     slug: "little-women-alcott",
     title: "Little Women",
     chapter: "Chapter 44",
-    line: [
-      "Lovely weather so far; I don’t know how long it will last, but ",
-      "I’m not afraid of storms, for I’m learning how to sail my ship.",
-      "",
-    ],
+    line: "I’m not afraid of storms, for I’m learning how to sail my ship.",
   },
 ];
 
@@ -105,9 +93,7 @@ export default function About() {
                 <li key={l.slug}>
                   <Link to={bookHref(l.slug)} data-tint={[1, 3, 4][n]}>
                     <blockquote className="fx-home-passage">
-                      {l.line[0]}
-                      <mark>{l.line[1]}</mark>
-                      {l.line[2]}
+                      <mark>{l.line}</mark>
                     </blockquote>
                     <span className="cap-spread">
                       <strong>{l.title}</strong>
