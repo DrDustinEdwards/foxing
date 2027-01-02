@@ -2,7 +2,7 @@
 import { redrawCharts } from "enarratio/redraw";
 
 export default function start(article: HTMLElement): void {
-  // The article is a reading page: no sound or download buttons; the data table stays.
+  // The article is a reading page: no sound button or image download; the numbers stay to download.
   // The Worker types' HTMLElement is not the DOM's ParentNode to tsc.
   redrawCharts(article as unknown as Document, { sound: false, download: false });
 }

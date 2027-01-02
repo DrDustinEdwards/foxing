@@ -152,11 +152,22 @@
   gap: var(--space-3);
 }
 
-/* A post's chart sits on a card. Its machine-written summary sentence is kept for screen readers only. */
-.article-prose .cap-chart {
-  background: var(--surface);
-  border-radius: 0.75rem;
-  padding: 0.75rem 0.5rem;
+/* A post's chart sits on the page. Its machine-written summary sentence is kept for screen readers only. */
+.article-prose .cap-chart .enarratio {
+  --enarratio-background: var(--ground);
+  --enarratio-series-1: var(--primary);
+}
+/* The chart is redrawn to its column, so it needs no edge shadows for sideways scrolling. */
+.article-prose .cap-chart .enarratio-frame {
+  background: none;
+}
+/* A picture drawn twice (`:::figure{dark=}`, the maps): the page's theme shows one of the pair. */
+.article-prose .figure-dark,
+:root[data-theme="dark"] .article-prose .figure-light {
+  display: none;
+}
+:root[data-theme="dark"] .article-prose .figure-dark {
+  display: block;
 }
 .article-prose .enarratio-summary {
   position: absolute;
