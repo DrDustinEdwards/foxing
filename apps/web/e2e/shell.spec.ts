@@ -21,7 +21,7 @@ test.describe("app shell", () => {
     // Its example club opens a note as the slider reaches the note's chapter.
     const slider = page.getByRole("slider", { name: "Drag to read ahead." });
     const last = page.getByText("I gasped on the train.");
-    await expect(page.getByText("3 more notes are ahead of you.")).toBeVisible();
+    await expect(page.getByText("3 more notes are waiting in later chapters.")).toBeVisible();
     await expect(last).toBeHidden();
     await slider.focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");

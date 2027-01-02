@@ -101,7 +101,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
             <div className="cap-stack" data-gap="9">
               <section className="cap-stack" data-gap="4">
                 <h2 className="fx-head" data-size="block">
-                  Search a title, an author, or a character
+                  Look up a book, an author, or a character
                 </h2>
                 <nav aria-label="Searches to try" className="cap-cluster" data-gap="3">
                   {TRY.map((t) => (
@@ -116,7 +116,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                   id="library"
                   to="/books"
                   name="From the library"
-                  note="A different row each day."
+                  note="These change every day."
                   count={shelf.length}
                   books={shelf}
                   first

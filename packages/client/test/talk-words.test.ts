@@ -137,12 +137,8 @@ describe("posts, people and ratings", () => {
   it("says how much talk is still shut, or nothing", () => {
     const waiting = (...n: number[]) => n.map((w) => ({ waiting: w }) as W.ReadPageChapter);
     expect(aheadWords(waiting(0, 0))).toBeNull();
-    expect(aheadWords(waiting(0, 1))).toBe(
-      "1 more note or post is ahead of you. It opens as you read.",
-    );
-    expect(aheadWords(waiting(2, 1))).toBe(
-      "3 more notes and posts are ahead of you. They open as you read.",
-    );
+    expect(aheadWords(waiting(0, 1))).toBe("1 more note or post is waiting in a later chapter.");
+    expect(aheadWords(waiting(2, 1))).toBe("3 more notes and posts are waiting in later chapters.");
   });
 
   it("stands each reader who shares their place on the chapter they are in", () => {

@@ -212,7 +212,7 @@ export const chapterLine = (c: ReadPageChapter, seats: number) =>
 export function aheadWords(chapters: ReadPageChapter[]): string | null {
   const n = chapters.reduce((sum, c) => sum + c.waiting, 0);
   if (n === 0) return null;
-  return `${count(n, "more note or post is", "more notes and posts are")} ahead of you. ${n === 1 ? "It opens" : "They open"} as you read.`;
+  return `${count(n, "more note or post is", "more notes and posts are")} waiting in ${n === 1 ? "a later chapter" : "later chapters"}.`;
 }
 
 /**

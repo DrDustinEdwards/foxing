@@ -39,16 +39,16 @@ export default function About({ loaderData }: Route.ComponentProps) {
           <div className="fx-about">
             <div className="cap-stack" data-gap="5">
               <p className="fx-about-text">
-                Foxing is a home for your reading. Read the classics free. Keep every book you read
-                on your shelves.
+                Foxing is where you read and keep track of what you read. The classics are free
+                here.
               </p>
               <p className="fx-about-text">
-                Foxing is a bookseller's word for the marks that age leaves on old pages. A foxed
-                book is a book someone kept.
+                You can read alone or join a club. Real people run the clubs. Nobody can spoil a
+                chapter you haven't reached.
               </p>
               <p className="fx-about-text">
-                Read alone or with a club. People lead the clubs. Spoilers stay covered until you
-                reach the chapter.
+                The name is a bookseller's word. Old pages pick up marks with age and booksellers
+                call that foxing. We think it means somebody loved the book.
               </p>
               <p className="fx-about-text">
                 Run by {BUSINESS_NAME}. Email{" "}
@@ -78,7 +78,7 @@ export default function About({ loaderData }: Route.ComponentProps) {
             id="library"
             to="/books"
             name="From the library"
-            note="A different row each day."
+            note="These change every day."
             count={shelf.length}
             books={shelf}
             first={false}
