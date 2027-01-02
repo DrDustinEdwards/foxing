@@ -1,6 +1,6 @@
 import type { ImageAttributes } from "@dustinedwards/site-runtime/image";
 import { catalogRepo } from "@foxing/core";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { PageShell } from "~/components/page-shell";
 import { Pager } from "~/components/pager";
@@ -60,18 +60,10 @@ export default function Journal({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <PageHeader title="The Journal">
-          <p>
-            <Link
-              to="/journal/archive"
-              className="cap-text link fx-journal-all"
-              data-size="small"
-              data-face="ui"
-            >
-              All articles
-            </Link>
-          </p>
-        </PageHeader>
+        <PageHeader
+          title="The Journal"
+          actions={<ButtonLink to="/journal/archive">All articles</ButtonLink>}
+        />
 
         <div className="cap-stack" data-gap="8">
           {lead ? (
@@ -131,7 +123,12 @@ function Story({
       {cover ? (
         <Picture
           picture={pictureProps(
-            { ...cover, sizes: lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem" },
+            {
+              ...cover,
+              sizes: lead
+                ? "(min-width: 80rem) 24rem, (min-width: 48rem) 18rem, 100vw"
+                : "(min-width: 48rem) 6.5rem, 4.5rem",
+            },
             { alt: post.coverImageAlt ?? "", priority: lead, focus: post.coverFocus },
           )}
         />
@@ -140,7 +137,11 @@ function Story({
           src={book.coverUrl}
           alt=""
           use={lead ? "cover" : "coverThumb"}
-          sizes={lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem"}
+          sizes={
+            lead
+              ? "(min-width: 80rem) 24rem, (min-width: 48rem) 18rem, 100vw"
+              : "(min-width: 48rem) 6.5rem, 4.5rem"
+          }
           priority={lead}
         />
       ) : (

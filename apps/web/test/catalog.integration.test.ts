@@ -393,7 +393,7 @@ describe("journal tags + archive", () => {
     ]);
   });
 
-  it("finds the book a post is about from the first book its text links to", async () => {
+  it("finds the book a post is about from the first book its text links to that no earlier post shows", async () => {
     await seed();
     const linked =
       "A [shop](/bookshop) first. Start with [the book](/book/the-brothers-karamazov-dostoyevsky), then [another](/books/none).";
@@ -414,12 +414,18 @@ describe("journal tags + archive", () => {
     });
     await db()
       .insert(schema.journalPosts)
-      .values([post("gone", "none"), post("private", "pride-and-prejudice-austen")]);
+      .values([
+        post("gone", "none"),
+        post("private", "pride-and-prejudice-austen"),
+        // A second post about a book an earlier one already shows takes no painting: a page never shows one twice.
+        post("again", "the-brothers-karamazov-dostoyevsky"),
+      ]);
     const books = await catalogRepo.postBooks(db(), [
       "on-dostoyevsky",
       "austens-wit",
       "gone",
       "private",
+      "again",
     ]);
     expect([...books]).toEqual([
       [

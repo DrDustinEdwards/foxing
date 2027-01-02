@@ -75,7 +75,9 @@
 }
 /* The tab's example: a part of the site built here (feature-examples.tsx) on a quiet mount. On a phone it follows
    the tab's first box, the one it shows; on a wide screen it stands beside the lists, as tall as they leave it. */
-.fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:first-child {
+.fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:first-child,
+/* Yours shows the reader's record, its second box. */
+#yours > .fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:nth-child(2) {
   order: -2;
 }
 .fx-tab-show {

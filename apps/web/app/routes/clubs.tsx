@@ -180,7 +180,7 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             </div>
           </div>
           <div inert>
-            <NoteSample />
+            <NoteSample ahead />
           </div>
         </section>
 

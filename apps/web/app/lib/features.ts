@@ -131,8 +131,12 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["diary", "diary/new", "diary/:id/edit"],
       },
       {
-        text: "Goals, streaks, stats, and your year in books",
-        pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
+        text: "Reading goals and streaks",
+        pages: ["goals"],
+      },
+      {
+        text: "Stats and your year in books",
+        pages: ["stats", "year/:year?", "u/:username/recap/:year"],
       },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
       {
