@@ -50,10 +50,8 @@ export function meta() {
 /** What a read is, in the order it happens. */
 const HOW = [
   "Pick one book and read it together",
-  "Go a chapter at a time",
   "Talk about each chapter as you reach it",
   "Your friends' notes stay hidden until you reach that chapter",
-  "Invite your friends and start whenever you like",
 ];
 
 export default function Reads({ loaderData }: Route.ComponentProps) {

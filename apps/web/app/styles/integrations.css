@@ -2,6 +2,12 @@
 .fx-integrations {
   display: grid;
   gap: var(--space-5);
+  /* On a phone each box's button runs its width, a full target for a thumb. */
+  @media (max-width: 39.99rem) {
+    & .cap-btn {
+      inline-size: 100%;
+    }
+  }
   @media (min-width: 64rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     & > section {

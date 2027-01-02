@@ -109,7 +109,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                 <CoverShelf
                   id="library"
                   to="/books"
-                  name="From the library"
+                  name="Free classics"
                   count={shelf.length}
                   books={shelf}
                   first

@@ -51,6 +51,8 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
   }
   & > li {
     flex: 0 0 9.375rem;
+    /* A long author's name on its one line must not widen its card. */
+    min-inline-size: 0;
     scroll-snap-align: start;
   }
   & a {
