@@ -11,7 +11,7 @@ const EXAMPLES = [
     asked: "Who is Charlotte Lucas? I keep mixing her up with Miss Bingley.",
     label: "As of chapter 10",
     answer:
-      "Elizabeth's close friend. She is the sensible eldest daughter of the Lucas family. They live a short walk away.",
+      "Elizabeth's close friend. She is the sensible eldest daughter of the Lucas family. Miss Bingley is Mr. Bingley's sister.",
   },
 ];
 
