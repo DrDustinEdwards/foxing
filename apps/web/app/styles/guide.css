@@ -225,8 +225,8 @@
     }
   }
 }
-/* A dot in the tab's own orange, where the page's other lists have a faint point. */
-.fx-tab-panel .fx-mark {
+/* A dot in the fox orange, in a tab's lists and in the box that says how a club works. */
+:is(.fx-tab-panel, .fx-clubs-how) .fx-mark {
   flex: none;
   inline-size: 0.4rem;
   block-size: 0.4rem;
