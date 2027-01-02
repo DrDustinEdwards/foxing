@@ -75,9 +75,10 @@
     border-radius: var(--radius-s);
     object-fit: cover;
   }
-  /* A story with no picture keeps its text on the list's text edge. */
-  & > div:only-child {
-    grid-column: 2;
+  /* A story with no picture of its own holds the same place with a plain cover, so the titles stay on one edge. */
+  & > .cover-img {
+    aspect-ratio: 2 / 3;
+    width: 100%;
   }
   & > div {
     display: grid;
@@ -119,7 +120,7 @@
       }
     }
     @media (min-width: 48rem) {
-      grid-template-columns: 15rem minmax(0, 40rem);
+      grid-template-columns: 18rem minmax(0, 52rem);
       align-items: center;
       gap: var(--space-7-5);
       & > div > h2 {
