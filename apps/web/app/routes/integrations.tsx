@@ -49,7 +49,7 @@ const INTEGRATIONS = [
     name: "Foxing Reader for Grok",
     to: "/foxing-reader",
     go: "Open Foxing Reader",
-    text: "A free Grok bot that plans a short reading for each day. It needs a paid Grok Bot plan.",
+    text: "A Grok bot that plans a short reading for each day. The bot is free. The Grok Bot app needs a paid plan.",
     items: [
       "Get one reading a day at the time you choose",
       "Ask who a character is",

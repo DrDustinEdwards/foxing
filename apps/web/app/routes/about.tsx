@@ -1,9 +1,10 @@
 import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { TailTip } from "~/components/tail";
 import { Wordmark } from "~/components/wordmark";
 import { Container, PageHeader } from "~/components/ui";
+import { bookHref } from "~/lib/book-href";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
@@ -20,6 +21,28 @@ export function meta({ location }: Route.MetaArgs) {
     pathname: location.pathname,
   });
 }
+
+/** A line from each of three books, as each book has it. */
+const LINES = [
+  {
+    slug: "jane-eyre-bronte",
+    title: "Jane Eyre",
+    chapter: "Chapter 23",
+    line: "I am no bird; and no net ensnares me; I am a free human being",
+  },
+  {
+    slug: "anne-of-green-gables-montgomery",
+    title: "Anne of Green Gables",
+    chapter: "Chapter 16",
+    line: "I’m so glad I live in a world where there are Octobers.",
+  },
+  {
+    slug: "little-women-alcott",
+    title: "Little Women",
+    chapter: "Chapter 44",
+    line: "I’m not afraid of storms, for I’m learning how to sail my ship.",
+  },
+];
 
 export default function About() {
   return (
@@ -61,6 +84,26 @@ export default function About() {
               <TailTip />
             </div>
           </div>
+          <section className="cap-stack fx-about-lines" data-gap="5">
+            <h2 className="fx-head" data-size="block">
+              Lines worth marking
+            </h2>
+            <ul>
+              {LINES.map((l, n) => (
+                <li key={l.slug}>
+                  <Link to={bookHref(l.slug)} data-tint={[1, 3, 4][n]}>
+                    <blockquote className="fx-home-passage">
+                      <mark>{l.line}</mark>
+                    </blockquote>
+                    <span className="cap-spread">
+                      <strong>{l.title}</strong>
+                      <span>{l.chapter}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </Container>
     </PageShell>

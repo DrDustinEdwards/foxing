@@ -90,7 +90,8 @@
 
 /* On a phone the two links at the top share the row evenly. */
 @media (max-width: 39.99rem) {
-  .fx-clubs-top {
+  .fx-clubs-top,
+  .fx-clubs-how .cap-cluster {
     inline-size: 100%;
     & > * {
       flex: 1;
@@ -137,12 +138,32 @@
 .fx-clubs-how {
   display: grid;
   gap: var(--space-7);
-  align-items: center;
+  align-items: start;
   padding: var(--space-6);
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--ground), var(--fx-fox) 13%);
   & li {
     color: var(--text);
+  }
+  /* How a vote came out: a bar for each book as long as its share of the winner's votes, the winner's in the fox color. */
+  & .fx-clubs-vote {
+    font-family: var(--ui);
+    & i {
+      display: block;
+      block-size: var(--space-3);
+      margin-block-start: var(--space-2);
+      border-radius: var(--radius-pill);
+      background: var(--muted);
+    }
+    & li:first-child i {
+      background: var(--primary);
+    }
+    & li:nth-child(2) i {
+      inline-size: 50%;
+    }
+    & li:nth-child(3) i {
+      inline-size: 33.3%;
+    }
   }
   & .fx-mark {
     color: var(--primary);

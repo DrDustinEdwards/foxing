@@ -34,7 +34,7 @@ export default function Guide() {
           Spell a name wrong and search still finds the author.
         </Prose>
         <Prose>
-          Search finds books Foxing doesn't carry too. You can still put them on a shelf.{" "}
+          Search also finds books Foxing doesn't carry. You can still put them on a shelf.{" "}
           <Link to="/own-books" className="link">
             Where to get books
           </Link>{" "}
@@ -51,8 +51,8 @@ export default function Guide() {
 
       <Section id="read" heading="Reading a book">
         <Prose>
-          Open any book and start reading. Foxing saves your place as you go. It does that even
-          without an account.
+          Open any book and start reading. Foxing saves your place as you go. You don't need an
+          account for that.
         </Prose>
         <FeatureList
           items={[
@@ -70,7 +70,7 @@ export default function Guide() {
         </Prose>
       </Section>
 
-      <Section id="track" heading="Keeping track of your reading">
+      <Section id="track" heading="Tracking your reading">
         <Prose>
           Every book has a shelf button. Pick a shelf and the book shows up in your library.
         </Prose>
@@ -88,12 +88,12 @@ export default function Guide() {
 
       <Section id="clubs" heading="Joining a book club">
         <Prose>
-          A club reads one book after another. Everyone reads the same book a chapter at a time. You
-          see the group's notes on a chapter when you reach it. You can find public clubs on{" "}
+          Everyone in a club reads the same book a chapter at a time. You see the group's notes on a
+          chapter when you reach it. Start a club or join one on{" "}
           <Link to="/clubs" className="link">
             the Clubs page
           </Link>
-          . A private club is by invitation and a member sends you the link.
+          . Some clubs are invite only. To join one, ask a member for the link.
         </Prose>
         <Prose>Clubs can set meetings. You get a reminder and see who is coming.</Prose>
         <Prose>

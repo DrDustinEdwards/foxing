@@ -17,6 +17,10 @@
 
 /* On a phone the title, the tabs and the picture share the first screen. */
 @media (max-width: 39.99rem) {
+  /* The way in at a guide's end runs the page's width, a full target for a thumb. */
+  .fx-guide-end > * {
+    flex: 1;
+  }
   .fx-wrap.measure-prose:has(> .fx-tabs) {
     --layout-gap: var(--space-5);
     margin-block-start: calc(var(--space-5) * -1);
