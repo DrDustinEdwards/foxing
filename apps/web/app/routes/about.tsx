@@ -1,10 +1,10 @@
 import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
-import { catalogRepo } from "@foxing/core";
 import { ButtonLink } from "capsomer/react/link";
-import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
+import { CoverShelf } from "~/components/cover-shelf";
 import { PageShell } from "~/components/page-shell";
 import { TailTip } from "~/components/tail";
 import { Container, PageHeader } from "~/components/ui";
+import { libraryRow } from "~/lib/library-row.server";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
@@ -16,9 +16,7 @@ export const headers = staticPageHeaders;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
-  // A row of the library, a different one each day.
-  const day = await catalogRepo.listDayBooks(db, Math.floor(Date.now() / 86_400_000), 18);
-  return { shelf: shelfBooks(day) };
+  return { shelf: await libraryRow(db) };
 }
 
 export function meta({ location }: Route.MetaArgs) {
@@ -78,7 +76,6 @@ export default function About({ loaderData }: Route.ComponentProps) {
             id="library"
             to="/books"
             name="From the library"
-            note="These change every day."
             count={shelf.length}
             books={shelf}
             first={false}

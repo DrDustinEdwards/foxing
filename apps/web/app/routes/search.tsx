@@ -1,7 +1,7 @@
 import { catalogRepo, views } from "@foxing/core";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { Link } from "capsomer/react/link";
-import { CoverShelf, shelfBooks } from "~/components/cover-shelf";
+import { CoverShelf } from "~/components/cover-shelf";
 import { PageShell } from "~/components/page-shell";
 import { SearchBox } from "~/components/search-box";
 import { FilterBar } from "~/components/search/filter-bar";
@@ -9,6 +9,7 @@ import { GroupedResults } from "~/components/search/grouped-results";
 import { Pager } from "~/components/pager";
 import { Container, PageHeader } from "~/components/ui";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { libraryRow } from "~/lib/library-row.server";
 import { loaderBase } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/search";
@@ -25,9 +26,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 
   if (!q) {
-    // Nothing asked yet: a row of the library to look at, a different one each day.
-    const day = await catalogRepo.listDayBooks(db, Math.floor(Date.now() / 86_400_000), 18);
-    return { q, filters, result: null, shelf: shelfBooks(day) };
+    // Nothing asked yet: a row of the library to look at.
+    return { q, filters, result: null, shelf: await libraryRow(db) };
   }
   const result = await views.search(db, q, {
     page,
@@ -101,7 +101,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
             <div className="cap-stack" data-gap="9">
               <section className="cap-stack" data-gap="4">
                 <h2 className="fx-head" data-size="block">
-                  Look up a book, an author, or a character
+                  Try one of these
                 </h2>
                 <nav aria-label="Searches to try" className="cap-cluster" data-gap="3">
                   {TRY.map((t) => (
@@ -116,7 +116,6 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                   id="library"
                   to="/books"
                   name="From the library"
-                  note="These change every day."
                   count={shelf.length}
                   books={shelf}
                   first

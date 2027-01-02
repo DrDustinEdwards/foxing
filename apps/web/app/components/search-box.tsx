@@ -13,7 +13,7 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
         labelHidden
         action="/search"
         name="q"
-        placeholder="Search titles and authors"
+        placeholder="Search titles, authors, or characters"
         defaultValue={initialQuery}
         suggest={suggestBooks}
         go={(href) => void navigate(href)}

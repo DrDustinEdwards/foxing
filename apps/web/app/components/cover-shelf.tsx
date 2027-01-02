@@ -70,7 +70,7 @@ export function CoverShelf({
   id: string;
   to: string;
   name: string;
-  note: ReactNode;
+  note?: ReactNode;
   count: number;
   books: ShelfBook[];
   /** The page's first shelf loads its covers at once. */
@@ -88,7 +88,7 @@ export function CoverShelf({
           <h2 className="fx-head" data-size="block">
             <Link to={to}>{name}</Link>
           </h2>
-          <p className="fx-small-dim">{note}</p>
+          {note ? <p className="fx-small-dim">{note}</p> : null}
         </div>
         {count > books.length ? (
           <Button to={to} variant="secondary">
