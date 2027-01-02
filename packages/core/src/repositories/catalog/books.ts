@@ -161,12 +161,12 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
   return { books: rows.map(toCard), total, page, pageSize: perPage, pageCount };
 }
 
-/** Short books to offer, a different few each day: the day turns a fixed shuffle of them, in one query. */
-export function listShortBooks(db: Db, day: number, limit: number) {
+/** Books to offer, a different few each day: the day turns a fixed shuffle of the catalog (or of one length), in one query. */
+export function listDayBooks(db: Db, day: number, limit: number, length?: string) {
   return db
     .select({ ...LISTED_COLUMNS, wordCount: books.wordCount })
     .from(books)
-    .where(browseConditions({ length: "short" }))
+    .where(browseConditions({ length }))
     .orderBy(sql`(rowid * 7919 + ${day} * 802) % 1009`, asc(books.id))
     .limit(limit);
 }

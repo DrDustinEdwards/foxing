@@ -6,8 +6,7 @@ import type { BookClubCard } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
-import { FeatureList } from "~/components/guide-page";
-import { NoteSample } from "~/components/note-demo";
+import { HowBox } from "~/components/clubs/how";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FormError, PageHeader } from "~/components/ui";
 import { clubPageHeaders } from "~/lib/loader.server";
@@ -168,21 +167,9 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           </section>
         ) : null}
 
-        {/* What a club is, for someone who has not been in one here: the lines, and a page of a shared book beside them. */}
-        <section className="fx-clubs-how">
-          <div className="cap-stack" data-gap="5">
-            <h2 className="fx-head" data-size="block">
-              How a club works
-            </h2>
-            <FeatureList items={HOW} />
-            <div className="cap-cluster">
-              <ButtonLink to="/features#together">Everything clubs do</ButtonLink>
-            </div>
-          </div>
-          <div inert>
-            <NoteSample ahead />
-          </div>
-        </section>
+        <HowBox title="How a club works" items={HOW}>
+          <ButtonLink to="/features#together">Everything clubs do</ButtonLink>
+        </HowBox>
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">

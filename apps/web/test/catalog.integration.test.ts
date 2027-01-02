@@ -239,9 +239,18 @@ describe("catalog browse + detail", () => {
     for (let i = 0; i < 6; i++) await seedBook(`short-${i}`);
     await db().update(schema.books).set({ wordCount: 20_000 });
     const on = async (day: number) =>
-      (await catalogRepo.listShortBooks(db(), day, 2)).map((b) => b.id);
+      (await catalogRepo.listDayBooks(db(), day, 2, "short")).map((b) => b.id);
     expect(await on(1)).toEqual(await on(1));
     expect(new Set((await Promise.all([1, 2, 3, 4, 5].map(on))).flat()).size).toBeGreaterThan(2);
+    // With no length asked the row is the catalog at any length, never a community book.
+    await db()
+      .update(schema.books)
+      .set({ wordCount: 200_000 })
+      .where(eq(schema.books.id, "short-0"));
+    const any = (await catalogRepo.listDayBooks(db(), 1, 50)).map((b) => b.slug);
+    expect(any).toContain("book-short-0");
+    expect(any).not.toContain("a-modern-community-title");
+    expect(await on(1)).not.toContain("short-0");
   });
 
   it("resolves a book by slug, including community books (noindex pages)", async () => {

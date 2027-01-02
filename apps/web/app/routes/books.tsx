@@ -78,7 +78,7 @@ async function discoverRows(db: Db) {
 
 /** Short books (three on a phone, six on a wide screen), a different set each day, with the time each takes. */
 async function shortBooks(db: Db): Promise<ShortBook[]> {
-  const rows = await catalogRepo.listShortBooks(db, Math.floor(Date.now() / 86_400_000), 6);
+  const rows = await catalogRepo.listDayBooks(db, Math.floor(Date.now() / 86_400_000), 6, "short");
   // Named one by one: this is public page data, and a book's row holds more than the page shows.
   return Promise.all(
     rows.map(async (b) => {

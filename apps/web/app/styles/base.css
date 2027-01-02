@@ -149,6 +149,7 @@
   --dim: #d5d5d2;
   --accent-text: #ffc7ad;
   --crit: #fe9e94;
+  --link-hover-bg: #ffffff24;
   background: var(--fx-ink);
   color: var(--text);
 }
@@ -169,6 +170,7 @@
   --primary-fg: #ffffff;
   --on: var(--fx-ink);
   --on-hover: var(--fx-ink-raised);
+  --link-hover-bg: #ffffff24;
   background: var(--fx-fox);
   color: #ffffff;
 }
