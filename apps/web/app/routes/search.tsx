@@ -27,7 +27,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   if (!q) {
     // Nothing asked yet: a row of the library to look at.
-    return { q, filters, result: null, shelf: await libraryRow(db) };
+    return { q, filters, result: null, shelf: await libraryRow(db, 6) };
   }
   const result = await views.search(db, q, {
     page,
@@ -55,12 +55,6 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 /** Searches that show what the box finds: an author, a character, a title. */
 const TRY = ["Jane Austen", "Heathcliff", "Captain Ahab", "Dostoevsky", "Frankenstein"];
 
-const WAYS = [
-  ["/books", "Every book"],
-  ["/awards", "Award winners"],
-  ["/picks", "Book club picks"],
-] as const;
-
 export default function Search({ loaderData }: Route.ComponentProps) {
   const { q, filters, result, shelf } = loaderData;
 
@@ -74,7 +68,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
 
   return (
     <PageShell>
-      <Container>
+      <Container className="fx-search-page">
         <PageHeader title="Search" />
         <div className="cap-stack" data-gap="7">
           <div className="cap-stack" data-gap="6">
@@ -121,13 +115,6 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                   first
                 />
               ) : null}
-              <nav aria-label="Other ways to find a book" className="cap-cluster" data-gap="3">
-                {WAYS.map(([href, label]) => (
-                  <Link key={href} to={href} className="cap-chip">
-                    {label}
-                  </Link>
-                ))}
-              </nav>
             </div>
           )}
         </div>

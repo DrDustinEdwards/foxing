@@ -2,7 +2,7 @@
 
 Name: Foxing Reader
 
-Title: Just finish the Foxing book. No spoilers.
+Title: just finish the foxing book. No spoilers.
 
 Description, which Grok shows in full on the Bot's page. It is for readers only, so what the Bot must do goes in `skill.md`:
 

@@ -1,8 +1,11 @@
-import { Link } from "capsomer/react/link";
-import { GuidePage, Prose } from "~/components/guide-page";
+import { ButtonLink } from "capsomer/react/link";
+import { FeatureList } from "~/components/guide-page";
+import { PageShell } from "~/components/page-shell";
+import { Container, PageHeader } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/integrations";
+import "~/styles/integrations.css";
 
 export const headers = staticPageHeaders;
 
@@ -15,48 +18,70 @@ export function meta({ location }: Route.MetaArgs) {
   });
 }
 
-/** Every place Foxing works outside its own pages. A new one gets its entry here, and the footer keeps its one link. */
+/** Every place Foxing works outside its own pages. A new one gets its box here, and the footer keeps its one link. */
 const INTEGRATIONS = [
   {
     id: "chrome",
-    short: "Chrome",
     name: "Foxing for Chrome",
     to: "/extension",
-    text: "A free extension that reads your own ebooks in Chrome. It saves the books and quotes you find around the web to your shelf and your book club.",
+    go: "Get Foxing for Chrome",
+    text: "Read your own ebooks in Chrome. Save books and quotes from any page.",
+    items: [
+      "Open EPUB and Kindle files that have no copy lock",
+      "Save a book from any page to your shelf",
+      "Send a quote to your book club",
+    ],
   },
   {
     id: "ai-apps",
-    short: "AI apps",
     name: "Foxing for Claude, ChatGPT, and Grok",
     to: "/connector",
-    text: "Connect Foxing to the AI app you already use. Say what page you are on, and Foxing saves your place and tells your AI how far you have read.",
+    go: "Connect an AI app",
+    text: "Talk about your books in the AI app you already use. Say things like these.",
+    items: [
+      "“I’m on page 212 of The Secret History.”",
+      "“Who is Renfield again?”",
+      "“Am I on track for my goal this year?”",
+    ],
   },
   {
     id: "grok-bot",
-    short: "Grok bot",
     name: "Foxing Reader for Grok",
     to: "/foxing-reader",
-    text: "A free Grok bot that plans a short reading a day for any book and answers your questions without spoilers. The Grok Bot app needs its own paid plan.",
+    go: "Open Foxing Reader",
+    text: "A free Grok bot that plans a short reading for each day. The Grok Bot app needs its own paid plan.",
+    items: [
+      "Get one reading a day at the time you choose",
+      "Ask who a character is",
+      "Say “done” when you finish a reading",
+    ],
   },
 ];
 
 export default function Integrations() {
   return (
-    <GuidePage
-      title="Integrations"
-      intro={<Prose>Foxing goes where you read and where you talk about books.</Prose>}
-      anchors={INTEGRATIONS.map((i) => ({ href: `#${i.id}`, label: i.short }))}
-    >
-      {INTEGRATIONS.map((i) => (
-        <section key={i.id} id={i.id} className="cap-stack fx-guide-section" data-gap="5">
-          <h2 className="fx-guide-title">
-            <Link to={i.to} className="link">
-              {i.name}
-            </Link>
-          </h2>
-          <Prose>{i.text}</Prose>
-        </section>
-      ))}
-    </GuidePage>
+    <PageShell>
+      <Container>
+        <PageHeader title="Integrations" />
+        <div className="fx-integrations">
+          {INTEGRATIONS.map((i, n) => (
+            <section
+              key={i.id}
+              id={i.id}
+              className="cap-stack fx-tab-group"
+              data-gap="4"
+              data-tint={[1, 3, 4][n]}
+            >
+              <h2>{i.name}</h2>
+              <p className="fx-guide-text-2">{i.text}</p>
+              <FeatureList items={i.items} />
+              <p>
+                <ButtonLink to={i.to}>{i.go}</ButtonLink>
+              </p>
+            </section>
+          ))}
+        </div>
+      </Container>
+    </PageShell>
   );
 }

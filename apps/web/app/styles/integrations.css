@@ -1,0 +1,17 @@
+/* Integrations: one tinted box each, three across on a wide screen. Their names, words, lines, and buttons share rows there, so each part starts level across the boxes. */
+.fx-integrations {
+  display: grid;
+  gap: var(--space-5);
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    & > section {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-4);
+      & > * {
+        margin-block-start: 0;
+      }
+    }
+  }
+}

@@ -13,7 +13,7 @@ Public since December 28, 2026: https://chromewebstore.google.com/detail/foxing/
 
 **Description**
 
-Just Finish the Foxing Book
+just finish the foxing book.
 
 Foxing is an EPUB and Kindle ebook reader for Chrome. Read your own ebooks and send the books and quotes you find to Foxing.
 

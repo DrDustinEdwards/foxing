@@ -6,3 +6,13 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+/* Its words are the page, so they take the full text color. The slogan carries the wordmark as the home page's does. */
+.fx-about .fx-about-text {
+  color: var(--text);
+}
+.fx-about .fx-head img {
+  display: inline;
+  inline-size: auto;
+  block-size: 0.86em;
+  vertical-align: -0.14em;
+}

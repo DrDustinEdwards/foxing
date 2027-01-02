@@ -268,7 +268,7 @@ export default function YearInReadingScreen() {
               textAlign: "center",
             }}
           >
-            Just finish the Foxing book.
+            just finish the foxing book.
           </Text>
           <Pressable
             accessibilityRole="button"
