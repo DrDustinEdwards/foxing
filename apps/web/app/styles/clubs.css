@@ -168,9 +168,6 @@
       inline-size: 33.3%;
     }
   }
-  & .fx-mark {
-    color: var(--primary);
-  }
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
     padding: var(--space-7);
