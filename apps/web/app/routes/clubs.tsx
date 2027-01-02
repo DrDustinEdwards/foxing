@@ -4,8 +4,6 @@ import { count, personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import type { BookClubCard } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
-import { Poll } from "capsomer/react/poll";
-import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { HowBox } from "~/components/clubs/how";
@@ -58,15 +56,15 @@ const HOW = [
   "A club picks a book and reads it chapter by chapter",
   "You see the group's notes once you reach that chapter",
   "Members vote on the next book",
-  "Meetings come with reminders and a list of who is coming",
-  "A club can be public or by invitation",
+  "Meetings send reminders and show who is coming",
+  "Clubs can be public or invite only",
 ];
 
-/** A club's vote on its next book, as a club's page shows one that has closed; no club on Foxing cast these votes. */
+/** How a club's vote on its next book came out; no club on Foxing cast these votes. */
 const VOTE = [
-  { id: "jane-eyre", label: "Jane Eyre", votes: 6 },
-  { id: "dracula", label: "Dracula", votes: 3 },
-  { id: "emma", label: "Emma", votes: 2 },
+  { title: "Jane Eyre", votes: 6 },
+  { title: "Dracula", votes: 3 },
+  { title: "Emma", votes: 2 },
 ];
 
 /** A short list needs no search: the box and the genres show once there are more clubs than this. */
@@ -180,17 +178,26 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           title="How a club works"
           items={HOW}
           sample={
-            <div className="cap-card cap-stack" data-gap="4">
-              <link rel="stylesheet" href={pollCss} precedence="default" />
+            <div className="cap-card cap-stack fx-clubs-vote" data-gap="4">
               <p className="fx-head" data-size="block">
-                What should we read next?
+                The vote for the next book
               </p>
-              <Poll label="What should we read next?" options={VOTE} mine={["jane-eyre"]} closed />
-              <p className="fx-small-dim">11 votes. Jane Eyre is next.</p>
+              <ul className="cap-stack" data-gap="3">
+                {VOTE.map((v) => (
+                  <li key={v.title}>
+                    <span className="cap-spread">
+                      <strong>{v.title}</strong>
+                      <span>{v.votes}</span>
+                    </span>
+                    <i />
+                  </li>
+                ))}
+              </ul>
+              <p>Jane Eyre won with 6 of 11 votes.</p>
             </div>
           }
         >
-          <ButtonLink to="/features#together">Everything clubs do</ButtonLink>
+          <ButtonLink to="/features#together">See all club features</ButtonLink>
         </HowBox>
 
         {closed.length > 0 ? (
