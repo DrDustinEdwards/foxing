@@ -105,8 +105,20 @@
   &:is(:hover, :focus-visible) :is(h2, h3) {
     color: var(--accent-text);
   }
-  &[data-lead] {
+  @media (min-width: 48rem) {
     grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  &[data-lead] {
+    /* On a phone the first story's picture runs the page's width over its words. */
+    grid-template-columns: minmax(0, 1fr);
+    & > picture,
+    & > img,
+    & > picture > img {
+      aspect-ratio: 3 / 2;
+      @media (min-width: 48rem) {
+        aspect-ratio: 2 / 3;
+      }
+    }
     & > div {
       gap: var(--space-4);
       & > h2 {

@@ -131,7 +131,10 @@ function Story({
       {cover ? (
         <Picture
           picture={pictureProps(
-            { ...cover, sizes: lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem" },
+            {
+              ...cover,
+              sizes: lead ? "(min-width: 48rem) 18rem, 100vw" : "(min-width: 48rem) 6.5rem, 4.5rem",
+            },
             { alt: post.coverImageAlt ?? "", priority: lead, focus: post.coverFocus },
           )}
         />
@@ -140,7 +143,7 @@ function Story({
           src={book.coverUrl}
           alt=""
           use={lead ? "cover" : "coverThumb"}
-          sizes={lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem"}
+          sizes={lead ? "(min-width: 48rem) 18rem, 100vw" : "(min-width: 48rem) 6.5rem, 4.5rem"}
           priority={lead}
         />
       ) : (
