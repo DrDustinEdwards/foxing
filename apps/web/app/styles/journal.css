@@ -161,6 +161,14 @@
 .article-prose .cap-chart .enarratio-frame {
   background: none;
 }
+/* A picture drawn twice (`:::figure{dark=}`, the maps): the page's theme shows one of the pair. */
+.article-prose .figure-dark,
+:root[data-theme="dark"] .article-prose .figure-light {
+  display: none;
+}
+:root[data-theme="dark"] .article-prose .figure-dark {
+  display: block;
+}
 .article-prose .enarratio-summary {
   position: absolute;
   width: 1px;
