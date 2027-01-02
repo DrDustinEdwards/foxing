@@ -6,6 +6,8 @@ import type { BookClubCard } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
+import { FeatureList } from "~/components/guide-page";
+import { NoteSample } from "~/components/note-demo";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FormError, PageHeader } from "~/components/ui";
 import { clubPageHeaders } from "~/lib/loader.server";
@@ -49,6 +51,15 @@ export function meta({ location }: Route.MetaArgs) {
         pathname: "/clubs",
       });
 }
+
+/** What a club does, in the order it happens. */
+const HOW = [
+  "A club picks a book and reads it chapter by chapter",
+  "You see the group's notes once you reach that chapter",
+  "Spoilers stay covered until you get there",
+  "Meetings come with reminders and a list of who is coming",
+  "A club can be public or by invitation",
+];
 
 /** A short list needs no search: the box and the genres show once there are more clubs than this. */
 const FIND_FROM = 6;
@@ -156,6 +167,22 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             )}
           </section>
         ) : null}
+
+        {/* What a club is, for someone who has not been in one here: the lines, and a page of a shared book beside them. */}
+        <section className="fx-clubs-how">
+          <div className="cap-stack" data-gap="5">
+            <h2 className="fx-head" data-size="block">
+              How a club works
+            </h2>
+            <FeatureList items={HOW} />
+            <div className="cap-cluster">
+              <ButtonLink to="/features#together">Everything clubs do</ButtonLink>
+            </div>
+          </div>
+          <div inert>
+            <NoteSample />
+          </div>
+        </section>
 
         {closed.length > 0 ? (
           <section className="cap-stack" data-gap="4">

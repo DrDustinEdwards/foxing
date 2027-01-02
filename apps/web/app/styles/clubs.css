@@ -132,3 +132,23 @@
     }
   }
 }
+
+/* How a club works: the lines beside a page of a shared book, level at the top, one column on a phone. */
+.fx-clubs-how {
+  display: grid;
+  gap: var(--space-7);
+  align-items: center;
+  padding: var(--space-6);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--ground), var(--fx-fox) 13%);
+  & li {
+    color: var(--text);
+  }
+  & .fx-mark {
+    color: var(--primary);
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    padding: var(--space-7);
+  }
+}

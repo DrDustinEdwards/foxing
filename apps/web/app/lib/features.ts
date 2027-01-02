@@ -28,7 +28,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics",
     items: [
       {
-        text: `More than ${CLASSICS} free classics to read without an account`,
+        text: `More than ${CLASSICS} free classics to read`,
         group: "The reader",
         pages: ["books/:slug", "read/:slug"],
       },
@@ -107,7 +107,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     ],
   },
   {
-    id: "account",
+    id: "yours",
     label: "Yours",
     heading: "Your reading, your account",
     items: [

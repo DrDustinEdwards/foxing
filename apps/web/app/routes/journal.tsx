@@ -5,7 +5,7 @@ import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { PageShell } from "~/components/page-shell";
 import { Pager } from "~/components/pager";
 import { Picture } from "capsomer/react/picture";
-import { CoverPicture } from "~/components/cover-image";
+import { CoverImage, CoverPicture } from "~/components/cover-image";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
 import { formatDate } from "capsomer/behavior/time";
@@ -19,7 +19,7 @@ import "~/styles/journal.css";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
   const page = parsePage(new URL(request.url).searchParams.get("page"));
-  const result = await catalogRepo.listPublishedPosts(db, { page });
+  const result = await catalogRepo.listPublishedPosts(db, { page, pageSize: PER_PAGE });
   const covers = await journalCovers(
     db,
     result.posts.map((p) => p.coverImageUrl),
@@ -32,6 +32,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export const headers = listingPageHeaders;
+
+/** One story set large over ten in two columns, so the list ends on a full row. */
+const PER_PAGE = 11;
 
 const JOURNAL_DESCRIPTION =
   "Essays and close readings from Foxing: what the great books mean and why they endure.";
@@ -128,7 +131,7 @@ function Story({
       {cover ? (
         <Picture
           picture={pictureProps(
-            { ...cover, sizes: lead ? "(min-width: 48rem) 15rem, 6.5rem" : "4.5rem" },
+            { ...cover, sizes: lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem" },
             { alt: post.coverImageAlt ?? "", priority: lead, focus: post.coverFocus },
           )}
         />
@@ -137,10 +140,12 @@ function Story({
           src={book.coverUrl}
           alt=""
           use={lead ? "cover" : "coverThumb"}
-          sizes={lead ? "(min-width: 48rem) 15rem, 6.5rem" : "4.5rem"}
+          sizes={lead ? "(min-width: 48rem) 18rem, 6.5rem" : "4.5rem"}
           priority={lead}
         />
-      ) : null}
+      ) : (
+        <CoverImage src={null} alt="" fallbackLabel="The Journal" use="coverThumb" />
+      )}
       <div>
         <Title>{post.title}</Title>
         {post.excerpt ? <p>{post.excerpt}</p> : null}

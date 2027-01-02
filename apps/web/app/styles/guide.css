@@ -73,11 +73,13 @@
     color: var(--text);
   }
 }
-/* The tab's example: a part of the site built here (feature-examples.tsx) on a quiet mount, under the lists on a
-   phone, so the features are read first, and beside them on a wide screen, where it is as tall as the lists leave it
-   and its part fills it. */
+/* The tab's example: a part of the site built here (feature-examples.tsx) on a quiet mount. On a phone it follows
+   the tab's first box, the one it shows; on a wide screen it stands beside the lists, as tall as they leave it. */
+.fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:first-child {
+  order: -2;
+}
 .fx-tab-show {
-  order: 1;
+  order: -1;
   display: grid;
   margin: 0;
   padding: var(--space-5);
@@ -169,7 +171,9 @@
   }
   & > .fx-small-dim {
     text-align: center;
+    font-size: var(--fs-detail);
     font-weight: var(--weight-regular);
+    color: var(--text);
   }
   & > i {
     block-size: 0.25rem;

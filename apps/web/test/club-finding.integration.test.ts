@@ -23,7 +23,7 @@ const started = (userId: string, bookId: string, daysAgo: number) =>
 let thursday: string;
 let owls: string;
 
-/** Two listed clubs and one that is link-only; "Night owls" is reading Dracula. */
+/** Two listed clubs, each with a second member, and one that is link-only; "Night owls" is reading Dracula. */
 beforeEach(async () => {
   await wipe();
   for (const user of ["lead", "ann", "bob", "cy"]) await seedUser(user);
@@ -37,6 +37,8 @@ beforeEach(async () => {
   thursday = await club("lead", { name: "Thursday readers", genres: ["mystery", "romance"] });
   owls = await club("ann", { name: "Night owls", about: "We read gothic novels after dark." });
   await club("lead", { name: "Gothic secrets", visibility: "private" });
+  // A club is listed once a second person is in it.
+  for (const listed of [thursday, owls]) await post(`/reads/${listed}/join`, "cy");
   await post(`/clubs/${owls}/reads`, "ann", { bookId: "dracula" });
 });
 
