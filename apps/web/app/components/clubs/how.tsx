@@ -6,10 +6,13 @@ import { NoteSample } from "~/components/note-demo";
 export function HowBox({
   title,
   items,
+  sample = <NoteSample />,
   children,
 }: {
   title: string;
   items: string[];
+  /** The picture beside the lines: a page of a shared book unless the page has its own. */
+  sample?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -23,9 +26,7 @@ export function HowBox({
           {children}
         </div>
       </div>
-      <div inert>
-        <NoteSample />
-      </div>
+      <div inert>{sample}</div>
     </section>
   );
 }
