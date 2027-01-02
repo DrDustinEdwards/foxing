@@ -101,6 +101,10 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-search-field {
   --control: 3rem;
 }
+/* On its own page the field is a search box, not a bar the width of the page. */
+.fx-search-page .fx-search-field {
+  max-inline-size: 44rem;
+}
 .fx-search-field .cap-input {
   font-size: var(--title-6);
 }

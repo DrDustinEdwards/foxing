@@ -30,23 +30,21 @@ export default function About() {
           <div className="fx-about">
             <div className="cap-stack" data-gap="5">
               <p className="fx-about-text">
-                Foxing is where you read and keep track of what you read. The classics are free
-                here.
+                Foxing is where you read and keep track of your books. The classics are free here.
               </p>
               <p className="fx-about-text">
-                You can read alone or join a club. Real people run the clubs. Nobody can spoil a
-                chapter you haven't reached.
+                Read alone or with a club. Nobody can spoil a chapter you haven't reached.
               </p>
               <p className="fx-about-text">
                 The name is a bookseller's word. Old pages pick up marks with age and booksellers
                 call that foxing. We think it means somebody loved the book.
               </p>
               <p className="fx-about-text">
-                Run by {BUSINESS_NAME}. Email{" "}
+                Run by {BUSINESS_NAME}. Questions? Write to{" "}
                 <a href={`mailto:${HELLO_EMAIL}`} className="link">
                   {HELLO_EMAIL}
-                </a>{" "}
-                with anything.
+                </a>
+                .
               </p>
               <div className="cap-cluster" data-gap="3">
                 <ButtonLink to="/features" variant="primary">

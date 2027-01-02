@@ -27,7 +27,7 @@ const INTEGRATIONS = [
     go: "Get Foxing for Chrome",
     text: "Read your own ebooks in Chrome. Save books and quotes from any page.",
     items: [
-      "Open EPUB and Kindle files that have no copy lock",
+      "Open DRM-free EPUB and Kindle files",
       "Save a book from any page to your shelf",
       "Send a quote to your book club",
     ],
@@ -37,7 +37,7 @@ const INTEGRATIONS = [
     name: "Foxing for Claude, ChatGPT, and Grok",
     to: "/connector",
     go: "Connect an AI app",
-    text: "Talk about your books in the AI app you already use. Say things like these.",
+    text: "Talk about your books in the AI app you already use.",
     items: [
       "“I’m on page 212 of The Secret History.”",
       "“Who is Renfield again?”",
@@ -49,7 +49,7 @@ const INTEGRATIONS = [
     name: "Foxing Reader for Grok",
     to: "/foxing-reader",
     go: "Open Foxing Reader",
-    text: "A free Grok bot that plans a short reading for each day. The Grok Bot app needs its own paid plan.",
+    text: "A free Grok bot that plans a short reading for each day. It needs a paid Grok Bot plan.",
     items: [
       "Get one reading a day at the time you choose",
       "Ask who a character is",
