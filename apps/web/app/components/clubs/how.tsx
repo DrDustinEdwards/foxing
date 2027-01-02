@@ -24,7 +24,7 @@ export function HowBox({
         </div>
       </div>
       <div inert>
-        <NoteSample ahead />
+        <NoteSample />
       </div>
     </section>
   );

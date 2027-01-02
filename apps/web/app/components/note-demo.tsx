@@ -106,16 +106,11 @@ function NotePage({ note: n, shut }: { note: (typeof NOTES)[number]; shut?: bool
 }
 
 /** The page the demo opens on, standing still: a picture of a shared note where the demo itself is not running. */
-export function NoteSample({ ahead }: { ahead?: boolean }) {
+export function NoteSample() {
   const note = NOTES.find((n) => n.chapter === shown(START));
   return note ? (
     <div className="fx-home-demo">
       <NotePage note={note} />
-      {ahead ? (
-        <p className="fx-block" data-tone="quiet">
-          {notesAhead(NOTES.filter((n) => n.chapter > START).length)}
-        </p>
-      ) : null}
     </div>
   ) : null;
 }
