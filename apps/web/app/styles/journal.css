@@ -155,6 +155,7 @@
 /* A post's chart sits on the page. Its machine-written summary sentence is kept for screen readers only. */
 .article-prose .cap-chart .enarratio {
   --enarratio-background: var(--ground);
+  --enarratio-series-1: var(--primary);
 }
 /* The chart is redrawn to its column, so it needs no edge shadows for sideways scrolling. */
 .article-prose .cap-chart .enarratio-frame {
