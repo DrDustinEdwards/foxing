@@ -26,11 +26,11 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.2.3",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.2.4",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.1.2",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.7.2",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v3.3.0",
+    "capsomer": "github:DrDustinEdwards/capsomer#v3.3.1",
     "drizzle-orm": "0.45.4",
     "entities": "9.0.0",
     "fast-xml-parser": "5.12.2",
