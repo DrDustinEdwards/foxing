@@ -28,7 +28,7 @@ const LINES = [
     slug: "jane-eyre-bronte",
     title: "Jane Eyre",
     chapter: "Chapter 23",
-    line: "I am no bird; and no net ensnares me; I am a free human being",
+    line: "I am no bird; and no net ensnares me; I am a free human being…",
   },
   {
     slug: "anne-of-green-gables-montgomery",
@@ -59,8 +59,8 @@ export default function About() {
                 Read alone or with a club. Nobody can spoil a chapter you haven't reached.
               </p>
               <p className="fx-about-text">
-                The name is a bookseller's word. Old pages pick up marks with age and booksellers
-                call that foxing. We think it means somebody loved the book.
+                The name is a bookseller's word. Old pages pick up marks with age. Booksellers call
+                that foxing. We think it means somebody loved the book.
               </p>
               <p className="fx-about-text">
                 Run by {BUSINESS_NAME}. Questions? Write to{" "}

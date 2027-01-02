@@ -34,10 +34,10 @@ const INTEGRATIONS = [
   },
   {
     id: "ai-apps",
-    name: "Foxing for Claude, ChatGPT, and Grok",
+    name: "Foxing for AI apps",
     to: "/connector",
     go: "Connect an AI app",
-    text: "Talk about your books in the AI app you already use.",
+    text: "Talk about your books in Claude, ChatGPT, or Grok. Your place and your shelves go with you.",
     items: [
       "“I’m on page 212 of The Secret History.”",
       "“Who is Renfield again?”",

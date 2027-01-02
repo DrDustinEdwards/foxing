@@ -89,7 +89,7 @@ export default function Guide() {
       <Section id="clubs" heading="Joining a book club">
         <Prose>
           Everyone in a club reads the same book a chapter at a time. You see the group's notes on a
-          chapter when you reach it. Start a club or join one on{" "}
+          chapter when you reach it. Start a club on{" "}
           <Link to="/clubs" className="link">
             the Clubs page
           </Link>
@@ -100,7 +100,7 @@ export default function Guide() {
           <Link to="/picks" className="link">
             Book club picks
           </Link>{" "}
-          are different. They are the books chosen by clubs like Oprah's and Reese's.
+          is a separate list. It has the books chosen by clubs like Oprah's and Reese's.
         </Prose>
       </Section>
 
