@@ -8,10 +8,10 @@ const EXAMPLES = [
       "People who do things fast are proud of the speed, and they often miss how sloppy the result is.",
   },
   {
-    asked: "Who is Charlotte Lucas?",
+    asked: "Who is Charlotte Lucas? I keep mixing her up with Miss Bingley.",
     label: "As of chapter 10",
     answer:
-      "Elizabeth's close friend, the sensible eldest daughter of the Lucas family, who live a short walk away. Nothing past the chapter you are on.",
+      "Elizabeth's close friend. She is the sensible eldest daughter of the Lucas family. Miss Bingley is Mr. Bingley's sister.",
   },
 ];
 

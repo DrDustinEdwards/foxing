@@ -9,7 +9,7 @@ import { PageShell } from "~/components/page-shell";
 import { PlusExample } from "~/components/plus-example";
 import { FeatureList, Prose, Section } from "~/components/guide-page";
 import { Button, Container, PageHeader } from "~/components/ui";
-import { PLUS_FEATURES } from "~/lib/features";
+import { CLASSICS, PLUS_FEATURES } from "~/lib/features";
 import { MONEY_OPEN, WRITERS_OPEN } from "@foxing/client/not-open";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
@@ -37,15 +37,18 @@ export default function Pricing() {
             <h2 className="fx-head" data-size="block">
               Free
             </h2>
-            <p className="fx-plan-price">$0</p>
+            <p className="fx-plan-price">
+              $0<span>No card needed</span>
+            </p>
             <FeatureList
               items={[
-                "Every classic, and your own DRM\u2011free ebooks, EPUB or Kindle",
+                `More than ${CLASSICS} classics free to read`,
+                "Your own DRM\u2011free EPUB and Kindle files",
                 "Tracking, shelves, and your reading week",
                 "Notes, friends, and book clubs",
-                "Your Goodreads or StoryGraph list, imported",
+                "Import from Goodreads or StoryGraph",
                 "Definitions for any word you select",
-                "Reading in the browser, with no account needed",
+                "No account needed to read in the browser",
               ]}
             />
             <Button to="/signup" variant="secondary" className="fx-plan-go">
@@ -59,7 +62,7 @@ export default function Pricing() {
             </h2>
             <p className="fx-plan-price">
               {money(PLUS_PRICING.monthlyCents, "usd")}
-              <span> a month, or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
+              <span>a month or {money(PLUS_PRICING.annualCents, "usd")} a year</span>
             </p>
             <FeatureList
               items={["Everything in Free", ...PLUS_FEATURES, "It never writes for you"]}
