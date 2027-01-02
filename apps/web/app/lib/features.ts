@@ -104,6 +104,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
           "journal/rss.xml",
         ],
       },
+      { text: "Charts in essays, with their numbers to download", pages: ["journal/:slug"] },
     ],
   },
   {

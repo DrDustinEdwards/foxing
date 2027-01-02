@@ -44,6 +44,7 @@ import {
 } from "./journal-rows.server";
 import { HISTORY_KEYS, journalToSource, type JournalFields } from "./journal-source";
 import { SITE_ORIGIN } from "../origins";
+import { renderJournalBody } from "../journal-body.server";
 import { journalMediaAdapter } from "./journal-media-adapter.server";
 
 const CARREL_ACTOR = "carrel";
@@ -79,7 +80,21 @@ export function journalSiteAdapter(options: {
     );
   }
 
+  /** A chart the page cannot draw (a label too long for the output scan) would take the whole post down, so the write is refused. */
+  async function drawable(slug: string, content: string) {
+    if (!content.includes(":::chart")) return;
+    try {
+      await renderJournalBody(db, slug, content);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      throw new RefusedError(
+        `A chart in this post cannot be drawn. Keep its labels short. ${why.slice(0, 300)}`,
+      );
+    }
+  }
+
   async function rowValues(slug: string, fields: JournalFields, current: string | null) {
+    await drawable(slug, fields.content);
     return { ...validated(slug, fields), authorId: await authorIdFor(fields.authors, current) };
   }
 
