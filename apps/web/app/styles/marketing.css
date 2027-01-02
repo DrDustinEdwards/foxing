@@ -92,7 +92,7 @@
   border-radius: 1.25rem;
 
   @media (min-width: 40rem) {
-    grid-template-columns: 9.375rem minmax(0, 1fr);
+    grid-template-columns: 8.125rem minmax(0, 1fr);
     padding: var(--space-6);
   }
   & > figcaption {

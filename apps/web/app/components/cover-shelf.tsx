@@ -107,6 +107,7 @@ export function CoverShelf({
             <Link to={bookHref(b.slug)} className="cap-stack" data-gap="2">
               <CoverImage
                 src={b.coverUrl}
+                use={boxes ? "coverThumb" : undefined}
                 priority={first && i === 0}
                 eager={first}
                 alt=""

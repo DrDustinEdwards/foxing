@@ -16,7 +16,7 @@ export function meta({ location }: Route.MetaArgs) {
     description:
       "A free Grok bot that helps you finish any book. Tell it where you stopped. It plans a short reading for each day. It never spoils the story unless you ask.",
     pathname: location.pathname,
-    image: { url: "/foxing-reader-card.png", width: 2400, height: 1260, type: "image/png" },
+    image: { url: "/foxing-reader-card.png", width: 1200, height: 630, type: "image/png" },
     imageAlt:
       "Foxing Reader for Grok. A reader stopped Dracula on page 142. The bot plans 12 pages a day and says they will finish in 23 days.",
   });

@@ -79,7 +79,7 @@ export default function About() {
             </div>
             <div className="fx-fox fx-error-hero">
               <p className="fx-head" data-size="page">
-                Just finish the <Wordmark tone="white" label="Foxing" loading="lazy" /> book.
+                Just finish the <Wordmark tone="white" label="Foxing" fetchPriority="high" /> book.
               </p>
               <TailTip />
             </div>

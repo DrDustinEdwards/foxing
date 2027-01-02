@@ -38,7 +38,7 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
   gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
-/* Short books: a row to swipe on a phone, six across the page on a wide screen. Titles take two lines, so the hours line up. */
+/* Short books: a row to swipe on a phone, six across the page on a wide screen. */
 .fx-discover-short {
   display: flex;
   gap: var(--space-5);
@@ -61,23 +61,34 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
   & a {
     block-size: 100%;
   }
-  & strong {
-    min-block-size: 2lh;
+  /* Cover, title, and author are rows the whole shelf shares, so authors sit at one height however many lines the
+     longest title takes: no title is cut, even with a reader's own text spacing (WCAG 1.4.12). */
+  &:not([data-boxes]) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 9.375rem;
+    row-gap: 0;
+    @media (min-width: 64rem) {
+      grid-auto-flow: row;
+    }
+    & > li,
+    & a {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+    & a {
+      row-gap: var(--space-2);
+    }
+    /* Covers of different heights stand on one line, like books on a shelf. */
+    & .cover-img {
+      align-self: end;
+    }
+    & a > * {
+      min-inline-size: 0;
+    }
   }
-  /* A title in a row of covers takes two lines, no more and no less, so every author in the row sits at one height. */
-  &:not([data-boxes]) strong {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  /* Covers of different heights stand on one line, like books on a shelf, so titles and authors line up under them. */
-  &:not([data-boxes]) a {
-    justify-content: flex-end;
-  }
-  /* The author stands at the foot of the card, so a long title moves no author out of line. */
   & .fx-small-dim {
-    margin-block-start: auto;
     overflow: hidden;
     font-size: 0.875rem;
     text-overflow: ellipsis;
