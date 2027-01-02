@@ -25,11 +25,11 @@
 /* Features: tabs across the top, the same on a phone. Each tab is a link to its section, and the section that is the page's target is the one shown; with no target, the first. */
 .fx-wrap.measure-prose > .fx-tabs {
   display: grid;
-  grid-template-columns: repeat(6, max-content);
+  grid-template-columns: repeat(5, max-content);
   justify-content: space-between;
   max-inline-size: none;
   @media (min-width: 40rem) {
-    grid-template-columns: repeat(6, max-content) 1fr;
+    grid-template-columns: repeat(5, max-content) 1fr;
     column-gap: var(--space-7);
   }
 }
@@ -39,7 +39,7 @@
   min-block-size: 2.75rem;
   border-block-end: 3px solid transparent;
   font-family: var(--display);
-  /* Six names fit one row down to the narrowest phone. */
+  /* Five names fit one row down to the narrowest phone. */
   font-size: clamp(0.875rem, 4.3vw, var(--title-5));
   color: var(--muted);
   text-decoration: none;

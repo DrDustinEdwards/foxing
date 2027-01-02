@@ -56,15 +56,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["extension"],
       },
       { text: "The extension shows which books are free to read", pages: [] },
-      { text: "It saves books and quotes to Foxing", pages: [] },
-      {
-        text: "A shelf for the books you read on a Kindle, in a library app, or on paper",
-        pages: ["search"],
-      },
-      {
-        text: "Log a page, percent, or time listened and it counts in your streak",
-        pages: ["books/:slug"],
-      },
+      { text: "The extension saves books and quotes to Foxing", pages: [] },
       {
         text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps",
         group: "AI apps",
@@ -128,6 +120,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Bring your Goodreads or StoryGraph shelves with covers, page counts, and series",
         pages: ["import"],
       },
+      {
+        text: "A shelf for the books you read on a Kindle, in a library app, or on paper",
+        pages: ["search"],
+      },
       { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       {
         text: "A reading diary with ratings and reviews",
@@ -139,6 +135,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
       },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
+      {
+        text: "Log a page, percent, or time listened and it counts in your streak",
+        pages: ["books/:slug"],
+      },
       { text: "Keep your profile public or private", group: "Privacy", pages: [] },
       { text: "Share your reading progress or keep it to yourself", pages: [] },
       { text: "Choose who sees your highlights and notes", pages: [] },
