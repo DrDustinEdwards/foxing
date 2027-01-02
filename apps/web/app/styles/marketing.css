@@ -357,7 +357,6 @@
   font-family: var(--ui);
   font-size: var(--title-6);
   line-height: var(--line-box-6);
-  color: var(--muted);
 }
 .fx-guide-row-2 {
   display: flex;
