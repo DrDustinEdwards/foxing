@@ -13,17 +13,6 @@
 .fx-journal-archive-box {
   max-inline-size: 65ch;
 }
-/* A small link with a 44px target, its words where they were. */
-.fx-journal-all {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    inset-block: calc((100% - 2.75rem) / 2);
-  }
-}
-
 /* The post is prose in flow, where the series box's own margins collapse with these, so the
    header and the cover keep margins rather than a stack's gap. */
 .fx-journal-post-head {
@@ -142,6 +131,10 @@
         font-size: var(--fs-h3);
         line-height: var(--line-box-7);
       }
+    }
+    /* On a wide screen the picture grows so the story fills the row. */
+    @media (min-width: 80rem) {
+      grid-template-columns: 24rem minmax(0, 52rem);
     }
   }
 }
