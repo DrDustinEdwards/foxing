@@ -418,7 +418,10 @@
 }
 .fx-plan-price {
   font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
+  /* What the price is for stands on its own line under it, clear of the list below. */
   & > span {
+    display: block;
+    margin-block-start: var(--space-2);
     font-size: var(--fs-body);
   }
 }

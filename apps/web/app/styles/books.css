@@ -144,8 +144,11 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
   & > .cap-btn {
     flex: none;
   }
+  /* The line under a shelf's name stands clear of it, and a count keeps to one line with its words. */
   & .fx-small-dim {
+    margin-block-start: var(--space-2);
     font-size: 0.875rem;
+    text-wrap: balance;
   }
 }
 .fx-row > .cover-img {
