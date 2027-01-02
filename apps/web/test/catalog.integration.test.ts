@@ -242,15 +242,15 @@ describe("catalog browse + detail", () => {
       (await catalogRepo.listDayBooks(db(), day, 2, "short")).map((b) => b.id);
     expect(await on(1)).toEqual(await on(1));
     expect(new Set((await Promise.all([1, 2, 3, 4, 5].map(on))).flat()).size).toBeGreaterThan(2);
-  });
-
-  it("offers catalog books of any length when none is asked, never a community book", async () => {
-    const day = await catalogRepo.listDayBooks(db(), 1, 50);
-    expect(day.map((b) => b.slug)).toContain("pride-and-prejudice-austen");
-    expect(day.map((b) => b.slug)).not.toContain("a-modern-community-title");
-    expect(day.length).toBeGreaterThan(
-      (await catalogRepo.listDayBooks(db(), 1, 50, "short")).length,
-    );
+    // With no length asked the row is the catalog at any length, never a community book.
+    await db()
+      .update(schema.books)
+      .set({ wordCount: 200_000 })
+      .where(eq(schema.books.id, "short-0"));
+    const any = (await catalogRepo.listDayBooks(db(), 1, 50)).map((b) => b.slug);
+    expect(any).toContain("book-short-0");
+    expect(any).not.toContain("a-modern-community-title");
+    expect(await on(1)).not.toContain("short-0");
   });
 
   it("resolves a book by slug, including community books (noindex pages)", async () => {
