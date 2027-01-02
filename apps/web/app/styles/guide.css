@@ -241,7 +241,7 @@
   padding: var(--space-6);
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--ground), var(--tint));
-  & h3 {
+  & :is(h2, h3) {
     font-family: var(--display);
     font-size: var(--title-3);
     line-height: var(--leading-snug);
