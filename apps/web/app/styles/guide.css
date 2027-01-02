@@ -127,18 +127,6 @@
   & .fx-home-page > p:last-child {
     margin-block-start: auto;
   }
-  /* The switch rows stand on the mount itself, each on the surface. */
-  & .fx-show-rows {
-    /* The rows share the mount's height, each switch centered in its own. */
-    display: grid;
-    grid-auto-rows: 1fr;
-    align-items: stretch;
-    & > * {
-      align-content: center;
-      align-items: center;
-      background: var(--fx-show-card, var(--surface));
-    }
-  }
 }
 /* On the dark ground the mount and a card on it are nearly one tone, so the cards take a step up and the highlight
    a step down. */

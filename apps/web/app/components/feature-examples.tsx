@@ -1,7 +1,6 @@
 import { NoteSample } from "~/components/note-demo";
 import { PlusExample } from "~/components/plus-example";
 import { StatTiles } from "~/components/reading/stat-tiles";
-import { ToggleRow } from "~/components/settings/settings-card";
 
 /** The opening of Pride and Prejudice, as the reader sets it. */
 const PAGE = [
@@ -20,7 +19,6 @@ const FOUND = [
   { slug: "emma-austen", title: "Emma" },
   { slug: "pride-and-prejudice-austen", title: "Pride and Prejudice" },
 ];
-const still = () => undefined;
 
 const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> = {
   read: {
@@ -74,7 +72,7 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
       </div>
     ),
   },
-  track: {
+  account: {
     label:
       "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, and 412 highlights.",
     show: () => (
@@ -92,24 +90,6 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
     label:
       "A page of Persuasion with one sentence highlighted, and a friend's note about it underneath.",
     show: () => <NoteSample />,
-  },
-  account: {
-    label:
-      "Settings switches: public profile off, share reading progress on, club meeting alerts on, and quiet hours on.",
-    show: () => (
-      <div className="cap-stack fx-show-rows" data-gap="3">
-        <ToggleRow label="Public profile" checked={false} onChange={still} />
-        <ToggleRow label="Share reading progress" checked onChange={still} />
-        <ToggleRow
-          label="Club meetings"
-          caption="Alert"
-          checked
-          onChange={still}
-          second={{ caption: "Email", checked: false, onChange: still }}
-        />
-        <ToggleRow label="Quiet hours" checked onChange={still} />
-      </div>
-    ),
   },
   plus: {
     label:

@@ -113,9 +113,9 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     ],
   },
   {
-    id: "track",
-    label: "Track",
-    heading: "Keep the record",
+    id: "account",
+    label: "Yours",
+    heading: "Your reading, your account",
     items: [
       {
         text: "Want to read, reading, finished, paused, abandoned, and your own shelves",
@@ -137,6 +137,23 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
       },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
+      { text: "Keep your profile public or private", group: "Privacy", pages: [] },
+      { text: "Share your reading progress or keep it to yourself", pages: [] },
+      { text: "Choose who sees your highlights and notes", pages: [] },
+      {
+        text: "Sign in with a passkey instead of a password",
+        group: "Your account",
+        pages: ["signup", "passkey"],
+      },
+      { text: "See every signed-in device and sign any of them out", pages: [] },
+      {
+        text: "Choose what you hear about and set quiet hours",
+        pages: ["settings", "notifications"],
+      },
+      {
+        text: "Download your data or delete your account for good",
+        pages: ["delete-account"],
+      },
     ],
   },
   {
@@ -194,30 +211,6 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         text: "Report anything wrong. A word filter catches the worst and a person checks anything doubtful",
         pages: [],
-      },
-    ],
-  },
-  {
-    id: "account",
-    label: "Yours",
-    heading: "Your account, your data",
-    items: [
-      { text: "Keep your profile public or private", group: "Privacy", pages: [] },
-      { text: "Share your reading progress or keep it to yourself", pages: [] },
-      { text: "Choose who sees your highlights and notes", pages: [] },
-      {
-        text: "Sign in with a passkey instead of a password",
-        group: "Your account",
-        pages: ["signup", "passkey"],
-      },
-      { text: "See every signed-in device and sign any of them out", pages: [] },
-      {
-        text: "Choose what you hear about and set quiet hours",
-        pages: ["settings", "notifications"],
-      },
-      {
-        text: "Download your data or delete your account for good",
-        pages: ["delete-account"],
       },
     ],
   },
