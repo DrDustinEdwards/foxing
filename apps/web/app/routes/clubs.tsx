@@ -71,8 +71,8 @@ const VOTE = [
 /** What starting a club takes, in the order the site asks for it. */
 const START = [
   { name: "Name your club", text: "Make it public or invite only." },
-  { name: "Pick the first book", text: "Everyone reads at their own speed." },
-  { name: "Invite your people", text: "Send them the link and they are in." },
+  { name: "Pick the first book", text: "Read at your own speed or set dates." },
+  { name: "Invite your people", text: "Send them the link to join." },
 ];
 
 /** A short list needs no search: the box and the genres show once there are more clubs than this. */
