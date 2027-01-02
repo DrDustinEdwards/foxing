@@ -44,11 +44,11 @@ export function meta() {
 
 /** What a read is, in the order it happens. */
 const HOW = [
-  "A read is one book with a group",
-  "You read it a chapter at a time",
-  "Each chapter has its own talk",
-  "Spoilers stay covered until you reach that chapter",
-  "Whoever starts the read leads it",
+  "Pick one book and read it together",
+  "Go a chapter at a time",
+  "Talk about each chapter as you reach it",
+  "Nobody can spoil what you haven't read",
+  "Start one and you lead it",
 ];
 
 export default function Reads({ loaderData }: Route.ComponentProps) {
