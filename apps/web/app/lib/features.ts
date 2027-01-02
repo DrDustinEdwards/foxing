@@ -28,7 +28,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics",
     items: [
       {
-        text: `More than ${CLASSICS} books in the United States public domain that anyone can read without an account`,
+        text: `More than ${CLASSICS} free classics to read without an account`,
         group: "The reader",
         pages: ["books/:slug", "read/:slug"],
       },
@@ -52,24 +52,26 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["own-books"],
       },
       {
-        text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
+        text: "A Chrome extension that opens your own ebooks",
         pages: ["extension"],
       },
+      { text: "The extension shows which books are free to read", pages: [] },
+      { text: "It saves books and quotes to Foxing", pages: [] },
       {
         text: "A shelf for the books you read on a Kindle, in a library app, or on paper",
         pages: ["search"],
       },
       {
-        text: "Update your page, percent, or time listened in those books and it counts in your streak",
+        text: "Log a page, percent, or time listened and it counts in your streak",
         pages: ["books/:slug"],
       },
       {
-        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
+        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps",
         group: "AI apps",
         pages: ["connector", "integrations", "connect"],
       },
       {
-        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
+        text: "A free Grok bot plans a short daily reading and answers without spoilers",
         pages: ["foxing-reader"],
       },
     ],
@@ -123,7 +125,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["library", "shelves/:id"],
       },
       {
-        text: "Bring your Goodreads or StoryGraph shelves with their covers, page counts, and series",
+        text: "Bring your Goodreads or StoryGraph shelves with covers, page counts, and series",
         pages: ["import"],
       },
       { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
@@ -180,7 +182,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       { text: "Ranked polls for the next book and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
       {
-        text: "A page for each meeting with the group's notes by chapter, who is ready, and whose turn it is to host",
+        text: "A page for each meeting with the group's notes, who is ready, and who hosts",
         pages: ["meetings/:id"],
       },
       { text: "Spoilers stay covered until you reach that chapter", group: "The talk", pages: [] },
@@ -205,13 +207,14 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["people", "feed", "u/:username"],
       },
       {
-        text: "Private messages with adults in your club or group read stay off until you turn them on",
+        text: "Private messages with club adults stay off until you turn them on",
         pages: ["messages", "messages/:id"],
       },
       {
-        text: "Report anything wrong. A word filter catches the worst and a person checks anything doubtful",
+        text: "Report anything wrong",
         pages: [],
       },
+      { text: "A word filter catches the worst and a person checks the rest", pages: [] },
     ],
   },
 ];
