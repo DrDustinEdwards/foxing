@@ -1,0 +1,8 @@
+/* About: the words beside the slogan on a wide screen, each half as tall as the other. */
+.fx-about {
+  display: grid;
+  gap: var(--space-7);
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

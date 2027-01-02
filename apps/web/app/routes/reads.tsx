@@ -2,6 +2,7 @@ import { useMyReads } from "@foxing/client";
 import { views } from "@foxing/core";
 import { ButtonLink } from "capsomer/react/link";
 import { address, Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
+import { HowBox } from "~/components/clubs/how";
 import { PageShell } from "~/components/page-shell";
 import { ReadRow } from "~/components/reads/read-row";
 import { Container, EmptyState } from "~/components/ui";
@@ -41,10 +42,21 @@ export function meta() {
   return noindexPageMeta("Reads | Foxing");
 }
 
+/** What a read is, in the order it happens. */
+const HOW = [
+  "A read is one book with a group",
+  "You read it a chapter at a time",
+  "Each chapter has its own talk",
+  "Spoilers stay covered until you reach that chapter",
+  "Whoever starts the read leads it",
+];
+
 export default function Reads({ loaderData }: Route.ComponentProps) {
   const { found, listed, more, forYou, signedIn } = loaderData;
   const mine = useMyReads(loaderData.mine, signedIn).data;
   const narrowed = !!found.q || !!found.genre || !!found.book;
+  // Nothing to join and nothing searched for: the page says what a read is.
+  const empty = listed.length === 0 && !narrowed;
 
   return (
     <PageShell>
@@ -53,9 +65,11 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
           <h1 className="fx-head" data-size="poster">
             Reads
           </h1>
-          <ButtonLink to="/reads/new" variant="primary">
-            Start a read
-          </ButtonLink>
+          {empty ? null : (
+            <ButtonLink to="/reads/new" variant="primary">
+              Start a read
+            </ButtonLink>
+          )}
         </div>
 
         {signedIn ? (
@@ -77,32 +91,43 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
 
         <ForYouLists forYou={forYou} what="Reads" row={(read) => <ReadRow read={read} />} />
 
-        <section className="cap-stack" data-gap="5">
-          <h2 className="fx-head" data-size="block">
-            Open to join
-          </h2>
-          <Finder path="/reads" label="Search reads and their books" found={found} />
-          {listed.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {narrowed
-                ? "No read matches. Try other words or another genre."
-                : mine.length > 0
-                  ? "No other reads are open to join."
-                  : "No reads are open to join yet."}
-            </p>
-          ) : (
-            <div className="fx-clubs-grid">
-              {listed.map((read) => (
-                <ReadRow key={read.id} read={read} />
-              ))}
-            </div>
-          )}
-          {more ? (
-            <p>
-              <ButtonLink to={more}>More reads</ButtonLink>
-            </p>
-          ) : null}
-        </section>
+        {empty ? (
+          <HowBox title="How a read works" items={HOW}>
+            <ButtonLink to="/reads/new" variant="primary">
+              Start a read
+            </ButtonLink>
+            <ButtonLink to="/clubs">See book clubs</ButtonLink>
+          </HowBox>
+        ) : (
+          <section className="cap-stack" data-gap="5">
+            <h2 className="fx-head" data-size="block">
+              Open to join
+            </h2>
+            <Finder path="/reads" label="Search reads and their books" found={found} />
+            {listed.length === 0 ? (
+              <p
+                className="cap-text"
+                data-size="small"
+                data-tone="dim"
+                data-face="ui"
+                role="status"
+              >
+                No read matches. Try other words or another genre.
+              </p>
+            ) : (
+              <div className="fx-clubs-grid">
+                {listed.map((read) => (
+                  <ReadRow key={read.id} read={read} />
+                ))}
+              </div>
+            )}
+            {more ? (
+              <p>
+                <ButtonLink to={more}>More reads</ButtonLink>
+              </p>
+            ) : null}
+          </section>
+        )}
       </Container>
     </PageShell>
   );

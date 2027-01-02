@@ -239,7 +239,7 @@ describe("catalog browse + detail", () => {
     for (let i = 0; i < 6; i++) await seedBook(`short-${i}`);
     await db().update(schema.books).set({ wordCount: 20_000 });
     const on = async (day: number) =>
-      (await catalogRepo.listShortBooks(db(), day, 2)).map((b) => b.id);
+      (await catalogRepo.listDayBooks(db(), day, 2, "short")).map((b) => b.id);
     expect(await on(1)).toEqual(await on(1));
     expect(new Set((await Promise.all([1, 2, 3, 4, 5].map(on))).flat()).size).toBeGreaterThan(2);
   });
