@@ -1,3 +1,4 @@
+@import "./row-fade.css";
 /* A guide page on a wide screen: each section's name stands beside its text, so the page uses its width and a reader scans the names. */
 @media (min-width: 64rem) {
   .fx-wrap.measure-prose > .fx-guide-section {
@@ -11,5 +12,295 @@
       inset-block-start: var(--space-10);
       text-wrap: balance;
     }
+  }
+}
+
+/* On a phone the title, the tabs and the picture share the first screen. */
+@media (max-width: 39.99rem) {
+  .fx-wrap.measure-prose:has(> .fx-tabs) {
+    --layout-gap: var(--space-5);
+    margin-block-start: calc(var(--space-5) * -1);
+  }
+}
+/* Features: tabs across the top, the same on a phone. Each tab is a link to its section, and the section that is the page's target is the one shown; with no target, the first. */
+.fx-wrap.measure-prose > .fx-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, max-content);
+  justify-content: space-between;
+  max-inline-size: none;
+  @media (min-width: 40rem) {
+    grid-template-columns: repeat(5, max-content) 1fr;
+    column-gap: var(--space-7);
+  }
+}
+.fx-tab {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  border-block-end: 3px solid transparent;
+  font-family: var(--display);
+  /* Five names fit one row down to the narrowest phone. */
+  font-size: clamp(0.875rem, 4.3vw, var(--title-5));
+  color: var(--muted);
+  text-decoration: none;
+  transition: color var(--dur-1, 120ms);
+  &:hover {
+    color: var(--text);
+  }
+  @media (min-width: 64rem) {
+    font-size: var(--title-4);
+  }
+}
+.fx-tab:has(+ .fx-tab-panel:target),
+.fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab:first-child {
+  border-block-end-color: var(--primary);
+  color: var(--text);
+}
+.fx-tab-panel {
+  display: none;
+  /* Under the tabs, whichever tab it follows in the page. */
+  order: 1;
+  grid-column: 1 / -1;
+  /* As wide as the row, without widening the tabs' own columns. */
+  inline-size: 0;
+  min-inline-size: 100%;
+  padding-block-start: var(--space-7);
+  /* Choosing a tab moves the page no further than the tabs themselves. */
+  scroll-margin-block-start: 50vh;
+  & li {
+    font-size: var(--title-5);
+    line-height: var(--line-box-5);
+    color: var(--text);
+  }
+}
+/* The tab's example: a part of the site built here (feature-examples.tsx) on a quiet mount, under the lists on a
+   phone, so the features are read first, and beside them on a wide screen, where it is as tall as the lists leave it
+   and its part fills it. */
+.fx-tab-show {
+  order: 1;
+  display: grid;
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--ground), var(--text) 6%);
+  & > div {
+    display: grid;
+    min-block-size: 0;
+  }
+  & .fx-block {
+    background: var(--fx-show-card, var(--surface));
+  }
+  /* Pricing sets the two answers side by side; here there is one. */
+  & .fx-plus-example {
+    padding: var(--space-5);
+    gap: var(--space-3);
+    & > div {
+      margin-block-start: 0;
+    }
+    & figure {
+      gap: var(--space-3);
+    }
+    & figcaption {
+      padding: var(--space-4);
+    }
+    align-content: center;
+    & > div {
+      grid-template-columns: none;
+    }
+  }
+  & .fx-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    & > div {
+      display: grid;
+      align-content: center;
+      padding: var(--space-6);
+    }
+    & dt {
+      font-size: var(--title-5);
+      /* Each label keeps to one line on a phone, so the four tiles weigh the same. */
+      @media (max-width: 30rem) {
+        font-size: var(--fs-detail);
+        white-space: nowrap;
+      }
+    }
+  }
+  & .fx-home-page > p:last-child {
+    margin-block-start: auto;
+  }
+}
+/* On the dark ground the mount and a card on it are nearly one tone, so the cards take a step up and the highlight
+   a step down. */
+:root[data-theme="dark"] .fx-tab-show {
+  --fx-show-card: color-mix(in srgb, var(--ground), var(--text) 13%);
+  & .cap-card {
+    background: var(--fx-show-card);
+  }
+  & mark {
+    background: color-mix(in srgb, var(--fx-butter), #1b1b1d 28%);
+  }
+}
+/* A page of the reader: its bar, the text, and how much of the chapter is left over the line of progress. */
+.fx-show-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  font-size: var(--fs-detail);
+  font-weight: var(--weight-heading);
+  & > div {
+    flex: 1 1 13rem;
+    min-block-size: 0;
+    container-type: size;
+    font-family: var(--prose);
+    font-size: 1.0625rem;
+    font-weight: var(--weight-regular);
+    line-height: 1.6;
+    /* The page ends on a whole line, however tall the space is. */
+    & > div {
+      block-size: round(down, 100cqb, 1lh);
+      overflow: hidden;
+      /* The last line thins out, so a page that stops inside a sentence reads as going on. */
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5lh), transparent);
+    }
+    & p + p {
+      text-indent: 1.5em;
+    }
+  }
+  & > .fx-small-dim {
+    text-align: center;
+    font-weight: var(--weight-regular);
+  }
+  & > i {
+    block-size: 0.25rem;
+    border-radius: 1rem;
+    background: linear-gradient(
+      to right,
+      var(--primary) 20%,
+      color-mix(in srgb, var(--text), transparent 85%) 0
+    );
+  }
+}
+/* A search and what it found: the words in the field, then a cover over each title and author. */
+.fx-show-search {
+  display: grid;
+  gap: var(--space-5);
+  align-content: center;
+  & > p {
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-m);
+    font-weight: var(--weight-heading);
+  }
+  & > ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .fx-tab-panel & li {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    margin: 0;
+    grid-template-rows: auto 1fr auto;
+    font-size: var(--fs-detail);
+    line-height: var(--leading-snug);
+    & > img {
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      margin-block-end: var(--space-2);
+      border-radius: var(--radius-m);
+    }
+  }
+}
+/* A dot in the tab's own orange, where the page's other lists have a faint point. */
+.fx-tab-panel .fx-mark {
+  flex: none;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  margin-block-start: calc((1lh - 0.4rem) / 2);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--primary);
+  color: transparent;
+}
+.fx-tab-panel li + li {
+  margin-block-start: var(--space-2);
+}
+/* Each group of like lines under its name, on its own soft ground: each takes a tint of a brand color by its place
+   (features.tsx). */
+.fx-tab-group {
+  --tint: var(--text) 4%;
+  padding: var(--space-6);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--ground), var(--tint));
+  & h3 {
+    font-family: var(--display);
+    font-size: var(--title-3);
+    line-height: var(--leading-snug);
+  }
+  &[data-tint="1"] {
+    --tint: var(--fx-fox) 13%;
+  }
+  &[data-tint="2"] {
+    --tint: var(--fx-butter) 42%;
+  }
+  &[data-tint="3"] {
+    --tint: var(--fx-teal) 14%;
+  }
+  /* The lilac of selected text. */
+  &[data-tint="4"] {
+    --tint: #ccb8e8 38%;
+  }
+  /* On the dark ground the butter and the lilac are held back to the depth of the other two. */
+  :root[data-theme="dark"] &[data-tint="2"] {
+    --tint: var(--fx-butter) 14%;
+  }
+  :root[data-theme="dark"] &[data-tint="4"] {
+    --tint: #ccb8e8 14%;
+  }
+  /* The teal is the darkest of the four, so on the dark ground it takes a step more. */
+  :root[data-theme="dark"] &[data-tint="3"] {
+    --tint: var(--fx-teal) 24%;
+  }
+}
+/* The tab's way in, a clear step under its boxes. */
+.fx-tab-panel > .fx-guide-end {
+  order: 2;
+  margin-block-start: var(--space-5);
+}
+/* On a phone the two sides are one column, the picture first. */
+.fx-tab-side {
+  display: contents;
+}
+.fx-tab-panel:target,
+.fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
+  display: flex;
+}
+@media (min-width: 64rem) {
+  .fx-tab-panel:target,
+  .fx-tabs:not(:has(.fx-tab-panel:target)) > .fx-tab-panel:nth-child(2) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    gap: var(--space-5);
+  }
+  /* Every box is as tall as its lines. The left side is the taller (features.tsx), and the picture's frame takes up
+     what the right side has left, so both end on one line. */
+  .fx-tab-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  .fx-tab-show {
+    order: 0;
+    flex: 1 0 auto;
+  }
+  .fx-tab-panel > .fx-guide-end {
+    grid-column: 1 / -1;
+  }
+  /* Where the example is the taller side, the last box at the left reaches down to it. */
+  .fx-tab-side:has(+ .fx-tab-side) > .fx-tab-group:last-child {
+    flex: 1 0 auto;
   }
 }

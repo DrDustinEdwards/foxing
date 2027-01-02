@@ -1,3 +1,4 @@
+@import "./row-fade.css";
 .fx-books-card {
   gap: var(--space-6);
   --pad-card: var(--space-5-5);
@@ -67,6 +68,10 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+  }
+  /* Covers of different heights stand on one line, like books on a shelf, so titles and authors line up under them. */
+  &:not([data-boxes]) a {
+    justify-content: flex-end;
   }
   /* The author stands at the foot of the card, so a long title moves no author out of line. */
   & .fx-small-dim {

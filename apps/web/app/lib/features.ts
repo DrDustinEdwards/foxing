@@ -8,6 +8,8 @@ export const CLASSICS = "1,400";
 
 interface Feature {
   text: string;
+  /** On the first line of a group of like lines, the group's name: the Features page sets each group on its own ground. */
+  group?: string;
   /** The pages (paths in routes.ts) where a reader does it. */
   pages: string[];
 }
@@ -26,40 +28,44 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics",
     items: [
       {
-        text: `More than ${CLASSICS} books in the public domain in the United States, open to anyone, no account needed`,
+        text: `More than ${CLASSICS} free classics to read without an account`,
+        group: "The reader",
         pages: ["books/:slug", "read/:slug"],
       },
-      { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
+      {
+        text: "Choose light, sepia, or dark pages, your type size, and pages or scrolling",
+        pages: [],
+      },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
       { text: "Finish a chapter from its last page and see how far you are", pages: [] },
+      { text: "Definitions for any word you select", pages: [] },
+      { text: "Your page in a book is kept even without an account", pages: [] },
       {
-        text: "Your own DRM-free ebooks, EPUB or Kindle, several at once, private to you and yours to download",
+        text: "Bookmarks, highlights, and notes saved to your account",
+        group: "Notes and highlights",
+        pages: ["highlights"],
+      },
+      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
+      {
+        text: "DRM-free EPUB and Kindle books you add stay private and yours to download",
+        group: "Your own books",
         pages: ["own-books"],
       },
       {
-        text: "A Chrome extension that opens your own ebooks, shows which books are free to read, and saves books and quotes to Foxing",
+        text: "A Chrome extension that opens your own ebooks",
         pages: ["extension"],
       },
+      { text: "The extension shows which books are free to read", pages: [] },
+      { text: "The extension saves books and quotes to Foxing", pages: [] },
       {
-        text: "A free Grok bot that plans a short reading a day for any book and answers questions without spoilers",
-        pages: ["foxing-reader"],
-      },
-      {
-        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps you connect",
+        text: "Your place, shelves, and notes in Claude, ChatGPT, Grok, and other AI apps",
+        group: "AI apps",
         pages: ["connector", "integrations", "connect"],
       },
       {
-        text: "Books you read on a Kindle, in a library app, or on paper, kept on your shelf",
-        pages: ["search"],
+        text: "A free Grok bot plans a short daily reading and answers without spoilers",
+        pages: ["foxing-reader"],
       },
-      {
-        text: "Your page, percent, or time listened in those books, updated by hand and counted in your streak",
-        pages: ["books/:slug"],
-      },
-      { text: "Your page in a book, kept even without an account", pages: [] },
-      { text: "Definitions for any word you select, no account needed", pages: [] },
-      { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
-      { text: "A commonplace book for the passages and notes you keep", pages: ["commonplace"] },
     ],
   },
   {
@@ -68,19 +74,25 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Find your next one",
     items: [
       {
-        text: "Search by title, author, character, or ISBN, even with the author misspelled",
+        text: "Search by title, author, character, or ISBN even when a name is misspelled",
+        group: "Search",
         pages: ["search"],
       },
+      { text: "Search also finds books Foxing does not carry", pages: ["search"] },
+      { text: "Put those books on a shelf without leaving the search", pages: [] },
       {
-        text: "Search finds books Foxing does not carry too, with their covers, and one tap puts one on your shelf",
-        pages: ["search"],
+        text: "Browse by genre, era, length, or author",
+        group: "Browse",
+        pages: ["books", "authors/:slug"],
       },
-      { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
         text: "Award winners and book club picks",
         pages: ["awards", "awards/:slug", "picks", "picks/:clubSlug"],
       },
-      { text: "Suggestions from what you have read and liked", pages: ["find-next-book"] },
+      {
+        text: "Suggestions from what you have read and liked",
+        pages: ["find-next-book"],
+      },
       {
         text: "Essays on the classics in the Journal",
         pages: [
@@ -95,28 +107,55 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     ],
   },
   {
-    id: "track",
-    label: "Track",
-    heading: "Keep the record",
+    id: "account",
+    label: "Yours",
+    heading: "Your reading, your account",
     items: [
       {
-        text: "Want to read, reading, finished, paused, and abandoned, plus your own shelves",
+        text: "Want to read, reading, finished, paused, abandoned, and your own shelves",
+        group: "Your shelves",
         pages: ["library", "shelves/:id"],
       },
       {
-        text: "Bring your Goodreads or StoryGraph shelves with you, with covers, page counts, and series",
+        text: "Bring your Goodreads or StoryGraph shelves with covers, page counts, and series",
         pages: ["import"],
       },
       {
+        text: "A shelf for the books you read on a Kindle, in a library app, or on paper",
+        pages: ["search"],
+      },
+      { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
+      {
         text: "A reading diary with ratings and reviews",
+        group: "Your record",
         pages: ["diary", "diary/new", "diary/:id/edit"],
       },
       {
         text: "Goals, streaks, stats, and your year in books",
         pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
       },
-      { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
       { text: "A Today page with your next chapter and how long it takes", pages: ["today"] },
+      {
+        text: "Log a page, percent, or time listened and it counts in your streak",
+        pages: ["books/:slug"],
+      },
+      { text: "Keep your profile public or private", group: "Privacy", pages: [] },
+      { text: "Share your reading progress or keep it to yourself", pages: [] },
+      { text: "Choose who sees your highlights and notes", pages: [] },
+      {
+        text: "Sign in with a passkey instead of a password",
+        group: "Your account",
+        pages: ["signup", "passkey"],
+      },
+      { text: "See every signed-in device and sign any of them out", pages: [] },
+      {
+        text: "Choose what you hear about and set quiet hours",
+        pages: ["settings", "notifications"],
+      },
+      {
+        text: "Download your data or delete your account for good",
+        pages: ["delete-account"],
+      },
     ],
   },
   {
@@ -125,11 +164,12 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read with people",
     items: [
       {
-        text: "Book clubs, public or by invitation, that read one book after another",
+        text: "Public or invitation book clubs that read one book after another",
+        group: "Clubs and meetings",
         pages: ["clubs", "clubs/new", "clubs/:slug", "join/:code"],
       },
       {
-        text: "Group reads on a schedule, with talk for each chapter",
+        text: "Group reads on a schedule with talk for each chapter",
         pages: [
           "reads",
           "reads/new",
@@ -139,57 +179,50 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
           "reads/:slug/t/:threadId",
         ],
       },
-      { text: "Spoilers stay covered until you reach that chapter", pages: [] },
-      { text: "See which chapter everyone in a group read has reached", pages: [] },
-      { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
+      { text: "Ranked polls for the next book and a club shelf of what to read", pages: [] },
       { text: "Meetings with reminders and a list of who is coming", pages: [] },
       {
-        text: "Replies, reactions, and pictures in the talk, with a description for readers who cannot see them",
+        text: "A page for each meeting with the group's notes, who is ready, and who hosts",
+        pages: ["meetings/:id"],
+      },
+      { text: "Spoilers stay covered until you reach that chapter", group: "The talk", pages: [] },
+      { text: "See which chapter everyone in a group read has reached", pages: [] },
+      {
+        text: "Replies, reactions, and pictures with descriptions in the chapter talk",
         pages: [],
       },
       {
-        text: "A discussion page for every book, locked by chapter",
+        text: "A discussion page for every book that opens chapter by chapter",
         pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
-        text: "Keep a read's book with everyone's notes, and look back on your club's year",
-        pages: ["reads/:slug/keepsake", "clubs/:slug/year/:year?"],
+        text: "Keep the book with everyone's notes after a group read ends",
+        pages: ["reads/:slug/keepsake"],
       },
+      { text: "Look back on your club's year", pages: ["clubs/:slug/year/:year?"] },
       {
         text: "Follow readers, see what friends finish, and keep a close friends list",
+        group: "People and safety",
         pages: ["people", "feed", "u/:username"],
       },
       {
-        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
-        pages: ["meetings/:id"],
-      },
-      {
-        text: "Messages between adults who share a club or a read, off until you turn them on",
+        text: "Private messages with club adults stay off until you turn them on",
         pages: ["messages", "messages/:id"],
       },
-      { text: "Reporting, a word filter, and a person checking anything doubtful", pages: [] },
-    ],
-  },
-  {
-    id: "account",
-    label: "Yours",
-    heading: "Your account, your data",
-    items: [
-      { text: "Sign in with a passkey, no password", pages: ["signup", "passkey"] },
       {
-        text: "Choose what you hear about, and set quiet hours",
-        pages: ["settings", "notifications"],
+        text: "Report anything wrong",
+        pages: [],
       },
-      { text: "Download your data, or delete your account for good", pages: ["delete-account"] },
+      { text: "A word filter catches the worst and a person checks the rest", pages: [] },
     ],
   },
 ];
 
 /** What Foxing Plus adds. AI helps you through a book; it never writes or talks for you. */
 export const PLUS_FEATURES = [
-  "Any passage explained from what you have read, or put in plain English",
-  "The story so far and who's who, with no spoilers",
+  "Any passage explained from what you have read or put in plain English",
+  "The story so far and who's who without spoilers",
   "Your questions about the book answered",
   "Reasons behind your book suggestions",
 ];

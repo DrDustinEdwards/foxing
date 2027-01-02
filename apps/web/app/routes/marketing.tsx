@@ -13,6 +13,7 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
 import type { Route } from "./+types/marketing";
 import "~/styles/marketing.css";
+import "~/styles/home.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
@@ -219,6 +220,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </section>
       ) : null}
+
+      <section className="fx-fox fx-home-close">
+        <div className="fx-wrap cap-stack" data-gap="6">
+          <h2 className="fx-head">Pick your first book</h2>
+          <div className="cap-cluster" data-gap="3">
+            <Button to="/books">Start reading</Button>
+            <Button to="/import" variant="secondary">
+              Bring your Goodreads list
+            </Button>
+          </div>
+        </div>
+      </section>
     </PageShell>
   );
 }

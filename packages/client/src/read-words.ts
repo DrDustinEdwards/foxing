@@ -17,9 +17,18 @@ export const WORDS_PER_PAGE = 250;
 /** A usual reader's pace, for a reading time where theirs is not known: the pace the chapter minutes are counted at. */
 export const WORDS_PER_MINUTE = 238;
 
-/** "11 minutes", "about 4 hours": past an hour and a half a count of minutes says little. */
-export const readingTime = (minutes: number) =>
-  minutes < 90 ? count(minutes, "minute") : `about ${Math.round(minutes / 60)} hours`;
+/**
+ * "11 minutes", "about 1 hour", "about 1½ hours", "about 4 hours": minutes under an hour, then hours, so a shelf never sets
+ * "66 minutes" beside "about 2 hours". Half hours are kept under three hours, where they are a real share of the time.
+ */
+export const readingTime = (minutes: number) => {
+  if (minutes < 60) return count(minutes, "minute");
+  const halves = Math.round(minutes / 30);
+  if (halves === 2) return "about 1 hour";
+  return halves < 6 && halves % 2
+    ? `about ${(halves - 1) / 2}½ hours`
+    : `about ${Math.round(minutes / 60)} hours`;
+};
 
 /** "1 book", "2 books". */
 export const count = (n: number, one: string, many = `${one}s`) =>

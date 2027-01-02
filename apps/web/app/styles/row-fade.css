@@ -1,0 +1,25 @@
+/* A row of chips or jump links that runs off a phone's edge fades there, until it is scrolled to its end. */
+@property --fx-row-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes fx-row-fade {
+  0%,
+  90% {
+    --fx-row-fade: 3rem;
+  }
+  100% {
+    --fx-row-fade: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 39.99rem) {
+    .fx-discover-ways,
+    .fx-guide-row {
+      mask-image: linear-gradient(to right, #000 calc(100% - var(--fx-row-fade)), transparent);
+      animation: fx-row-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}

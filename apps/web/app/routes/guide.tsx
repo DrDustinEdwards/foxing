@@ -70,9 +70,16 @@ export default function Guide() {
 
       <Section id="clubs" heading="Joining a book club">
         <Prose>
-          foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads one
-          book after another, and every member gets a seat in the book it is reading. Clubs are
-          separate from the book club picks at foxing.app/picks. A club can be listed or link only.
+          <Link to="/clubs" className="link">
+            foxing.app/clubs
+          </Link>{" "}
+          lists public book clubs. Join any of them from the web. A club reads one book after
+          another, and every member gets a seat in the book it is reading. Clubs are separate from
+          the book club picks at{" "}
+          <Link to="/picks" className="link">
+            foxing.app/picks
+          </Link>
+          . A club can be listed or link only.
         </Prose>
       </Section>
 

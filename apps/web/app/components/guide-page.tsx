@@ -9,11 +9,15 @@ export function GuidePage({
   title,
   intro,
   anchors,
+  footer = true,
   children,
 }: {
   title: string;
   intro?: React.ReactNode;
-  anchors: { href: string; label: string }[];
+  /** Links to the page's sections; a page that shows one section at a time has its own. */
+  anchors?: { href: string; label: string }[];
+  /** False on a page whose sections each end with a way in of their own. */
+  footer?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -21,9 +25,9 @@ export function GuidePage({
       <Container className="measure-prose cap-stack" data-gap="8">
         <PageHeader title={title} />
         {intro}
-        <GuideNav anchors={anchors} />
+        {anchors ? <GuideNav anchors={anchors} /> : null}
         {children}
-        <GuideFooter />
+        {footer ? <GuideFooter /> : null}
       </Container>
     </PageShell>
   );
@@ -77,15 +81,24 @@ export function FeatureList({ items }: { items: string[] }) {
   );
 }
 
-export function GuideFooter() {
+/** The way in at the end: one main step, then joining where the main step is something else. */
+export function GuideFooter({
+  label = "Browse the books",
+  to = "/books",
+}: {
+  label?: string;
+  to?: string;
+}) {
   return (
-    <div className="cap-cluster" data-gap="3">
-      <ButtonLink to="/books" variant="primary" size="lg">
-        Browse the books
+    <div className="cap-cluster fx-guide-end" data-gap="3">
+      <ButtonLink to={to} variant="primary" size="lg">
+        {label}
       </ButtonLink>
-      <ButtonLink to="/signup" size="lg">
-        Join free
-      </ButtonLink>
+      {to === "/signup" ? null : (
+        <ButtonLink to="/signup" size="lg">
+          Join free
+        </ButtonLink>
+      )}
     </div>
   );
 }

@@ -43,6 +43,12 @@ describe("a book's reading time", () => {
 
   it("says a long book in hours and a short one in minutes", () => {
     expect(readingTime(1)).toBe("1 minute");
+    expect(readingTime(59)).toBe("59 minutes");
+    expect(readingTime(66)).toBe("about 1 hour");
+    expect(readingTime(89)).toBe("about 1½ hours");
+    expect(readingTime(120)).toBe("about 2 hours");
+    expect(readingTime(150)).toBe("about 2½ hours");
+    expect(readingTime(170)).toBe("about 3 hours");
     expect(readingTime(240)).toBe("about 4 hours");
   });
 });
