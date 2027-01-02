@@ -72,7 +72,7 @@ const EXAMPLES: Record<string, { label: string; show: () => React.ReactNode }> =
       </div>
     ),
   },
-  account: {
+  yours: {
     label:
       "Reading numbers: a six day streak, 40 books finished, 18,940 pages read, and 412 highlights.",
     show: () => (

@@ -30,7 +30,7 @@ const NEXT: Record<string, { label: string; to: string }> = {
   read: { label: "Start reading", to: "/books" },
   find: { label: "Browse the books", to: "/books" },
   together: { label: "See book clubs", to: "/clubs" },
-  account: { label: "Bring your Goodreads list", to: "/import" },
+  yours: { label: "Bring your Goodreads list", to: "/import" },
   plus: { label: "See pricing", to: "/pricing" },
 };
 /** What each tab's picture shows: the page itself as a reader sees it (public/features, all 1200 by 900). */
