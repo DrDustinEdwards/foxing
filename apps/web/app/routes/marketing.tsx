@@ -92,7 +92,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               alt=""
               fallbackLabel={tonight.title}
               use="coverThumb"
-              sizes="150px"
+              sizes="(min-width: 40rem) 130px, 6rem"
               eager
             />
             <div className="cap-stack" data-gap="3">
