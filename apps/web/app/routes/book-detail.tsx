@@ -253,8 +253,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
         </ul>
       </div>
     ) : null;
-  // Where to buy the book and its talk: beside the book for a visitor, whose side column holds nothing else, and
-  // under the description for a reader, whose side column holds the shelf.
+  // Buying links and the talk: beside the book for a visitor, under the description for a reader.
   const links = (
     <>
       {buys.length > 0 ? (
@@ -280,7 +279,9 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
         </div>
       ) : null}
       <div className="fx-block fx-aside" data-tone="quiet">
-        <p>Talk about this book</p>
+        <p>
+          Talk about this book <small>It opens chapter by chapter as you read.</small>
+        </p>
         <Button to={`/books/${book.slug}/talk`} variant="secondary">
           Join the talk
         </Button>

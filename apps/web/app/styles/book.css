@@ -176,6 +176,18 @@
       flex-flow: column;
       align-items: flex-start;
       justify-content: flex-start;
+      /* The foot keeps the box's width, or the tip has nowhere to stand. */
+      &::after {
+        align-self: stretch;
+      }
     }
   }
+}
+/* What the talk is, under its name. */
+.fx-aside small {
+  display: block;
+  margin-block-start: var(--space-1);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-regular);
+  color: var(--muted);
 }
