@@ -1,11 +1,10 @@
 import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { ButtonLink } from "capsomer/react/link";
-import { CoverShelf } from "~/components/cover-shelf";
 import { PageShell } from "~/components/page-shell";
 import { TailTip } from "~/components/tail";
+import { Wordmark } from "~/components/wordmark";
 import { Container, PageHeader } from "~/components/ui";
-import { libraryRow } from "~/lib/library-row.server";
-import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
+import { staticPageHeaders } from "~/lib/loader.server";
 import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/about";
@@ -13,11 +12,6 @@ import "~/styles/marketing.css";
 import "~/styles/about.css";
 
 export const headers = staticPageHeaders;
-
-export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = loaderBase(context, request);
-  return { shelf: await libraryRow(db) };
-}
 
 export function meta({ location }: Route.MetaArgs) {
   return buildMeta({
@@ -27,11 +21,10 @@ export function meta({ location }: Route.MetaArgs) {
   });
 }
 
-export default function About({ loaderData }: Route.ComponentProps) {
-  const { shelf } = loaderData;
+export default function About() {
   return (
     <PageShell>
-      <Container className="cap-stack" data-gap="9">
+      <Container>
         <div>
           <PageHeader title="About Foxing" />
           <div className="fx-about">
@@ -65,22 +58,12 @@ export default function About({ loaderData }: Route.ComponentProps) {
             </div>
             <div className="fx-fox fx-error-hero">
               <p className="fx-head" data-size="page">
-                Just finish the Foxing book.
+                Just finish the <Wordmark tone="white" label="Foxing" loading="lazy" /> book.
               </p>
               <TailTip />
             </div>
           </div>
         </div>
-        {shelf.length > 0 ? (
-          <CoverShelf
-            id="library"
-            to="/books"
-            name="From the library"
-            count={shelf.length}
-            books={shelf}
-            first={false}
-          />
-        ) : null}
       </Container>
     </PageShell>
   );

@@ -25,10 +25,10 @@ const INTEGRATIONS = [
     name: "Foxing for Chrome",
     to: "/extension",
     go: "Get Foxing for Chrome",
-    text: "A free extension for your own ebooks and for what you find on the web.",
+    text: "Read your own ebooks in Chrome. Save books and quotes from any page.",
     items: [
-      "Read your own ebooks in Chrome",
-      "Save a book you find to your shelf",
+      "Open EPUB and Kindle files that have no copy lock",
+      "Save a book from any page to your shelf",
       "Send a quote to your book club",
     ],
   },
@@ -53,7 +53,7 @@ const INTEGRATIONS = [
     items: [
       "Get one reading a day at the time you choose",
       "Ask who a character is",
-      "Get a spoiler only when you ask and say yes",
+      "Say “done” when you finish a reading",
     ],
   },
 ];
@@ -76,9 +76,7 @@ export default function Integrations() {
               <p className="fx-guide-text-2">{i.text}</p>
               <FeatureList items={i.items} />
               <p>
-                <ButtonLink to={i.to} variant={n === 0 ? "primary" : undefined}>
-                  {i.go}
-                </ButtonLink>
+                <ButtonLink to={i.to}>{i.go}</ButtonLink>
               </p>
             </section>
           ))}

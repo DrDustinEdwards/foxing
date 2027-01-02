@@ -151,9 +151,12 @@ nav.fx-discover-ways:has(+ div > .fx-shelf) {
   inline-size: 4rem;
 }
 
-/* This page has its own search box, so the header's stays a button. */
+/* These pages have their own search box, so the header's stays a button. */
 @media (min-width: 75rem) {
-  body:has(.fx-books-row) .cap-site-header .cap-site-header-extras > .fx-search-open {
+  body:has(.fx-books-row, .fx-search-page)
+    .cap-site-header
+    .cap-site-header-extras
+    > .fx-search-open {
     inline-size: auto;
     background: none;
     &::after {
