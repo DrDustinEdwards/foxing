@@ -93,7 +93,7 @@ export default function Guide() {
           <Link to="/clubs" className="link">
             the Clubs page
           </Link>
-          . Private clubs are invite only. A member sends you the link.
+          . Some clubs are invite only. To join one, ask a member for the link.
         </Prose>
         <Prose>Clubs can set meetings. You get a reminder and see who is coming.</Prose>
         <Prose>
